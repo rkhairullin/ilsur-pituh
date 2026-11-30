@@ -9,14 +9,23 @@ import {
   advanceCampaignTime,
   advanceLevel,
   createCampaignState,
+  createLevel,
   currentLevel,
   loseLife,
   levelDurationSeconds,
   setPaused,
 } from "../../client/games/ilsur-platformer/campaign.js";
+import { MOVE_SPEED } from "../../client/games/ilsur-platformer/game.js";
 
-test("defines four timed levels followed by a longer boss arena", () => {
+test("defines five themed campaign chapters with long normal routes", () => {
   expect(LEVELS).toHaveLength(5);
+  expect(LEVELS.map((level) => level.location)).toEqual([
+    "Луга",
+    "Подземелье",
+    "Вода",
+    "Горы",
+    "Логово босса",
+  ]);
   expect(LEVELS.slice(0, 4).every((level) => !level.bossArena)).toBe(true);
   expect(
     LEVELS.slice(0, 4).every(
@@ -26,6 +35,102 @@ test("defines four timed levels followed by a longer boss arena", () => {
   expect(LEVELS[4]?.bossArena).toBe(true);
   expect(LEVELS[4]?.durationSeconds).toBe(BOSS_ARENA_SECONDS);
   expect(LEVELS.every((level) => level.checkpoints.length >= 2)).toBe(true);
+  expect(LEVELS[4]?.checkpoints[2]?.spawnX).toBe(9440);
+  for (const level of LEVELS) {
+    for (const checkpoint of level.checkpoints) {
+      expect(
+        level.pits.some(
+          (pit) =>
+            checkpoint.spawnX + 42 > pit.x &&
+            checkpoint.spawnX < pit.x + pit.width,
+        ),
+      ).toBe(false);
+    }
+  }
+  expect(LEVELS.slice(0, 4).every((level) => level.worldWidth >= 13000)).toBe(
+    true,
+  );
+  for (const level of LEVELS.slice(0, 4)) {
+    const secondsAtRunSpeed = level.worldWidth / MOVE_SPEED;
+    expect(secondsAtRunSpeed).toBeGreaterThanOrEqual(45);
+    expect(secondsAtRunSpeed).toBeLessThanOrEqual(60);
+  }
+  expect(LEVELS.slice(0, 4).every((level) => level.pits.length >= 6)).toBe(
+    true,
+  );
+  expect(LEVELS.slice(0, 4).every((level) => level.bricks.length >= 35)).toBe(
+    true,
+  );
+  expect(LEVELS.slice(0, 4).every((level) => level.enemies.length >= 6)).toBe(
+    true,
+  );
+  expect(
+    LEVELS.slice(0, 4).every((level) => level.movingPlatforms.length > 0),
+  ).toBe(true);
+  expect(LEVELS[4]!.worldWidth).toBeGreaterThanOrEqual(14000);
+  expect(LEVELS[4]!.enemies.some((enemy) => enemy.kind === "boss")).toBe(true);
+  expect(new Set(LEVELS.slice(0, 4).map((level) => level.palette)).size).toBe(
+    4,
+  );
+  expect(LEVELS.slice(0, 4).every((level) => level.secretRoom !== null)).toBe(
+    true,
+  );
+});
+
+test("builds empty, sorted, edge-touching, and boss layouts safely", () => {
+  const empty = createLevel({
+    name: "Проверка",
+    location: "Тест",
+    palette: "meadow",
+    durationSeconds: 30,
+  });
+  expect(empty.worldWidth).toBe(13000);
+  expect(empty.pits).toEqual([]);
+  expect(empty.platforms).toEqual([{ x: 0, y: 450, width: 13000, height: 90 }]);
+  expect(empty.bricks).toEqual([]);
+  expect(empty.growthPickups).toEqual([]);
+  expect(empty.fireFlowerPickups).toEqual([]);
+  expect(empty.movingPlatforms).toEqual([]);
+  expect(empty.enemies).toEqual([]);
+  expect(empty.secretRoom).toBeNull();
+  expect(empty.bossArena).toBe(false);
+
+  const edgePits = createLevel({
+    name: "Край",
+    location: "Тест",
+    palette: "dungeon",
+    durationSeconds: 30,
+    pits: [
+      [3180, 20],
+      [100, 100],
+      [0, 100],
+      [100, 100],
+    ],
+    bricks: [{ x: 300, y: 200 }],
+    secretRoom: null,
+    bossArena: true,
+  });
+  expect(edgePits.worldWidth).toBe(14000);
+  expect(edgePits.pits[0]).toEqual({ x: 0, width: 100 });
+  expect(edgePits.platforms[0]).toEqual({
+    x: 200,
+    y: 450,
+    width: 2980,
+    height: 90,
+  });
+  expect(edgePits.bricks[0]).toMatchObject({ id: "dungeon-brick-1", x: 300 });
+  expect(edgePits.secretRoom).toBeNull();
+  expect(edgePits.checkpoints).toHaveLength(4);
+
+  const pitToWorldEdge = createLevel({
+    name: "Без платформы после ямы",
+    location: "Тест",
+    palette: "boss",
+    durationSeconds: 30,
+    bossArena: true,
+    pits: [[13980, 20]],
+  });
+  expect(pitToWorldEdge.platforms.at(-1)?.x).toBe(0);
 });
 
 test("starts with three lives and advances checkpoints in order", () => {
@@ -34,13 +139,13 @@ test("starts with three lives and advances checkpoints in order", () => {
   expect(campaign.levelIndex).toBe(0);
   expect(campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS);
   expect(activateCheckpoint(campaign, -1)).toBe(false);
-  expect(activateCheckpoint(campaign, 899)).toBe(false);
-  expect(activateCheckpoint(campaign, 900)).toBe(true);
+  expect(activateCheckpoint(campaign, 4159)).toBe(false);
+  expect(activateCheckpoint(campaign, 4160)).toBe(true);
   expect(campaign.checkpointIndex).toBe(1);
-  expect(activateCheckpoint(campaign, 1749)).toBe(false);
-  expect(activateCheckpoint(campaign, 2600)).toBe(true);
+  expect(activateCheckpoint(campaign, 8319)).toBe(false);
+  expect(activateCheckpoint(campaign, 8320)).toBe(true);
   expect(campaign.checkpointIndex).toBe(2);
-  expect(activateCheckpoint(campaign, 2600)).toBe(false);
+  expect(activateCheckpoint(campaign, 8320)).toBe(false);
 });
 
 test("encore runs have less time while retries keep the current difficulty", () => {
@@ -49,8 +154,8 @@ test("encore runs have less time while retries keep the current difficulty", () 
   expect(ENCORE_TIME_PENALTY_SECONDS).toBe(20);
   expect(campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS - 20);
   expect(levelDurationSeconds(LEVELS[4]!, 1)).toBe(BOSS_ARENA_SECONDS - 20);
-  expect(levelDurationSeconds(LEVELS[0]!, 4)).toBe(30);
-  expect(levelDurationSeconds(LEVELS[4]!, 4)).toBe(60);
+  expect(levelDurationSeconds(LEVELS[0]!, 4)).toBe(NORMAL_LEVEL_SECONDS - 80);
+  expect(levelDurationSeconds(LEVELS[4]!, 4)).toBe(BOSS_ARENA_SECONDS - 80);
 
   expect(advanceLevel(campaign)).toBe(true);
   expect(campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS - 20);
@@ -66,7 +171,7 @@ test("timer expiry loses a life, restores time, and ends after the last life", (
   expect(advanceCampaignTime(campaign, -5)).toBe("none");
   expect(advanceCampaignTime(campaign, Number.NaN)).toBe("none");
   expect(advanceCampaignTime(campaign, 30)).toBe("none");
-  expect(campaign.remainingSeconds).toBe(60);
+  expect(campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS - 30);
   campaign.remainingSeconds = 1;
   expect(advanceCampaignTime(campaign, 1)).toBe("life-lost");
   expect(campaign.lives).toBe(2);
@@ -82,7 +187,7 @@ test("timer expiry loses a life, restores time, and ends after the last life", (
   expect(loseLife(campaign)).toBe(false);
 });
 
-test("losing a life from pause resumes play and resets the timer", () => {
+test("losing a life from pause resumes play and preserves remaining time", () => {
   const campaign = createCampaignState();
   campaign.remainingSeconds = 3;
   expect(setPaused(campaign, true)).toBe(true);
@@ -91,7 +196,7 @@ test("losing a life from pause resumes play and resets the timer", () => {
   expect(loseLife(campaign)).toBe(true);
   expect(campaign.lives).toBe(2);
   expect(campaign.status).toBe("playing");
-  expect(campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS);
+  expect(campaign.remainingSeconds).toBe(3);
 });
 
 test("level exits reset timer and checkpoint, then finish after the boss arena", () => {
