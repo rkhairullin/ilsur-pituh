@@ -17,6 +17,7 @@ import {
   updateKeyboardInput,
 } from "./input.js";
 import { drawPlatformerScene } from "./scene.js";
+import { currentLevel } from "./campaign.js";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#scene");
 const context = canvas?.getContext("2d");
@@ -26,8 +27,11 @@ const gameSurface = document.querySelector<HTMLElement>(".prototype");
 const levelNameOutput = document.querySelector<HTMLElement>("#level-name");
 const levelTimeOutput = document.querySelector<HTMLElement>("#level-time");
 const livesOutput = document.querySelector<HTMLElement>("#lives");
+const scoreOutput = document.querySelector<HTMLElement>("#score");
 const checkpointOutput =
   document.querySelector<HTMLElement>("#checkpoint-name");
+const bossStatus = document.querySelector<HTMLElement>("#boss-status");
+const bossHealth = document.querySelector<HTMLElement>("#boss-health");
 const pauseButton = document.querySelector<HTMLButtonElement>("#pause");
 const campaignOverlay =
   document.querySelector<HTMLElement>("#campaign-overlay");
@@ -45,7 +49,10 @@ if (
   !levelNameOutput ||
   !levelTimeOutput ||
   !livesOutput ||
+  !scoreOutput ||
   !checkpointOutput ||
+  !bossStatus ||
+  !bossHealth ||
   !pauseButton ||
   !campaignOverlay ||
   !overlayTitle ||
@@ -64,7 +71,10 @@ const interactiveSurface = gameSurface;
 const levelLabel = levelNameOutput;
 const timeLabel = levelTimeOutput;
 const livesLabel = livesOutput;
+const scoreLabel = scoreOutput;
 const checkpointLabel = checkpointOutput;
+const bossStatusLabel = bossStatus;
+const bossHealthLabel = bossHealth;
 const pauseControl = pauseButton;
 const overlay = campaignOverlay;
 const titleLabel = overlayTitle;
@@ -102,6 +112,7 @@ function syncButtons() {
   const controls = readControls(input);
   for (const { button, action } of actionButtons) {
     button.setAttribute("aria-pressed", String(controls[action]));
+    if (action === "shoot") button.disabled = game.player.size !== "fire";
   }
 }
 
@@ -162,12 +173,22 @@ function togglePause() {
 pauseControl.addEventListener("click", pause);
 resumeControl.addEventListener("pointerup", resume);
 resumeControl.addEventListener("click", resume);
-restartControl.addEventListener("click", () => {
+function activateRestart() {
   if (game.campaign.status === "complete") startHarderEncore(game);
   else restartGame(game);
   clearHeldInput();
   previousFrameTime = null;
   updateStatus();
+}
+let lastRestartPointerActivation = -Infinity;
+restartControl.addEventListener("pointerup", (event) => {
+  if (event.button !== 0) return;
+  lastRestartPointerActivation = performance.now();
+  activateRestart();
+});
+restartControl.addEventListener("click", () => {
+  if (performance.now() - lastRestartPointerActivation < 250) return;
+  activateRestart();
 });
 
 window.addEventListener("keydown", (event) => {
@@ -191,6 +212,15 @@ let previousFrameTime: number | null = null;
 
 function updateStatus() {
   renderCampaignStatus(game.campaign, statusElements, statusOutput);
+  scoreLabel.textContent = String(game.score);
+  statusOutput.dataset.score = String(game.score);
+  statusOutput.dataset.playerSize = game.player.size;
+  statusOutput.dataset.inSecretRoom = String(game.inSecretRoom);
+  statusOutput.dataset.brokenBricks = String(game.brokenBricks.length);
+  const boss = game.enemies.find((enemy) => enemy.kind === "boss");
+  bossStatusLabel.hidden = !boss;
+  bossHealthLabel.textContent = String(boss?.health ?? 0);
+  statusOutput.dataset.bossHealth = String(boss?.health ?? 0);
 }
 
 function renderFrame(now: number) {
@@ -209,6 +239,40 @@ function renderFrame(now: number) {
   statusOutput.dataset.shotsFired = String(game.shotsFired);
   statusOutput.dataset.projectileBounces = String(game.projectileBounces);
   statusOutput.dataset.cameraX = String(Math.round(game.cameraX));
+  statusOutput.dataset.cameraY = String(Math.round(game.cameraY));
+  const nextPit = currentLevel(game.campaign).pits.find(
+    (pit) => pit.x + pit.width > game.player.x,
+  );
+  statusOutput.dataset.nextPitX = nextPit ? String(nextPit.x) : "";
+  statusOutput.dataset.nextPitWidth = nextPit ? String(nextPit.width) : "";
+  const nextEnemy = game.enemies
+    .filter(
+      (enemy) =>
+        enemy.kind !== "boss" && enemy.x + enemy.width >= game.player.x,
+    )
+    .reduce<(typeof game.enemies)[number] | undefined>(
+      (nearest, enemy) => (!nearest || enemy.x < nearest.x ? enemy : nearest),
+      undefined,
+    );
+  statusOutput.dataset.nextEnemyX = nextEnemy
+    ? String(Math.round(nextEnemy.x))
+    : "";
+  statusOutput.dataset.nextEnemyId = nextEnemy?.id ?? "";
+  const currentBoat = game.movingPlatforms.find(
+    (platform) =>
+      game.player.grounded &&
+      game.player.x + game.player.width > platform.x &&
+      game.player.x < platform.x + platform.width &&
+      Math.abs(game.player.y + game.player.height - platform.y) < 2,
+  );
+  statusOutput.dataset.onBoat = String(Boolean(currentBoat));
+  statusOutput.dataset.onBoatId = currentBoat?.id ?? "";
+  statusOutput.dataset.onBoatX = currentBoat
+    ? String(Math.round(currentBoat.x))
+    : "";
+  statusOutput.dataset.onBoatWidth = currentBoat
+    ? String(currentBoat.width)
+    : "";
   updateStatus();
   syncButtons();
   requestAnimationFrame(renderFrame);

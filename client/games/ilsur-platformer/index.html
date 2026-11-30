@@ -19,7 +19,11 @@
           <span id="level-name">Уровень 1</span>
           <span>Время <strong id="level-time">01:30</strong></span>
           <span>Жизни <strong id="lives">3</strong></span>
+          <span>Очки <strong id="score">0</strong></span>
           <span id="checkpoint-name">Старт</span>
+          <span id="boss-status" hidden
+            >Босс <strong id="boss-health">0</strong></span
+          >
           <button id="pause" type="button" aria-label="Пауза">Ⅱ</button>
         </div>
         <canvas
@@ -78,6 +82,7 @@
             data-action="shoot"
             aria-label="Стрелять"
             aria-pressed="false"
+            disabled
           >
             ■
           </button>

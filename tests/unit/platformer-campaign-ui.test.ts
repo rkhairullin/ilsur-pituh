@@ -36,7 +36,7 @@ test("renders the level HUD and hides the overlay while playing", () => {
 
   renderCampaignStatus(campaign, elements, output);
 
-  expect(elements.levelName.textContent).toBe("Уровень 1");
+  expect(elements.levelName.textContent).toBe("Луга");
   expect(elements.levelTime.textContent).toBe("01:00");
   expect(elements.lives.textContent).toBe("3");
   expect(elements.checkpoint.textContent).toBe("Чекпоинт 1");
@@ -87,7 +87,7 @@ test("renders game-over and completed campaign messages", () => {
   campaign.levelIndex = 4;
   advanceLevel(campaign);
   renderCampaignStatus(campaign, elements, new TextElement());
-  expect(elements.levelName.textContent).toBe("Арена босса");
+  expect(elements.levelName.textContent).toBe("Логово босса");
   expect(elements.title.textContent).toBe("Браво, королева! 🌈");
   expect(elements.message.textContent).toBe(
     "Финал был ослепителен! На бис — на 20 секунд меньше в каждом уровне.",
@@ -97,7 +97,7 @@ test("renders game-over and completed campaign messages", () => {
   expect(elements.restart.textContent).toBe("На бис: сложнее!");
   expect(elements.catalog.hidden).toBe(false);
 
-  campaign.encoreLevel = 3;
+  campaign.encoreLevel = 15;
   renderCampaignStatus(campaign, elements, new TextElement());
   expect(elements.restart.hidden).toBe(true);
   expect(elements.message.textContent).toBe(

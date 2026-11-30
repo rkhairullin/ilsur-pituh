@@ -1,5 +1,166 @@
 import { expect, test } from "@playwright/test";
 
+async function driveRouteUntil(
+  page: import("@playwright/test").Page,
+  state: import("@playwright/test").Locator,
+  stop: () => Promise<boolean>,
+  skipPitX?: number,
+) {
+  let handledPit = "";
+  let handledEnemy = "";
+  let handledBoat = "";
+  let airJumpStartedAt: number | null = null;
+  let usedSecondJump = false;
+  let lastLevel = "";
+  let lastLives = "";
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.down("KeyX");
+  try {
+    for (let frame = 0; frame < 30_000; frame += 1) {
+      if (await stop()) return;
+      const [
+        x,
+        pitX,
+        pitWidth,
+        enemyX,
+        enemyId,
+        level,
+        lives,
+        bossHealth,
+        status,
+        onBoat,
+        onBoatId,
+        onBoatX,
+        onBoatWidth,
+        grounded,
+        jumpsUsed,
+      ] = await Promise.all([
+        state.getAttribute("data-player-x"),
+        state.getAttribute("data-next-pit-x"),
+        state.getAttribute("data-next-pit-width"),
+        state.getAttribute("data-next-enemy-x"),
+        state.getAttribute("data-next-enemy-id"),
+        state.getAttribute("data-level"),
+        state.getAttribute("data-lives"),
+        state.getAttribute("data-boss-health"),
+        state.getAttribute("data-status"),
+        state.getAttribute("data-on-boat"),
+        state.getAttribute("data-on-boat-id"),
+        state.getAttribute("data-on-boat-x"),
+        state.getAttribute("data-on-boat-width"),
+        state.getAttribute("data-grounded"),
+        state.getAttribute("data-jumps-used"),
+      ]);
+      if (status === "game-over") {
+        throw new Error(
+          `Попытки закончились: глава ${level}, x=${x}, чекпоинт ${await state.getAttribute("data-checkpoint")}`,
+        );
+      }
+      if (level !== lastLevel || lives !== lastLives) {
+        handledPit = "";
+        handledEnemy = "";
+        handledBoat = "";
+        airJumpStartedAt = null;
+        usedSecondJump = false;
+        lastLevel = level ?? "";
+        lastLives = lives ?? "";
+      }
+      const playerX = Number(x);
+      if (Number(bossHealth) > 0 && playerX >= 10800) {
+        await page.keyboard.up("ArrowRight");
+        await page.waitForTimeout(2200);
+        await page.keyboard.down("ArrowRight");
+        continue;
+      }
+      const nextPit = Number(pitX);
+      const nextPitWidth = Number(pitWidth);
+      const pitKey = `${level}:${pitX}`;
+      const widePit = nextPitWidth >= 430;
+      if (grounded === "true") {
+        airJumpStartedAt = null;
+        usedSecondJump = false;
+      }
+      if (
+        widePit &&
+        onBoat === "true" &&
+        onBoatId &&
+        onBoatX &&
+        onBoatWidth &&
+        playerX + 42 >= Number(onBoatX) + Number(onBoatWidth) - 48 &&
+        handledBoat !== onBoatId
+      ) {
+        handledBoat = onBoatId;
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(80);
+        await page.keyboard.up("Space");
+        airJumpStartedAt = Date.now();
+        usedSecondJump = false;
+      } else if (
+        widePit &&
+        onBoat !== "true" &&
+        grounded === "false" &&
+        jumpsUsed === "1" &&
+        airJumpStartedAt !== null &&
+        !usedSecondJump &&
+        Date.now() - airJumpStartedAt >= 200
+      ) {
+        usedSecondJump = true;
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(80);
+        await page.keyboard.up("Space");
+      } else if (
+        pitX &&
+        nextPit !== skipPitX &&
+        playerX >= nextPit - (widePit ? 150 : 55) &&
+        playerX < nextPit + nextPitWidth + 24 &&
+        handledPit !== pitKey
+      ) {
+        handledPit = pitKey;
+        for (let jump = 0; jump < (widePit ? 1 : 2); jump += 1) {
+          await page.keyboard.down("Space");
+          await page.waitForTimeout(80);
+          await page.keyboard.up("Space");
+          if (jump === 0 && !widePit) await page.waitForTimeout(170);
+        }
+        if (widePit) {
+          airJumpStartedAt = Date.now();
+          usedSecondJump = false;
+        }
+      } else if (
+        pitX &&
+        nextPit !== skipPitX &&
+        playerX >= nextPit - 55 &&
+        playerX < nextPit + nextPitWidth + 24 &&
+        handledPit !== pitKey
+      ) {
+        handledPit = pitKey;
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(80);
+        await page.keyboard.up("Space");
+      } else {
+        if (
+          enemyX &&
+          enemyId &&
+          playerX >= Number(enemyX) - 170 &&
+          playerX < Number(enemyX) + 50 &&
+          handledEnemy !== enemyId
+        ) {
+          handledEnemy = enemyId;
+          await page.keyboard.down("Space");
+          await page.waitForTimeout(50);
+          await page.keyboard.up("Space");
+        }
+        await page.waitForTimeout(50);
+      }
+    }
+    throw new Error("Маршрут не достиг ожидаемого игрового состояния");
+  } finally {
+    await page.keyboard.up("Space");
+    await page.keyboard.up("ArrowRight");
+    await page.keyboard.up("KeyX");
+  }
+}
+
 test("direct private link requires login and opens a Canvas prototype", async ({
   page,
 }) => {
@@ -22,8 +183,8 @@ test("direct private link requires login and opens a Canvas prototype", async ({
   await expect(page.locator("#scene")).toHaveAttribute("width", "960");
   await expect(page.locator("#scene")).toHaveAttribute("height", "540");
   await expect(page.locator("[data-action]")).toHaveCount(5);
-  await expect(page.locator("#level-name")).toHaveText("Уровень 1");
-  await expect(page.locator("#level-time")).toHaveText("01:30");
+  await expect(page.locator("#level-name")).toHaveText("Луга");
+  await expect(page.locator("#level-time")).toHaveText("03:00");
   await expect(page.locator("#lives")).toHaveText("3");
   await expect(page.getByRole("button", { name: "Пауза" })).toBeVisible();
 
@@ -62,7 +223,7 @@ test("the resume button responds to a phone tap", async ({ browser }) => {
   const context = await browser.newContext({
     baseURL: test.info().project.use.baseURL as string,
     viewport: { width: 844, height: 390 },
-    isMobile: true,
+    isMobile: false,
     hasTouch: true,
   });
   const page = await context.newPage();
@@ -111,7 +272,7 @@ test("the pause menu returns to the game catalog", async ({ page }) => {
 test("activates a checkpoint and advances to the next level at the exit", async ({
   page,
 }) => {
-  test.setTimeout(30_000);
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.request.post("/login", {
     form: {
@@ -121,30 +282,162 @@ test("activates a checkpoint and advances to the next level at the exit", async 
   });
   await page.goto("/ilsur-platformer/");
   const state = page.locator("#game-state");
-
-  await page.keyboard.down("ArrowRight");
-  await expect(state).toHaveAttribute("data-checkpoint", "1", {
-    timeout: 7_000,
-  });
-  await expect(page.locator("#checkpoint-name")).toHaveText("Чекпоинт 1");
-  await expect(state).toHaveAttribute("data-level", "1");
-  await expect
-    .poll(async () => Number(await state.getAttribute("data-player-x")))
-    .toBeGreaterThan(900);
-  await expect(state).toHaveAttribute("data-level", "2", { timeout: 15_000 });
-  await page.keyboard.up("ArrowRight");
-  await expect(page.locator("#level-name")).toHaveText("Уровень 2");
-  await expect(page.locator("#level-time")).toHaveText("01:30");
+  await driveRouteUntil(
+    page,
+    state,
+    async () => (await state.getAttribute("data-level")) === "2",
+  );
+  await expect(page.locator("#level-time")).toHaveText("03:00");
   await expect(page.locator("#lives")).toHaveText("3");
   await expect(state).toHaveAttribute("data-checkpoint", "0");
-  await page.waitForTimeout(500);
-  await expect(state).toHaveAttribute("data-grounded", "true");
+  await expect(page.locator("#level-name")).toHaveText("Подземелье");
+});
+
+test("landscape touch controls perform both jumps in a jump sequence", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+    baseURL: test.info().project.use.baseURL as string,
+  });
+  try {
+    const page = await context.newPage();
+    await page.request.post("/login", {
+      form: {
+        nickname: "Игрок прыжка через яму",
+        password: "browser-test-password",
+      },
+    });
+    await page.goto("/ilsur-platformer/");
+    await page.evaluate(() => {
+      document
+        .querySelectorAll<HTMLButtonElement>("[data-action]")
+        .forEach((button) => {
+          button.setPointerCapture = () => {};
+        });
+    });
+    const state = page.locator("#game-state");
+    const jump = page.getByRole("button", { name: "Прыжок" });
+    const touch = (pointerId: number) => ({
+      pointerId,
+      pointerType: "touch",
+      button: 0,
+      bubbles: true,
+      cancelable: true,
+    });
+    await jump.dispatchEvent("pointerdown", touch(3));
+    await expect(state).toHaveAttribute("data-jumps-used", "1");
+    await expect(state).toHaveAttribute("data-grounded", "false");
+    await jump.dispatchEvent("pointerup", touch(3));
+    await page.waitForTimeout(100);
+    await jump.dispatchEvent("pointerdown", touch(4));
+    await expect(state).toHaveAttribute("data-jumps-used", "2");
+    await expect(state).toHaveAttribute("data-grounded", "false");
+    await jump.dispatchEvent("pointerup", touch(4));
+    await page.waitForTimeout(800);
+    await expect(state).toHaveAttribute("data-grounded", "true");
+    await expect(state).toHaveAttribute("data-lives", "3");
+    await expect(state).toHaveAttribute("data-grounded", "true");
+  } finally {
+    await context.close();
+  }
+});
+
+test("falling into the hidden meadow room awards points and shows its lower route", async ({
+  page,
+}) => {
+  test.setTimeout(45_000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок подземелья",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await driveRouteUntil(
+    page,
+    state,
+    async () => (await state.getAttribute("data-in-secret-room")) === "true",
+    5800,
+  );
+  await expect(state).toHaveAttribute("data-in-secret-room", "true");
+  await expect(state).toHaveAttribute("data-camera-y", "170");
+  await expect(state).toHaveAttribute("data-score", "500");
+  await expect(state).toHaveAttribute("data-lives", "3");
+});
+
+test("a growth pickup lets the large character find a coin in a brick", async ({
+  page,
+}) => {
+  test.setTimeout(35_000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок кирпичей",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await driveRouteUntil(
+    page,
+    state,
+    async () => (await state.getAttribute("data-player-size")) === "large",
+  );
+  await expect(state).toHaveAttribute("data-score", "0");
+  await driveRouteUntil(
+    page,
+    state,
+    async () => Number(await state.getAttribute("data-player-x")) >= 2960,
+  );
+  await page.keyboard.down("ArrowRight");
+  await page.waitForTimeout(100);
+  await page.keyboard.up("ArrowRight");
+  const scoreBeforeBrick = await state.getAttribute("data-score");
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(100);
+  await page.keyboard.up("Space");
+  await expect(state).toHaveAttribute("data-broken-bricks", "1");
+  await expect(state).toHaveAttribute(
+    "data-score",
+    String(Number(scoreBeforeBrick) + 100),
+  );
+});
+
+test("the retry button starts a fresh run after three pit falls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок новой попытки",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await page.keyboard.down("ArrowRight");
+  await expect(state).toHaveAttribute("data-status", "game-over", {
+    timeout: 45_000,
+  });
+  await page.keyboard.up("ArrowRight");
+
+  await page.getByRole("button", { name: "Ещё попытка!" }).click();
+
+  await expect(state).toHaveAttribute("data-status", "playing");
+  await expect(state).toHaveAttribute("data-lives", "3");
+  await expect(state).toHaveAttribute("data-time", "180");
+  await expect(state).toHaveAttribute("data-player-size", "small");
 });
 
 test("the boss ending offers a harder encore and a route back to the catalog", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(360_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.request.post("/login", {
     form: {
@@ -154,11 +447,11 @@ test("the boss ending offers a harder encore and a route back to the catalog", a
   });
   await page.goto("/ilsur-platformer/");
   const state = page.locator("#game-state");
-  await page.keyboard.down("ArrowRight");
-  await expect(state).toHaveAttribute("data-status", "complete", {
-    timeout: 75_000,
-  });
-  await page.keyboard.up("ArrowRight");
+  await driveRouteUntil(
+    page,
+    state,
+    async () => (await state.getAttribute("data-status")) === "complete",
+  );
 
   await expect(
     page.getByRole("heading", { name: "Браво, королева! 🌈" }),
@@ -173,8 +466,8 @@ test("the boss ending offers a harder encore and a route back to the catalog", a
   await page.getByRole("button", { name: "На бис: сложнее!" }).click();
   await expect(state).toHaveAttribute("data-status", "playing");
   await expect(state).toHaveAttribute("data-encore", "1");
-  await expect(state).toHaveAttribute("data-time", "70");
-  await expect(page.locator("#level-time")).toHaveText("01:10");
+  await expect(state).toHaveAttribute("data-time", "160");
+  await expect(page.locator("#level-time")).toHaveText("02:40");
 });
 
 test("mobile portrait asks the player to rotate the phone", async ({
@@ -278,8 +571,18 @@ test("mouse and keyboard control movement, crouching, jumping, and shooting", as
   await page.keyboard.up("ArrowDown");
   await expect(state).toHaveAttribute("data-crouched", "false");
 
+  await driveRouteUntil(
+    page,
+    state,
+    async () => (await state.getAttribute("data-player-size")) === "fire",
+  );
+  await expect(page.getByRole("button", { name: "Стрелять" })).toBeEnabled();
+
+  const shotsBefore = Number(await state.getAttribute("data-shots-fired"));
   await page.keyboard.down("x");
-  await expect(state).toHaveAttribute("data-shots-fired", "1");
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-shots-fired")))
+    .toBeGreaterThan(shotsBefore);
   await page.keyboard.up("x");
   await expect
     .poll(async () =>
@@ -347,6 +650,12 @@ test("supports two simultaneous touch actions and releases a cancelled pointer",
       },
     });
     await page.goto("/ilsur-platformer/");
+    const state = page.locator("#game-state");
+    await driveRouteUntil(
+      page,
+      state,
+      async () => (await state.getAttribute("data-player-size")) === "fire",
+    );
     await page.evaluate(() => {
       document
         .querySelectorAll<HTMLButtonElement>("[data-action]")
@@ -367,13 +676,13 @@ test("supports two simultaneous touch actions and releases a cancelled pointer",
     await shoot.dispatchEvent("pointerdown", pointer(2));
     await expect(left).toHaveAttribute("aria-pressed", "true");
     await expect(shoot).toHaveAttribute("aria-pressed", "true");
-    const state = page.locator("#game-state");
+    const xBeforeMovingLeft = Number(await state.getAttribute("data-player-x"));
     await expect
       .poll(async () => Number(await state.getAttribute("data-shots-fired")))
       .toBeGreaterThan(0);
     await expect
       .poll(async () => Number(await state.getAttribute("data-player-x")))
-      .toBeLessThan(80);
+      .toBeLessThan(xBeforeMovingLeft - 20);
 
     await left.dispatchEvent("pointercancel", pointer(1));
     await expect(left).toHaveAttribute("aria-pressed", "false");

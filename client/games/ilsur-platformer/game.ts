@@ -10,12 +10,15 @@ import {
   levelDurationSeconds,
   setPaused,
   type CampaignState,
+  type Brick,
+  type EnemySpawn,
+  type MovingPlatformDefinition,
 } from "./campaign.js";
 
 export const VIEW_WIDTH = 960;
 export const VIEW_HEIGHT = 540;
-export const WORLD_WIDTH = 2600;
-export const GROUND_Y = 480;
+export const WORLD_WIDTH = LEVELS[0]!.worldWidth;
+export const GROUND_Y = LEVELS[0]!.groundY;
 export const GRAVITY = 1800;
 export const MOVE_SPEED = 260;
 export const CROUCH_SPEED = 150;
@@ -45,6 +48,7 @@ export interface Player {
   grounded: boolean;
   crouched: boolean;
   jumpsUsed: number;
+  size: "small" | "large" | "fire";
 }
 
 export interface Projectile {
@@ -52,6 +56,23 @@ export interface Projectile {
   y: number;
   velocityX: number;
   velocityY: number;
+}
+
+export interface MovingPlatformState extends MovingPlatformDefinition {
+  direction: -1 | 1;
+}
+
+export interface Enemy extends EnemySpawn {
+  direction: -1 | 1;
+  homeX: number;
+}
+
+export interface BrickParticle {
+  x: number;
+  y: number;
+  velocityX: number;
+  velocityY: number;
+  remainingSeconds: number;
 }
 
 export interface GameState {
@@ -63,20 +84,23 @@ export interface GameState {
   projectileBounces: number;
   fireCooldown: number;
   jumpHeld: boolean;
+  cameraY: number;
+  score: number;
+  brokenBricks: string[];
+  collectedGrowth: string[];
+  inSecretRoom: boolean;
+  movingPlatforms: MovingPlatformState[];
+  enemies: Enemy[];
+  particles: BrickParticle[];
+  collectedFlowers: string[];
+  hurtCooldown: number;
 }
 
-export const PLATFORMS: Platform[] = [
-  { x: 0, y: GROUND_Y, width: WORLD_WIDTH, height: 60 },
-  { x: 230, y: 400, width: 220, height: 20 },
-  { x: 600, y: 350, width: 210, height: 20 },
-  { x: 950, y: 405, width: 220, height: 20 },
-  { x: 1280, y: 360, width: 220, height: 20 },
-  { x: 1610, y: 405, width: 220, height: 20 },
-  { x: 1940, y: 350, width: 220, height: 20 },
-];
+export const PLATFORMS: Platform[] = LEVELS[0]!.platforms;
 
 const PLAYER_WIDTH = 42;
-const PLAYER_STANDING_HEIGHT = 72;
+const PLAYER_SMALL_HEIGHT = 56;
+const PLAYER_LARGE_HEIGHT = 88;
 const PLAYER_CROUCHING_HEIGHT = 42;
 const PROJECTILE_SPEED = 560;
 const PROJECTILE_HALF_WIDTH = 7;
@@ -90,15 +114,16 @@ export function createGameState(encoreLevel = 0): GameState {
     campaign,
     player: {
       x: 80,
-      y: level.groundY - PLAYER_STANDING_HEIGHT,
+      y: level.groundY - PLAYER_SMALL_HEIGHT,
       width: PLAYER_WIDTH,
-      height: PLAYER_STANDING_HEIGHT,
+      height: PLAYER_SMALL_HEIGHT,
       velocityX: 0,
       velocityY: 0,
       facing: 1,
       grounded: true,
       crouched: false,
       jumpsUsed: 0,
+      size: "small",
     },
     cameraX: 0,
     projectiles: [],
@@ -106,17 +131,43 @@ export function createGameState(encoreLevel = 0): GameState {
     projectileBounces: 0,
     fireCooldown: 0,
     jumpHeld: false,
+    cameraY: 0,
+    score: 0,
+    brokenBricks: [],
+    collectedGrowth: [],
+    inSecretRoom: false,
+    movingPlatforms: createMovingPlatforms(level.movingPlatforms),
+    enemies: createEnemies(level.enemies),
+    particles: [],
+    collectedFlowers: [],
+    hurtCooldown: 0,
   };
+}
+
+function createMovingPlatforms(definitions: MovingPlatformDefinition[]) {
+  return definitions.map((platform) => ({
+    ...platform,
+    direction: platform.x === platform.fromX ? (1 as const) : (-1 as const),
+  }));
+}
+
+function createEnemies(definitions: EnemySpawn[]) {
+  return definitions.map((enemy) => ({
+    ...enemy,
+    direction: -1 as const,
+    homeX: enemy.x,
+  }));
 }
 
 function resetAtCheckpoint(state: GameState) {
   const level = currentLevel(state.campaign);
   const checkpoint = level.checkpoints[state.campaign.checkpointIndex]!;
   state.player.x = checkpoint.spawnX;
-  state.player.y = level.groundY - PLAYER_STANDING_HEIGHT;
+  state.player.size = "small";
+  state.player.height = PLAYER_SMALL_HEIGHT;
+  state.player.y = level.groundY - state.player.height;
   state.player.velocityX = 0;
   state.player.velocityY = 0;
-  state.player.height = PLAYER_STANDING_HEIGHT;
   state.player.facing = 1;
   state.player.grounded = true;
   state.player.crouched = false;
@@ -124,10 +175,128 @@ function resetAtCheckpoint(state: GameState) {
   state.projectiles = [];
   state.fireCooldown = 0;
   state.jumpHeld = false;
+  state.particles = [];
+  state.hurtCooldown = 0.9;
+  const growthBeforeCheckpoint = new Set(
+    level.growthPickups
+      .filter((pickup) => pickup.x < checkpoint.spawnX)
+      .map((pickup) => pickup.id),
+  );
+  state.collectedGrowth = state.collectedGrowth.filter((id) =>
+    growthBeforeCheckpoint.has(id),
+  );
+  const flowersBeforeCheckpoint = new Set(
+    level.fireFlowerPickups
+      .filter((pickup) => pickup.x < checkpoint.spawnX)
+      .map((pickup) => pickup.id),
+  );
+  state.collectedFlowers = state.collectedFlowers.filter((id) =>
+    flowersBeforeCheckpoint.has(id),
+  );
   state.cameraX = Math.min(
     Math.max(state.player.x - VIEW_WIDTH * 0.36, 0),
     level.worldWidth - VIEW_WIDTH,
   );
+  state.cameraY = 0;
+  state.inSecretRoom = false;
+}
+
+function resetForNextLevel(state: GameState) {
+  const level = currentLevel(state.campaign);
+  const height =
+    state.player.size === "small" ? PLAYER_SMALL_HEIGHT : PLAYER_LARGE_HEIGHT;
+  Object.assign(state.player, {
+    x: 80,
+    y: level.groundY - height,
+    width: PLAYER_WIDTH,
+    height,
+    velocityX: 0,
+    velocityY: 0,
+    facing: 1 as const,
+    grounded: true,
+    crouched: false,
+    jumpsUsed: 0,
+  });
+  state.cameraX = 0;
+  state.cameraY = 0;
+  state.projectiles = [];
+  state.fireCooldown = 0;
+  state.jumpHeld = false;
+  state.brokenBricks = [];
+  state.collectedGrowth = [];
+  state.collectedFlowers = [];
+  state.inSecretRoom = false;
+  state.movingPlatforms = createMovingPlatforms(level.movingPlatforms);
+  state.enemies = createEnemies(level.enemies);
+  state.particles = [];
+  state.hurtCooldown = 0;
+}
+
+function breakBrick(state: GameState, brick: Brick) {
+  state.brokenBricks.push(brick.id);
+  state.score += brick.coins * 100;
+  const fragments: Array<[number, number]> = [
+    [-135, -360],
+    [-75, -510],
+    [75, -510],
+    [135, -360],
+  ];
+  for (const [velocityX, velocityY] of fragments) {
+    state.particles.push({
+      x: brick.x + brick.width / 2,
+      y: brick.y + brick.height / 2,
+      velocityX,
+      velocityY,
+      remainingSeconds: 0.72,
+    });
+  }
+}
+
+function updateMovingPlatforms(state: GameState, delta: number) {
+  for (const platform of state.movingPlatforms) {
+    platform.x += platform.speed * platform.direction * delta;
+    if (platform.x >= platform.toX) {
+      platform.x = platform.toX;
+      platform.direction = -1;
+    } else if (platform.x <= platform.fromX) {
+      platform.x = platform.fromX;
+      platform.direction = 1;
+    }
+  }
+}
+
+function updateEnemies(
+  state: GameState,
+  delta: number,
+  previousBottom: number,
+) {
+  const player = state.player;
+  for (const enemy of [...state.enemies]) {
+    if (enemy.kind === "boss" && enemy.health <= 0) continue;
+    enemy.x += enemy.speed * enemy.direction * delta;
+    const leftBound = enemy.homeX - enemy.patrolDistance / 2;
+    const rightBound = enemy.homeX + enemy.patrolDistance / 2;
+    if (enemy.x < leftBound) enemy.direction = 1;
+    if (enemy.x > rightBound) enemy.direction = -1;
+    const overlapsX =
+      player.x < enemy.x + enemy.width && player.x + player.width > enemy.x;
+    const overlapsY =
+      player.y < enemy.y + enemy.height && player.y + player.height > enemy.y;
+    if (!overlapsX || !overlapsY) continue;
+    if (player.velocityY > 0 && previousBottom <= enemy.y + 16) {
+      enemy.health -= 1;
+      if (enemy.health <= 0)
+        state.enemies = state.enemies.filter((item) => item.id !== enemy.id);
+      player.velocityY = -JUMP_SPEED * 0.55;
+      player.grounded = false;
+      player.jumpsUsed = 1;
+      continue;
+    }
+    damagePlayer(state);
+    if (state.campaign.status !== "playing") return true;
+    return true;
+  }
+  return false;
 }
 
 export function pauseGame(state: GameState) {
@@ -162,8 +331,30 @@ export function startHarderEncore(state: GameState) {
 
 export function losePlayerLife(state: GameState) {
   const lost = loseLife(state.campaign);
-  if (lost && state.campaign.status === "playing") resetAtCheckpoint(state);
+  if (lost && state.campaign.status === "playing") {
+    resetAtCheckpoint(state);
+  }
   return lost;
+}
+
+function damagePlayer(state: GameState) {
+  if (state.hurtCooldown > 0) return;
+  state.hurtCooldown = 0.9;
+  if (state.player.size === "fire") {
+    state.player.size = "large";
+    state.player.height = PLAYER_LARGE_HEIGHT;
+    state.projectiles = [];
+    state.fireCooldown = 0;
+    return;
+  }
+  if (state.player.size === "large") {
+    state.player.size = "small";
+    state.player.height = PLAYER_SMALL_HEIGHT;
+    state.player.y += PLAYER_LARGE_HEIGHT - PLAYER_SMALL_HEIGHT;
+    state.projectiles = [];
+    return;
+  }
+  losePlayerLife(state);
 }
 
 export function stepGame(
@@ -182,11 +373,30 @@ export function stepGame(
   const delta = Math.min(Math.max(deltaSeconds, 0), MAX_FRAME_SECONDS);
   const level = currentLevel(state.campaign);
   const player = state.player;
+  state.hurtCooldown = Math.max(0, state.hurtCooldown - delta);
+  const boat = state.movingPlatforms.find(
+    (platform) =>
+      player.grounded &&
+      player.x + player.width > platform.x &&
+      player.x < platform.x + platform.width &&
+      Math.abs(player.y + player.height - platform.y) < 2,
+  );
+  updateMovingPlatforms(state, delta);
+  if (boat) player.x += boat.speed * boat.direction * delta;
+  for (const particle of state.particles) {
+    particle.remainingSeconds -= delta;
+    particle.velocityY += GRAVITY * delta;
+    particle.x += particle.velocityX * delta;
+    particle.y += particle.velocityY * delta;
+  }
+  state.particles = state.particles.filter(
+    (particle) => particle.remainingSeconds > 0,
+  );
   const direction = Number(controls.right) - Number(controls.left);
   const canCrouch = controls.crouch && player.grounded;
-  const nextHeight = canCrouch
-    ? PLAYER_CROUCHING_HEIGHT
-    : PLAYER_STANDING_HEIGHT;
+  const standingHeight =
+    player.size === "small" ? PLAYER_SMALL_HEIGHT : PLAYER_LARGE_HEIGHT;
+  const nextHeight = canCrouch ? PLAYER_CROUCHING_HEIGHT : standingHeight;
 
   if (nextHeight !== player.height) {
     player.y += player.height - nextHeight;
@@ -205,16 +415,21 @@ export function stepGame(
   state.jumpHeld = controls.jump;
 
   const previousBottom = player.y + player.height;
-  player.x = Math.min(
+  const boss = state.enemies.find((enemy) => enemy.kind === "boss");
+  const nextX = Math.min(
     Math.max(player.x + player.velocityX * delta, 0),
     level.worldWidth - player.width,
   );
+  player.x =
+    boss && direction > 0 && nextX + player.width > boss.x
+      ? Math.min(nextX, boss.x - player.width)
+      : nextX;
   player.velocityY += GRAVITY * delta;
   player.y += player.velocityY * delta;
   player.grounded = false;
 
   if (player.velocityY >= 0) {
-    for (const platform of level.platforms) {
+    for (const platform of [...level.platforms, ...state.movingPlatforms]) {
       const overlapsX =
         player.x < platform.x + platform.width &&
         player.x + player.width > platform.x;
@@ -230,8 +445,84 @@ export function stepGame(
     }
   }
 
+  const overlappingBrick = level.bricks.find(
+    (brick: Brick) =>
+      !state.brokenBricks.includes(brick.id) &&
+      player.x < brick.x + brick.width &&
+      player.x + player.width > brick.x &&
+      previousBottom > brick.y + brick.height &&
+      player.y < brick.y + brick.height &&
+      player.velocityY < 0,
+  );
+  if (overlappingBrick) {
+    if (player.size !== "small") {
+      breakBrick(state, overlappingBrick);
+    }
+    player.y = overlappingBrick.y + overlappingBrick.height;
+    player.velocityY = 0;
+  }
+
+  for (const pickup of level.growthPickups) {
+    if (
+      state.collectedGrowth.includes(pickup.id) ||
+      player.x + player.width <= pickup.x ||
+      player.x >= pickup.x + 34 ||
+      player.y + player.height <= pickup.y ||
+      player.y >= pickup.y + 34
+    )
+      continue;
+    state.collectedGrowth.push(pickup.id);
+    if (player.size === "small") {
+      const feet = player.y + player.height;
+      player.size = "large";
+      player.height = PLAYER_LARGE_HEIGHT;
+      player.y = feet - player.height;
+    }
+  }
+
+  for (const flower of level.fireFlowerPickups) {
+    if (
+      state.collectedFlowers.includes(flower.id) ||
+      player.size === "small" ||
+      player.x + player.width <= flower.x ||
+      player.x >= flower.x + 34 ||
+      player.y + player.height <= flower.y ||
+      player.y >= flower.y + 34
+    )
+      continue;
+    state.collectedFlowers.push(flower.id);
+    player.size = "fire";
+  }
+
+  const secretRoom = level.secretRoom;
+  if (
+    secretRoom &&
+    !state.inSecretRoom &&
+    player.y + player.height >= level.groundY + 28 &&
+    player.x + player.width > secretRoom.entryX &&
+    player.x < secretRoom.entryX + secretRoom.entryWidth
+  ) {
+    state.inSecretRoom = true;
+    state.score += secretRoom.points;
+  }
+
+  if (state.inSecretRoom && secretRoom && player.x >= secretRoom.exitX) {
+    state.inSecretRoom = false;
+    player.y = level.groundY - player.height;
+    player.velocityY = 0;
+    player.grounded = true;
+    player.jumpsUsed = 0;
+  }
+
+  if (!state.inSecretRoom && player.y > level.groundY + 115) {
+    losePlayerLife(state);
+    return;
+  }
+
+  if (updateEnemies(state, delta, previousBottom)) return;
+
   state.fireCooldown = Math.max(0, state.fireCooldown - delta);
-  if (controls.shoot && state.fireCooldown === 0) {
+  if (controls.shoot && player.size === "fire" && state.fireCooldown === 0) {
     state.projectiles.push({
       x: player.x + (player.facing === 1 ? player.width : 0),
       y: player.y + player.height * 0.45,
@@ -248,9 +539,27 @@ export function stepGame(
     projectile.velocityY += PROJECTILE_GRAVITY * delta;
     projectile.y += projectile.velocityY * delta;
 
+    const hitEnemy = state.enemies.find(
+      (enemy) =>
+        projectile.x + PROJECTILE_HALF_WIDTH > enemy.x &&
+        projectile.x - PROJECTILE_HALF_WIDTH < enemy.x + enemy.width &&
+        projectile.y + PROJECTILE_HALF_HEIGHT > enemy.y &&
+        projectile.y - PROJECTILE_HALF_HEIGHT < enemy.y + enemy.height,
+    );
+    if (hitEnemy) {
+      hitEnemy.health -= 1;
+      projectile.x = -1;
+      if (hitEnemy.health <= 0) {
+        state.enemies = state.enemies.filter(
+          (enemy) => enemy.id !== hitEnemy.id,
+        );
+      }
+      continue;
+    }
+
     if (projectile.velocityY > 0) {
-      let landingPlatform: Platform | undefined;
-      for (const platform of level.platforms) {
+      let landingPlatform: Platform | MovingPlatformState | undefined;
+      for (const platform of [...level.platforms, ...state.movingPlatforms]) {
         const overlapsX =
           projectile.x + PROJECTILE_HALF_WIDTH > platform.x &&
           projectile.x - PROJECTILE_HALF_WIDTH < platform.x + platform.width;
@@ -282,13 +591,19 @@ export function stepGame(
 
   activateCheckpoint(state.campaign, player.x);
   if (player.x >= level.exitX) {
-    const movedToNextLevel = advanceLevel(state.campaign);
-    if (movedToNextLevel) resetAtCheckpoint(state);
+    if (!state.enemies.some((enemy) => enemy.kind === "boss")) {
+      const movedToNextLevel = advanceLevel(state.campaign);
+      if (movedToNextLevel) resetForNextLevel(state);
+    }
   }
   state.cameraX = Math.min(
     Math.max(player.x - VIEW_WIDTH * 0.36, 0),
     level.worldWidth - VIEW_WIDTH,
   );
+  state.cameraY =
+    state.inSecretRoom && secretRoom
+      ? Math.max(0, secretRoom.floorY - VIEW_HEIGHT + 120)
+      : 0;
 }
 
 export { LEVELS };

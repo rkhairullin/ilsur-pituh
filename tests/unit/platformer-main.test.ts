@@ -1,10 +1,12 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { GAME_ACTIONS } from "../../client/games/ilsur-platformer/input.js";
+import { LEVELS } from "../../client/games/ilsur-platformer/campaign.js";
 
 class Element extends EventTarget {
   dataset: Record<string, string | undefined> = {};
   attributes = new Map<string, string>();
   hidden = false;
+  disabled = false;
   textContent = "";
 
   setAttribute(name: string, value: string) {
@@ -66,7 +68,10 @@ async function mount(
     ["#level-name", new Element()],
     ["#level-time", new Element()],
     ["#lives", new Element()],
+    ["#score", new Element()],
     ["#checkpoint-name", new Element()],
+    ["#boss-status", new Element()],
+    ["#boss-health", new Element()],
     ["#pause", new Button("pause")],
     ["#campaign-overlay", new Element()],
     ["#overlay-title", new Element()],
@@ -127,7 +132,10 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   expect(harness.output.dataset.playerX).toBe("80");
   expect(harness.output.dataset.level).toBe("1");
   expect(harness.output.dataset.lives).toBe("3");
-  expect(harness.elements.get("#level-time")?.textContent).toBe("01:30");
+  expect(harness.output.dataset.nextEnemyX).toBe("4050");
+  expect(harness.output.dataset.nextEnemyId).toBeTruthy();
+  expect(harness.output.dataset.score).toBe("0");
+  expect(harness.elements.get("#level-time")?.textContent).toBe("03:00");
   expect(harness.canvas?.context.fillRect).toHaveBeenCalled();
   expect(harness.requestAnimationFrame).toHaveBeenCalledTimes(2);
   fire(harness.elements.get("#resume")!, "click");
@@ -174,7 +182,7 @@ test("pauses the timer with Escape or the pause control and resumes explicitly",
   const harness = await mount();
   harness.advance(0);
   harness.advance(1000);
-  expect(harness.output.dataset.time).toBe("89");
+  expect(harness.output.dataset.time).toBe("179");
 
   fire(harness.window, "keydown", { code: "Escape" });
   expect(harness.output.dataset.status).toBe("paused");
@@ -183,13 +191,13 @@ test("pauses the timer with Escape or the pause control and resumes explicitly",
   );
   expect(harness.elements.get("#catalog")?.hidden).toBe(false);
   harness.advance(5000);
-  expect(harness.output.dataset.time).toBe("89");
+  expect(harness.output.dataset.time).toBe("179");
 
   fire(harness.elements.get("#resume")!, "click");
   expect(harness.output.dataset.status).toBe("playing");
   harness.advance(5000);
   harness.advance(6000);
-  expect(harness.output.dataset.time).toBe("88");
+  expect(harness.output.dataset.time).toBe("178");
 
   fire(harness.elements.get("#pause")!, "click");
   expect(harness.output.dataset.status).toBe("paused");
@@ -198,11 +206,11 @@ test("pauses the timer with Escape or the pause control and resumes explicitly",
 test("shows game over after three timed lives and restarts a fresh campaign", async () => {
   const harness = await mount();
   harness.advance(0);
-  harness.advance(90_000);
-  expect(harness.output.dataset.lives).toBe("2");
   harness.advance(180_000);
+  expect(harness.output.dataset.lives).toBe("2");
+  harness.advance(360_000);
   expect(harness.output.dataset.lives).toBe("1");
-  harness.advance(270_000);
+  harness.advance(540_000);
 
   expect(harness.output.dataset.status).toBe("game-over");
   expect(harness.elements.get("#overlay-title")?.textContent).toBe(
@@ -213,24 +221,56 @@ test("shows game over after three timed lives and restarts a fresh campaign", as
   expect(harness.elements.get("#catalog")?.hidden).toBe(false);
   fire(harness.window, "keydown", { code: "Escape" });
   expect(harness.output.dataset.status).toBe("game-over");
-  fire(harness.elements.get("#restart")!, "click");
+  const restart = harness.elements.get("#restart")!;
+  fire(restart, "pointerup", { button: 1 });
+  expect(harness.output.dataset.status).toBe("game-over");
+  fire(restart, "pointerup", { button: 0 });
   expect(harness.output.dataset.status).toBe("playing");
   expect(harness.output.dataset.lives).toBe("3");
+  harness.elements.get("#level-time")!.textContent = "pointer activation";
+  fire(restart, "click");
+  expect(harness.elements.get("#level-time")?.textContent).toBe(
+    "pointer activation",
+  );
 });
 
 test("restarts a completed campaign as a harder encore", async () => {
+  const gameModulePath = "../../client/games/ilsur-platformer/game.js";
+  const gameModule = await import(gameModulePath);
+  const completedGame = gameModule.createGameState();
+  completedGame.campaign.levelIndex = LEVELS.length - 1;
+  completedGame.campaign.status = "complete";
+  completedGame.player.x =
+    LEVELS.at(-1)!.worldWidth - completedGame.player.width;
+  completedGame.movingPlatforms = completedGame.movingPlatforms.slice(0, 1);
+  completedGame.movingPlatforms[0]!.x = completedGame.player.x - 10;
+  completedGame.movingPlatforms[0]!.y =
+    completedGame.player.y + completedGame.player.height;
+  completedGame.enemies = LEVELS.at(-1)!.enemies.map((enemy) => ({
+    ...enemy,
+    direction: -1,
+    homeX: enemy.x,
+  }));
+  vi.doMock(gameModulePath, async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../client/games/ilsur-platformer/game.js")
+      >();
+    return {
+      ...actual,
+      createGameState: (encoreLevel = 0) =>
+        encoreLevel === 0 ? completedGame : actual.createGameState(encoreLevel),
+    };
+  });
   const harness = await mount();
-  let now = 0;
-  harness.advance(now);
-  fire(harness.window, "keydown", { code: "ArrowRight" });
-
-  for (let frame = 1; frame <= 1_100; frame += 1) {
-    now += 50;
-    harness.advance(now);
-    if (harness.output.dataset.status === "complete") break;
-  }
+  harness.advance(0);
 
   expect(harness.output.dataset.status).toBe("complete");
+  expect(harness.output.dataset.nextPitX).toBe("");
+  expect(harness.output.dataset.nextPitWidth).toBe("");
+  expect(harness.output.dataset.nextEnemyX).toBe("");
+  expect(harness.output.dataset.nextEnemyId).toBe("");
+  expect(harness.output.dataset.onBoat).toBe("true");
   expect(harness.elements.get("#restart")?.textContent).toBe(
     "На бис: сложнее!",
   );
@@ -238,7 +278,7 @@ test("restarts a completed campaign as a harder encore", async () => {
 
   expect(harness.output.dataset.status).toBe("playing");
   expect(harness.output.dataset.encore).toBe("1");
-  expect(harness.output.dataset.time).toBe("70");
+  expect(harness.output.dataset.time).toBe("160");
 });
 
 test("handles pointer controls, cancellation, blur, and hidden documents", async () => {
