@@ -9,6 +9,8 @@ async function driveRouteUntil(
   let handledPit = "";
   let handledEnemy = "";
   let handledBoat = "";
+  let airJumpStartedAt: number | null = null;
+  let usedSecondJump = false;
   let lastLevel = "";
   let lastLives = "";
   await page.keyboard.down("ArrowRight");
@@ -30,6 +32,8 @@ async function driveRouteUntil(
         onBoatId,
         onBoatX,
         onBoatWidth,
+        grounded,
+        jumpsUsed,
       ] = await Promise.all([
         state.getAttribute("data-player-x"),
         state.getAttribute("data-next-pit-x"),
@@ -44,6 +48,8 @@ async function driveRouteUntil(
         state.getAttribute("data-on-boat-id"),
         state.getAttribute("data-on-boat-x"),
         state.getAttribute("data-on-boat-width"),
+        state.getAttribute("data-grounded"),
+        state.getAttribute("data-jumps-used"),
       ]);
       if (status === "game-over") {
         throw new Error(
@@ -54,6 +60,8 @@ async function driveRouteUntil(
         handledPit = "";
         handledEnemy = "";
         handledBoat = "";
+        airJumpStartedAt = null;
+        usedSecondJump = false;
         lastLevel = level ?? "";
         lastLives = lives ?? "";
       }
@@ -68,6 +76,10 @@ async function driveRouteUntil(
       const nextPitWidth = Number(pitWidth);
       const pitKey = `${level}:${pitX}`;
       const widePit = nextPitWidth >= 430;
+      if (grounded === "true") {
+        airJumpStartedAt = null;
+        usedSecondJump = false;
+      }
       if (
         widePit &&
         onBoat === "true" &&
@@ -78,6 +90,21 @@ async function driveRouteUntil(
         handledBoat !== onBoatId
       ) {
         handledBoat = onBoatId;
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(80);
+        await page.keyboard.up("Space");
+        airJumpStartedAt = Date.now();
+        usedSecondJump = false;
+      } else if (
+        widePit &&
+        onBoat !== "true" &&
+        grounded === "false" &&
+        jumpsUsed === "1" &&
+        airJumpStartedAt !== null &&
+        !usedSecondJump &&
+        Date.now() - airJumpStartedAt >= 200
+      ) {
+        usedSecondJump = true;
         await page.keyboard.down("Space");
         await page.waitForTimeout(80);
         await page.keyboard.up("Space");
@@ -94,6 +121,10 @@ async function driveRouteUntil(
           await page.waitForTimeout(80);
           await page.keyboard.up("Space");
           if (jump === 0 && !widePit) await page.waitForTimeout(170);
+        }
+        if (widePit) {
+          airJumpStartedAt = Date.now();
+          usedSecondJump = false;
         }
       } else if (
         pitX &&

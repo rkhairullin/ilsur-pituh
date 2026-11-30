@@ -174,7 +174,7 @@ export function createLevel(options: {
   const movingPlatforms: MovingPlatformDefinition[] = pits.flatMap(
     ([x, width], pitIndex) => {
       if (width < 430) return [];
-      const boatWidth = 120;
+      const boatWidth = 150;
       const count = Math.max(3, Math.ceil(width / 220));
       const segmentWidth = width / count;
       return Array.from({ length: count }, (_, boatIndex) => {

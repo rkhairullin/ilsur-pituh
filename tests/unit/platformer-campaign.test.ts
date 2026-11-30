@@ -67,6 +67,19 @@ test("defines five themed campaign chapters with long normal routes", () => {
   expect(
     LEVELS.slice(0, 4).every((level) => level.movingPlatforms.length > 0),
   ).toBe(true);
+  for (const level of LEVELS) {
+    for (const pit of level.pits.filter((item) => item.width >= 430)) {
+      const boats = level.movingPlatforms.filter(
+        (boat) => boat.fromX >= pit.x && boat.fromX < pit.x + pit.width,
+      );
+      expect(boats.length).toBeGreaterThanOrEqual(3);
+      for (const [index, boat] of boats.slice(0, -1).entries()) {
+        expect(
+          boats[index + 1]!.fromX - (boat.fromX + boat.width),
+        ).toBeLessThanOrEqual(42);
+      }
+    }
+  }
   expect(LEVELS[4]!.worldWidth).toBeGreaterThanOrEqual(14000);
   expect(LEVELS[4]!.enemies.some((enemy) => enemy.kind === "boss")).toBe(true);
   expect(new Set(LEVELS.slice(0, 4).map((level) => level.palette)).size).toBe(
