@@ -126,10 +126,13 @@ export function drawPlatformerScene(
     context.fillRect(brick.x + 2, brick.y + 3, brick.width - 4, 4);
     context.fillStyle = "#743853";
     context.fillRect(brick.x, brick.y + brick.height - 5, brick.width, 5);
-    if (brick.coins > 0) {
-      context.fillStyle = "#f4cb62";
-      context.fillRect(brick.x + 18, brick.y + 10, 8, 12);
-    }
+  }
+
+  for (const coin of state.coinPickups) {
+    context.fillStyle = "#f4cb62";
+    context.fillRect(coin.x + 4, coin.y, 12, 24);
+    context.fillStyle = "#fff7fc";
+    context.fillRect(coin.x + 8, coin.y + 4, 4, 7);
   }
 
   for (const flower of level.fireFlowerPickups) {

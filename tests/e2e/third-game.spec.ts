@@ -282,6 +282,24 @@ test("activates a checkpoint and advances to the next level at the exit", async 
   });
   await page.goto("/ilsur-platformer/");
   const state = page.locator("#game-state");
+  const timeBonus = page.locator("#time-bonus");
+  await driveRouteUntil(
+    page,
+    state,
+    async () => (await state.getAttribute("data-time-bonus-active")) === "true",
+  );
+  await expect(timeBonus).toBeVisible();
+  await expect(timeBonus).toHaveText("−1 секунда → +10 очков");
+  await expect(timeBonus).toHaveScreenshot("third-game-time-bonus-label.png");
+  const scoreBeforeBonusTick = Number(await state.getAttribute("data-score"));
+  const secondsBeforeBonusTick = Number(await state.getAttribute("data-time"));
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-score")))
+    .toBeGreaterThan(scoreBeforeBonusTick);
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-time")))
+    .toBeLessThan(secondsBeforeBonusTick);
+
   await driveRouteUntil(
     page,
     state,
@@ -366,11 +384,15 @@ test("falling into the hidden meadow room awards points and shows its lower rout
   );
   await expect(state).toHaveAttribute("data-in-secret-room", "true");
   await expect(state).toHaveAttribute("data-camera-y", "170");
-  await expect(state).toHaveAttribute("data-score", "500");
+  const enemyDefeats = Number(await state.getAttribute("data-enemy-defeats"));
+  await expect(state).toHaveAttribute(
+    "data-score",
+    String(500 + enemyDefeats * 200),
+  );
   await expect(state).toHaveAttribute("data-lives", "3");
 });
 
-test("a growth pickup lets the large character find a coin in a brick", async ({
+test("a growth pickup reveals a coin that must be collected separately", async ({
   page,
 }) => {
   test.setTimeout(35_000);
@@ -388,7 +410,9 @@ test("a growth pickup lets the large character find a coin in a brick", async ({
     state,
     async () => (await state.getAttribute("data-player-size")) === "large",
   );
+  expect(Number(await state.getAttribute("data-player-x"))).toBeLessThan(500);
   await expect(state).toHaveAttribute("data-score", "0");
+  await expect(state).toHaveAttribute("data-coin-pickups", "0");
   await driveRouteUntil(
     page,
     state,
@@ -402,6 +426,21 @@ test("a growth pickup lets the large character find a coin in a brick", async ({
   await page.waitForTimeout(100);
   await page.keyboard.up("Space");
   await expect(state).toHaveAttribute("data-broken-bricks", "1");
+  await expect(state).toHaveAttribute("data-coin-pickups", "1");
+  await expect(state).toHaveAttribute("data-score", scoreBeforeBrick ?? "0");
+  await expect(state).toHaveAttribute("data-grounded", "true");
+  await page.keyboard.down("ArrowLeft");
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-player-x")))
+    .toBeLessThanOrEqual(2980);
+  await page.keyboard.up("ArrowLeft");
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.down("Space");
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-coin-pickups")))
+    .toBe(0);
+  await page.keyboard.up("ArrowRight");
+  await page.keyboard.up("Space");
   await expect(state).toHaveAttribute(
     "data-score",
     String(Number(scoreBeforeBrick) + 100),
@@ -461,6 +500,8 @@ test("the boss ending offers a harder encore and a route back to the catalog", a
     page.getByRole("button", { name: "На бис: сложнее!" }),
   ).toBeVisible();
   await expect(state).toHaveAttribute("data-encore", "0");
+  await expect(state).toHaveAttribute("data-enemy-defeats", /[1-9]\d*/);
+  await expect(state).toHaveAttribute("data-time-bonus", /[1-9]\d*/);
   await expect(page).toHaveScreenshot("third-game-complete-1280x720.png");
 
   await page.getByRole("button", { name: "На бис: сложнее!" }).click();

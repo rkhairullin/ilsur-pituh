@@ -69,6 +69,7 @@ async function mount(
     ["#level-time", new Element()],
     ["#lives", new Element()],
     ["#score", new Element()],
+    ["#time-bonus", new Element()],
     ["#checkpoint-name", new Element()],
     ["#boss-status", new Element()],
     ["#boss-health", new Element()],

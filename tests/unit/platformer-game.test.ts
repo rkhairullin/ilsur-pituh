@@ -11,6 +11,8 @@ import {
   PROJECTILE_GRAVITY,
   PROJECTILE_LAUNCH_DOWN_SPEED,
   PROJECTILE_MIN_BOUNCE_SPEED,
+  SCORE_VALUES,
+  TIME_BONUS_SECONDS_PER_SECOND,
   WORLD_WIDTH,
   createGameState,
   losePlayerLife,
@@ -302,7 +304,8 @@ test("small characters cannot break bricks; a growth pickup enables breaking", (
   grown.jumpHeld = false;
   stepGame(grown, { ...neutral, jump: true }, 0.05);
   expect(grown.brokenBricks).toContain(brick.id);
-  expect(grown.score).toBe(100);
+  expect(grown.score).toBe(0);
+  expect(grown.coinPickups).toHaveLength(1);
 });
 
 test("a large player can collect a later growth pickup without changing size", () => {
@@ -453,7 +456,7 @@ test("ignores defeated bosses, blocks entry into a living boss, and ends after a
   expect(fatal.campaign.status).toBe("game-over");
 });
 
-test("smashing a brick awards points only when it hides coins and throws fragments", () => {
+test("smashing a brick reveals separate coins without awarding points", () => {
   const level = LEVELS[0]!;
   for (const hasCoins of [false, true]) {
     const state = createGameState();
@@ -467,13 +470,115 @@ test("smashing a brick awards points only when it hides coins and throws fragmen
     stepGame(state, { ...neutral, jump: true }, 0.05);
 
     expect(state.brokenBricks).toContain(brick.id);
-    expect(state.score).toBe(hasCoins ? brick.coins * 100 : 0);
+    expect(state.score).toBe(0);
+    expect(state.coinPickups).toHaveLength(brick.coins);
     expect(state.particles).toHaveLength(4);
     const particleX = state.particles[0]!.x;
     stepGame(state, neutral, 0.05);
     expect(state.particles[0]!.x).not.toBe(particleX);
     expect(state.particles[0]!.remainingSeconds).toBeLessThan(0.7);
   }
+});
+
+test("collecting a revealed coin awards points once", () => {
+  const state = createGameState();
+  const brick = LEVELS[0]!.bricks.find((item) => item.coins > 0)!;
+  state.player.size = "large";
+  state.player.height = 88;
+  state.player.x = brick.x;
+  state.player.y = brick.y + brick.height + 1;
+  state.player.grounded = false;
+  stepGame(state, { ...neutral, jump: true }, 0.05);
+
+  const coin = state.coinPickups[0]!;
+  state.player.x = coin.x;
+  state.player.y = coin.y;
+  stepGame(state, neutral, 0);
+
+  expect(state.score).toBe(SCORE_VALUES.coin);
+  expect(state.coinPickups).toEqual([]);
+  stepGame(state, neutral, 0);
+  expect(state.score).toBe(SCORE_VALUES.coin);
+});
+
+test("enemy points are awarded only when an enemy is defeated", () => {
+  const state = createGameState();
+  const enemy = state.enemies[0]!;
+  enemy.health = 2;
+  enemy.x = 500;
+  state.projectiles = [
+    { x: enemy.x + 10, y: enemy.y + 10, velocityX: 0, velocityY: 0 },
+  ];
+
+  stepGame(state, neutral, 0);
+  expect(enemy.health).toBe(1);
+  expect(state.score).toBe(0);
+
+  state.projectiles = [
+    { x: enemy.x + 10, y: enemy.y + 10, velocityX: 0, velocityY: 0 },
+  ];
+  stepGame(state, neutral, 0);
+  expect(state.enemies).not.toContain(enemy);
+  expect(state.score).toBe(SCORE_VALUES.enemy);
+  expect(state.enemyDefeats).toBe(1);
+});
+
+test("level completion animates the remaining seconds into points", () => {
+  const state = createGameState();
+  state.enemies = [];
+  state.player.x = LEVELS[0]!.exitX;
+  state.campaign.remainingSeconds = 12.2;
+
+  stepGame(state, neutral, 0);
+
+  expect(state.timeBonusActive).toBe(true);
+  expect(state.score).toBe(0);
+  expect(state.campaign.levelIndex).toBe(0);
+  expect(state.campaign.remainingSeconds).toBe(13);
+
+  const playerX = state.player.x;
+  stepGame(
+    state,
+    { ...neutral, right: true, jump: true },
+    1 / TIME_BONUS_SECONDS_PER_SECOND,
+  );
+
+  expect(state.score).toBe(SCORE_VALUES.remainingSecond);
+  expect(state.timeBonusPoints).toBe(SCORE_VALUES.remainingSecond);
+  expect(state.campaign.remainingSeconds).toBe(12);
+  expect(state.player.x).toBe(playerX);
+
+  stepGame(state, neutral, 12 / TIME_BONUS_SECONDS_PER_SECOND);
+
+  expect(state.timeBonusActive).toBe(false);
+  expect(state.score).toBe(13 * SCORE_VALUES.remainingSecond);
+  expect(state.timeBonusPoints).toBe(13 * SCORE_VALUES.remainingSecond);
+  expect(state.campaign.levelIndex).toBe(1);
+  expect(state.campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS);
+});
+
+test("pausing a time bonus pauses the countdown and score animation", () => {
+  const state = createGameState();
+  state.campaign.status = "paused";
+  state.timeBonusActive = true;
+  state.campaign.remainingSeconds = 4;
+
+  stepGame(state, neutral, 1);
+
+  expect(state.campaign.remainingSeconds).toBe(4);
+  expect(state.score).toBe(0);
+});
+
+test("time bonus ignores invalid and nonpositive frame durations", () => {
+  const state = createGameState();
+  state.timeBonusActive = true;
+  state.campaign.remainingSeconds = 4;
+
+  stepGame(state, neutral, 0);
+  stepGame(state, neutral, Number.NaN);
+
+  expect(state.campaign.remainingSeconds).toBe(4);
+  expect(state.score).toBe(0);
 });
 
 test("moving boats travel back and forth and carry a player standing on them", () => {
@@ -497,6 +602,7 @@ test("player form survives chapter transitions while chapter pickups reset", () 
   state.player.y = LEVELS[0]!.groundY - 88;
   state.score = 700;
   state.collectedGrowth.push(LEVELS[0]!.growthPickups[0]!.id);
+  state.campaign.remainingSeconds = 0;
   state.player.x = LEVELS[0]!.exitX;
 
   stepGame(state, neutral, 0);
@@ -544,6 +650,7 @@ test("boss arena cannot finish before the boss is defeated", () => {
     stepGame(state, neutral, 0.001);
   }
   expect(state.enemies.some((enemy) => enemy.kind === "boss")).toBe(false);
+  state.campaign.remainingSeconds = 0;
   state.player.x = LEVELS[4]!.exitX;
   stepGame(state, neutral, 0);
   expect(state.campaign.status).toBe("complete");
@@ -725,6 +832,7 @@ test("exits move through all levels and complete the final arena", () => {
   const state = createGameState();
   for (let index = 1; index < LEVELS.length; index += 1) {
     const previousLevel = LEVELS[index - 1]!;
+    state.campaign.remainingSeconds = 0;
     state.player.x = previousLevel.exitX;
     stepGame(state, neutral, 0);
     expect(state.campaign.levelIndex).toBe(index);
@@ -736,6 +844,7 @@ test("exits move through all levels and complete the final arena", () => {
   }
 
   state.enemies = [];
+  state.campaign.remainingSeconds = 0;
   state.player.x = LEVELS.at(-1)!.exitX;
   stepGame(state, neutral, 0);
   expect(state.campaign.status).toBe("complete");

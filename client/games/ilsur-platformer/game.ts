@@ -29,6 +29,12 @@ export const PROJECTILE_GRAVITY = 1200;
 export const PROJECTILE_LAUNCH_DOWN_SPEED = 160;
 export const PROJECTILE_BOUNCE = 0.8;
 export const PROJECTILE_MIN_BOUNCE_SPEED = 180;
+export const TIME_BONUS_SECONDS_PER_SECOND = 10;
+export const SCORE_VALUES = {
+  coin: 100,
+  enemy: 200,
+  remainingSecond: 10,
+} as const;
 
 export interface Platform {
   x: number;
@@ -75,6 +81,12 @@ export interface BrickParticle {
   remainingSeconds: number;
 }
 
+export interface CoinPickup {
+  id: string;
+  x: number;
+  y: number;
+}
+
 export interface GameState {
   campaign: CampaignState;
   player: Player;
@@ -86,7 +98,12 @@ export interface GameState {
   jumpHeld: boolean;
   cameraY: number;
   score: number;
+  enemyDefeats: number;
+  timeBonusPoints: number;
+  timeBonusActive: boolean;
+  timeBonusProgress: number;
   brokenBricks: string[];
+  coinPickups: CoinPickup[];
   collectedGrowth: string[];
   inSecretRoom: boolean;
   movingPlatforms: MovingPlatformState[];
@@ -133,7 +150,12 @@ export function createGameState(encoreLevel = 0): GameState {
     jumpHeld: false,
     cameraY: 0,
     score: 0,
+    enemyDefeats: 0,
+    timeBonusPoints: 0,
+    timeBonusActive: false,
+    timeBonusProgress: 0,
     brokenBricks: [],
+    coinPickups: [],
     collectedGrowth: [],
     inSecretRoom: false,
     movingPlatforms: createMovingPlatforms(level.movingPlatforms),
@@ -223,6 +245,9 @@ function resetForNextLevel(state: GameState) {
   state.fireCooldown = 0;
   state.jumpHeld = false;
   state.brokenBricks = [];
+  state.coinPickups = [];
+  state.timeBonusActive = false;
+  state.timeBonusProgress = 0;
   state.collectedGrowth = [];
   state.collectedFlowers = [];
   state.inSecretRoom = false;
@@ -234,7 +259,13 @@ function resetForNextLevel(state: GameState) {
 
 function breakBrick(state: GameState, brick: Brick) {
   state.brokenBricks.push(brick.id);
-  state.score += brick.coins * 100;
+  for (let index = 0; index < brick.coins; index += 1) {
+    state.coinPickups.push({
+      id: `${brick.id}-coin-${index + 1}`,
+      x: brick.x + (brick.width * (index + 0.5)) / brick.coins - 10,
+      y: brick.y - 28,
+    });
+  }
   const fragments: Array<[number, number]> = [
     [-135, -360],
     [-75, -510],
@@ -250,6 +281,14 @@ function breakBrick(state: GameState, brick: Brick) {
       remainingSeconds: 0.72,
     });
   }
+}
+
+function damageEnemy(state: GameState, enemy: Enemy) {
+  enemy.health -= 1;
+  if (enemy.health > 0) return;
+  state.enemies = state.enemies.filter((item) => item.id !== enemy.id);
+  state.enemyDefeats += 1;
+  state.score += SCORE_VALUES.enemy;
 }
 
 function updateMovingPlatforms(state: GameState, delta: number) {
@@ -284,9 +323,7 @@ function updateEnemies(
       player.y < enemy.y + enemy.height && player.y + player.height > enemy.y;
     if (!overlapsX || !overlapsY) continue;
     if (player.velocityY > 0 && previousBottom <= enemy.y + 16) {
-      enemy.health -= 1;
-      if (enemy.health <= 0)
-        state.enemies = state.enemies.filter((item) => item.id !== enemy.id);
+      damageEnemy(state, enemy);
       player.velocityY = -JUMP_SPEED * 0.55;
       player.grounded = false;
       player.jumpsUsed = 1;
@@ -337,6 +374,27 @@ export function losePlayerLife(state: GameState) {
   return lost;
 }
 
+function finishLevel(state: GameState) {
+  const movedToNextLevel = advanceLevel(state.campaign);
+  if (movedToNextLevel) resetForNextLevel(state);
+}
+
+function updateTimeBonus(state: GameState, elapsedSeconds: number) {
+  if (!Number.isFinite(elapsedSeconds) || elapsedSeconds <= 0) return;
+  state.timeBonusProgress += elapsedSeconds * TIME_BONUS_SECONDS_PER_SECOND;
+  while (state.timeBonusProgress >= 1 && state.campaign.remainingSeconds > 0) {
+    state.timeBonusProgress -= 1;
+    state.campaign.remainingSeconds -= 1;
+    state.timeBonusPoints += SCORE_VALUES.remainingSecond;
+    state.score += SCORE_VALUES.remainingSecond;
+  }
+  if (state.campaign.remainingSeconds === 0) {
+    state.timeBonusActive = false;
+    state.timeBonusProgress = 0;
+    finishLevel(state);
+  }
+}
+
 function damagePlayer(state: GameState) {
   if (state.hurtCooldown > 0) return;
   state.hurtCooldown = 0.9;
@@ -363,6 +421,10 @@ export function stepGame(
   deltaSeconds: number,
 ) {
   if (state.campaign.status !== "playing") return;
+  if (state.timeBonusActive) {
+    updateTimeBonus(state, deltaSeconds);
+    return;
+  }
   const timerResult = advanceCampaignTime(state.campaign, deltaSeconds);
   if (timerResult === "life-lost") {
     resetAtCheckpoint(state);
@@ -494,6 +556,22 @@ export function stepGame(
     player.size = "fire";
   }
 
+  const collectedCoins = new Set<string>();
+  for (const coin of state.coinPickups) {
+    if (
+      player.x + player.width <= coin.x ||
+      player.x >= coin.x + 20 ||
+      player.y + player.height <= coin.y ||
+      player.y >= coin.y + 24
+    )
+      continue;
+    collectedCoins.add(coin.id);
+    state.score += SCORE_VALUES.coin;
+  }
+  state.coinPickups = state.coinPickups.filter(
+    (coin) => !collectedCoins.has(coin.id),
+  );
+
   const secretRoom = level.secretRoom;
   if (
     secretRoom &&
@@ -547,13 +625,8 @@ export function stepGame(
         projectile.y - PROJECTILE_HALF_HEIGHT < enemy.y + enemy.height,
     );
     if (hitEnemy) {
-      hitEnemy.health -= 1;
+      damageEnemy(state, hitEnemy);
       projectile.x = -1;
-      if (hitEnemy.health <= 0) {
-        state.enemies = state.enemies.filter(
-          (enemy) => enemy.id !== hitEnemy.id,
-        );
-      }
       continue;
     }
 
@@ -592,8 +665,17 @@ export function stepGame(
   activateCheckpoint(state.campaign, player.x);
   if (player.x >= level.exitX) {
     if (!state.enemies.some((enemy) => enemy.kind === "boss")) {
-      const movedToNextLevel = advanceLevel(state.campaign);
-      if (movedToNextLevel) resetForNextLevel(state);
+      state.campaign.remainingSeconds = Math.ceil(
+        state.campaign.remainingSeconds,
+      );
+      if (state.campaign.remainingSeconds > 0) {
+        state.timeBonusActive = true;
+        state.timeBonusProgress = 0;
+        player.velocityX = 0;
+        player.velocityY = 0;
+      } else {
+        finishLevel(state);
+      }
     }
   }
   state.cameraX = Math.min(

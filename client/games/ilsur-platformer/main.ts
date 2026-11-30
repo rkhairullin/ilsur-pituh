@@ -28,6 +28,7 @@ const levelNameOutput = document.querySelector<HTMLElement>("#level-name");
 const levelTimeOutput = document.querySelector<HTMLElement>("#level-time");
 const livesOutput = document.querySelector<HTMLElement>("#lives");
 const scoreOutput = document.querySelector<HTMLElement>("#score");
+const timeBonusOutput = document.querySelector<HTMLElement>("#time-bonus");
 const checkpointOutput =
   document.querySelector<HTMLElement>("#checkpoint-name");
 const bossStatus = document.querySelector<HTMLElement>("#boss-status");
@@ -50,6 +51,7 @@ if (
   !levelTimeOutput ||
   !livesOutput ||
   !scoreOutput ||
+  !timeBonusOutput ||
   !checkpointOutput ||
   !bossStatus ||
   !bossHealth ||
@@ -72,6 +74,7 @@ const levelLabel = levelNameOutput;
 const timeLabel = levelTimeOutput;
 const livesLabel = livesOutput;
 const scoreLabel = scoreOutput;
+const timeBonusLabel = timeBonusOutput;
 const checkpointLabel = checkpointOutput;
 const bossStatusLabel = bossStatus;
 const bossHealthLabel = bossHealth;
@@ -214,9 +217,14 @@ function updateStatus() {
   renderCampaignStatus(game.campaign, statusElements, statusOutput);
   scoreLabel.textContent = String(game.score);
   statusOutput.dataset.score = String(game.score);
+  statusOutput.dataset.enemyDefeats = String(game.enemyDefeats);
+  statusOutput.dataset.timeBonus = String(game.timeBonusPoints);
+  statusOutput.dataset.timeBonusActive = String(game.timeBonusActive);
+  timeBonusLabel.hidden = !game.timeBonusActive;
   statusOutput.dataset.playerSize = game.player.size;
   statusOutput.dataset.inSecretRoom = String(game.inSecretRoom);
   statusOutput.dataset.brokenBricks = String(game.brokenBricks.length);
+  statusOutput.dataset.coinPickups = String(game.coinPickups.length);
   const boss = game.enemies.find((enemy) => enemy.kind === "boss");
   bossStatusLabel.hidden = !boss;
   bossHealthLabel.textContent = String(boss?.health ?? 0);

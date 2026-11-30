@@ -104,3 +104,14 @@ test("renders distinct terrain palettes and moving scenery at every location", (
   }
   expect(context.fillRect).toHaveBeenCalledWith(0, 0, 960, 540);
 });
+
+test("draws a revealed coin as a separate pickup", () => {
+  const context = makeContext();
+  const state = createGameState();
+  state.coinPickups.push({ id: "coin-1", x: 5000, y: 160 });
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillRect).toHaveBeenCalledWith(5004, 160, 12, 24);
+  expect(context.fillRect).toHaveBeenCalledWith(5008, 164, 4, 7);
+});

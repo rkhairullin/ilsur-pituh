@@ -300,7 +300,7 @@ export const LEVELS: LevelDefinition[] = [
     bricks: brickClusters([
       240, 650, 1020, 2200, 3000, 4300, 5200, 6800, 8900, 10900, 12300, 13350,
     ]),
-    pickupX: 2850,
+    pickupX: 420,
     pickupXs: [6900, 9650],
     fireFlowerXs: [3250, 9300],
     enemyXs: [4050, 4750, 6600, 7100, 8600, 9800, 11300, 12350],
