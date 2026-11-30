@@ -429,10 +429,17 @@ test("a growth pickup reveals a coin that must be collected separately", async (
   await expect(state).toHaveAttribute("data-coin-pickups", "1");
   await expect(state).toHaveAttribute("data-score", scoreBeforeBrick ?? "0");
   await expect(state).toHaveAttribute("data-grounded", "true");
+  await page.keyboard.down("ArrowLeft");
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-player-x")))
+    .toBeLessThanOrEqual(2980);
+  await page.keyboard.up("ArrowLeft");
+  await page.keyboard.down("ArrowRight");
   await page.keyboard.down("Space");
   await expect
     .poll(async () => Number(await state.getAttribute("data-coin-pickups")))
     .toBe(0);
+  await page.keyboard.up("ArrowRight");
   await page.keyboard.up("Space");
   await expect(state).toHaveAttribute(
     "data-score",
