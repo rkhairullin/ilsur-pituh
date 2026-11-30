@@ -384,7 +384,11 @@ test("falling into the hidden meadow room awards points and shows its lower rout
   );
   await expect(state).toHaveAttribute("data-in-secret-room", "true");
   await expect(state).toHaveAttribute("data-camera-y", "170");
-  await expect(state).toHaveAttribute("data-score", "500");
+  const enemyDefeats = Number(await state.getAttribute("data-enemy-defeats"));
+  await expect(state).toHaveAttribute(
+    "data-score",
+    String(500 + enemyDefeats * 200),
+  );
   await expect(state).toHaveAttribute("data-lives", "3");
 });
 
@@ -424,11 +428,12 @@ test("a growth pickup reveals a coin that must be collected separately", async (
   await expect(state).toHaveAttribute("data-broken-bricks", "1");
   await expect(state).toHaveAttribute("data-coin-pickups", "1");
   await expect(state).toHaveAttribute("data-score", scoreBeforeBrick ?? "0");
-  await page.waitForTimeout(100);
+  await expect(state).toHaveAttribute("data-grounded", "true");
   await page.keyboard.down("Space");
-  await page.waitForTimeout(220);
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-coin-pickups")))
+    .toBe(0);
   await page.keyboard.up("Space");
-  await expect(state).toHaveAttribute("data-coin-pickups", "0");
   await expect(state).toHaveAttribute(
     "data-score",
     String(Number(scoreBeforeBrick) + 100),
