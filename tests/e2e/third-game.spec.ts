@@ -13,6 +13,8 @@ async function driveRouteUntil(
   let airJumpStartedAt: number | null = null;
   let usedSecondJump = false;
   let lastEnemyJumpAt = 0;
+  let lastBossJumpAt = 0;
+  let waitedAtBoss = false;
   let verifiedBossWave = false;
   let lastLevel = "";
   let lastLives = "";
@@ -30,6 +32,8 @@ async function driveRouteUntil(
         level,
         lives,
         bossHealth,
+        bossX,
+        bossVulnerable,
         status,
         onBoat,
         onBoatId,
@@ -49,6 +53,8 @@ async function driveRouteUntil(
           level: dataset.level,
           lives: dataset.lives,
           bossHealth: dataset.bossHealth,
+          bossX: dataset.bossX,
+          bossVulnerable: dataset.bossVulnerable,
           status: dataset.status,
           onBoat: dataset.onBoat,
           onBoatId: dataset.onBoatId,
@@ -84,7 +90,8 @@ async function driveRouteUntil(
         );
         verifiedBossWave = true;
       }
-      if (Number(bossHealth) > 0 && playerX >= 10800) {
+      if (Number(bossHealth) > 0 && playerX >= 10800 && !waitedAtBoss) {
+        waitedAtBoss = true;
         await page.keyboard.up("ArrowRight");
         await page.waitForTimeout(2200);
         await page.keyboard.down("ArrowRight");
@@ -101,6 +108,18 @@ async function driveRouteUntil(
         usedSecondJump = false;
       }
       if (
+        Number(bossHealth) > 0 &&
+        bossVulnerable === "true" &&
+        bossX &&
+        playerX >= Number(bossX) - 180 &&
+        grounded === "true" &&
+        Date.now() - lastBossJumpAt > 350
+      ) {
+        lastBossJumpAt = Date.now();
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(50);
+        await page.keyboard.up("Space");
+      } else if (
         firebarX &&
         playerX >= nextFirebar - 150 &&
         playerX < nextFirebar + 32 &&
