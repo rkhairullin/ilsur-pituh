@@ -625,6 +625,11 @@ test("mobile portrait asks the player to rotate the phone", async ({
     await expect(page.getByRole("button", { name: "Прыжок" })).toHaveText("✕");
     expect(leftControls!.x).toBeLessThan(100);
     expect(jump!.x + jump!.width).toBeGreaterThan(744);
+    await page.getByRole("button", { name: "Пауза" }).click();
+    await expect(page.locator("#game-state")).toHaveAttribute(
+      "data-status",
+      "paused",
+    );
     await expect(page).toHaveScreenshot("third-game-mobile-landscape.png");
   } finally {
     await context.close();
@@ -807,6 +812,11 @@ for (const viewport of [
     await expect(page.locator("#game-state")).toHaveAttribute(
       "data-grounded",
       "true",
+    );
+    await page.getByRole("button", { name: "Пауза" }).click();
+    await expect(page.locator("#game-state")).toHaveAttribute(
+      "data-status",
+      "paused",
     );
     await expect(page).toHaveScreenshot(
       `third-game-${viewport.width}x${viewport.height}.png`,
