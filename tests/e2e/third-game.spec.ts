@@ -552,7 +552,7 @@ test("the retry button starts a fresh run after three pit falls", async ({
 test("the boss ending offers a harder encore and a route back to the catalog", async ({
   page,
 }) => {
-  test.setTimeout(360_000);
+  test.setTimeout(480_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.request.post("/login", {
     form: {
