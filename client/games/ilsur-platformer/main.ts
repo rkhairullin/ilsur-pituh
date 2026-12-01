@@ -226,9 +226,29 @@ function updateStatus() {
   statusOutput.dataset.brokenBricks = String(game.brokenBricks.length);
   statusOutput.dataset.coinPickups = String(game.coinPickups.length);
   const boss = game.enemies.find((enemy) => enemy.kind === "boss");
+  statusOutput.dataset.enemyCount = String(game.enemies.length);
+  statusOutput.dataset.visibleEnemyCount = String(
+    game.enemies.filter((enemy) => enemy.visible).length,
+  );
   bossStatusLabel.hidden = !boss;
   bossHealthLabel.textContent = String(boss?.health ?? 0);
   statusOutput.dataset.bossHealth = String(boss?.health ?? 0);
+  statusOutput.dataset.bossX = boss ? String(Math.round(boss.x)) : "";
+  statusOutput.dataset.bossVulnerable = String(
+    Boolean(boss && boss.vulnerableSeconds > 0),
+  );
+  statusOutput.dataset.enemyProjectileCount = String(
+    game.enemyProjectiles.length,
+  );
+  statusOutput.dataset.enemyKinds = [
+    ...new Set(game.enemies.map(({ kind }) => kind)),
+  ].join(",");
+  statusOutput.dataset.firebarCount = String(
+    currentLevel(game.campaign).fireHazards.length,
+  );
+  statusOutput.dataset.bonusCoinCount = String(
+    currentLevel(game.campaign).bonusCoins.length,
+  );
 }
 
 function renderFrame(now: number) {
@@ -251,6 +271,22 @@ function renderFrame(now: number) {
   const nextPit = currentLevel(game.campaign).pits.find(
     (pit) => pit.x + pit.width > game.player.x,
   );
+  const nextFirebar = currentLevel(game.campaign).fireHazards.find(
+    (hazard) => hazard.x + hazard.length > game.player.x,
+  );
+  statusOutput.dataset.nextFirebarX = nextFirebar ? String(nextFirebar.x) : "";
+  if (nextFirebar) {
+    const phase =
+      (((game.worldTime + nextFirebar.phaseSeconds) %
+        nextFirebar.periodSeconds) +
+        nextFirebar.periodSeconds) %
+      nextFirebar.periodSeconds;
+    statusOutput.dataset.nextFirebarActive = String(
+      phase < nextFirebar.activeSeconds,
+    );
+  } else {
+    statusOutput.dataset.nextFirebarActive = "false";
+  }
   statusOutput.dataset.nextPitX = nextPit ? String(nextPit.x) : "";
   statusOutput.dataset.nextPitWidth = nextPit ? String(nextPit.width) : "";
   const nextEnemy = game.enemies
@@ -266,6 +302,7 @@ function renderFrame(now: number) {
     ? String(Math.round(nextEnemy.x))
     : "";
   statusOutput.dataset.nextEnemyId = nextEnemy?.id ?? "";
+  statusOutput.dataset.nextEnemyKind = nextEnemy?.kind ?? "";
   const currentBoat = game.movingPlatforms.find(
     (platform) =>
       game.player.grounded &&

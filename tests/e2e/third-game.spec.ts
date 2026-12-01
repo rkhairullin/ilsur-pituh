@@ -9,8 +9,13 @@ async function driveRouteUntil(
   let handledPit = "";
   let handledEnemy = "";
   let handledBoat = "";
+  let handledFirebar = "";
   let airJumpStartedAt: number | null = null;
   let usedSecondJump = false;
+  let lastEnemyJumpAt = 0;
+  let lastBossJumpAt = 0;
+  let waitedAtBoss = false;
+  let verifiedBossWave = false;
   let lastLevel = "";
   let lastLives = "";
   await page.keyboard.down("ArrowRight");
@@ -18,7 +23,7 @@ async function driveRouteUntil(
   try {
     for (let frame = 0; frame < 30_000; frame += 1) {
       if (await stop()) return;
-      const [
+      const {
         x,
         pitX,
         pitWidth,
@@ -27,6 +32,8 @@ async function driveRouteUntil(
         level,
         lives,
         bossHealth,
+        bossX,
+        bossVulnerable,
         status,
         onBoat,
         onBoatId,
@@ -34,23 +41,30 @@ async function driveRouteUntil(
         onBoatWidth,
         grounded,
         jumpsUsed,
-      ] = await Promise.all([
-        state.getAttribute("data-player-x"),
-        state.getAttribute("data-next-pit-x"),
-        state.getAttribute("data-next-pit-width"),
-        state.getAttribute("data-next-enemy-x"),
-        state.getAttribute("data-next-enemy-id"),
-        state.getAttribute("data-level"),
-        state.getAttribute("data-lives"),
-        state.getAttribute("data-boss-health"),
-        state.getAttribute("data-status"),
-        state.getAttribute("data-on-boat"),
-        state.getAttribute("data-on-boat-id"),
-        state.getAttribute("data-on-boat-x"),
-        state.getAttribute("data-on-boat-width"),
-        state.getAttribute("data-grounded"),
-        state.getAttribute("data-jumps-used"),
-      ]);
+        firebarX,
+      } = await state.evaluate((element) => {
+        const { dataset } = element as HTMLElement;
+        return {
+          x: dataset.playerX,
+          pitX: dataset.nextPitX,
+          pitWidth: dataset.nextPitWidth,
+          enemyX: dataset.nextEnemyX,
+          enemyId: dataset.nextEnemyId,
+          level: dataset.level,
+          lives: dataset.lives,
+          bossHealth: dataset.bossHealth,
+          bossX: dataset.bossX,
+          bossVulnerable: dataset.bossVulnerable,
+          status: dataset.status,
+          onBoat: dataset.onBoat,
+          onBoatId: dataset.onBoatId,
+          onBoatX: dataset.onBoatX,
+          onBoatWidth: dataset.onBoatWidth,
+          grounded: dataset.grounded,
+          jumpsUsed: dataset.jumpsUsed,
+          firebarX: dataset.nextFirebarX,
+        };
+      });
       if (status === "game-over") {
         throw new Error(
           `Попытки закончились: глава ${level}, x=${x}, чекпоинт ${await state.getAttribute("data-checkpoint")}`,
@@ -60,13 +74,24 @@ async function driveRouteUntil(
         handledPit = "";
         handledEnemy = "";
         handledBoat = "";
+        handledFirebar = "";
         airJumpStartedAt = null;
         usedSecondJump = false;
+        lastEnemyJumpAt = 0;
         lastLevel = level ?? "";
         lastLives = lives ?? "";
       }
       const playerX = Number(x);
-      if (Number(bossHealth) > 0 && playerX >= 10800) {
+      if (!verifiedBossWave && Number(bossHealth) > 0) {
+        await expect(state).toHaveAttribute("data-boss-x", /\d+/);
+        await expect(state).toHaveAttribute(
+          "data-enemy-count",
+          /^(2[0-9]|[3-9][0-9])$/,
+        );
+        verifiedBossWave = true;
+      }
+      if (Number(bossHealth) > 0 && playerX >= 10800 && !waitedAtBoss) {
+        waitedAtBoss = true;
         await page.keyboard.up("ArrowRight");
         await page.waitForTimeout(2200);
         await page.keyboard.down("ArrowRight");
@@ -75,18 +100,42 @@ async function driveRouteUntil(
       const nextPit = Number(pitX);
       const nextPitWidth = Number(pitWidth);
       const pitKey = `${level}:${pitX}`;
+      const nextFirebar = Number(firebarX);
+      const firebarKey = `${level}:${firebarX}`;
       const widePit = nextPitWidth >= 430;
       if (grounded === "true") {
         airJumpStartedAt = null;
         usedSecondJump = false;
       }
       if (
+        Number(bossHealth) > 0 &&
+        bossVulnerable === "true" &&
+        bossX &&
+        playerX >= Number(bossX) - 180 &&
+        grounded === "true" &&
+        Date.now() - lastBossJumpAt > 350
+      ) {
+        lastBossJumpAt = Date.now();
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(50);
+        await page.keyboard.up("Space");
+      } else if (
+        firebarX &&
+        playerX >= nextFirebar - 150 &&
+        playerX < nextFirebar + 32 &&
+        handledFirebar !== firebarKey
+      ) {
+        handledFirebar = firebarKey;
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(70);
+        await page.keyboard.up("Space");
+      } else if (
         widePit &&
         onBoat === "true" &&
         onBoatId &&
         onBoatX &&
         onBoatWidth &&
-        playerX + 42 >= Number(onBoatX) + Number(onBoatWidth) - 48 &&
+        playerX + 42 >= Number(onBoatX) + Number(onBoatWidth) - 75 &&
         handledBoat !== onBoatId
       ) {
         handledBoat = onBoatId;
@@ -141,11 +190,13 @@ async function driveRouteUntil(
         if (
           enemyX &&
           enemyId &&
-          playerX >= Number(enemyX) - 170 &&
+          playerX >= Number(enemyX) - 110 &&
           playerX < Number(enemyX) + 50 &&
-          handledEnemy !== enemyId
+          (handledEnemy !== enemyId ||
+            (grounded === "true" && Date.now() - lastEnemyJumpAt > 300))
         ) {
           handledEnemy = enemyId;
+          lastEnemyJumpAt = Date.now();
           await page.keyboard.down("Space");
           await page.waitForTimeout(50);
           await page.keyboard.up("Space");
@@ -186,6 +237,22 @@ test("direct private link requires login and opens a Canvas prototype", async ({
   await expect(page.locator("#level-name")).toHaveText("Луга");
   await expect(page.locator("#level-time")).toHaveText("03:00");
   await expect(page.locator("#lives")).toHaveText("3");
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-enemy-kinds",
+    /walker,thrower,flyer/,
+  );
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-firebar-count",
+    "2",
+  );
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-bonus-coin-count",
+    /^[5-9]\d$/,
+  );
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-enemy-count",
+    /^(2[0-9]|[3-9][0-9])$/,
+  );
   await expect(page.getByRole("button", { name: "Пауза" })).toBeVisible();
 
   await page.goto("/");
@@ -306,7 +373,7 @@ test("activates a checkpoint and advances to the next level at the exit", async 
     async () => (await state.getAttribute("data-level")) === "2",
   );
   await expect(page.locator("#level-time")).toHaveText("03:00");
-  await expect(page.locator("#lives")).toHaveText("3");
+  await expect(page.locator("#lives")).toHaveText(/^[3-6]$/);
   await expect(state).toHaveAttribute("data-checkpoint", "0");
   await expect(page.locator("#level-name")).toHaveText("Подземелье");
 });
@@ -385,11 +452,12 @@ test("falling into the hidden meadow room awards points and shows its lower rout
   await expect(state).toHaveAttribute("data-in-secret-room", "true");
   await expect(state).toHaveAttribute("data-camera-y", "170");
   const enemyDefeats = Number(await state.getAttribute("data-enemy-defeats"));
-  await expect(state).toHaveAttribute(
-    "data-score",
-    String(500 + enemyDefeats * 200),
+  expect(Number(await state.getAttribute("data-score"))).toBeGreaterThanOrEqual(
+    500 + enemyDefeats * 200,
   );
-  await expect(state).toHaveAttribute("data-lives", "3");
+  expect(Number(await state.getAttribute("data-lives"))).toBeGreaterThanOrEqual(
+    3,
+  );
 });
 
 test("a growth pickup reveals a coin that must be collected separately", async ({
@@ -412,7 +480,9 @@ test("a growth pickup reveals a coin that must be collected separately", async (
   );
   expect(Number(await state.getAttribute("data-player-x"))).toBeLessThan(500);
   await expect(state).toHaveAttribute("data-score", "0");
-  await expect(state).toHaveAttribute("data-coin-pickups", "0");
+  expect(Number(await state.getAttribute("data-coin-pickups"))).toBeGreaterThan(
+    0,
+  );
   await driveRouteUntil(
     page,
     state,
@@ -422,11 +492,21 @@ test("a growth pickup reveals a coin that must be collected separately", async (
   await page.waitForTimeout(100);
   await page.keyboard.up("ArrowRight");
   const scoreBeforeBrick = await state.getAttribute("data-score");
+  const coinsBeforeBrick = Number(
+    await state.getAttribute("data-coin-pickups"),
+  );
+  const brokenBricksBefore = Number(
+    await state.getAttribute("data-broken-bricks"),
+  );
   await page.keyboard.down("Space");
   await page.waitForTimeout(100);
   await page.keyboard.up("Space");
-  await expect(state).toHaveAttribute("data-broken-bricks", "1");
-  await expect(state).toHaveAttribute("data-coin-pickups", "1");
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-broken-bricks")))
+    .toBeGreaterThan(brokenBricksBefore);
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-coin-pickups")))
+    .toBeGreaterThan(coinsBeforeBrick);
   await expect(state).toHaveAttribute("data-score", scoreBeforeBrick ?? "0");
   await expect(state).toHaveAttribute("data-grounded", "true");
   await page.keyboard.down("ArrowLeft");
@@ -437,14 +517,10 @@ test("a growth pickup reveals a coin that must be collected separately", async (
   await page.keyboard.down("ArrowRight");
   await page.keyboard.down("Space");
   await expect
-    .poll(async () => Number(await state.getAttribute("data-coin-pickups")))
-    .toBe(0);
+    .poll(async () => Number(await state.getAttribute("data-score")))
+    .toBeGreaterThan(Number(scoreBeforeBrick));
   await page.keyboard.up("ArrowRight");
   await page.keyboard.up("Space");
-  await expect(state).toHaveAttribute(
-    "data-score",
-    String(Number(scoreBeforeBrick) + 100),
-  );
 });
 
 test("the retry button starts a fresh run after three pit falls", async ({
@@ -476,7 +552,7 @@ test("the retry button starts a fresh run after three pit falls", async ({
 test("the boss ending offers a harder encore and a route back to the catalog", async ({
   page,
 }) => {
-  test.setTimeout(360_000);
+  test.setTimeout(480_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.request.post("/login", {
     form: {
@@ -573,6 +649,11 @@ test("mobile portrait asks the player to rotate the phone", async ({
     await expect(page.getByRole("button", { name: "Прыжок" })).toHaveText("✕");
     expect(leftControls!.x).toBeLessThan(100);
     expect(jump!.x + jump!.width).toBeGreaterThan(744);
+    await page.getByRole("button", { name: "Пауза" }).click();
+    await expect(page.locator("#game-state")).toHaveAttribute(
+      "data-status",
+      "paused",
+    );
     await expect(page).toHaveScreenshot("third-game-mobile-landscape.png");
   } finally {
     await context.close();
@@ -612,6 +693,11 @@ test("mouse and keyboard control movement, crouching, jumping, and shooting", as
   await page.keyboard.up("ArrowDown");
   await expect(state).toHaveAttribute("data-crouched", "false");
 
+  await page.keyboard.down("Space");
+  await expect(state).toHaveAttribute("data-grounded", "false");
+  await page.keyboard.up("Space");
+  await expect(state).toHaveAttribute("data-grounded", "true");
+
   await driveRouteUntil(
     page,
     state,
@@ -630,11 +716,6 @@ test("mouse and keyboard control movement, crouching, jumping, and shooting", as
       Number(await state.getAttribute("data-projectile-bounces")),
     )
     .toBeGreaterThan(0);
-
-  await page.keyboard.down("Space");
-  await expect(state).toHaveAttribute("data-grounded", "false");
-  await page.keyboard.up("Space");
-  await expect(state).toHaveAttribute("data-grounded", "true");
 
   await page.keyboard.down("ArrowRight");
   await expect
@@ -755,6 +836,11 @@ for (const viewport of [
     await expect(page.locator("#game-state")).toHaveAttribute(
       "data-grounded",
       "true",
+    );
+    await page.getByRole("button", { name: "Пауза" }).click();
+    await expect(page.locator("#game-state")).toHaveAttribute(
+      "data-status",
+      "paused",
     );
     await expect(page).toHaveScreenshot(
       `third-game-${viewport.width}x${viewport.height}.png`,

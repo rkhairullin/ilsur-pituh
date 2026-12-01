@@ -31,6 +31,22 @@ export interface FireFlowerPickup {
   y: number;
 }
 
+export interface LevelBonusCoin {
+  id: string;
+  x: number;
+  y: number;
+}
+
+export interface RotatingFireHazard {
+  id: string;
+  x: number;
+  y: number;
+  length: number;
+  periodSeconds: number;
+  activeSeconds: number;
+  phaseSeconds: number;
+}
+
 export interface MovingPlatformDefinition {
   id: string;
   x: number;
@@ -43,7 +59,16 @@ export interface MovingPlatformDefinition {
 
 export interface EnemySpawn {
   id: string;
-  kind: "walker" | "boss";
+  kind:
+    | "walker"
+    | "thrower"
+    | "flyer"
+    | "burrower"
+    | "armored"
+    | "fish"
+    | "jellyfish"
+    | "pipe-flower"
+    | "boss";
   x: number;
   y: number;
   width: number;
@@ -77,6 +102,8 @@ export interface LevelDefinition {
   bricks: Brick[];
   growthPickups: GrowthPickup[];
   fireFlowerPickups: FireFlowerPickup[];
+  bonusCoins: LevelBonusCoin[];
+  fireHazards: RotatingFireHazard[];
   movingPlatforms: MovingPlatformDefinition[];
   enemies: EnemySpawn[];
   secretRoom: SecretRoom | null;
@@ -135,12 +162,89 @@ function createStairs(
 }
 
 function brickClusters(starts: number[]) {
+  const patterns: Array<Array<[number, number]>> = [
+    [
+      [0, 0],
+      [72, 0],
+      [144, 0],
+      [144, -64],
+      [216, -64],
+      [288, -64],
+      [288, -128],
+      [360, -128],
+      [432, -128],
+    ],
+    [
+      [0, 0],
+      [44, 0],
+      [88, 0],
+      [132, 0],
+      [176, 0],
+      [220, 0],
+      [264, 0],
+      [0, -48],
+      [264, -48],
+      [0, -96],
+      [264, -96],
+      [44, -96],
+      [88, -96],
+      [132, -96],
+      [176, -96],
+      [220, -96],
+    ],
+    [
+      [0, 0],
+      [44, 0],
+      [88, 0],
+      [132, 0],
+      [176, 0],
+      [220, 0],
+      [264, 0],
+      [308, 0],
+      [44, -48],
+      [88, -48],
+      [132, -48],
+      [176, -48],
+      [220, -48],
+      [264, -48],
+      [88, -96],
+      [132, -96],
+      [176, -96],
+      [220, -96],
+      [132, -144],
+      [176, -144],
+    ],
+    [
+      [0, 0],
+      [44, 0],
+      [88, 0],
+      [176, 0],
+      [220, 0],
+      [264, 0],
+      [0, -48],
+      [264, -48],
+      [0, -96],
+      [264, -96],
+      [44, -144],
+      [88, -144],
+      [132, -144],
+      [176, -144],
+      [220, -144],
+    ],
+  ];
   return starts.flatMap((start, clusterIndex) =>
-    Array.from({ length: 5 }, (_, index) => ({
-      x: start + index * 44,
-      y: groundY - 120 - (index % 2) * 32,
-      coins: (index + clusterIndex) % 4 === 0 ? 1 : 0,
-    })),
+    patterns[clusterIndex % patterns.length]!.map(
+      ([offsetX, offsetY], index) => ({
+        x: start + offsetX,
+        y: groundY - 120 + offsetY,
+        coins:
+          (index + clusterIndex) % 6 === 0
+            ? 2
+            : (index + clusterIndex) % 5 === 0
+              ? 1
+              : 0,
+      }),
+    ),
   );
 }
 
@@ -156,6 +260,10 @@ export function createLevel(options: {
   pickupXs?: number[];
   fireFlowerXs?: number[];
   enemyXs?: number[];
+  enemyKinds?: EnemySpawn["kind"][];
+  stairRewards?: Array<{ x: number; y: number }>;
+  coinArcs?: Array<{ x: number; y: number; count?: number; rise?: number }>;
+  fireHazardXs?: number[];
   secretRoom?: SecretRoom | null;
   bossArena?: boolean;
 }): LevelDefinition {
@@ -163,30 +271,51 @@ export function createLevel(options: {
   const pits = [...(options.pits ?? [])].sort(
     ([left], [right]) => left - right,
   );
-  const bricks = (options.bricks ?? []).map(({ x, y, coins = 0 }, index) => ({
-    id: `${options.palette}-brick-${index + 1}`,
-    x,
-    y,
-    width: 44,
-    height: 32,
-    coins,
-  }));
+  const checkpointXs = [
+    0,
+    worldWidth * 0.32,
+    worldWidth * 0.64,
+    worldWidth * 0.86,
+  ].filter((x) => x < worldWidth);
+  const checkpointSpawnXs = checkpointXs.map((x, index) => {
+    let spawnX = index === 0 ? 80 : x;
+    for (const pit of pits) {
+      if (spawnX + 42 > pit[0] && spawnX < pit[0] + pit[1]) {
+        spawnX = pit[0] + pit[1] + 80;
+      }
+    }
+    return Math.min(spawnX, worldWidth - 80);
+  });
+  const bricks = (options.bricks ?? [])
+    .map(({ x, y, coins = 0 }, index) => ({
+      id: `${options.palette}-brick-${index + 1}`,
+      x,
+      y,
+      width: 44,
+      height: 32,
+      coins,
+    }))
+    .filter((brick) => brick.x >= 0 && brick.x + brick.width <= worldWidth)
+    .filter(
+      (brick) =>
+        !pits.some(
+          ([pitX, width]) =>
+            brick.x < pitX + width && brick.x + brick.width > pitX,
+        ),
+    );
   const movingPlatforms: MovingPlatformDefinition[] = pits.flatMap(
     ([x, width], pitIndex) => {
       if (width < 430) return [];
-      const boatWidth = 150;
-      const count = Math.max(3, Math.ceil(width / 220));
+      const count = Math.max(2, Math.floor(width / 420));
       const segmentWidth = width / count;
+      const boatWidth = Math.min(250, segmentWidth - 92);
+      const travelDistance = Math.max(0, segmentWidth - boatWidth - 92);
       return Array.from({ length: count }, (_, boatIndex) => {
         const fromX = x + segmentWidth * boatIndex;
-        const toX = Math.min(
-          x + width - boatWidth,
-          fromX + segmentWidth - boatWidth,
-        );
-        const startsAtEnd = boatIndex % 2 === 1;
+        const toX = Math.min(x + width - boatWidth, fromX + travelDistance);
         return {
           id: `${options.palette}-boat-${pitIndex + 1}-${boatIndex + 1}`,
-          x: startsAtEnd ? toX : fromX,
+          x: fromX,
           fromX,
           toX,
           y: groundY + 4,
@@ -196,6 +325,106 @@ export function createLevel(options: {
       });
     },
   );
+  const requestedEnemyXs = options.enemyXs ?? [];
+  const specialEnemyXs = requestedEnemyXs.map((x, index) => {
+    const patrolDistance = 100 + (index % 3) * 28;
+    const isSafe = (candidate: number) =>
+      candidate >= 100 &&
+      candidate < worldWidth - 100 &&
+      (!options.bossArena || candidate >= 1400) &&
+      checkpointSpawnXs.every(
+        (spawnX) => Math.abs(spawnX - candidate) >= 400,
+      ) &&
+      requestedEnemyXs.every(
+        (otherX, otherIndex) =>
+          otherIndex === index || Math.abs(otherX - candidate) >= 200,
+      ) &&
+      !pits.some(
+        ([pitX, width]) =>
+          candidate + 42 + patrolDistance / 2 > pitX &&
+          candidate - patrolDistance / 2 < pitX + width,
+      );
+    if (isSafe(x)) return x;
+    const candidates = [320, -320, 640, -640, 960, -960, 1280, -1280].map(
+      (offset) => x + offset,
+    );
+    return candidates.find(isSafe) ?? x;
+  });
+  const pickupXs = [
+    options.pickupX,
+    ...(options.pickupXs ?? []),
+    ...(options.fireFlowerXs ?? []),
+  ].filter((x): x is number => x !== undefined);
+  const commonEnemyXs = Array.from(
+    { length: Math.ceil((worldWidth - 900) / 250) },
+    (_, index) => 900 + index * 250,
+  )
+    .filter(
+      (x) =>
+        x < worldWidth - 450 &&
+        (!options.bossArena || x >= 1400) &&
+        !pits.some(
+          ([pitX, width]) => x + 42 + 50 > pitX && x - 50 < pitX + width,
+        ) &&
+        !checkpointSpawnXs.some((spawnX) => Math.abs(spawnX - x) < 400) &&
+        !specialEnemyXs.some((specialX) => Math.abs(specialX - x) < 180) &&
+        !pickupXs.some((pickupX) => Math.abs(pickupX - x) < 220),
+    )
+    .filter(() => specialEnemyXs.length > 0 || Boolean(options.bossArena));
+  const enemySpawns: EnemySpawn[] = [
+    ...commonEnemyXs.map((x, index) => ({
+      id: `${options.palette}-walker-common-${index + 1}`,
+      kind: "walker" as const,
+      x,
+      y: groundY - 42,
+      width: 42,
+      height: 42,
+      patrolDistance: 100,
+      speed: 58,
+      health: 1,
+    })),
+    ...specialEnemyXs.map((x, index) => {
+      const kind = options.enemyKinds?.[index] ?? "walker";
+      const health = kind === "armored" ? 3 : 1;
+      return {
+        id: `${options.palette}-${kind}-${index + 1}`,
+        kind,
+        x,
+        y:
+          groundY -
+          (kind === "flyer"
+            ? 150
+            : kind === "fish"
+              ? 160
+              : kind === "jellyfish"
+                ? 190
+                : 42),
+        width: 42,
+        height: 42,
+        patrolDistance: 100 + (index % 3) * 28,
+        speed:
+          kind === "fish" || kind === "flyer"
+            ? 86 + (index % 2) * 14
+            : 55 + (index % 2) * 12,
+        health,
+      };
+    }),
+    ...(options.bossArena
+      ? [
+          {
+            id: "final-boss",
+            kind: "boss" as const,
+            x: 11600,
+            y: groundY - 104,
+            width: 92,
+            height: 104,
+            patrolDistance: 220,
+            speed: 80,
+            health: 6,
+          },
+        ]
+      : []),
+  ];
 
   return {
     name: options.name,
@@ -231,44 +460,42 @@ export function createLevel(options: {
       x,
       y: groundY - 48,
     })),
-    movingPlatforms,
-    enemies: options.bossArena
-      ? [
-          {
-            id: "final-boss",
-            kind: "boss",
-            x: 11600,
-            y: groundY - 104,
-            width: 92,
-            height: 104,
-            patrolDistance: 220,
-            speed: 80,
-            health: 6,
-          },
-        ]
-      : (options.enemyXs ?? []).map((x, index) => ({
-          id: `${options.palette}-walker-${index + 1}`,
-          kind: "walker",
-          x,
-          y: groundY - 42,
-          width: 42,
-          height: 42,
-          patrolDistance: 100 + (index % 3) * 28,
-          speed: 55 + (index % 2) * 12,
-          health: 1,
+    bonusCoins: [
+      ...(options.stairRewards ?? []).flatMap(({ x, y }, rewardIndex) =>
+        Array.from({ length: 4 }, (_, coinIndex) => ({
+          id: `${options.palette}-stair-coin-${rewardIndex + 1}-${coinIndex + 1}`,
+          x: x + coinIndex * 34,
+          y,
         })),
-    secretRoom: options.secretRoom ?? null,
-    checkpoints: [0, worldWidth * 0.32, worldWidth * 0.64, worldWidth * 0.86]
-      .filter((x) => x < worldWidth)
-      .map((x, index) => {
-        let spawnX = index === 0 ? 80 : x;
-        for (const pit of pits) {
-          if (spawnX + 42 > pit[0] && spawnX < pit[0] + pit[1]) {
-            spawnX = pit[0] + pit[1] + 80;
-          }
-        }
-        return { x, spawnX: Math.min(spawnX, worldWidth - 80) };
+      ),
+      ...(options.coinArcs ?? []).flatMap((arc, arcIndex) => {
+        const count = arc.count ?? 6;
+        return Array.from({ length: count }, (_, coinIndex) => {
+          const phase = count > 1 ? coinIndex / (count - 1) : 0.5;
+          return {
+            id: `${options.palette}-free-coin-${arcIndex + 1}-${coinIndex + 1}`,
+            x: arc.x + coinIndex * 32,
+            y: arc.y - Math.sin(phase * Math.PI) * (arc.rise ?? 56),
+          };
+        });
       }),
+    ].filter((coin) => coin.x >= 0 && coin.x + 16 <= worldWidth),
+    fireHazards: (options.fireHazardXs ?? []).map((x, index) => ({
+      id: `${options.palette}-firebar-${index + 1}`,
+      x,
+      y: groundY - 84,
+      length: 74,
+      periodSeconds: 2.8,
+      activeSeconds: 0.75,
+      phaseSeconds: index * 1.2,
+    })),
+    movingPlatforms,
+    enemies: enemySpawns,
+    secretRoom: options.secretRoom ?? null,
+    checkpoints: checkpointXs.map((x, index) => ({
+      x,
+      spawnX: checkpointSpawnXs[index]!,
+    })),
     exitX: worldWidth - 42,
     durationSeconds: options.durationSeconds,
     bossArena: options.bossArena ?? false,
@@ -286,7 +513,7 @@ export const LEVELS: LevelDefinition[] = [
       [3650, 184],
       [5800, 216],
       [7900, 160],
-      [10100, 560],
+      [10100, 800],
       [11900, 152],
     ],
     platforms: [
@@ -298,12 +525,38 @@ export const LEVELS: LevelDefinition[] = [
       { x: 9400, y: 315, width: 240, height: 22 },
     ],
     bricks: brickClusters([
-      240, 650, 1020, 2200, 3000, 4300, 5200, 6800, 8900, 10900, 12300, 13350,
+      240, 650, 1020, 1700, 2200, 3000, 4300, 5200, 6400, 7600, 8900, 9800,
+      10900, 11900, 12300, 13350,
     ]),
     pickupX: 420,
     pickupXs: [6900, 9650],
-    fireFlowerXs: [3250, 9300],
+    fireFlowerXs: [650, 3250, 9300],
     enemyXs: [4050, 4750, 6600, 7100, 8600, 9800, 11300, 12350],
+    enemyKinds: [
+      "walker",
+      "thrower",
+      "flyer",
+      "walker",
+      "burrower",
+      "thrower",
+      "pipe-flower",
+      "armored",
+    ],
+    stairRewards: [
+      { x: 2960, y: 225 },
+      { x: 8500, y: 225 },
+    ],
+    coinArcs: [
+      { x: 1380, y: 310 },
+      { x: 2370, y: 270, rise: 72 },
+      { x: 3500, y: 300 },
+      { x: 5680, y: 280, rise: 82 },
+      { x: 7550, y: 300 },
+      { x: 9880, y: 270, rise: 72 },
+      { x: 11800, y: 290 },
+      { x: 13000, y: 300 },
+    ],
+    fireHazardXs: [5250, 9450],
     secretRoom: {
       entryX: 5800,
       entryWidth: 216,
@@ -321,7 +574,7 @@ export const LEVELS: LevelDefinition[] = [
       [1500, 160],
       [3450, 208],
       [5520, 152],
-      [7550, 520],
+      [7550, 800],
       [9800, 176],
       [11700, 200],
     ],
@@ -336,12 +589,37 @@ export const LEVELS: LevelDefinition[] = [
       { x: 10700, y: 300, width: 240, height: 22 },
     ],
     bricks: brickClusters([
-      240, 700, 2400, 3100, 4650, 6400, 8600, 10800, 12300, 13400,
+      240, 700, 1500, 2400, 3100, 4200, 4650, 6400, 7300, 8600, 9800, 10800,
+      12300, 13400,
     ]),
-    pickupX: 1000,
+    pickupX: 500,
     pickupXs: [6450, 9100],
-    fireFlowerXs: [4050, 9200],
+    fireFlowerXs: [650, 2100, 4050, 9200],
     enemyXs: [1180, 2600, 5000, 6100, 8600, 10100, 11300],
+    enemyKinds: [
+      "walker",
+      "burrower",
+      "armored",
+      "pipe-flower",
+      "thrower",
+      "burrower",
+      "armored",
+    ],
+    stairRewards: [
+      { x: 4570, y: 225 },
+      { x: 9190, y: 215 },
+    ],
+    coinArcs: [
+      { x: 1270, y: 300 },
+      { x: 2300, y: 270, rise: 72 },
+      { x: 3280, y: 300 },
+      { x: 5250, y: 270, rise: 82 },
+      { x: 7240, y: 280 },
+      { x: 9550, y: 260, rise: 76 },
+      { x: 11500, y: 285 },
+      { x: 13150, y: 300 },
+    ],
+    fireHazardXs: [6850, 10600],
     secretRoom: {
       entryX: 7550,
       entryWidth: 224,
@@ -357,7 +635,7 @@ export const LEVELS: LevelDefinition[] = [
     durationSeconds: NORMAL_LEVEL_SECONDS,
     pits: [
       [1850, 160],
-      [3900, 520],
+      [3900, 800],
       [6000, 232],
       [8250, 152],
       [10300, 200],
@@ -373,12 +651,39 @@ export const LEVELS: LevelDefinition[] = [
       { x: 9400, y: 350, width: 280, height: 22 },
     ],
     bricks: brickClusters([
-      250, 650, 1100, 2450, 3150, 4850, 6900, 8750, 9550, 10700, 13000,
+      250, 650, 1100, 1800, 2450, 3150, 4550, 4850, 5700, 6900, 7800, 8750,
+      9550, 10700, 11800, 13000,
     ]),
-    pickupX: 980,
+    pickupX: 500,
     pickupXs: [4700, 9000],
-    fireFlowerXs: [2800, 9300],
-    enemyXs: [1050, 2300, 4550, 5400, 7350, 9550, 11200],
+    fireFlowerXs: [650, 2800, 9300],
+    enemyXs: [1050, 2300, 4800, 5400, 7350, 9550, 11200],
+    enemyKinds: [
+      "walker",
+      "fish",
+      "jellyfish",
+      "walker",
+      "fish",
+      "jellyfish",
+      "armored",
+    ],
+    stairRewards: [
+      { x: 2760, y: 225 },
+      { x: 8840, y: 215 },
+    ],
+    coinArcs: [
+      { x: 1320, y: 300 },
+      { x: 2500, y: 270, rise: 70 },
+      { x: 3740, y: 290 },
+      { x: 4850, y: 280, rise: 76 },
+      { x: 5750, y: 260 },
+      { x: 7200, y: 280 },
+      { x: 8650, y: 270, rise: 72 },
+      { x: 10100, y: 290 },
+      { x: 11800, y: 275 },
+      { x: 13000, y: 300 },
+    ],
+    fireHazardXs: [5200, 9550],
     secretRoom: {
       entryX: 6000,
       entryWidth: 232,
@@ -395,7 +700,7 @@ export const LEVELS: LevelDefinition[] = [
     pits: [
       [1600, 184],
       [3750, 152],
-      [5850, 560],
+      [5850, 820],
       [8050, 168],
       [10250, 232],
       [12000, 160],
@@ -409,12 +714,40 @@ export const LEVELS: LevelDefinition[] = [
       { x: 11000, y: 300, width: 240, height: 22 },
     ],
     bricks: brickClusters([
-      300, 950, 2400, 3150, 4800, 7000, 9150, 10900, 12600, 13500,
+      300, 950, 1600, 2400, 3150, 4200, 4800, 5500, 7000, 7900, 9150, 10000,
+      10900, 11900, 12600, 13500,
     ]),
-    pickupX: 1800,
+    pickupX: 500,
     pickupXs: [4900, 9250],
-    fireFlowerXs: [3450, 9350],
+    fireFlowerXs: [650, 900, 3450, 9350],
     enemyXs: [1350, 2900, 4500, 7600, 9700, 11400],
+    enemyKinds: [
+      "walker",
+      "flyer",
+      "thrower",
+      "armored",
+      "flyer",
+      "pipe-flower",
+    ],
+    stairRewards: [
+      { x: 1190, y: 120 },
+      { x: 4740, y: 210 },
+      { x: 9140, y: 200 },
+    ],
+    coinArcs: [
+      { x: 1260, y: 270, rise: 72 },
+      { x: 2300, y: 300 },
+      { x: 3600, y: 275 },
+      { x: 4740, y: 270, rise: 80 },
+      { x: 5600, y: 260 },
+      { x: 6900, y: 280 },
+      { x: 7850, y: 270, rise: 76 },
+      { x: 9100, y: 270 },
+      { x: 10000, y: 280 },
+      { x: 11700, y: 300 },
+      { x: 13100, y: 280 },
+    ],
+    fireHazardXs: [6700, 11100],
     secretRoom: {
       entryX: 8050,
       entryWidth: 168,
@@ -430,10 +763,10 @@ export const LEVELS: LevelDefinition[] = [
     durationSeconds: BOSS_ARENA_SECONDS,
     pits: [
       [1250, 176],
-      [3450, 520],
-      [6300, 480],
-      [8800, 560],
-      [10600, 520],
+      [3450, 820],
+      [6300, 760],
+      [8800, 820],
+      [10600, 800],
     ],
     platforms: [
       { x: 520, y: 330, width: 210, height: 22 },
@@ -447,12 +780,40 @@ export const LEVELS: LevelDefinition[] = [
       { x: 12300, y: 310, width: 280, height: 22 },
     ],
     bricks: brickClusters([
-      250, 700, 1950, 2450, 2900, 4050, 4550, 5500, 7200, 8250, 9600, 11600,
-      12400, 13400,
+      250, 700, 1950, 2450, 2900, 4050, 4550, 5500, 6100, 7200, 8250, 8600,
+      9600, 10200, 11600, 12400, 13400,
     ]),
     pickupX: 650,
     pickupXs: [5000, 7600, 9800],
-    fireFlowerXs: [10400],
+    fireFlowerXs: [1050, 10400],
+    enemyXs: [
+      900, 1900, 2650, 4450, 5200, 7230, 8250, 9780, 11800, 12400, 13100,
+    ],
+    enemyKinds: [
+      "walker",
+      "thrower",
+      "flyer",
+      "burrower",
+      "armored",
+      "thrower",
+      "pipe-flower",
+      "armored",
+      "walker",
+      "flyer",
+      "thrower",
+    ],
+    coinArcs: [
+      { x: 1080, y: 280 },
+      { x: 2450, y: 260, rise: 70 },
+      { x: 3200, y: 290 },
+      { x: 5000, y: 280 },
+      { x: 6100, y: 260 },
+      { x: 6950, y: 280, rise: 76 },
+      { x: 8200, y: 270 },
+      { x: 9550, y: 270 },
+      { x: 12350, y: 260, rise: 68 },
+      { x: 13300, y: 300 },
+    ],
     secretRoom: null,
     bossArena: true,
   }),

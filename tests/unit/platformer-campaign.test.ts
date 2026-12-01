@@ -35,7 +35,7 @@ test("defines five themed campaign chapters with long normal routes", () => {
   expect(LEVELS[4]?.bossArena).toBe(true);
   expect(LEVELS[4]?.durationSeconds).toBe(BOSS_ARENA_SECONDS);
   expect(LEVELS.every((level) => level.checkpoints.length >= 2)).toBe(true);
-  expect(LEVELS[4]?.checkpoints[2]?.spawnX).toBe(9440);
+  expect(LEVELS[4]?.checkpoints[2]?.spawnX).toBe(9700);
   for (const level of LEVELS) {
     for (const checkpoint of level.checkpoints) {
       expect(
@@ -58,12 +58,31 @@ test("defines five themed campaign chapters with long normal routes", () => {
   expect(LEVELS.slice(0, 4).every((level) => level.pits.length >= 6)).toBe(
     true,
   );
-  expect(LEVELS.slice(0, 4).every((level) => level.bricks.length >= 35)).toBe(
+  expect(LEVELS.slice(0, 4).every((level) => level.bricks.length >= 100)).toBe(
     true,
   );
-  expect(LEVELS.slice(0, 4).every((level) => level.enemies.length >= 6)).toBe(
+  const openingBricks = LEVELS[0]!.bricks.slice(0, 9);
+  expect(openingBricks.map((brick) => brick.x - 240)).toEqual([
+    0, 72, 144, 144, 216, 288, 288, 360, 432,
+  ]);
+  expect(openingBricks.map((brick) => brick.y)).toEqual([
+    330, 330, 330, 266, 266, 266, 202, 202, 202,
+  ]);
+  expect(LEVELS.slice(0, 4).every((level) => level.enemies.length >= 20)).toBe(
     true,
   );
+  for (const level of LEVELS) {
+    for (const checkpoint of level.checkpoints) {
+      expect(
+        level.enemies.some(
+          (enemy) => Math.abs(enemy.x - checkpoint.spawnX) < 180,
+        ),
+      ).toBe(false);
+    }
+  }
+  expect(
+    LEVELS.slice(0, 4).every((level) => level.bonusCoins.length >= 50),
+  ).toBe(true);
   expect(
     LEVELS.slice(0, 4).every((level) => level.movingPlatforms.length > 0),
   ).toBe(true);
@@ -72,16 +91,22 @@ test("defines five themed campaign chapters with long normal routes", () => {
       const boats = level.movingPlatforms.filter(
         (boat) => boat.fromX >= pit.x && boat.fromX < pit.x + pit.width,
       );
-      expect(boats.length).toBeGreaterThanOrEqual(3);
+      expect(boats.length).toBeGreaterThanOrEqual(2);
       for (const [index, boat] of boats.slice(0, -1).entries()) {
+        const gap = boats[index + 1]!.fromX - (boat.fromX + boat.width);
+        expect(gap).toBeGreaterThanOrEqual(90);
+        expect(gap).toBeLessThanOrEqual(160);
         expect(
-          boats[index + 1]!.fromX - (boat.fromX + boat.width),
-        ).toBeLessThanOrEqual(42);
+          boats[index + 1]!.fromX - (boat.toX + boat.width),
+        ).toBeGreaterThanOrEqual(90);
       }
     }
   }
   expect(LEVELS[4]!.worldWidth).toBeGreaterThanOrEqual(14000);
-  expect(LEVELS[4]!.enemies.some((enemy) => enemy.kind === "boss")).toBe(true);
+  expect(
+    LEVELS[4]!.enemies.filter((enemy) => enemy.kind === "boss"),
+  ).toHaveLength(1);
+  expect(LEVELS[4]!.enemies.length).toBeGreaterThanOrEqual(23);
   expect(new Set(LEVELS.slice(0, 4).map((level) => level.palette)).size).toBe(
     4,
   );
@@ -120,6 +145,7 @@ test("builds empty, sorted, edge-touching, and boss layouts safely", () => {
       [100, 100],
     ],
     bricks: [{ x: 300, y: 200 }],
+    coinArcs: [{ x: 200, y: 230, count: 1, rise: 0 }],
     secretRoom: null,
     bossArena: true,
   });
@@ -132,6 +158,9 @@ test("builds empty, sorted, edge-touching, and boss layouts safely", () => {
     height: 90,
   });
   expect(edgePits.bricks[0]).toMatchObject({ id: "dungeon-brick-1", x: 300 });
+  expect(edgePits.bonusCoins).toEqual([
+    { id: "dungeon-free-coin-1-1", x: 200, y: 230 },
+  ]);
   expect(edgePits.secretRoom).toBeNull();
   expect(edgePits.checkpoints).toHaveLength(4);
 
@@ -144,6 +173,65 @@ test("builds empty, sorted, edge-touching, and boss layouts safely", () => {
     pits: [[13980, 20]],
   });
   expect(pitToWorldEdge.platforms.at(-1)?.x).toBe(0);
+
+  const fallbackEnemy = createLevel({
+    name: "Враг по умолчанию",
+    location: "Тест",
+    palette: "meadow",
+    durationSeconds: 30,
+    enemyXs: [3000],
+  });
+  expect(fallbackEnemy.enemies.find((enemy) => enemy.x === 3000)?.kind).toBe(
+    "walker",
+  );
+
+  const enclosedEnemy = createLevel({
+    name: "Враг без безопасного места",
+    location: "Тест",
+    palette: "meadow",
+    durationSeconds: 30,
+    pits: [[0, LEVELS[0]!.worldWidth]],
+    enemyXs: [500],
+  });
+  expect(enclosedEnemy.enemies[0]?.x).toBe(500);
+
+  const noSpecialEnemies = createLevel({
+    name: "Без уникальных врагов",
+    location: "Тест",
+    palette: "meadow",
+    durationSeconds: 30,
+  });
+  expect(noSpecialEnemies.enemies).toEqual([]);
+});
+
+test("keeps common enemies across chapters and adds local enemies and stair rewards", () => {
+  for (const level of LEVELS) {
+    expect(level.enemies.some((enemy) => enemy.kind === "walker")).toBe(true);
+  }
+  for (const level of LEVELS.slice(0, 4)) {
+    expect(level.bonusCoins.length).toBeGreaterThan(0);
+    expect(level.fireHazards.length).toBeGreaterThan(0);
+  }
+  expect(LEVELS[0]!.enemies.some((enemy) => enemy.kind === "flyer")).toBe(true);
+  expect(LEVELS[1]!.enemies.some((enemy) => enemy.kind === "burrower")).toBe(
+    true,
+  );
+  expect(LEVELS[2]!.enemies.some((enemy) => enemy.kind === "fish")).toBe(true);
+  expect(LEVELS[2]!.enemies.some((enemy) => enemy.kind === "jellyfish")).toBe(
+    true,
+  );
+  expect(LEVELS[3]!.enemies.some((enemy) => enemy.kind === "armored")).toBe(
+    true,
+  );
+  expect(
+    LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")?.health,
+  ).toBe(6);
+  expect(LEVELS[4]!.enemies.some((enemy) => enemy.kind === "armored")).toBe(
+    true,
+  );
+  expect(LEVELS[4]!.enemies.some((enemy) => enemy.kind === "thrower")).toBe(
+    true,
+  );
 });
 
 test("starts with three lives and advances checkpoints in order", () => {

@@ -118,6 +118,29 @@ export function drawPlatformerScene(
     context.fillRect(boat.x + boat.width - 26, boat.y + 14, 8, 8);
   }
 
+  for (const hazard of level.fireHazards) {
+    const phase =
+      (((state.worldTime + hazard.phaseSeconds) % hazard.periodSeconds) +
+        hazard.periodSeconds) %
+      hazard.periodSeconds;
+    const active = phase < hazard.activeSeconds;
+    const angle = state.worldTime * 2.4 + hazard.phaseSeconds;
+    const endX = hazard.x + Math.cos(angle) * hazard.length;
+    const endY = hazard.y + Math.sin(angle) * hazard.length;
+    context.fillStyle = active ? "#ff7b4c" : "#946f59";
+    for (let bead = 1; bead <= 5; bead += 1) {
+      const progress = bead / 5;
+      context.fillRect(
+        hazard.x + (endX - hazard.x) * progress - 7,
+        hazard.y + (endY - hazard.y) * progress - 7,
+        14,
+        14,
+      );
+    }
+    context.fillStyle = "#f4cb62";
+    context.fillRect(hazard.x - 8, hazard.y - 8, 16, 16);
+  }
+
   for (const brick of level.bricks) {
     if (state.brokenBricks.includes(brick.id)) continue;
     context.fillStyle = "#ba633f";
@@ -147,25 +170,108 @@ export function drawPlatformerScene(
   }
 
   for (const enemy of state.enemies) {
-    context.fillStyle = enemy.kind === "boss" ? "#8e3855" : "#8d5b39";
-    context.fillRect(enemy.x, enemy.y + 10, enemy.width, enemy.height - 10);
-    context.fillStyle = enemy.kind === "boss" ? "#d55a6a" : "#c78652";
-    context.fillRect(enemy.x + 4, enemy.y, enemy.width - 8, 22);
-    context.fillStyle = "#fff7fc";
-    context.fillRect(enemy.x + 9, enemy.y + 11, 7, 7);
-    context.fillRect(enemy.x + enemy.width - 16, enemy.y + 11, 7, 7);
-    context.fillStyle = "#251137";
-    context.fillRect(enemy.x + 11, enemy.y + 13, 3, 4);
-    context.fillRect(enemy.x + enemy.width - 14, enemy.y + 13, 3, 4);
+    if (!enemy.visible) {
+      if (enemy.kind === "burrower" && enemy.windupSeconds > 0) {
+        context.fillStyle = "#d79a58";
+        context.fillRect(enemy.x + 3, level.groundY - 8, 14, 8);
+        context.fillRect(enemy.x + 24, level.groundY - 12, 14, 12);
+        context.fillStyle = "#f4cb62";
+        context.fillRect(enemy.x + 18, level.groundY - 18, 5, 5);
+      }
+      continue;
+    }
+    const colors = {
+      walker: ["#56515e", "#aaa0b2"],
+      thrower: ["#5a4665", "#d278a5"],
+      flyer: ["#435879", "#f4cb62"],
+      burrower: ["#755039", "#d79a58"],
+      armored: ["#4e666b", "#62d9dc"],
+      fish: ["#316d83", "#67deef"],
+      jellyfish: ["#5b467e", "#e98dda"],
+      "pipe-flower": ["#43804a", "#ef668e"],
+      boss: ["#4e4854", "#aaa0b2"],
+    } as const;
+    const [body, accent] = colors[enemy.kind];
+    context.fillStyle =
+      enemy.flashSeconds > 0
+        ? "#fff7fc"
+        : enemy.kind === "boss" && enemy.vulnerableSeconds > 0
+          ? "#ed5c85"
+          : body;
+    if (enemy.kind === "fish") {
+      context.fillRect(enemy.x, enemy.y + 8, enemy.width, enemy.height - 16);
+      context.fillRect(
+        enemy.direction === 1 ? enemy.x - 10 : enemy.x + enemy.width,
+        enemy.y + 12,
+        10,
+        enemy.height - 24,
+      );
+    } else if (enemy.kind === "jellyfish") {
+      context.fillRect(enemy.x + 2, enemy.y, enemy.width - 4, 24);
+      context.fillRect(enemy.x + 4, enemy.y + 20, 6, enemy.height - 20);
+      context.fillRect(enemy.x + 16, enemy.y + 20, 6, enemy.height - 20);
+      context.fillRect(enemy.x + 28, enemy.y + 20, 6, enemy.height - 20);
+    } else {
+      context.fillRect(enemy.x, enemy.y + 10, enemy.width, enemy.height - 10);
+    }
+    context.fillStyle = accent;
+    if (enemy.kind === "pipe-flower") {
+      context.fillRect(
+        enemy.x + 4,
+        enemy.y + enemy.height - 18,
+        enemy.width - 8,
+        18,
+      );
+      context.fillRect(enemy.x - 6, enemy.y + 12, enemy.width + 12, 20);
+      context.fillRect(enemy.x + 8, enemy.y + 4, 10, 10);
+      context.fillRect(enemy.x + 24, enemy.y + 4, 10, 10);
+    } else if (enemy.kind === "armored") {
+      context.fillRect(
+        enemy.x + 4,
+        enemy.y + 4,
+        enemy.width - 8,
+        enemy.height - 8,
+      );
+      context.fillStyle = "#e8eef0";
+      context.fillRect(enemy.x + 10, enemy.y + 11, 5, 5);
+      context.fillRect(enemy.x + 26, enemy.y + 11, 5, 5);
+    } else if (enemy.kind === "flyer") {
+      context.fillRect(enemy.x - 8, enemy.y + 12, 12, 9);
+      context.fillRect(enemy.x + enemy.width - 4, enemy.y + 12, 12, 9);
+      context.fillRect(enemy.x + 4, enemy.y, enemy.width - 8, 22);
+    } else if (enemy.kind !== "fish" && enemy.kind !== "jellyfish") {
+      context.fillRect(enemy.x + 4, enemy.y, enemy.width - 8, 22);
+    }
+    if (!["pipe-flower", "armored", "fish", "jellyfish"].includes(enemy.kind)) {
+      context.fillStyle = "#fff7fc";
+      context.fillRect(enemy.x + 9, enemy.y + 11, 7, 7);
+      context.fillRect(enemy.x + enemy.width - 16, enemy.y + 11, 7, 7);
+      context.fillStyle = "#251137";
+      context.fillRect(enemy.x + 11, enemy.y + 13, 3, 4);
+      context.fillRect(enemy.x + enemy.width - 14, enemy.y + 13, 3, 4);
+    }
+    if (["thrower", "pipe-flower", "jellyfish", "boss"].includes(enemy.kind)) {
+      context.fillStyle = enemy.windupSeconds > 0 ? "#f4cb62" : accent;
+      context.fillRect(enemy.x + enemy.width / 2 - 4, enemy.y - 7, 8, 7);
+    }
+    if (enemy.health > 1) {
+      context.fillStyle = "#251137";
+      context.fillRect(enemy.x + 2, enemy.y - 8, enemy.width - 4, 4);
+      context.fillStyle = accent;
+      context.fillRect(
+        enemy.x + 3,
+        enemy.y - 7,
+        (enemy.width - 6) * (enemy.health / (enemy.kind === "boss" ? 6 : 3)),
+        2,
+      );
+    }
     if (enemy.kind === "boss") {
       context.fillStyle = "#f4cb62";
       context.fillRect(enemy.x + 12, enemy.y - 8, 12, 10);
       context.fillRect(enemy.x + 38, enemy.y - 14, 14, 16);
       context.fillRect(enemy.x + 68, enemy.y - 8, 12, 10);
-      context.fillStyle = "#251137";
-      context.fillRect(enemy.x + 4, enemy.y - 24, 84, 6);
       context.fillStyle = "#ed5c64";
-      context.fillRect(enemy.x + 6, enemy.y - 22, 80 * (enemy.health / 6), 2);
+      context.fillRect(enemy.x + 42, enemy.y + 30, 8, 28);
     }
   }
 
@@ -224,6 +330,18 @@ export function drawPlatformerScene(
   for (const projectile of state.projectiles) {
     context.fillStyle = "#f4cb62";
     context.fillRect(projectile.x - 7, projectile.y - 4, 14, 8);
+  }
+
+  for (const projectile of state.enemyProjectiles) {
+    context.fillStyle =
+      projectile.kind === "fire"
+        ? "#ff7b4c"
+        : projectile.kind === "bubble"
+          ? "#8be8ed"
+          : "#f2e6f3";
+    context.fillRect(projectile.x - 7, projectile.y - 5, 14, 10);
+    context.fillStyle = projectile.kind === "fire" ? "#f4cb62" : "#ffffff";
+    context.fillRect(projectile.x - 3, projectile.y - 4, 5, 4);
   }
 
   const player = state.player;
