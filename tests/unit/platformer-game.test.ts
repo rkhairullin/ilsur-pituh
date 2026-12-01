@@ -26,6 +26,7 @@ import {
   LEVELS,
   NORMAL_LEVEL_SECONDS,
 } from "../../client/games/ilsur-platformer/campaign.js";
+import type { Enemy } from "../../client/games/ilsur-platformer/game.js";
 import type { GameControls } from "../../client/games/ilsur-platformer/input.js";
 
 const neutral: GameControls = {
@@ -35,6 +36,23 @@ const neutral: GameControls = {
   crouch: false,
   shoot: false,
 };
+
+function runtimeEnemy(
+  enemy: (typeof LEVELS)[number]["enemies"][number],
+): Enemy {
+  return {
+    ...enemy,
+    direction: -1,
+    homeX: enemy.x,
+    homeY: enemy.y,
+    age: 0,
+    attackCooldown: enemy.kind === "boss" ? 1.2 : 1.5,
+    windupSeconds: 0,
+    vulnerableSeconds: 0,
+    flashSeconds: 0,
+    visible: true,
+  };
+}
 
 test("moves in both directions, limits the world edges, and follows the player", () => {
   const state = createGameState();
@@ -132,6 +150,7 @@ test("lands on a raised platform and falls past a platform without horizontal ov
   expect(raised.player.y + raised.player.height).toBe(platform.y);
 
   const miss = createGameState();
+  miss.brokenBricks = LEVELS[0]!.bricks.map((brick) => brick.id);
   miss.player.x = platform.x + platform.width + 100;
   miss.player.y = platform.y - 160;
   miss.player.grounded = false;
@@ -191,7 +210,7 @@ test("route pits require a jump but fit within the double-jump range", () => {
 test("a timed double jump clears a narrow dungeon pit without losing a life", () => {
   const state = createGameState();
   const level = LEVELS[1]!;
-  const pit = level.pits[1]!;
+  const pit = level.pits[0]!;
   state.campaign.levelIndex = 1;
   state.movingPlatforms = level.movingPlatforms.map((platform) => ({
     ...platform,
@@ -228,11 +247,10 @@ test("falling into a normal pit costs a life and returns to the checkpoint", () 
   expect(state.player.grounded).toBe(true);
 });
 
-test("pit falls shrink the player and restore powerups beyond the checkpoint", () => {
+test("losing a life resets size and powerups at the checkpoint", () => {
   const state = createGameState();
-  const level = LEVELS[4]!;
-  state.campaign.levelIndex = 4;
-  state.campaign.checkpointIndex = 2;
+  const level = LEVELS[0]!;
+  state.campaign.checkpointIndex = 1;
   state.campaign.remainingSeconds = 123;
   state.player.size = "fire";
   state.player.height = 88;
@@ -240,21 +258,33 @@ test("pit falls shrink the player and restore powerups beyond the checkpoint", (
     level.growthPickups[0]!.id,
     level.growthPickups.at(-1)!.id,
   ];
-  state.collectedFlowers = [level.fireFlowerPickups[0]!.id];
+  state.collectedFlowers = [
+    level.fireFlowerPickups[0]!.id,
+    level.fireFlowerPickups.at(-1)!.id,
+  ];
 
   losePlayerLife(state);
 
   expect(state.campaign.lives).toBe(2);
   expect(state.campaign.remainingSeconds).toBe(123);
   expect(state.player.size).toBe("small");
-  expect(state.player.x).toBe(level.checkpoints[2]!.spawnX);
-  expect(state.collectedGrowth).toEqual([level.growthPickups[0]!.id]);
+  expect(state.player.height).toBe(56);
+  expect(state.player.x).toBe(level.checkpoints[1]!.spawnX);
+  expect(state.collectedGrowth).toEqual([]);
   expect(state.collectedFlowers).toEqual([]);
   const enemy = state.enemies[0]!;
   enemy.x = state.player.x + 10;
   enemy.y = level.groundY - enemy.height;
   stepGame(state, neutral, 0.01);
   expect(state.campaign.lives).toBe(2);
+
+  const growthState = createGameState();
+  growthState.campaign.checkpointIndex = 1;
+  growthState.collectedGrowth = [level.growthPickups[0]!.id];
+  losePlayerLife(growthState);
+  expect(growthState.player.size).toBe("small");
+  expect(growthState.player.height).toBe(56);
+  expect(growthState.collectedGrowth).toEqual([]);
 });
 
 test("secret pit drops into a bonus tunnel, awards points, and returns to the route", () => {
@@ -281,6 +311,7 @@ test("secret pit drops into a bonus tunnel, awards points, and returns to the ro
 
 test("small characters cannot break bricks; a growth pickup enables breaking", () => {
   const state = createGameState();
+  state.enemies = [];
   const level = LEVELS[0]!;
   const brick = level.bricks[0]!;
   state.player.x = brick.x;
@@ -292,6 +323,7 @@ test("small characters cannot break bricks; a growth pickup enables breaking", (
   expect(state.score).toBe(0);
 
   const grown = createGameState();
+  grown.enemies = [];
   const pickup = level.growthPickups[0]!;
   grown.player.x = pickup.x;
   stepGame(grown, neutral, 0.01);
@@ -305,12 +337,16 @@ test("small characters cannot break bricks; a growth pickup enables breaking", (
   stepGame(grown, { ...neutral, jump: true }, 0.05);
   expect(grown.brokenBricks).toContain(brick.id);
   expect(grown.score).toBe(0);
-  expect(grown.coinPickups).toHaveLength(1);
+  expect(
+    grown.coinPickups.filter((coin) => coin.id.startsWith(`${brick.id}-coin`)),
+  ).toHaveLength(brick.coins);
 });
 
 test("a large player can collect a later growth pickup without changing size", () => {
   const state = createGameState();
   state.campaign.levelIndex = 1;
+  state.enemies = [];
+  state.enemyProjectiles = [];
   const pickup = LEVELS[1]!.growthPickups[0]!;
   state.player.size = "large";
   state.player.height = 88;
@@ -346,11 +382,13 @@ test("damage downgrades fire to large and large to small; small damage costs a l
   const hit = (size: "small" | "large" | "fire") => {
     const state = createGameState();
     const enemy = state.enemies[0]!;
+    state.enemies = [enemy];
     state.player.size = size;
     state.player.height = size === "small" ? 56 : 88;
     state.player.y = GROUND_Y - state.player.height;
     state.player.grounded = true;
     enemy.x = state.player.x + 10;
+    enemy.homeX = enemy.x;
     enemy.y = GROUND_Y - 42;
     state.campaign.remainingSeconds = 123;
     stepGame(state, neutral, 0.01);
@@ -370,10 +408,12 @@ test("damage downgrades fire to large and large to small; small damage costs a l
 
   const cooldownHit = createGameState();
   const cooldownEnemy = cooldownHit.enemies[0]!;
+  cooldownHit.enemies = [cooldownEnemy];
   cooldownHit.player.size = "large";
   cooldownHit.player.height = 88;
   cooldownHit.player.y = GROUND_Y - 88;
   cooldownEnemy.x = cooldownHit.player.x + 10;
+  cooldownEnemy.homeX = cooldownEnemy.x;
   cooldownEnemy.y = GROUND_Y - cooldownEnemy.height;
   stepGame(cooldownHit, neutral, 0.01);
   stepGame(cooldownHit, neutral, 0.01);
@@ -391,6 +431,249 @@ test("a walker reverses when it reaches the far end of its patrol", () => {
   expect(enemy.direction).toBe(-1);
 });
 
+test("throwers warn before throwing and armored enemies need three stomps", () => {
+  const state = createGameState();
+  const thrower = state.enemies.find((enemy) => enemy.kind === "thrower")!;
+  state.enemies = [thrower];
+  state.player.x = 80;
+  thrower.x = 600;
+  thrower.homeX = 600;
+  thrower.attackCooldown = 0;
+
+  stepGame(state, neutral, 0.05);
+  expect(thrower.windupSeconds).toBeGreaterThan(0);
+  for (let frame = 0; frame < 10; frame += 1) stepGame(state, neutral, 0.05);
+  expect(state.enemyProjectiles[0]?.kind).toBe("paper");
+
+  const armoredState = createGameState();
+  const armored = armoredState.enemies.find(
+    (enemy) => enemy.kind === "armored",
+  )!;
+  armoredState.enemies = [armored];
+  armoredState.player.x = armored.x;
+  armoredState.player.y = armored.y - armoredState.player.height - 1;
+  armoredState.player.grounded = false;
+  armoredState.player.velocityY = 100;
+  for (let hit = 0; hit < 2; hit += 1) {
+    stepGame(armoredState, neutral, 0.02);
+    expect(armored.health).toBe(2 - hit);
+    if (hit === 0) {
+      armoredState.player.y = armored.y - armoredState.player.height / 2;
+      armoredState.player.velocityY = -180;
+      stepGame(armoredState, neutral, 0.01);
+      expect(armored.health).toBe(2);
+      expect(armoredState.campaign.lives).toBe(3);
+    }
+    armoredState.player.x = armored.x;
+    armoredState.player.y = armored.y - armoredState.player.height - 1;
+    armoredState.player.velocityY = 100;
+    armoredState.player.grounded = false;
+  }
+  stepGame(armoredState, neutral, 0.02);
+  expect(armoredState.enemies).not.toContain(armored);
+});
+
+test("burrowers surface on a warning cycle; fish and flyers bob while moving", () => {
+  const state = createGameState();
+  const burrower = state.enemies.find((enemy) => enemy.kind === "burrower")!;
+  state.enemies = [burrower];
+  burrower.age = 0;
+  stepGame(state, neutral, 0.05);
+  expect(burrower.visible).toBe(false);
+  for (let frame = 0; frame < 24; frame += 1) stepGame(state, neutral, 0.05);
+  expect(burrower.visible).toBe(true);
+
+  const fishState = createGameState();
+  fishState.campaign.levelIndex = 2;
+  const fish = runtimeEnemy(
+    LEVELS[2]!.enemies.find((enemy) => enemy.kind === "fish")!,
+  );
+  fishState.enemies = [fish];
+  const originalFishY = fish.y;
+  fish.age = 0.5;
+  const originalFishX = fish.x;
+  stepGame(fishState, neutral, 0.05);
+  expect(fish.y).not.toBe(originalFishY);
+  expect(fish.x).not.toBe(originalFishX);
+  expect(fish.speed).toBe(90);
+  fish.age = 2.2;
+  stepGame(fishState, neutral, 0.05);
+  expect(fish.speed).toBe(170);
+});
+
+test("jellyfish bubbles and hostile projectiles damage the player with knockback", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = 2;
+  const jellyfish = runtimeEnemy(
+    LEVELS[2]!.enemies.find((enemy) => enemy.kind === "jellyfish")!,
+  );
+  state.enemies = [jellyfish];
+  state.player.x = 80;
+  jellyfish.x = 600;
+  jellyfish.homeX = 600;
+  jellyfish.attackCooldown = 0;
+  stepGame(state, neutral, 0.05);
+  for (let frame = 0; frame < 9; frame += 1) stepGame(state, neutral, 0.05);
+  expect(state.enemyProjectiles[0]?.kind).toBe("bubble");
+
+  state.player.size = "large";
+  state.player.height = 88;
+  state.player.y = LEVELS[2]!.groundY - 88;
+  state.player.x = 200;
+  state.hurtCooldown = 0;
+  state.enemyProjectiles = [
+    {
+      x: state.player.x + 20,
+      y: state.player.y + 20,
+      velocityX: 0,
+      velocityY: 0,
+      kind: "fire",
+    },
+  ];
+  stepGame(state, neutral, 0.016);
+  expect(state.player.size).toBe("small");
+  expect(state.knockbackSeconds).toBeGreaterThan(0);
+  expect(state.enemyProjectiles).toHaveLength(0);
+});
+
+test("enemy collisions do not interrupt a player during hit invulnerability", () => {
+  const state = createGameState();
+  const walker = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "walker")!,
+  );
+  walker.x = state.player.x + 12;
+  walker.homeX = walker.x;
+  walker.y = LEVELS[0]!.groundY - 50;
+  state.enemies = [walker];
+  state.hurtCooldown = 1;
+  state.enemyProjectiles = [
+    {
+      x: state.player.x + 20,
+      y: state.player.y + 20,
+      velocityX: 0,
+      velocityY: 0,
+      kind: "paper",
+    },
+    { x: 500, y: 100, velocityX: 100, velocityY: 0, kind: "paper" },
+  ];
+
+  stepGame(state, neutral, 0.05);
+
+  expect(state.player.size).toBe("small");
+  expect(state.enemyProjectiles[0]?.x).toBe(505);
+  expect(state.enemyProjectiles).toHaveLength(1);
+  expect(state.campaign.lives).toBe(3);
+});
+
+test("ranged attacks aim in either direction and a fatal hostile projectile ends the step", () => {
+  const state = createGameState();
+  const thrower = state.enemies.find((enemy) => enemy.kind === "thrower")!;
+  state.enemies = [thrower];
+  thrower.x = 400;
+  thrower.homeX = 400;
+  thrower.attackCooldown = 0;
+  state.player.x = 800;
+  for (let frame = 0; frame < 10; frame += 1) stepGame(state, neutral, 0.05);
+  expect(state.enemyProjectiles[0]?.velocityX).toBeGreaterThan(0);
+
+  const fatal = createGameState();
+  fatal.enemies = [];
+  fatal.player.size = "small";
+  fatal.campaign.lives = 1;
+  fatal.enemyProjectiles = [
+    {
+      x: fatal.player.x + 10,
+      y: fatal.player.y + 20,
+      velocityX: 0,
+      velocityY: 0,
+      kind: "paper",
+    },
+  ];
+  stepGame(fatal, neutral, 0.016);
+  expect(fatal.campaign.status).toBe("game-over");
+  expect(fatal.shotsFired).toBe(0);
+});
+
+test("rotating firebars hurt only while lit and stair coins award points", () => {
+  const state = createGameState();
+  const firebar = LEVELS[0]!.fireHazards[0]!;
+  state.worldTime = 0;
+  state.player.x = firebar.x - state.player.width / 2;
+  state.player.y = firebar.y - state.player.height / 2;
+  state.player.size = "large";
+  state.player.height = 88;
+  state.player.y = firebar.y - 44;
+  state.hurtCooldown = 0;
+  stepGame(state, neutral, 0.016);
+  expect(state.player.size).toBe("small");
+
+  const safe = createGameState();
+  safe.worldTime = 1.6;
+  safe.player.x = firebar.x - safe.player.width / 2;
+  safe.player.y = firebar.y - safe.player.height / 2;
+  stepGame(safe, neutral, 0.016);
+  expect(safe.player.size).toBe("small");
+  expect(safe.campaign.lives).toBe(3);
+
+  const pointHazard = createGameState();
+  const originalActiveSeconds = firebar.activeSeconds;
+  firebar.activeSeconds = 0;
+  const fixedAnchor = { ...firebar, length: 0, activeSeconds: 1.45 };
+  LEVELS[0]!.fireHazards.push(fixedAnchor);
+  pointHazard.player.x = fixedAnchor.x - pointHazard.player.width / 2;
+  pointHazard.player.size = "large";
+  pointHazard.player.height = 88;
+  pointHazard.player.y = fixedAnchor.y - pointHazard.player.height / 2;
+  pointHazard.hurtCooldown = 0;
+  stepGame(pointHazard, neutral, 0.016);
+  LEVELS[0]!.fireHazards.pop();
+  firebar.activeSeconds = originalActiveSeconds;
+  expect(pointHazard.player.size).toBe("small");
+
+  const reward = createGameState();
+  reward.enemies = [];
+  const coin = reward.coinPickups[0]!;
+  reward.player.x = coin.x;
+  reward.player.y = coin.y;
+  stepGame(reward, neutral, 0.016);
+  expect(reward.score).toBeGreaterThanOrEqual(SCORE_VALUES.coin);
+});
+
+test("boss telegraphs fire and can be hit only during its recovery window", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = 4;
+  const boss = runtimeEnemy(
+    LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!,
+  );
+  state.enemies = [boss];
+  boss.x = 600;
+  boss.homeX = 600;
+  boss.attackCooldown = 0;
+  state.player.x = 80;
+  stepGame(state, neutral, 0.05);
+  expect(boss.windupSeconds).toBeGreaterThan(0);
+  for (let frame = 0; frame < 12; frame += 1) stepGame(state, neutral, 0.05);
+  expect(
+    state.enemyProjectiles.some((projectile) => projectile.kind === "fire"),
+  ).toBe(true);
+  expect(boss.vulnerableSeconds).toBeGreaterThan(0);
+
+  state.enemyProjectiles = [];
+  const health = boss.health;
+  state.projectiles = [
+    { x: boss.x + 10, y: boss.y + 20, velocityX: 0, velocityY: 0 },
+  ];
+  boss.vulnerableSeconds = 0;
+  stepGame(state, neutral, 0);
+  expect(boss.health).toBe(health);
+  state.projectiles = [
+    { x: boss.x + 10, y: boss.y + 20, velocityX: 0, velocityY: 0 },
+  ];
+  boss.vulnerableSeconds = 1;
+  stepGame(state, neutral, 0);
+  expect(boss.health).toBe(health - 1);
+});
+
 test("stomping removes a walker and damages the boss without taking a hit", () => {
   const walkerState = createGameState();
   const walker = walkerState.enemies[0]!;
@@ -405,17 +688,14 @@ test("stomping removes a walker and damages the boss without taking a hit", () =
 
   const bossState = createGameState();
   bossState.campaign.levelIndex = 4;
-  bossState.enemies = LEVELS[4]!.enemies.map((enemy) => ({
-    ...enemy,
-    homeX: enemy.x,
-    direction: -1 as const,
-  }));
-  const boss = bossState.enemies[0]!;
-  bossState.player.x = boss.x;
+  bossState.enemies = LEVELS[4]!.enemies.map(runtimeEnemy);
+  const boss = bossState.enemies.find((enemy) => enemy.kind === "boss")!;
+  boss.vulnerableSeconds = 1;
+  bossState.player.x = boss.x - bossState.player.width - 5;
   bossState.player.y = boss.y - bossState.player.height - 1;
   bossState.player.grounded = false;
   bossState.player.velocityY = 100;
-  stepGame(bossState, neutral, 0.05);
+  stepGame(bossState, { ...neutral, right: true }, 0.05);
   expect(boss.health).toBe(5);
   expect(bossState.campaign.lives).toBe(3);
 });
@@ -423,22 +703,23 @@ test("stomping removes a walker and damages the boss without taking a hit", () =
 test("ignores defeated bosses, blocks entry into a living boss, and ends after a fatal hit", () => {
   const defeated = createGameState();
   defeated.campaign.levelIndex = 4;
-  defeated.enemies = LEVELS[4]!.enemies.map((enemy) => ({
-    ...enemy,
-    health: 0,
-    homeX: enemy.x,
-    direction: -1 as const,
-  }));
+  defeated.enemies = [
+    {
+      ...runtimeEnemy(
+        LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!,
+      ),
+      health: 0,
+    },
+  ];
   stepGame(defeated, neutral, 0.01);
   expect(defeated.enemies).toHaveLength(1);
+  expect(defeated.enemies.some((enemy) => enemy.kind === "boss")).toBe(true);
 
   const blocked = createGameState();
   blocked.campaign.levelIndex = 4;
-  blocked.enemies = LEVELS[4]!.enemies.map((enemy) => ({
-    ...enemy,
-    homeX: enemy.x,
-    direction: -1 as const,
-  }));
+  blocked.enemies = [
+    runtimeEnemy(LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!),
+  ];
   const boss = blocked.enemies[0]!;
   blocked.player.size = "fire";
   blocked.player.height = 88;
@@ -451,6 +732,7 @@ test("ignores defeated bosses, blocks entry into a living boss, and ends after a
   fatal.campaign.lives = 1;
   const enemy = fatal.enemies[0]!;
   enemy.x = fatal.player.x + 10;
+  enemy.homeX = enemy.x;
   enemy.y = GROUND_Y - enemy.height;
   stepGame(fatal, neutral, 0.01);
   expect(fatal.campaign.status).toBe("game-over");
@@ -460,6 +742,7 @@ test("smashing a brick reveals separate coins without awarding points", () => {
   const level = LEVELS[0]!;
   for (const hasCoins of [false, true]) {
     const state = createGameState();
+    state.enemies = [];
     const brick = level.bricks.find((item) => item.coins > 0 === hasCoins)!;
     state.player.size = "large";
     state.player.height = 88;
@@ -471,7 +754,11 @@ test("smashing a brick reveals separate coins without awarding points", () => {
 
     expect(state.brokenBricks).toContain(brick.id);
     expect(state.score).toBe(0);
-    expect(state.coinPickups).toHaveLength(brick.coins);
+    expect(
+      state.coinPickups.filter((coin) =>
+        coin.id.startsWith(`${brick.id}-coin`),
+      ),
+    ).toHaveLength(brick.coins);
     expect(state.particles).toHaveLength(4);
     const particleX = state.particles[0]!.x;
     stepGame(state, neutral, 0.05);
@@ -482,6 +769,7 @@ test("smashing a brick reveals separate coins without awarding points", () => {
 
 test("collecting a revealed coin awards points once", () => {
   const state = createGameState();
+  state.enemies = [];
   const brick = LEVELS[0]!.bricks.find((item) => item.coins > 0)!;
   state.player.size = "large";
   state.player.height = 88;
@@ -490,7 +778,10 @@ test("collecting a revealed coin awards points once", () => {
   state.player.grounded = false;
   stepGame(state, { ...neutral, jump: true }, 0.05);
 
-  const coin = state.coinPickups[0]!;
+  const coin = state.coinPickups.find((pickup) =>
+    pickup.id.startsWith(`${brick.id}-coin`),
+  )!;
+  state.coinPickups = [coin];
   state.player.x = coin.x;
   state.player.y = coin.y;
   stepGame(state, neutral, 0);
@@ -503,9 +794,12 @@ test("collecting a revealed coin awards points once", () => {
 
 test("enemy points are awarded only when an enemy is defeated", () => {
   const state = createGameState();
+  state.enemyDefeats = 2;
   const enemy = state.enemies[0]!;
+  state.enemies = [enemy];
   enemy.health = 2;
   enemy.x = 500;
+  enemy.homeX = enemy.x;
   state.projectiles = [
     { x: enemy.x + 10, y: enemy.y + 10, velocityX: 0, velocityY: 0 },
   ];
@@ -520,7 +814,26 @@ test("enemy points are awarded only when an enemy is defeated", () => {
   stepGame(state, neutral, 0);
   expect(state.enemies).not.toContain(enemy);
   expect(state.score).toBe(SCORE_VALUES.enemy);
-  expect(state.enemyDefeats).toBe(1);
+  expect(state.enemyDefeats).toBe(3);
+  expect(state.campaign.lives).toBe(4);
+});
+
+test("enemy extra lives stop at the campaign life cap", () => {
+  const state = createGameState();
+  const enemy = state.enemies[0]!;
+  state.enemies = [enemy];
+  state.enemyDefeats = 2;
+  state.campaign.lives = 6;
+  enemy.x = 500;
+  enemy.homeX = enemy.x;
+  state.projectiles = [
+    { x: enemy.x + 10, y: enemy.y + 10, velocityX: 0, velocityY: 0 },
+  ];
+
+  stepGame(state, neutral, 0);
+
+  expect(state.enemyDefeats).toBe(3);
+  expect(state.campaign.lives).toBe(6);
 });
 
 test("level completion animates the remaining seconds into points", () => {
@@ -555,6 +868,28 @@ test("level completion animates the remaining seconds into points", () => {
   expect(state.timeBonusPoints).toBe(13 * SCORE_VALUES.remainingSecond);
   expect(state.campaign.levelIndex).toBe(1);
   expect(state.campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS);
+});
+
+test("entering the final chapter spawns a visible boss and a full enemy wave", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = 3;
+  state.campaign.lives = 1;
+  state.campaign.remainingSeconds = 0;
+  state.player.x = LEVELS[3]!.exitX;
+  state.enemies = [];
+
+  stepGame(state, neutral, 0);
+
+  expect(state.campaign.levelIndex).toBe(4);
+  expect(state.campaign.lives).toBe(3);
+  expect(state.enemies.length).toBeGreaterThanOrEqual(23);
+  expect(
+    state.enemies.some((enemy) => enemy.visible && enemy.kind !== "burrower"),
+  ).toBe(true);
+  expect(state.enemies.find((enemy) => enemy.kind === "boss")).toMatchObject({
+    health: 6,
+    visible: true,
+  });
 });
 
 test("pausing a time bonus pauses the countdown and score animation", () => {
@@ -618,12 +953,11 @@ test("player form survives chapter transitions while chapter pickups reset", () 
 test("boss arena cannot finish before the boss is defeated", () => {
   const state = createGameState();
   state.campaign.levelIndex = 4;
-  state.enemies = LEVELS[4]!.enemies.map((enemy) => ({
-    ...enemy,
-    homeX: enemy.x,
-    direction: -1 as const,
-  }));
+  state.enemies = [
+    runtimeEnemy(LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!),
+  ];
   const boss = state.enemies[0]!;
+  boss.vulnerableSeconds = 2;
   state.player.size = "fire";
   state.player.height = 88;
   state.player.x = boss.x - 120;

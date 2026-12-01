@@ -2,6 +2,24 @@ import { expect, test, vi } from "vitest";
 import { createGameState } from "../../client/games/ilsur-platformer/game.js";
 import { LEVELS } from "../../client/games/ilsur-platformer/campaign.js";
 import { drawPlatformerScene } from "../../client/games/ilsur-platformer/scene.js";
+import type { Enemy } from "../../client/games/ilsur-platformer/game.js";
+
+function runtimeEnemy(
+  enemy: (typeof LEVELS)[number]["enemies"][number],
+): Enemy {
+  return {
+    ...enemy,
+    direction: -1,
+    homeX: enemy.x,
+    homeY: enemy.y,
+    age: 0,
+    attackCooldown: enemy.kind === "boss" ? 1.2 : 1.5,
+    windupSeconds: 0,
+    vulnerableSeconds: 0,
+    flashSeconds: 0,
+    visible: true,
+  };
+}
 
 function makeContext() {
   return {
@@ -88,11 +106,13 @@ test("renders distinct terrain palettes and moving scenery at every location", (
       );
       state.collectedGrowth.push(...level.growthPickups.map(({ id }) => id));
     }
-    state.enemies = level.enemies.map((enemy) => ({
-      ...enemy,
-      direction: -1,
-      homeX: enemy.x,
-    }));
+    state.enemies = level.enemies.map(runtimeEnemy);
+    if (index === 1) state.worldTime = 1.6;
+    state.enemyProjectiles = [
+      { x: 180, y: 310, velocityX: 0, velocityY: 0, kind: "paper" },
+      { x: 210, y: 310, velocityX: 0, velocityY: 0, kind: "bubble" },
+      { x: 240, y: 310, velocityX: 0, velocityY: 0, kind: "fire" },
+    ];
     state.particles.push({
       x: 120,
       y: 180,
@@ -103,6 +123,64 @@ test("renders distinct terrain palettes and moving scenery at every location", (
     drawPlatformerScene(context, 960, 540, state);
   }
   expect(context.fillRect).toHaveBeenCalledWith(0, 0, 960, 540);
+});
+
+test("shows a burrow warning and the enemy shots", () => {
+  const context = makeContext();
+  const state = createGameState();
+  const burrower = state.enemies.find((enemy) => enemy.kind === "burrower")!;
+  burrower.visible = false;
+  burrower.windupSeconds = 0.4;
+  state.enemies = [burrower];
+  state.enemyProjectiles = [
+    { x: 300, y: 250, velocityX: 0, velocityY: 0, kind: "paper" },
+    { x: 330, y: 250, velocityX: 0, velocityY: 0, kind: "bubble" },
+    { x: 360, y: 250, velocityX: 0, velocityY: 0, kind: "fire" },
+  ];
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillRect).toHaveBeenCalledWith(
+    burrower.x + 3,
+    LEVELS[0]!.groundY - 8,
+    14,
+    8,
+  );
+  expect(context.fillRect).toHaveBeenCalledWith(293, 245, 14, 10);
+});
+
+test("highlights a damaged thrower, a recovering boss, and a right-facing fish", () => {
+  const context = makeContext();
+  const state = createGameState();
+  const thrower = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "thrower")!,
+  );
+  thrower.flashSeconds = 0.1;
+  thrower.windupSeconds = 0.2;
+  const boss = runtimeEnemy(
+    LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!,
+  );
+  boss.vulnerableSeconds = 0.5;
+  const fish = runtimeEnemy(
+    LEVELS[2]!.enemies.find((enemy) => enemy.kind === "fish")!,
+  );
+  fish.direction = 1;
+  state.enemies = [thrower, boss, fish];
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillRect).toHaveBeenCalledWith(
+    thrower.x,
+    thrower.y + 10,
+    42,
+    32,
+  );
+  expect(context.fillRect).toHaveBeenCalledWith(
+    fish.x - 10,
+    fish.y + 12,
+    10,
+    fish.height - 24,
+  );
 });
 
 test("draws a revealed coin as a separate pickup", () => {

@@ -133,8 +133,15 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   expect(harness.output.dataset.playerX).toBe("80");
   expect(harness.output.dataset.level).toBe("1");
   expect(harness.output.dataset.lives).toBe("3");
-  expect(harness.output.dataset.nextEnemyX).toBe("4050");
+  expect(harness.output.dataset.nextEnemyX).toBe("900");
   expect(harness.output.dataset.nextEnemyId).toBeTruthy();
+  expect(Number(harness.output.dataset.enemyCount)).toBeGreaterThanOrEqual(20);
+  expect(Number(harness.output.dataset.visibleEnemyCount)).toBeGreaterThan(0);
+  expect(Number(harness.output.dataset.visibleEnemyCount)).toBeLessThanOrEqual(
+    Number(harness.output.dataset.enemyCount),
+  );
+  expect(harness.output.dataset.bossHealth).toBe("0");
+  expect(harness.output.dataset.bossX).toBe("");
   expect(harness.output.dataset.score).toBe("0");
   expect(harness.elements.get("#level-time")?.textContent).toBe("03:00");
   expect(harness.canvas?.context.fillRect).toHaveBeenCalled();
