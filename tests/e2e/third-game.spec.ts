@@ -10,10 +10,12 @@ async function driveRouteUntil(
   let handledEnemy = "";
   let handledBoat = "";
   let handledFirebar = "";
+  let handledObstacle = "";
   let airJumpStartedAt: number | null = null;
   let usedSecondJump = false;
   let lastEnemyJumpAt = 0;
   let lastBossJumpAt = 0;
+  let lastObstacleJumpAt = 0;
   let waitedAtBoss = false;
   let verifiedBossWave = false;
   let lastSwimStrokeAt = 0;
@@ -43,6 +45,8 @@ async function driveRouteUntil(
         grounded,
         jumpsUsed,
         firebarX,
+        obstacleX,
+        obstacleWidth,
         underwater,
       } = await state.evaluate((element) => {
         const { dataset } = element as HTMLElement;
@@ -65,6 +69,8 @@ async function driveRouteUntil(
           grounded: dataset.grounded,
           jumpsUsed: dataset.jumpsUsed,
           firebarX: dataset.nextFirebarX,
+          obstacleX: dataset.nextObstacleX,
+          obstacleWidth: dataset.nextObstacleWidth,
           underwater: dataset.underwater,
         };
       });
@@ -78,9 +84,11 @@ async function driveRouteUntil(
         handledEnemy = "";
         handledBoat = "";
         handledFirebar = "";
+        handledObstacle = "";
         airJumpStartedAt = null;
         usedSecondJump = false;
         lastEnemyJumpAt = 0;
+        lastObstacleJumpAt = 0;
         lastSwimStrokeAt = 0;
         lastLevel = level ?? "";
         lastLives = lives ?? "";
@@ -106,6 +114,8 @@ async function driveRouteUntil(
       const pitKey = `${level}:${pitX}`;
       const nextFirebar = Number(firebarX);
       const firebarKey = `${level}:${firebarX}`;
+      const nextObstacle = Number(obstacleX);
+      const obstacleKey = `${level}:${obstacleX}`;
       const widePit = nextPitWidth >= 430;
       if (grounded === "true") {
         airJumpStartedAt = null;
@@ -122,6 +132,20 @@ async function driveRouteUntil(
         lastBossJumpAt = Date.now();
         await page.keyboard.down("Space");
         await page.waitForTimeout(50);
+        await page.keyboard.up("Space");
+      } else if (
+        obstacleX &&
+        grounded === "true" &&
+        playerX >= nextObstacle - 150 &&
+        playerX < nextObstacle + Number(obstacleWidth) &&
+        (handledObstacle !== obstacleKey ||
+          (playerX >= nextObstacle - 45 &&
+            Date.now() - lastObstacleJumpAt > 350))
+      ) {
+        handledObstacle = obstacleKey;
+        lastObstacleJumpAt = Date.now();
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(80);
         await page.keyboard.up("Space");
       } else if (
         firebarX &&
@@ -207,7 +231,7 @@ async function driveRouteUntil(
         } else if (
           level === "3" &&
           underwater === "true" &&
-          Date.now() - lastSwimStrokeAt >= 250
+          Date.now() - lastSwimStrokeAt >= 120
         ) {
           lastSwimStrokeAt = Date.now();
           await page.keyboard.down("Space");
@@ -249,7 +273,7 @@ test("direct private link requires login and opens a Canvas prototype", async ({
   await expect(page.locator("#scene")).toHaveAttribute("height", "540");
   await expect(page.locator("[data-action]")).toHaveCount(5);
   await expect(page.locator("#level-name")).toHaveText("Луга");
-  await expect(page.locator("#level-time")).toHaveText("03:00");
+  await expect(page.locator("#level-time")).toHaveText("04:00");
   await expect(page.locator("#lives")).toHaveText("3");
   await expect(page.locator("#game-state")).toHaveAttribute(
     "data-enemy-kinds",
@@ -257,7 +281,11 @@ test("direct private link requires login and opens a Canvas prototype", async ({
   );
   await expect(page.locator("#game-state")).toHaveAttribute(
     "data-firebar-count",
-    "2",
+    "6",
+  );
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-solid-obstacle-count",
+    "6",
   );
   await expect(page.locator("#game-state")).toHaveAttribute(
     "data-bonus-coin-count",
@@ -397,7 +425,7 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       state,
       async () => (await state.getAttribute("data-level")) === "2",
     );
-    await expect(page.locator("#level-time")).toHaveText("03:00");
+    await expect(page.locator("#level-time")).toHaveText("04:00");
     await expect(page.locator("#lives")).toHaveText(/^[3-6]$/);
     await expect(state).toHaveAttribute("data-checkpoint", "0");
     await expect(page.locator("#level-name")).toHaveText("Подземелье");
@@ -407,6 +435,7 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       async () => (await state.getAttribute("data-level")) === "3",
     );
     await expect(page.locator("#level-name")).toHaveText("Вода");
+    await expect(page.locator("#level-time")).toHaveText("03:00");
     await expect(state).toHaveAttribute("data-underwater", "true");
     await expect(state).toHaveAttribute("data-moving-platform-count", "0");
     await expect(state).toHaveAttribute("data-solid-obstacle-count", "7");
@@ -639,7 +668,7 @@ test("the retry button starts a fresh run after three pit falls", async ({
 
   await expect(state).toHaveAttribute("data-status", "playing");
   await expect(state).toHaveAttribute("data-lives", "3");
-  await expect(state).toHaveAttribute("data-time", "180");
+  await expect(state).toHaveAttribute("data-time", "240");
   await expect(state).toHaveAttribute("data-player-size", "small");
 });
 
@@ -677,8 +706,8 @@ test("the boss ending offers a harder encore and a route back to the catalog", a
   await page.getByRole("button", { name: "На бис: сложнее!" }).click();
   await expect(state).toHaveAttribute("data-status", "playing");
   await expect(state).toHaveAttribute("data-encore", "1");
-  await expect(state).toHaveAttribute("data-time", "160");
-  await expect(page.locator("#level-time")).toHaveText("02:40");
+  await expect(state).toHaveAttribute("data-time", "220");
+  await expect(page.locator("#level-time")).toHaveText("03:40");
 });
 
 test("mobile portrait asks the player to rotate the phone", async ({
@@ -931,6 +960,14 @@ for (const viewport of [
       "data-grounded",
       "true",
     );
+    if (viewport.height < viewport.width) {
+      const state = page.locator("#game-state");
+      await driveRouteUntil(
+        page,
+        state,
+        async () => Number(await state.getAttribute("data-player-x")) >= 1120,
+      );
+    }
     await page.getByRole("button", { name: "Пауза" }).click();
     await expect(page.locator("#game-state")).toHaveAttribute(
       "data-status",

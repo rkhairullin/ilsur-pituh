@@ -701,11 +701,12 @@ export function stepGame(
     const overlapsX =
       nextX < obstacle.x + obstacle.width && nextX + player.width > obstacle.x;
     if (!overlapsX || !overlapsY) continue;
-    if (direction > 0) {
+    const movementDirection = Math.sign(nextX - player.x);
+    if (movementDirection > 0) {
       nextX = obstacle.x - player.width;
       player.velocityX = 0;
     }
-    if (direction < 0) {
+    if (movementDirection < 0) {
       nextX = obstacle.x + obstacle.width;
       player.velocityX = 0;
     }

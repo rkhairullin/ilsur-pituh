@@ -143,7 +143,7 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   expect(harness.output.dataset.bossHealth).toBe("0");
   expect(harness.output.dataset.bossX).toBe("");
   expect(harness.output.dataset.score).toBe("0");
-  expect(harness.elements.get("#level-time")?.textContent).toBe("03:00");
+  expect(harness.elements.get("#level-time")?.textContent).toBe("04:00");
   expect(harness.canvas?.context.fillRect).toHaveBeenCalled();
   expect(harness.requestAnimationFrame).toHaveBeenCalledTimes(2);
   fire(harness.elements.get("#resume")!, "click");
@@ -190,7 +190,7 @@ test("pauses the timer with Escape or the pause control and resumes explicitly",
   const harness = await mount();
   harness.advance(0);
   harness.advance(1000);
-  expect(harness.output.dataset.time).toBe("179");
+  expect(harness.output.dataset.time).toBe("239");
 
   fire(harness.window, "keydown", { code: "Escape" });
   expect(harness.output.dataset.status).toBe("paused");
@@ -199,13 +199,13 @@ test("pauses the timer with Escape or the pause control and resumes explicitly",
   );
   expect(harness.elements.get("#catalog")?.hidden).toBe(false);
   harness.advance(5000);
-  expect(harness.output.dataset.time).toBe("179");
+  expect(harness.output.dataset.time).toBe("239");
 
   fire(harness.elements.get("#resume")!, "click");
   expect(harness.output.dataset.status).toBe("playing");
   harness.advance(5000);
   harness.advance(6000);
-  expect(harness.output.dataset.time).toBe("178");
+  expect(harness.output.dataset.time).toBe("238");
 
   fire(harness.elements.get("#pause")!, "click");
   expect(harness.output.dataset.status).toBe("paused");
@@ -214,11 +214,11 @@ test("pauses the timer with Escape or the pause control and resumes explicitly",
 test("shows game over after three timed lives and restarts a fresh campaign", async () => {
   const harness = await mount();
   harness.advance(0);
-  harness.advance(180_000);
+  harness.advance(240_000);
   expect(harness.output.dataset.lives).toBe("2");
-  harness.advance(360_000);
+  harness.advance(480_000);
   expect(harness.output.dataset.lives).toBe("1");
-  harness.advance(540_000);
+  harness.advance(720_000);
 
   expect(harness.output.dataset.status).toBe("game-over");
   expect(harness.elements.get("#overlay-title")?.textContent).toBe(
@@ -286,7 +286,7 @@ test("restarts a completed campaign as a harder encore", async () => {
 
   expect(harness.output.dataset.status).toBe("playing");
   expect(harness.output.dataset.encore).toBe("1");
-  expect(harness.output.dataset.time).toBe("160");
+  expect(harness.output.dataset.time).toBe("220");
 });
 
 test("handles pointer controls, cancellation, blur, and hidden documents", async () => {

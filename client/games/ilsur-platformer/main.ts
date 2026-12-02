@@ -246,6 +246,9 @@ function updateStatus() {
   statusOutput.dataset.firebarCount = String(
     currentLevel(game.campaign).fireHazards.length,
   );
+  statusOutput.dataset.solidObstacleCount = String(
+    currentLevel(game.campaign).solidObstacles.length,
+  );
   statusOutput.dataset.bonusCoinCount = String(
     currentLevel(game.campaign).bonusCoins.length,
   );
@@ -284,6 +287,15 @@ function renderFrame(now: number) {
   statusOutput.dataset.projectileBounces = String(game.projectileBounces);
   statusOutput.dataset.cameraX = String(Math.round(game.cameraX));
   statusOutput.dataset.cameraY = String(Math.round(game.cameraY));
+  const nextObstacle = currentLevel(game.campaign).solidObstacles.find(
+    (obstacle) => obstacle.x + obstacle.width > game.player.x,
+  );
+  statusOutput.dataset.nextObstacleX = nextObstacle
+    ? String(nextObstacle.x)
+    : "";
+  statusOutput.dataset.nextObstacleWidth = nextObstacle
+    ? String(nextObstacle.width)
+    : "";
   const nextPit = currentLevel(game.campaign).pits.find(
     (pit) => pit.x + pit.width > game.player.x,
   );
