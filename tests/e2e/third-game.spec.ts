@@ -191,7 +191,8 @@ async function driveRouteUntil(
         nextPit !== skipPitX &&
         playerX >= nextPit - 150 &&
         playerX < nextPit + nextPitWidth + 24 &&
-        handledPit !== pitKey
+        handledPit !== pitKey &&
+        (widePit || grounded === "true")
       ) {
         handledPit = pitKey;
         for (let jump = 0; jump < (widePit ? 1 : 2); jump += 1) {
@@ -204,17 +205,6 @@ async function driveRouteUntil(
           airJumpStartedAt = Date.now();
           usedSecondJump = false;
         }
-      } else if (
-        pitX &&
-        nextPit !== skipPitX &&
-        playerX >= nextPit - 150 &&
-        playerX < nextPit + nextPitWidth + 24 &&
-        handledPit !== pitKey
-      ) {
-        handledPit = pitKey;
-        await page.keyboard.down("Space");
-        await page.waitForTimeout(80);
-        await page.keyboard.up("Space");
       } else {
         if (
           enemyX &&
