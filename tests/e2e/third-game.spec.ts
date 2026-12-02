@@ -484,6 +484,9 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     await expect
       .poll(async () => state.getAttribute("data-grounded"))
       .toBe("true");
+    await expect
+      .poll(async () => Number(await state.getAttribute("data-player-y")))
+      .toBeGreaterThan(195);
     for (let pointerId = 10; pointerId < 13; pointerId += 1) {
       const jumpsBefore = Number(await state.getAttribute("data-jumps-used"));
       const yBeforeStroke = Number(await state.getAttribute("data-player-y"));
