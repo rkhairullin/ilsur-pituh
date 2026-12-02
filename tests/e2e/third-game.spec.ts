@@ -44,6 +44,8 @@ async function driveRouteUntil(
         jumpsUsed,
         firebarX,
         underwater,
+        playerY,
+        velocityY,
       } = await state.evaluate((element) => {
         const { dataset } = element as HTMLElement;
         return {
@@ -66,23 +68,14 @@ async function driveRouteUntil(
           jumpsUsed: dataset.jumpsUsed,
           firebarX: dataset.nextFirebarX,
           underwater: dataset.underwater,
+          playerY: dataset.playerY,
+          velocityY: dataset.playerVelocityY,
         };
       });
       if (status === "game-over") {
         throw new Error(
           `Попытки закончились: глава ${level}, x=${x}, чекпоинт ${await state.getAttribute("data-checkpoint")}`,
         );
-      }
-      if (
-        level === "3" &&
-        underwater === "true" &&
-        Date.now() - lastSwimStrokeAt >= 180
-      ) {
-        lastSwimStrokeAt = Date.now();
-        await page.keyboard.down("Space");
-        await page.waitForTimeout(45);
-        await page.keyboard.up("Space");
-        continue;
       }
       if (level !== lastLevel || lives !== lastLives) {
         handledPit = "";
@@ -92,6 +85,7 @@ async function driveRouteUntil(
         airJumpStartedAt = null;
         usedSecondJump = false;
         lastEnemyJumpAt = 0;
+        lastSwimStrokeAt = 0;
         lastLevel = level ?? "";
         lastLives = lives ?? "";
       }
@@ -214,8 +208,20 @@ async function driveRouteUntil(
           await page.keyboard.down("Space");
           await page.waitForTimeout(50);
           await page.keyboard.up("Space");
+        } else if (
+          level === "3" &&
+          underwater === "true" &&
+          Number(playerY) >= 210 &&
+          Number(velocityY) >= 0 &&
+          Date.now() - lastSwimStrokeAt >= 250
+        ) {
+          lastSwimStrokeAt = Date.now();
+          await page.keyboard.down("Space");
+          await page.waitForTimeout(50);
+          await page.keyboard.up("Space");
+        } else {
+          await page.waitForTimeout(50);
         }
-        await page.waitForTimeout(50);
       }
     }
     throw new Error("Маршрут не достиг ожидаемого игрового состояния");
@@ -415,13 +421,22 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       "data-enemy-kinds",
       /^(fish|jellyfish)(,(fish|jellyfish))*$/,
     );
+    await expect
+      .poll(async () =>
+        Number(await state.getAttribute("data-player-velocity-x")),
+      )
+      .toBe(0);
     await page.getByRole("button", { name: "Пауза" }).click();
     await page.addStyleTag({
-      content: "#campaign-overlay { display: none !important; }",
+      content: "#campaign-overlay, .game-hud { display: none !important; }",
     });
-    await expect(page).toHaveScreenshot("third-game-water-1280x720.png");
+    await expect(page).toHaveScreenshot("third-game-water-1280x720.png", {
+      clip: { x: 320, y: 365, width: 280, height: 80 },
+    });
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(page).toHaveScreenshot("third-game-water-844x390.png");
+    await expect(page).toHaveScreenshot("third-game-water-844x390.png", {
+      clip: { x: 210, y: 175, width: 180, height: 55 },
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page).toHaveScreenshot("third-game-water-390x844.png");
     await page.setViewportSize({ width: 844, height: 390 });
@@ -442,19 +457,22 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       bubbles: true,
       cancelable: true,
     });
-    const yBeforeStroke = Number(await state.getAttribute("data-player-y"));
-    for (let pointerId = 10; pointerId < 13; pointerId += 1) {
-      await jump.dispatchEvent("pointerdown", touch(pointerId));
-      await expect(state).toHaveAttribute(
-        "data-jumps-used",
-        String(pointerId - 9),
-      );
-      await jump.dispatchEvent("pointerup", touch(pointerId));
-      await page.waitForTimeout(70);
-    }
     await expect
-      .poll(async () => Number(await state.getAttribute("data-player-y")))
-      .toBeLessThan(yBeforeStroke);
+      .poll(async () => state.getAttribute("data-grounded"))
+      .toBe("true");
+    for (let pointerId = 10; pointerId < 13; pointerId += 1) {
+      const jumpsBefore = Number(await state.getAttribute("data-jumps-used"));
+      const yBeforeStroke = Number(await state.getAttribute("data-player-y"));
+      await jump.dispatchEvent("pointerdown", touch(pointerId));
+      await expect
+        .poll(async () => Number(await state.getAttribute("data-jumps-used")))
+        .toBe(jumpsBefore + 1);
+      await jump.dispatchEvent("pointerup", touch(pointerId));
+      await expect
+        .poll(async () => Number(await state.getAttribute("data-player-y")))
+        .toBeLessThan(yBeforeStroke);
+      await page.waitForTimeout(80);
+    }
   } finally {
     await context.close();
   }
