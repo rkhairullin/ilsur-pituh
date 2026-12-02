@@ -137,7 +137,7 @@ async function driveRouteUntil(
       } else if (
         obstacleX &&
         grounded === "true" &&
-        playerX >= nextObstacle - 150 &&
+        playerX >= nextObstacle - 320 &&
         playerX < nextObstacle + Number(obstacleWidth) &&
         (handledObstacle !== obstacleKey ||
           (playerX >= nextObstacle - 45 &&
@@ -189,7 +189,7 @@ async function driveRouteUntil(
       } else if (
         pitX &&
         nextPit !== skipPitX &&
-        playerX >= nextPit - 150 &&
+        playerX >= nextPit - 250 &&
         playerX < nextPit + nextPitWidth + 24 &&
         handledPit !== pitKey &&
         (widePit || grounded === "true")
