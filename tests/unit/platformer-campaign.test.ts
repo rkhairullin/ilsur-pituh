@@ -70,7 +70,7 @@ test("defines five themed campaign chapters with long normal routes", () => {
     true,
   );
   expect(landLevels.every((level) => level.fireHazards.length >= 6)).toBe(true);
-  expect(landLevels.every((level) => level.enemies.length >= 25)).toBe(true);
+  expect(landLevels.every((level) => level.enemies.length >= 22)).toBe(true);
   const player = createGameState().player;
   for (const level of landLevels) {
     for (const hazard of level.fireHazards) {

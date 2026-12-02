@@ -361,7 +361,7 @@ export function createLevel(options: {
     ...(options.pickupXs ?? []),
     ...(options.fireFlowerXs ?? []),
   ].filter((x): x is number => x !== undefined);
-  const commonEnemySpacing = options.palette === "water" ? 200 : 130;
+  const commonEnemySpacing = options.palette === "water" ? 200 : 150;
   const commonLandEnemyKinds = [
     "walker",
     "thrower",
@@ -812,7 +812,7 @@ export const LEVELS: LevelDefinition[] = [
     pickupX: 500,
     pickupXs: [4900, 9250],
     fireFlowerXs: [650, 900, 3450, 9350],
-    enemyXs: [1350, 2900, 3600, 4500, 7600, 9900, 11400],
+    enemyXs: [1350, 2900, 3600, 4500, 7600, 9900, 10100, 11400],
     enemyKinds: [
       "walker",
       "flyer",
@@ -820,6 +820,7 @@ export const LEVELS: LevelDefinition[] = [
       "burrower",
       "armored",
       "flyer",
+      "thrower",
       "pipe-flower",
     ],
     stairRewards: [

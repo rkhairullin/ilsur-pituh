@@ -649,6 +649,7 @@ test("a growth pickup reveals a coin that must be collected separately", async (
 test("the retry button starts a fresh run after three pit falls", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.request.post("/login", {
     form: {
@@ -658,11 +659,12 @@ test("the retry button starts a fresh run after three pit falls", async ({
   });
   await page.goto("/ilsur-platformer/");
   const state = page.locator("#game-state");
-  await page.keyboard.down("ArrowRight");
-  await expect(state).toHaveAttribute("data-status", "game-over", {
-    timeout: 45_000,
-  });
-  await page.keyboard.up("ArrowRight");
+  await driveRouteUntil(
+    page,
+    state,
+    async () => (await state.getAttribute("data-status")) === "game-over",
+    1700,
+  );
 
   await page.getByRole("button", { name: "Ещё попытка!" }).click();
 

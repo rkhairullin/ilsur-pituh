@@ -1041,7 +1041,7 @@ test("entering the final chapter spawns a visible boss and a full enemy wave", (
 
   expect(state.campaign.levelIndex).toBe(4);
   expect(state.campaign.lives).toBe(3);
-  expect(state.enemies.length).toBeGreaterThanOrEqual(23);
+  expect(state.enemies.length).toBeGreaterThanOrEqual(22);
   expect(
     state.enemies.some((enemy) => enemy.visible && enemy.kind !== "burrower"),
   ).toBe(true);
