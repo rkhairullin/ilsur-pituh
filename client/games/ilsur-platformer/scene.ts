@@ -76,17 +76,15 @@ export function drawPlatformerScene(
     }
   }
 
-  const cloudColor = level.palette === "boss" ? "#76466e" : "#42627a";
-  context.fillStyle = cloudColor;
-  for (
-    let x = 80;
-    level.palette !== "water" && x < level.worldWidth;
-    x += 740
-  ) {
-    const cloudY = 54 + ((x / 740) % 3) * 18;
-    context.fillRect(x, cloudY + 12, 104, 16);
-    context.fillRect(x + 18, cloudY, 68, 30);
-    context.fillRect(x + 34, cloudY - 8, 34, 10);
+  if (level.palette !== "dungeon" && level.palette !== "water") {
+    const cloudColor = level.palette === "boss" ? "#76466e" : "#42627a";
+    context.fillStyle = cloudColor;
+    for (let x = 80; x < level.worldWidth; x += 740) {
+      const cloudY = 54 + ((x / 740) % 3) * 18;
+      context.fillRect(x, cloudY + 12, 104, 16);
+      context.fillRect(x + 18, cloudY, 68, 30);
+      context.fillRect(x + 34, cloudY - 8, 34, 10);
+    }
   }
 
   if (level.waterSurfaceY !== null) {

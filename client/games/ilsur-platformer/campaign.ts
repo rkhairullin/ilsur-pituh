@@ -1,8 +1,8 @@
 import type { Platform } from "./game.js";
 
 export const INITIAL_LIVES = 3;
-export const NORMAL_LEVEL_SECONDS = 180;
-export const BOSS_ARENA_SECONDS = 360;
+export const NORMAL_LEVEL_SECONDS = 240;
+export const BOSS_ARENA_SECONDS = 420;
 export const ENCORE_TIME_PENALTY_SECONDS = 20;
 
 export interface Checkpoint {
@@ -257,6 +257,7 @@ export function createLevel(options: {
   durationSeconds: number;
   pits?: Array<[number, number]>;
   platforms?: Platform[];
+  solidObstacles?: Platform[];
   bricks?: Array<{ x: number; y: number; coins?: number }>;
   pickupX?: number;
   pickupXs?: number[];
@@ -268,7 +269,6 @@ export function createLevel(options: {
   fireHazardXs?: number[];
   secretRoom?: SecretRoom | null;
   bossArena?: boolean;
-  solidObstacles?: Platform[];
 }): LevelDefinition {
   const worldWidth = options.bossArena ? bossWorldWidth : standardWorldWidth;
   const pits = [...(options.pits ?? [])].sort(
@@ -361,7 +361,15 @@ export function createLevel(options: {
     ...(options.pickupXs ?? []),
     ...(options.fireFlowerXs ?? []),
   ].filter((x): x is number => x !== undefined);
-  const commonEnemySpacing = options.palette === "water" ? 200 : 250;
+  const commonEnemySpacing = options.palette === "water" ? 200 : 150;
+  const commonLandEnemyKinds = [
+    "walker",
+    "thrower",
+    "flyer",
+    "burrower",
+    "armored",
+    "pipe-flower",
+  ] as const;
   const commonEnemyXs = Array.from(
     { length: Math.ceil((worldWidth - 900) / commonEnemySpacing) },
     (_, index) => 900 + index * commonEnemySpacing,
@@ -381,27 +389,46 @@ export function createLevel(options: {
         (options.palette === "water" ||
           !specialEnemyXs.some((specialX) => Math.abs(specialX - x) < 180)) &&
         (options.palette === "water" ||
-          !pickupXs.some((pickupX) => Math.abs(pickupX - x) < 220)),
+          !pickupXs.some((pickupX) => Math.abs(pickupX - x) < 220)) &&
+        (options.palette === "water" ||
+          !options.solidObstacles?.some(
+            (obstacle) => Math.abs(obstacle.x - x) < 110,
+          )) &&
+        (options.palette === "water" ||
+          !options.fireHazardXs?.some(
+            (hazardX) => Math.abs(hazardX - x) < 100,
+          )),
     )
     .filter(() => specialEnemyXs.length > 0 || Boolean(options.bossArena));
   const enemySpawns: EnemySpawn[] = [
-    ...commonEnemyXs.map((x, index) => ({
-      id: `${options.palette}-${options.palette === "water" ? (index % 3 === 0 ? "jellyfish" : "fish") : "walker"}-common-${index + 1}`,
-      kind: (options.palette === "water"
-        ? index % 3 === 0
-          ? "jellyfish"
-          : "fish"
-        : "walker") as EnemySpawn["kind"],
-      x,
-      y:
-        groundY -
-        (options.palette === "water" ? (index % 3 === 0 ? 190 : 160) : 42),
-      width: 42,
-      height: 42,
-      patrolDistance: 100,
-      speed: 58,
-      health: 1,
-    })),
+    ...commonEnemyXs.map((x, index) => {
+      const kind: EnemySpawn["kind"] =
+        options.palette === "water"
+          ? index % 3 === 0
+            ? "jellyfish"
+            : "fish"
+          : commonLandEnemyKinds[index % commonLandEnemyKinds.length]!;
+      const isFlying = kind === "flyer";
+      return {
+        id: `${options.palette}-${kind}-common-${index + 1}`,
+        kind,
+        x,
+        y:
+          groundY -
+          (kind === "jellyfish"
+            ? 190
+            : kind === "fish"
+              ? 160
+              : isFlying
+                ? 150
+                : 42),
+        width: 42,
+        height: 42,
+        patrolDistance: 100,
+        speed: isFlying || kind === "thrower" ? 78 : 58,
+        health: kind === "armored" ? 3 : 1,
+      };
+    }),
     ...specialEnemyXs.map((x, index) => {
       const kind = options.enemyKinds?.[index] ?? "walker";
       const health = kind === "armored" ? 3 : 1;
@@ -531,11 +558,21 @@ export const LEVELS: LevelDefinition[] = [
     durationSeconds: NORMAL_LEVEL_SECONDS,
     pits: [
       [1700, 152],
+      [2700, 176],
       [3650, 184],
       [5800, 216],
       [7900, 160],
+      [8700, 176],
       [10100, 800],
       [11900, 152],
+    ],
+    solidObstacles: [
+      { x: 1500, y: 370, width: 58, height: 80 },
+      { x: 3400, y: 364, width: 64, height: 86 },
+      { x: 4700, y: 372, width: 56, height: 78 },
+      { x: 5600, y: 360, width: 70, height: 90 },
+      { x: 11600, y: 372, width: 56, height: 78 },
+      { x: 12700, y: 364, width: 64, height: 86 },
     ],
     platforms: [
       ...createStairs(900, groundY, 4, 76, 28),
@@ -577,7 +614,7 @@ export const LEVELS: LevelDefinition[] = [
       { x: 11800, y: 290 },
       { x: 13000, y: 300 },
     ],
-    fireHazardXs: [5250, 9450],
+    fireHazardXs: [2200, 3400, 5200, 6800, 9250, 11600],
     secretRoom: {
       entryX: 5800,
       entryWidth: 216,
@@ -593,11 +630,22 @@ export const LEVELS: LevelDefinition[] = [
     durationSeconds: NORMAL_LEVEL_SECONDS,
     pits: [
       [1500, 160],
+      [2200, 168],
       [3450, 208],
       [5520, 152],
       [7550, 800],
+      [8950, 184],
       [9800, 176],
       [11700, 200],
+    ],
+    solidObstacles: [
+      { x: 1900, y: 372, width: 58, height: 78 },
+      { x: 2900, y: 366, width: 66, height: 84 },
+      { x: 5100, y: 370, width: 62, height: 80 },
+      { x: 6000, y: 362, width: 72, height: 88 },
+      { x: 7200, y: 372, width: 58, height: 78 },
+      { x: 10300, y: 368, width: 64, height: 82 },
+      { x: 12100, y: 364, width: 70, height: 86 },
     ],
     platforms: [
       { x: 850, y: 360, width: 180, height: 22 },
@@ -616,15 +664,17 @@ export const LEVELS: LevelDefinition[] = [
     pickupX: 500,
     pickupXs: [6450, 9100],
     fireFlowerXs: [650, 2100, 4050, 9200],
-    enemyXs: [1180, 2600, 5000, 6100, 8600, 10100, 11300],
+    enemyXs: [1180, 1380, 2600, 5000, 6100, 8600, 10100, 11300, 11550],
     enemyKinds: [
       "walker",
+      "flyer",
       "burrower",
       "armored",
       "pipe-flower",
       "thrower",
       "burrower",
       "armored",
+      "flyer",
     ],
     stairRewards: [
       { x: 4570, y: 225 },
@@ -640,7 +690,7 @@ export const LEVELS: LevelDefinition[] = [
       { x: 11500, y: 285 },
       { x: 13150, y: 300 },
     ],
-    fireHazardXs: [6850, 10600],
+    fireHazardXs: [1300, 2800, 4800, 6050, 9200, 10650],
     secretRoom: {
       entryX: 7550,
       entryWidth: 224,
@@ -653,7 +703,7 @@ export const LEVELS: LevelDefinition[] = [
     name: "Вода",
     location: "Вода",
     palette: "water",
-    durationSeconds: NORMAL_LEVEL_SECONDS,
+    durationSeconds: 180,
     pits: [
       [1850, 160],
       [3900, 800],
@@ -730,11 +780,22 @@ export const LEVELS: LevelDefinition[] = [
     durationSeconds: NORMAL_LEVEL_SECONDS,
     pits: [
       [1600, 184],
+      [2500, 168],
       [3750, 152],
       [5850, 820],
       [8050, 168],
+      [9200, 184],
       [10250, 232],
       [12000, 160],
+    ],
+    solidObstacles: [
+      { x: 1400, y: 370, width: 58, height: 80 },
+      { x: 2100, y: 362, width: 68, height: 88 },
+      { x: 3000, y: 368, width: 64, height: 82 },
+      { x: 5300, y: 364, width: 72, height: 86 },
+      { x: 7600, y: 370, width: 58, height: 80 },
+      { x: 9550, y: 366, width: 66, height: 84 },
+      { x: 10700, y: 368, width: 64, height: 82 },
     ],
     platforms: [
       ...createStairs(700, groundY, 7, 92, 38),
@@ -751,13 +812,14 @@ export const LEVELS: LevelDefinition[] = [
     pickupX: 500,
     pickupXs: [4900, 9250],
     fireFlowerXs: [650, 900, 3450, 9350],
-    enemyXs: [1350, 2900, 4500, 7600, 9700, 11400],
+    enemyXs: [1350, 2900, 3600, 4500, 7600, 10100, 11400],
     enemyKinds: [
       "walker",
       "flyer",
       "thrower",
+      "burrower",
       "armored",
-      "flyer",
+      "thrower",
       "pipe-flower",
     ],
     stairRewards: [
@@ -778,7 +840,7 @@ export const LEVELS: LevelDefinition[] = [
       { x: 11700, y: 300 },
       { x: 13100, y: 280 },
     ],
-    fireHazardXs: [6700, 11100],
+    fireHazardXs: [1250, 2850, 4800, 7350, 9700, 11700],
     secretRoom: {
       entryX: 8050,
       entryWidth: 168,
@@ -794,10 +856,21 @@ export const LEVELS: LevelDefinition[] = [
     durationSeconds: BOSS_ARENA_SECONDS,
     pits: [
       [1250, 176],
+      [2050, 176],
       [3450, 820],
       [6300, 760],
+      [7850, 184],
       [8800, 820],
       [10600, 800],
+    ],
+    solidObstacles: [
+      { x: 1800, y: 370, width: 60, height: 80 },
+      { x: 5000, y: 362, width: 68, height: 88 },
+      { x: 5900, y: 368, width: 64, height: 82 },
+      { x: 7600, y: 364, width: 72, height: 86 },
+      { x: 11500, y: 370, width: 58, height: 80 },
+      { x: 12800, y: 368, width: 64, height: 82 },
+      { x: 13200, y: 366, width: 66, height: 84 },
     ],
     platforms: [
       { x: 520, y: 330, width: 210, height: 22 },
@@ -818,7 +891,7 @@ export const LEVELS: LevelDefinition[] = [
     pickupXs: [5000, 7600, 9800],
     fireFlowerXs: [1050, 10400],
     enemyXs: [
-      900, 1900, 2650, 4450, 5200, 7230, 8250, 9780, 11800, 12400, 13100,
+      900, 1900, 2650, 4450, 5400, 7230, 8250, 9780, 11800, 12400, 13100,
     ],
     enemyKinds: [
       "walker",
@@ -845,6 +918,7 @@ export const LEVELS: LevelDefinition[] = [
       { x: 12350, y: 260, rise: 68 },
       { x: 13300, y: 300 },
     ],
+    fireHazardXs: [1900, 2700, 5200, 7200, 10000, 12600],
     secretRoom: null,
     bossArena: true,
   }),

@@ -42,6 +42,7 @@ test("swimming slows movement, adds drag, softens falls, and allows repeat strok
   const state = createGameState();
   const water = LEVELS[2]!;
   state.campaign.levelIndex = 2;
+  state.enemies = [];
   state.player.x = 1500;
   state.player.y = 300;
   state.player.grounded = false;
@@ -301,6 +302,47 @@ test("route pits require a jump but fit within the double-jump range", () => {
   expect(MAX_JUMP_HEIGHT).toBeGreaterThan(100);
 });
 
+test("solid vertical obstacles block both sides and support landing and head hits", () => {
+  const obstacle = LEVELS[0]!.solidObstacles[0]!;
+  const rightState = createGameState();
+  rightState.enemies = [];
+  rightState.player.x = obstacle.x - rightState.player.width - 1;
+  rightState.player.y = obstacle.y + 10;
+  rightState.player.grounded = false;
+  stepGame(rightState, { ...neutral, right: true }, 0.1);
+  expect(rightState.player.x).toBe(obstacle.x - rightState.player.width);
+  expect(rightState.player.velocityX).toBe(0);
+
+  const leftState = createGameState();
+  leftState.enemies = [];
+  leftState.player.x = obstacle.x + obstacle.width + 1;
+  leftState.player.y = obstacle.y + 10;
+  leftState.player.grounded = false;
+  stepGame(leftState, { ...neutral, left: true }, 0.1);
+  expect(leftState.player.x).toBe(obstacle.x + obstacle.width);
+  expect(leftState.player.velocityX).toBe(0);
+
+  const landingState = createGameState();
+  landingState.enemies = [];
+  landingState.player.x = obstacle.x + 10;
+  landingState.player.y = obstacle.y - landingState.player.height - 10;
+  landingState.player.velocityY = 200;
+  landingState.player.grounded = false;
+  stepGame(landingState, neutral, 0.05);
+  expect(landingState.player.y).toBe(obstacle.y - landingState.player.height);
+  expect(landingState.player.grounded).toBe(true);
+
+  const headHitState = createGameState();
+  headHitState.enemies = [];
+  headHitState.player.x = obstacle.x + 10;
+  headHitState.player.y = obstacle.y + obstacle.height + 2;
+  headHitState.player.velocityY = -200;
+  headHitState.player.grounded = false;
+  stepGame(headHitState, neutral, 0.05);
+  expect(headHitState.player.y).toBe(obstacle.y + obstacle.height);
+  expect(headHitState.player.velocityY).toBe(0);
+});
+
 test("a timed double jump clears a narrow dungeon pit without losing a life", () => {
   const state = createGameState();
   const level = LEVELS[1]!;
@@ -384,6 +426,7 @@ test("losing a life resets size and powerups at the checkpoint", () => {
 test("secret pit drops into a bonus tunnel, awards points, and returns to the route", () => {
   const state = createGameState();
   const room = LEVELS[0]!.secretRoom!;
+  state.enemies = [];
   state.player.x = room.entryX - state.player.width - 2;
 
   for (let index = 0; index < 80 && state.score === 0; index += 1) {
@@ -998,7 +1041,7 @@ test("entering the final chapter spawns a visible boss and a full enemy wave", (
 
   expect(state.campaign.levelIndex).toBe(4);
   expect(state.campaign.lives).toBe(3);
-  expect(state.enemies.length).toBeGreaterThanOrEqual(23);
+  expect(state.enemies.length).toBeGreaterThanOrEqual(22);
   expect(
     state.enemies.some((enemy) => enemy.visible && enemy.kind !== "burrower"),
   ).toBe(true);
@@ -1339,7 +1382,7 @@ test("starting an encore raises difficulty only after campaign completion", () =
   expect(state.player.x).toBe(80);
   expect(startHarderEncore(state)).toBe(false);
 
-  const maximumEncore = createGameState(15);
+  const maximumEncore = createGameState(18);
   maximumEncore.campaign.levelIndex = LEVELS.length - 1;
   maximumEncore.campaign.status = "complete";
   expect(startHarderEncore(maximumEncore)).toBe(false);

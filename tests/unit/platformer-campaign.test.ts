@@ -15,9 +15,15 @@ import {
   levelDurationSeconds,
   setPaused,
 } from "../../client/games/ilsur-platformer/campaign.js";
-import { MOVE_SPEED } from "../../client/games/ilsur-platformer/game.js";
+import {
+  MAX_JUMP_HEIGHT,
+  MOVE_SPEED,
+  createGameState,
+} from "../../client/games/ilsur-platformer/game.js";
 
 test("defines five themed campaign chapters with long normal routes", () => {
+  const landLevels = LEVELS.filter((level) => level.palette !== "water");
+  const normalLandLevels = landLevels.filter((level) => !level.bossArena);
   expect(LEVELS).toHaveLength(5);
   expect(LEVELS.map((level) => level.location)).toEqual([
     "Луга",
@@ -28,10 +34,11 @@ test("defines five themed campaign chapters with long normal routes", () => {
   ]);
   expect(LEVELS.slice(0, 4).every((level) => !level.bossArena)).toBe(true);
   expect(
-    LEVELS.slice(0, 4).every(
+    normalLandLevels.every(
       (level) => level.durationSeconds === NORMAL_LEVEL_SECONDS,
     ),
   ).toBe(true);
+  expect(LEVELS[2]?.durationSeconds).toBe(180);
   expect(LEVELS[4]?.bossArena).toBe(true);
   expect(LEVELS[4]?.durationSeconds).toBe(BOSS_ARENA_SECONDS);
   expect(LEVELS.every((level) => level.checkpoints.length >= 2)).toBe(true);
@@ -58,6 +65,44 @@ test("defines five themed campaign chapters with long normal routes", () => {
   expect(LEVELS.slice(0, 4).every((level) => level.pits.length >= 6)).toBe(
     true,
   );
+  expect(landLevels.map((level) => level.pits.length)).toEqual([8, 8, 8, 7]);
+  expect(landLevels.every((level) => level.solidObstacles.length >= 6)).toBe(
+    true,
+  );
+  expect(landLevels.every((level) => level.fireHazards.length >= 6)).toBe(true);
+  expect(landLevels.every((level) => level.enemies.length >= 22)).toBe(true);
+  const player = createGameState().player;
+  for (const level of landLevels) {
+    for (const hazard of level.fireHazards) {
+      expect(
+        Math.min(...level.enemies.map((enemy) => Math.abs(enemy.x - hazard.x))),
+      ).toBeLessThanOrEqual(220);
+    }
+    for (const pit of level.pits) {
+      const distanceToNearestEdge = Math.min(
+        ...level.enemies.map((enemy) =>
+          Math.min(
+            Math.abs(enemy.x - pit.x),
+            Math.abs(enemy.x - (pit.x + pit.width)),
+          ),
+        ),
+      );
+      expect(distanceToNearestEdge).toBeLessThanOrEqual(300);
+    }
+    for (const obstacle of level.solidObstacles) {
+      for (const brick of level.bricks) {
+        const horizontallyOverlapsReachablePath =
+          brick.x + brick.width > obstacle.x - player.width &&
+          brick.x < obstacle.x + obstacle.width + player.width;
+        const verticallyBlocksReachablePath =
+          brick.y < obstacle.y &&
+          brick.y + brick.height > obstacle.y - MAX_JUMP_HEIGHT - player.height;
+        expect(
+          horizontallyOverlapsReachablePath && verticallyBlocksReachablePath,
+        ).toBe(false);
+      }
+    }
+  }
   expect(LEVELS.slice(0, 4).every((level) => level.bricks.length >= 100)).toBe(
     true,
   );
@@ -212,6 +257,18 @@ test("builds empty, sorted, edge-touching, and boss layouts safely", () => {
 test("keeps common enemies across chapters and adds local enemies and stair rewards", () => {
   for (const level of LEVELS.filter((item) => item.palette !== "water")) {
     expect(level.enemies.some((enemy) => enemy.kind === "walker")).toBe(true);
+    const commonEnemies = level.enemies.filter((enemy) =>
+      enemy.id.includes("-common-"),
+    );
+    expect(
+      new Set(commonEnemies.map((enemy) => enemy.kind)).size,
+    ).toBeGreaterThanOrEqual(5);
+    expect(
+      commonEnemies.every(
+        (enemy, index) =>
+          index === 0 || enemy.kind !== commonEnemies[index - 1]?.kind,
+      ),
+    ).toBe(true);
   }
   for (const level of LEVELS.slice(0, 4)) {
     expect(level.bonusCoins.length).toBeGreaterThan(0);

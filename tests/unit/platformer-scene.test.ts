@@ -125,6 +125,25 @@ test("renders distinct terrain palettes and moving scenery at every location", (
   expect(context.fillRect).toHaveBeenCalledWith(0, 0, 960, 540);
 });
 
+test("keeps clouds out of the dungeon and water while retaining outdoor skies", () => {
+  const cloudY = 54 + ((80 / 740) % 3) * 18;
+  for (const [index] of LEVELS.entries()) {
+    const context = makeContext();
+    const state = createGameState();
+    state.campaign.levelIndex = index;
+
+    drawPlatformerScene(context, 960, 540, state);
+
+    const hasCloud = vi
+      .mocked(context.fillRect)
+      .mock.calls.some(
+        ([x, y, width, height]) =>
+          x === 80 && y === cloudY + 12 && width === 104 && height === 16,
+      );
+    expect(hasCloud).toBe(index !== 1 && index !== 2);
+  }
+});
+
 test("shows a burrow warning and the enemy shots", () => {
   const context = makeContext();
   const state = createGameState();
