@@ -1209,6 +1209,16 @@ test("fires in the facing direction on a repeat interval and removes offscreen s
   ).toBe(true);
 });
 
+test("scales player and projectile speed and stretches the fire interval", () => {
+  const state = createGameState();
+  state.player.size = "fire";
+  state.player.height = 88;
+  stepGame(state, { ...neutral, right: true, shoot: true }, 0.01, 0.75);
+  expect(state.player.velocityX).toBe(MOVE_SPEED * 0.75);
+  expect(state.projectiles[0]?.velocityX).toBe(560 * 0.75);
+  expect(state.fireCooldown).toBeCloseTo(FIRE_INTERVAL / 0.75);
+});
+
 test("fireballs curve downward and bounce from the first platform they reach", () => {
   const state = createGameState();
   const incomingVelocity = 2200;

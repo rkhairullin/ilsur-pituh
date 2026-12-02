@@ -43,6 +43,10 @@ export function createInputState(): InputState {
   return { keyboard: new Set(), pointers: new Map() };
 }
 
+export function touchSpeedScale(isTouchDevice: boolean) {
+  return isTouchDevice ? 0.75 : 1;
+}
+
 export function updateKeyboardInput(
   input: InputState,
   code: string,

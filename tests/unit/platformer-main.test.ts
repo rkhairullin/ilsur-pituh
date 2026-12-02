@@ -310,8 +310,9 @@ test("handles pointer controls, cancellation, blur, and hidden documents", async
   expect(left.getAttribute("aria-pressed")).toBe("false");
 
   fire(right, "pointerdown", { button: 0, pointerId: 2 });
-  fire(right, "pointerup", { pointerId: 2 });
+  fire(harness.window, "pointerup", { pointerId: 2 });
   expect(right.getAttribute("aria-pressed")).toBe("false");
+  fire(harness.window, "pointerup", { pointerId: 2 });
   fire(right, "pointerdown", { button: 0, pointerId: 3 });
   fire(right, "lostpointercapture", { pointerId: 3 });
   expect(right.getAttribute("aria-pressed")).toBe("false");
@@ -326,6 +327,12 @@ test("handles pointer controls, cancellation, blur, and hidden documents", async
   fire(harness.document, "visibilitychange");
   expect(right.getAttribute("aria-pressed")).toBe("false");
   expect(harness.output.dataset.status).toBe("paused");
+});
+
+test("detects coarse pointers when choosing mobile controls", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const harness = await mount();
+  expect(harness.buttons).toHaveLength(GAME_ACTIONS.length);
 });
 
 test("reports when the Canvas, drawing context, or game status is missing", async () => {

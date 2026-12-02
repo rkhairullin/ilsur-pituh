@@ -15,6 +15,7 @@ import {
   readControls,
   releasePointer,
   updateKeyboardInput,
+  touchSpeedScale as getTouchSpeedScale,
 } from "./input.js";
 import { drawPlatformerScene } from "./scene.js";
 import { currentLevel } from "./campaign.js";
@@ -99,6 +100,10 @@ const statusElements = {
   catalog: catalogControl,
 };
 const input = createInputState();
+const touchSpeedScale = getTouchSpeedScale(
+  typeof matchMedia !== "undefined" &&
+    matchMedia("(any-pointer: coarse)").matches,
+);
 let game = createGameState();
 const actionButtons = Array.from(
   document.querySelectorAll<HTMLButtonElement>("[data-action]"),
@@ -149,6 +154,12 @@ for (const { button, action } of actionButtons) {
   button.addEventListener("pointercancel", release);
   button.addEventListener("lostpointercapture", release);
 }
+
+function releaseCapturedPointer(event: PointerEvent) {
+  if (releasePointer(input, event.pointerId)) syncButtons();
+}
+window.addEventListener("pointerup", releaseCapturedPointer);
+window.addEventListener("pointercancel", releaseCapturedPointer);
 
 function clearHeldInput() {
   clearInput(input);
@@ -260,7 +271,7 @@ function renderFrame(now: number) {
       ? 0
       : Math.max((now - previousFrameTime) / 1000, 0);
   previousFrameTime = now;
-  stepGame(game, readControls(input), elapsedSeconds);
+  stepGame(game, readControls(input), elapsedSeconds, touchSpeedScale);
   drawPlatformerScene(gameContext, gameCanvas.width, gameCanvas.height, game);
   statusOutput.dataset.playerX = String(Math.round(game.player.x));
   statusOutput.dataset.playerY = String(Math.round(game.player.y));

@@ -611,6 +611,7 @@ export function stepGame(
   state: GameState,
   controls: GameControls,
   deltaSeconds: number,
+  speedScale = 1,
 ) {
   if (state.campaign.status !== "playing") return;
   if (state.timeBonusActive) {
@@ -671,7 +672,8 @@ export function stepGame(
   if (state.knockbackSeconds === 0) {
     if (direction !== 0) {
       const groundSpeed = player.crouched ? CROUCH_SPEED : MOVE_SPEED;
-      player.velocityX = direction * groundSpeed * (1 - submersion * 0.5);
+      player.velocityX =
+        direction * groundSpeed * speedScale * (1 - submersion * 0.5);
     } else if (submersion > 0) {
       player.velocityX *= Math.max(0, 1 - 8 * submersion * delta);
     } else {
@@ -890,11 +892,11 @@ export function stepGame(
     state.projectiles.push({
       x: player.x + (player.facing === 1 ? player.width : 0),
       y: player.y + player.height * 0.45,
-      velocityX: player.facing * PROJECTILE_SPEED,
+      velocityX: player.facing * PROJECTILE_SPEED * speedScale,
       velocityY: PROJECTILE_LAUNCH_DOWN_SPEED,
     });
     state.shotsFired += 1;
-    state.fireCooldown = FIRE_INTERVAL;
+    state.fireCooldown = FIRE_INTERVAL / speedScale;
   }
 
   for (const projectile of state.projectiles) {
