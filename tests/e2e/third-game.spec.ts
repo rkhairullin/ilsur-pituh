@@ -271,7 +271,7 @@ async function driveRouteUntil(
           enemyId &&
           playerX >= Number(enemyX) - 300 &&
           playerX < Number(enemyX) + 50 &&
-          grounded === "true" &&
+          jumpsUsed !== "2" &&
           handledEnemy !== enemyId
         ) {
           handledEnemy = enemyId;
