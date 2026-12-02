@@ -22,6 +22,7 @@ async function driveRouteUntil(
   let lastSwimStrokeAt = 0;
   let waitedWaterEnemy = "";
   let waterEnemyWaitStartedAt = 0;
+  let armoredStompTarget = "";
   let lastLevel = "";
   let lastLives = "";
   const routeActions: string[] = [];
@@ -36,6 +37,7 @@ async function driveRouteUntil(
         pitWidth,
         enemyX,
         enemyId,
+        enemyKind,
         level,
         lives,
         bossHealth,
@@ -60,6 +62,7 @@ async function driveRouteUntil(
           pitWidth: dataset.nextPitWidth,
           enemyX: dataset.nextEnemyX,
           enemyId: dataset.nextEnemyId,
+          enemyKind: dataset.nextEnemyKind,
           level: dataset.level,
           lives: dataset.lives,
           bossHealth: dataset.bossHealth,
@@ -97,10 +100,14 @@ async function driveRouteUntil(
         lastSwimStrokeAt = 0;
         waitedWaterEnemy = "";
         waterEnemyWaitStartedAt = 0;
+        armoredStompTarget = "";
         lastLevel = level ?? "";
         lastLives = lives ?? "";
       }
       const playerX = Number(x);
+      if (armoredStompTarget && enemyId !== armoredStompTarget) {
+        armoredStompTarget = "";
+      }
       if (!verifiedBossWave && Number(bossHealth) > 0) {
         await expect(state).toHaveAttribute("data-boss-x", /\d+/);
         await expect(state).toHaveAttribute(
@@ -178,6 +185,14 @@ async function driveRouteUntil(
         await page.waitForTimeout(80);
         await page.keyboard.up("Space");
         pitJumpStartedAt = Date.now();
+      } else if (
+        armoredStompTarget &&
+        enemyId === armoredStompTarget &&
+        enemyX &&
+        playerX >= Number(enemyX) - 65
+      ) {
+        await page.keyboard.up("ArrowRight");
+        await page.waitForTimeout(50);
       } else if (
         enemyX &&
         enemyId &&
@@ -315,6 +330,7 @@ async function driveRouteUntil(
           routeActions.push(
             `enemy jump x=${playerX} enemy=${enemyX}/${enemyId}`,
           );
+          if (enemyKind === "armored") armoredStompTarget = enemyId;
           await page.keyboard.down("Space");
           await page.waitForTimeout(50);
           await page.keyboard.up("Space");
