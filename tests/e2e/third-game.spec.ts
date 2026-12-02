@@ -23,6 +23,7 @@ async function driveRouteUntil(
   let waitedWaterEnemy = "";
   let waterEnemyWaitStartedAt = 0;
   let armoredStompTarget = "";
+  let armoredStompStartedAt = 0;
   let lastLevel = "";
   let lastLives = "";
   const routeActions: string[] = [];
@@ -101,12 +102,14 @@ async function driveRouteUntil(
         waitedWaterEnemy = "";
         waterEnemyWaitStartedAt = 0;
         armoredStompTarget = "";
+        armoredStompStartedAt = 0;
         lastLevel = level ?? "";
         lastLives = lives ?? "";
       }
       const playerX = Number(x);
       if (armoredStompTarget && enemyId !== armoredStompTarget) {
         armoredStompTarget = "";
+        armoredStompStartedAt = 0;
       }
       if (!verifiedBossWave && Number(bossHealth) > 0) {
         await expect(state).toHaveAttribute("data-boss-x", /\d+/);
@@ -191,8 +194,15 @@ async function driveRouteUntil(
         enemyX &&
         playerX >= Number(enemyX) - 65
       ) {
-        await page.keyboard.up("ArrowRight");
-        await page.waitForTimeout(50);
+        if (Date.now() - armoredStompStartedAt < 1200) {
+          await page.keyboard.up("ArrowRight");
+          await page.waitForTimeout(50);
+        } else {
+          armoredStompTarget = "";
+          armoredStompStartedAt = 0;
+          await page.keyboard.down("ArrowRight");
+          await page.waitForTimeout(50);
+        }
       } else if (
         enemyX &&
         enemyId &&
@@ -330,7 +340,10 @@ async function driveRouteUntil(
           routeActions.push(
             `enemy jump x=${playerX} enemy=${enemyX}/${enemyId}`,
           );
-          if (enemyKind === "armored") armoredStompTarget = enemyId;
+          if (enemyKind === "armored") {
+            armoredStompTarget = enemyId;
+            armoredStompStartedAt = Date.now();
+          }
           await page.keyboard.down("Space");
           await page.waitForTimeout(50);
           await page.keyboard.up("Space");
