@@ -5,6 +5,7 @@ async function driveRouteUntil(
   state: import("@playwright/test").Locator,
   stop: () => Promise<boolean>,
   skipPitX?: number,
+  waitForEnemyLanding = true,
 ) {
   let handledPit = "";
   let handledEnemy = "";
@@ -19,6 +20,8 @@ async function driveRouteUntil(
   let waitedAtBoss = false;
   let verifiedBossWave = false;
   let lastSwimStrokeAt = 0;
+  let waitedWaterEnemy = "";
+  let waterEnemyWaitStartedAt = 0;
   let lastLevel = "";
   let lastLives = "";
   const routeActions: string[] = [];
@@ -92,6 +95,8 @@ async function driveRouteUntil(
         usedSecondJump = false;
         lastObstacleJumpAt = 0;
         lastSwimStrokeAt = 0;
+        waitedWaterEnemy = "";
+        waterEnemyWaitStartedAt = 0;
         lastLevel = level ?? "";
         lastLives = lives ?? "";
       }
@@ -176,24 +181,10 @@ async function driveRouteUntil(
       } else if (
         enemyX &&
         enemyId &&
-        handledEnemy === enemyId &&
+        waitForEnemyLanding &&
+        level !== "3" &&
         grounded === "false" &&
-        jumpsUsed === "1" &&
-        playerX >= Number(enemyX) - 200 &&
-        playerX < Number(enemyX) + 50
-      ) {
-        routeActions.push(
-          `enemy second jump x=${playerX} enemy=${enemyX}/${enemyId}`,
-        );
-        await page.keyboard.down("Space");
-        await page.waitForTimeout(80);
-        await page.keyboard.up("Space");
-      } else if (
-        enemyX &&
-        enemyId &&
-        grounded === "false" &&
-        jumpsUsed === "2" &&
-        playerX >= Number(enemyX) - 250 &&
+        playerX >= Number(enemyX) - 300 &&
         (!pitX ||
           playerX < nextPit - 250 ||
           playerX > nextPit + nextPitWidth + 250)
@@ -286,6 +277,23 @@ async function driveRouteUntil(
         }
       } else {
         if (level === "3") {
+          const closeEnemy = Boolean(
+            enemyX &&
+            enemyId &&
+            playerX >= Number(enemyX) - 220 &&
+            playerX < Number(enemyX) + 50,
+          );
+          if (closeEnemy && enemyId && waitedWaterEnemy !== enemyId) {
+            waitedWaterEnemy = enemyId;
+            waterEnemyWaitStartedAt = Date.now();
+          }
+          const waitingForWaterEnemy =
+            closeEnemy && Date.now() - waterEnemyWaitStartedAt < 500;
+          if (waitingForWaterEnemy) {
+            await page.keyboard.up("ArrowRight");
+          } else {
+            await page.keyboard.down("ArrowRight");
+          }
           if (Date.now() - lastSwimStrokeAt >= 90) {
             lastSwimStrokeAt = Date.now();
             await page.keyboard.down("Space");
@@ -297,9 +305,10 @@ async function driveRouteUntil(
         } else if (
           enemyX &&
           enemyId &&
-          playerX >= Number(enemyX) - 300 &&
+          playerX >= Number(enemyX) - (waitForEnemyLanding ? 200 : 300) &&
           playerX < Number(enemyX) + 50 &&
-          jumpsUsed !== "2" &&
+          (!waitForEnemyLanding || grounded === "true") &&
+          (!waitForEnemyLanding || jumpsUsed !== "2") &&
           handledEnemy !== enemyId
         ) {
           handledEnemy = enemyId;
@@ -708,6 +717,7 @@ test("the retry button starts a fresh run after three pit falls", async ({
     state,
     async () => (await state.getAttribute("data-status")) === "game-over",
     1700,
+    false,
   );
 
   await page.getByRole("button", { name: "Ещё попытка!" }).click();
