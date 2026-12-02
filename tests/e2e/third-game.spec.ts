@@ -75,6 +75,7 @@ async function driveRouteUntil(
         };
       });
       if (status === "game-over") {
+        if (await stop()) return;
         throw new Error(
           `Попытки закончились: глава ${level}, x=${x}, чекпоинт ${await state.getAttribute("data-checkpoint")}`,
         );
