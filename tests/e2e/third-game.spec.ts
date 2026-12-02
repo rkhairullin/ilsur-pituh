@@ -189,7 +189,7 @@ async function driveRouteUntil(
       } else if (
         pitX &&
         nextPit !== skipPitX &&
-        playerX >= nextPit - (widePit ? 150 : 55) &&
+        playerX >= nextPit - 150 &&
         playerX < nextPit + nextPitWidth + 24 &&
         handledPit !== pitKey
       ) {
@@ -207,7 +207,7 @@ async function driveRouteUntil(
       } else if (
         pitX &&
         nextPit !== skipPitX &&
-        playerX >= nextPit - 55 &&
+        playerX >= nextPit - 150 &&
         playerX < nextPit + nextPitWidth + 24 &&
         handledPit !== pitKey
       ) {
