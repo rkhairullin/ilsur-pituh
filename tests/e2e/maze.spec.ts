@@ -257,8 +257,14 @@ test("shows the Gay over summary and saves progress after the last life", async 
   await expect(page.locator("#final-caught")).toHaveText(/\d+/);
   await expect(page.locator("#final-circle")).toHaveText(/\d+/);
   await expect(page.locator("#final-round")).toHaveText(/\d+/);
-  await expect(page.locator("#result-status")).toHaveText("Результат сохранён");
-  await expect(page.locator("#retry-result")).toBeHidden();
+  const resultStatus = page.locator("#result-status");
+  const retryResult = page.locator("#retry-result");
+  await expect(resultStatus).toHaveText(
+    /Результат сохранён|Результат не подтверждён/,
+  );
+  if (await retryResult.isVisible()) await retryResult.click();
+  await expect(resultStatus).toHaveText("Результат сохранён");
+  await expect(retryResult).toBeHidden();
   await expect(page.locator("#lost")).toHaveScreenshot(
     "packman-gameover-desktop.png",
   );

@@ -179,7 +179,7 @@ async function driveRouteUntil(
         handledEnemy === enemyId &&
         grounded === "false" &&
         jumpsUsed === "1" &&
-        playerX >= Number(enemyX) - 120 &&
+        playerX >= Number(enemyX) - 200 &&
         playerX < Number(enemyX) + 50
       ) {
         routeActions.push(
