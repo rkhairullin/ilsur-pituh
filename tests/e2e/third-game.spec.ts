@@ -488,13 +488,16 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       .poll(async () => Number(await state.getAttribute("data-player-y")))
       .toBeGreaterThan(195);
     for (let pointerId = 10; pointerId < 13; pointerId += 1) {
-      const jumpsBefore = Number(await state.getAttribute("data-jumps-used"));
       const yBeforeStroke = Number(await state.getAttribute("data-player-y"));
       await jump.dispatchEvent("pointerdown", touch(pointerId));
+      await expect(jump).toHaveAttribute("aria-pressed", "true");
       await expect
-        .poll(async () => Number(await state.getAttribute("data-jumps-used")))
-        .toBe(jumpsBefore + 1);
+        .poll(async () =>
+          Number(await state.getAttribute("data-player-velocity-y")),
+        )
+        .toBeLessThan(0);
       await jump.dispatchEvent("pointerup", touch(pointerId));
+      await expect(jump).toHaveAttribute("aria-pressed", "false");
       await expect
         .poll(async () => Number(await state.getAttribute("data-player-y")))
         .toBeLessThan(yBeforeStroke);
