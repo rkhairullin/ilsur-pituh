@@ -176,6 +176,21 @@ async function driveRouteUntil(
       } else if (
         enemyX &&
         enemyId &&
+        handledEnemy === enemyId &&
+        grounded === "false" &&
+        jumpsUsed === "1" &&
+        playerX >= Number(enemyX) - 120 &&
+        playerX < Number(enemyX) + 50
+      ) {
+        routeActions.push(
+          `enemy second jump x=${playerX} enemy=${enemyX}/${enemyId}`,
+        );
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(80);
+        await page.keyboard.up("Space");
+      } else if (
+        enemyX &&
+        enemyId &&
         grounded === "false" &&
         jumpsUsed === "2" &&
         playerX >= Number(enemyX) - 250 &&
