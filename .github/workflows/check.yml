@@ -28,7 +28,6 @@ jobs:
       - name: Install browser system dependencies
         run: npx playwright install-deps chromium webkit
       - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium webkit
       - run: npm run test:e2e
         env:
