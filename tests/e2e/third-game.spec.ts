@@ -44,8 +44,6 @@ async function driveRouteUntil(
         jumpsUsed,
         firebarX,
         underwater,
-        playerY,
-        velocityY,
       } = await state.evaluate((element) => {
         const { dataset } = element as HTMLElement;
         return {
@@ -68,8 +66,6 @@ async function driveRouteUntil(
           jumpsUsed: dataset.jumpsUsed,
           firebarX: dataset.nextFirebarX,
           underwater: dataset.underwater,
-          playerY: dataset.playerY,
-          velocityY: dataset.playerVelocityY,
         };
       });
       if (status === "game-over") {
@@ -211,8 +207,6 @@ async function driveRouteUntil(
         } else if (
           level === "3" &&
           underwater === "true" &&
-          Number(playerY) >= 210 &&
-          Number(velocityY) >= 0 &&
           Date.now() - lastSwimStrokeAt >= 250
         ) {
           lastSwimStrokeAt = Date.now();
