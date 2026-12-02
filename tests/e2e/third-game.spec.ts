@@ -50,7 +50,6 @@ async function driveRouteUntil(
         firebarActive,
         obstacleX,
         obstacleWidth,
-        underwater,
       } = await state.evaluate((element) => {
         const { dataset } = element as HTMLElement;
         return {
@@ -75,13 +74,12 @@ async function driveRouteUntil(
           firebarActive: dataset.nextFirebarActive,
           obstacleX: dataset.nextObstacleX,
           obstacleWidth: dataset.nextObstacleWidth,
-          underwater: dataset.underwater,
         };
       });
       if (status === "game-over") {
         if (await stop()) return;
         throw new Error(
-          `Попытки закончились: глава ${level}, x=${x}, провал ${pitX} (${pitWidth}), препятствие ${obstacleX}, огонь ${firebarX}, grounded=${grounded}, jumps=${jumpsUsed}, чекпоинт ${await state.getAttribute("data-checkpoint")}; маршрут: ${routeActions.slice(-8).join(" | ")}`,
+          `Попытки закончились: глава ${level}, x=${x}, жизни=${lives}, враг=${enemyX}/${enemyId}, провал ${pitX} (${pitWidth}), препятствие ${obstacleX}, огонь ${firebarX}, grounded=${grounded}, jumps=${jumpsUsed}, чекпоинт ${await state.getAttribute("data-checkpoint")}; маршрут: ${routeActions.slice(-8).join(" | ")}`,
         );
       }
       if (level !== lastLevel || lives !== lastLives) {
@@ -165,6 +163,7 @@ async function driveRouteUntil(
         handledPit === pitKey &&
         grounded === "false" &&
         jumpsUsed === "1" &&
+        nextPitWidth >= 184 &&
         !usedSecondJump &&
         pitJumpStartedAt !== null &&
         Date.now() - pitJumpStartedAt >= 400 &&
@@ -260,7 +259,16 @@ async function driveRouteUntil(
           pitJumpStartedAt = Date.now();
         }
       } else {
-        if (
+        if (level === "3") {
+          if (Date.now() - lastSwimStrokeAt >= 90) {
+            lastSwimStrokeAt = Date.now();
+            await page.keyboard.down("Space");
+            await page.waitForTimeout(50);
+            await page.keyboard.up("Space");
+          } else {
+            await page.waitForTimeout(50);
+          }
+        } else if (
           enemyX &&
           enemyId &&
           playerX >= Number(enemyX) - 110 &&
@@ -270,15 +278,9 @@ async function driveRouteUntil(
         ) {
           handledEnemy = enemyId;
           lastEnemyJumpAt = Date.now();
-          await page.keyboard.down("Space");
-          await page.waitForTimeout(50);
-          await page.keyboard.up("Space");
-        } else if (
-          level === "3" &&
-          underwater === "true" &&
-          Date.now() - lastSwimStrokeAt >= 120
-        ) {
-          lastSwimStrokeAt = Date.now();
+          routeActions.push(
+            `enemy jump x=${playerX} enemy=${enemyX}/${enemyId}`,
+          );
           await page.keyboard.down("Space");
           await page.waitForTimeout(50);
           await page.keyboard.up("Space");
