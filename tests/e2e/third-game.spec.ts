@@ -12,6 +12,7 @@ async function driveRouteUntil(
   let handledFirebar = "";
   let handledObstacle = "";
   let airJumpStartedAt: number | null = null;
+  let pitJumpStartedAt: number | null = null;
   let usedSecondJump = false;
   let lastEnemyJumpAt = 0;
   let lastBossJumpAt = 0;
@@ -21,6 +22,7 @@ async function driveRouteUntil(
   let lastSwimStrokeAt = 0;
   let lastLevel = "";
   let lastLives = "";
+  const routeActions: string[] = [];
   await page.keyboard.down("ArrowRight");
   await page.keyboard.down("KeyX");
   try {
@@ -45,6 +47,7 @@ async function driveRouteUntil(
         grounded,
         jumpsUsed,
         firebarX,
+        firebarActive,
         obstacleX,
         obstacleWidth,
         underwater,
@@ -69,6 +72,7 @@ async function driveRouteUntil(
           grounded: dataset.grounded,
           jumpsUsed: dataset.jumpsUsed,
           firebarX: dataset.nextFirebarX,
+          firebarActive: dataset.nextFirebarActive,
           obstacleX: dataset.nextObstacleX,
           obstacleWidth: dataset.nextObstacleWidth,
           underwater: dataset.underwater,
@@ -77,7 +81,7 @@ async function driveRouteUntil(
       if (status === "game-over") {
         if (await stop()) return;
         throw new Error(
-          `Попытки закончились: глава ${level}, x=${x}, чекпоинт ${await state.getAttribute("data-checkpoint")}`,
+          `Попытки закончились: глава ${level}, x=${x}, провал ${pitX} (${pitWidth}), препятствие ${obstacleX}, огонь ${firebarX}, grounded=${grounded}, jumps=${jumpsUsed}, чекпоинт ${await state.getAttribute("data-checkpoint")}; маршрут: ${routeActions.slice(-8).join(" | ")}`,
         );
       }
       if (level !== lastLevel || lives !== lastLives) {
@@ -87,6 +91,7 @@ async function driveRouteUntil(
         handledFirebar = "";
         handledObstacle = "";
         airJumpStartedAt = null;
+        pitJumpStartedAt = null;
         usedSecondJump = false;
         lastEnemyJumpAt = 0;
         lastObstacleJumpAt = 0;
@@ -118,9 +123,11 @@ async function driveRouteUntil(
       const nextObstacle = Number(obstacleX);
       const obstacleKey = `${level}:${obstacleX}`;
       const widePit = nextPitWidth >= 430;
+      const pitLead = widePit ? 250 : 50;
       if (grounded === "true") {
         airJumpStartedAt = null;
         usedSecondJump = false;
+        pitJumpStartedAt = null;
       }
       if (
         Number(bossHealth) > 0 &&
@@ -135,9 +142,44 @@ async function driveRouteUntil(
         await page.waitForTimeout(50);
         await page.keyboard.up("Space");
       } else if (
+        pitX &&
+        nextPit !== skipPitX &&
+        !widePit &&
+        handledPit !== pitKey &&
+        grounded === "false" &&
+        jumpsUsed === "1" &&
+        !usedSecondJump &&
+        playerX >= nextPit - pitLead &&
+        playerX < nextPit + nextPitWidth + 24
+      ) {
+        handledPit = pitKey;
+        usedSecondJump = true;
+        routeActions.push(`pit midair jump x=${playerX} pit=${nextPit}`);
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(80);
+        await page.keyboard.up("Space");
+      } else if (
+        pitX &&
+        nextPit !== skipPitX &&
+        !widePit &&
+        handledPit === pitKey &&
+        grounded === "false" &&
+        jumpsUsed === "1" &&
+        !usedSecondJump &&
+        pitJumpStartedAt !== null &&
+        Date.now() - pitJumpStartedAt >= 400 &&
+        playerX < nextPit + nextPitWidth + 24
+      ) {
+        usedSecondJump = true;
+        routeActions.push(`pit second jump x=${playerX} pit=${nextPit}`);
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(80);
+        await page.keyboard.up("Space");
+        pitJumpStartedAt = Date.now();
+      } else if (
         obstacleX &&
         grounded === "true" &&
-        playerX >= nextObstacle - 320 &&
+        playerX >= nextObstacle - 160 &&
         playerX < nextObstacle + Number(obstacleWidth) &&
         (handledObstacle !== obstacleKey ||
           (playerX >= nextObstacle - 45 &&
@@ -145,6 +187,9 @@ async function driveRouteUntil(
       ) {
         handledObstacle = obstacleKey;
         lastObstacleJumpAt = Date.now();
+        routeActions.push(
+          `obstacle jump x=${playerX} obstacle=${nextObstacle}`,
+        );
         await page.keyboard.down("Space");
         await page.waitForTimeout(80);
         await page.keyboard.up("Space");
@@ -154,10 +199,17 @@ async function driveRouteUntil(
         playerX < nextFirebar + 32 &&
         handledFirebar !== firebarKey
       ) {
-        handledFirebar = firebarKey;
-        await page.keyboard.down("Space");
-        await page.waitForTimeout(70);
-        await page.keyboard.up("Space");
+        if (firebarActive === "true") {
+          await page.keyboard.up("ArrowRight");
+          await page.waitForTimeout(200);
+          await page.keyboard.down("ArrowRight");
+        } else {
+          handledFirebar = firebarKey;
+          routeActions.push(`fire jump x=${playerX} fire=${nextFirebar}`);
+          await page.keyboard.down("Space");
+          await page.waitForTimeout(70);
+          await page.keyboard.up("Space");
+        }
       } else if (
         widePit &&
         onBoat === "true" &&
@@ -189,21 +241,23 @@ async function driveRouteUntil(
       } else if (
         pitX &&
         nextPit !== skipPitX &&
-        playerX >= nextPit - 250 &&
+        playerX >= nextPit - pitLead &&
         playerX < nextPit + nextPitWidth + 24 &&
         handledPit !== pitKey &&
         (widePit || grounded === "true")
       ) {
         handledPit = pitKey;
-        for (let jump = 0; jump < (widePit ? 1 : 2); jump += 1) {
-          await page.keyboard.down("Space");
-          await page.waitForTimeout(80);
-          await page.keyboard.up("Space");
-          if (jump === 0 && !widePit) await page.waitForTimeout(170);
-        }
+        routeActions.push(
+          `pit jump x=${playerX} pit=${nextPit} wide=${widePit}`,
+        );
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(80);
+        await page.keyboard.up("Space");
         if (widePit) {
           airJumpStartedAt = Date.now();
           usedSecondJump = false;
+        } else {
+          pitJumpStartedAt = Date.now();
         }
       } else {
         if (
@@ -235,9 +289,13 @@ async function driveRouteUntil(
     }
     throw new Error("Маршрут не достиг ожидаемого игрового состояния");
   } finally {
-    await page.keyboard.up("Space");
-    await page.keyboard.up("ArrowRight");
-    await page.keyboard.up("KeyX");
+    if (!page.isClosed()) {
+      await Promise.allSettled([
+        page.keyboard.up("Space"),
+        page.keyboard.up("ArrowRight"),
+        page.keyboard.up("KeyX"),
+      ]);
+    }
   }
 }
 
@@ -608,6 +666,7 @@ test("a growth pickup reveals a coin that must be collected separately", async (
     state,
     async () => Number(await state.getAttribute("data-player-x")) >= 2960,
   );
+  await expect(state).toHaveAttribute("data-grounded", "true");
   await page.keyboard.down("ArrowRight");
   await page.waitForTimeout(100);
   await page.keyboard.up("ArrowRight");
