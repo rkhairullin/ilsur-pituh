@@ -78,11 +78,31 @@ export function drawPlatformerScene(
 
   const cloudColor = level.palette === "boss" ? "#76466e" : "#42627a";
   context.fillStyle = cloudColor;
-  for (let x = 80; x < level.worldWidth; x += 740) {
+  for (
+    let x = 80;
+    level.palette !== "water" && x < level.worldWidth;
+    x += 740
+  ) {
     const cloudY = 54 + ((x / 740) % 3) * 18;
     context.fillRect(x, cloudY + 12, 104, 16);
     context.fillRect(x + 18, cloudY, 68, 30);
     context.fillRect(x + 34, cloudY - 8, 34, 10);
+  }
+
+  if (level.waterSurfaceY !== null) {
+    context.fillStyle = "rgba(127, 224, 235, 0.14)";
+    context.fillRect(0, 0, level.worldWidth, level.waterSurfaceY);
+    context.fillStyle = "#8be8ed";
+    for (let x = 0; x < level.worldWidth; x += 84) {
+      const y =
+        level.waterSurfaceY + Math.sin((x + state.worldTime * 24) / 55) * 4;
+      context.fillRect(x, y, 58, 5);
+    }
+    context.fillStyle = "rgba(139, 232, 237, 0.28)";
+    for (let x = 160; x < level.worldWidth; x += 620) {
+      context.fillRect(x, level.waterSurfaceY + 58, 74, 5);
+      context.fillRect(x + 120, level.waterSurfaceY + 106, 44, 4);
+    }
   }
 
   const groundColors: Record<typeof level.palette, string> = {
@@ -106,6 +126,21 @@ export function drawPlatformerScene(
     context.fillStyle =
       platform.y === level.groundY ? groundTopColors[level.palette] : "#f4cb62";
     context.fillRect(platform.x, platform.y, platform.width, 8);
+  }
+
+  for (const obstacle of level.solidObstacles) {
+    context.fillStyle = "#26758c";
+    context.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+    context.fillStyle = "#62d9dc";
+    context.fillRect(obstacle.x, obstacle.y, obstacle.width, 8);
+    context.fillStyle = "#195267";
+    for (
+      let y = obstacle.y + 24;
+      y < obstacle.y + obstacle.height - 8;
+      y += 34
+    ) {
+      context.fillRect(obstacle.x + 8, y, obstacle.width - 16, 5);
+    }
   }
 
   for (const boat of state.movingPlatforms) {

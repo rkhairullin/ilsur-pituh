@@ -84,9 +84,12 @@ test("defines five themed campaign chapters with long normal routes", () => {
     LEVELS.slice(0, 4).every((level) => level.bonusCoins.length >= 50),
   ).toBe(true);
   expect(
-    LEVELS.slice(0, 4).every((level) => level.movingPlatforms.length > 0),
+    LEVELS.filter((level) => level.palette !== "water").every(
+      (level) => level.movingPlatforms.length > 0,
+    ),
   ).toBe(true);
-  for (const level of LEVELS) {
+  expect(LEVELS[2]!.movingPlatforms).toEqual([]);
+  for (const level of LEVELS.filter((item) => item.palette !== "water")) {
     for (const pit of level.pits.filter((item) => item.width >= 430)) {
       const boats = level.movingPlatforms.filter(
         (boat) => boat.fromX >= pit.x && boat.fromX < pit.x + pit.width,
@@ -110,9 +113,11 @@ test("defines five themed campaign chapters with long normal routes", () => {
   expect(new Set(LEVELS.slice(0, 4).map((level) => level.palette)).size).toBe(
     4,
   );
-  expect(LEVELS.slice(0, 4).every((level) => level.secretRoom !== null)).toBe(
+  expect(LEVELS.slice(0, 2).every((level) => level.secretRoom !== null)).toBe(
     true,
   );
+  expect(LEVELS[2]?.secretRoom).toBeNull();
+  expect(LEVELS[3]?.secretRoom).not.toBeNull();
 });
 
 test("builds empty, sorted, edge-touching, and boss layouts safely", () => {
@@ -205,7 +210,7 @@ test("builds empty, sorted, edge-touching, and boss layouts safely", () => {
 });
 
 test("keeps common enemies across chapters and adds local enemies and stair rewards", () => {
-  for (const level of LEVELS) {
+  for (const level of LEVELS.filter((item) => item.palette !== "water")) {
     expect(level.enemies.some((enemy) => enemy.kind === "walker")).toBe(true);
   }
   for (const level of LEVELS.slice(0, 4)) {
@@ -220,6 +225,9 @@ test("keeps common enemies across chapters and adds local enemies and stair rewa
   expect(LEVELS[2]!.enemies.some((enemy) => enemy.kind === "jellyfish")).toBe(
     true,
   );
+  expect(LEVELS[2]!.enemies.some((enemy) => enemy.kind === "walker")).toBe(
+    false,
+  );
   expect(LEVELS[3]!.enemies.some((enemy) => enemy.kind === "armored")).toBe(
     true,
   );
@@ -232,6 +240,20 @@ test("keeps common enemies across chapters and adds local enemies and stair rewa
   expect(LEVELS[4]!.enemies.some((enemy) => enemy.kind === "thrower")).toBe(
     true,
   );
+  const water = LEVELS[2]!;
+  expect(water.waterSurfaceY).toBe(210);
+  expect(water.solidObstacles).toHaveLength(7);
+  expect(water.fireHazards).toHaveLength(6);
+  expect(water.enemies.length).toBeGreaterThanOrEqual(60);
+  expect(
+    water.enemies.every((enemy) => ["fish", "jellyfish"].includes(enemy.kind)),
+  ).toBe(true);
+  for (const hazard of water.fireHazards) {
+    expect(
+      water.enemies.filter((enemy) => Math.abs(enemy.x - hazard.x) <= 250)
+        .length,
+    ).toBeGreaterThanOrEqual(2);
+  }
 });
 
 test("starts with three lives and advances checkpoints in order", () => {

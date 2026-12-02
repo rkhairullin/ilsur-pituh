@@ -16,6 +16,7 @@ async function driveRouteUntil(
   let lastBossJumpAt = 0;
   let waitedAtBoss = false;
   let verifiedBossWave = false;
+  let lastSwimStrokeAt = 0;
   let lastLevel = "";
   let lastLives = "";
   await page.keyboard.down("ArrowRight");
@@ -42,6 +43,7 @@ async function driveRouteUntil(
         grounded,
         jumpsUsed,
         firebarX,
+        underwater,
       } = await state.evaluate((element) => {
         const { dataset } = element as HTMLElement;
         return {
@@ -63,6 +65,7 @@ async function driveRouteUntil(
           grounded: dataset.grounded,
           jumpsUsed: dataset.jumpsUsed,
           firebarX: dataset.nextFirebarX,
+          underwater: dataset.underwater,
         };
       });
       if (status === "game-over") {
@@ -78,6 +81,7 @@ async function driveRouteUntil(
         airJumpStartedAt = null;
         usedSecondJump = false;
         lastEnemyJumpAt = 0;
+        lastSwimStrokeAt = 0;
         lastLevel = level ?? "";
         lastLives = lives ?? "";
       }
@@ -200,8 +204,18 @@ async function driveRouteUntil(
           await page.keyboard.down("Space");
           await page.waitForTimeout(50);
           await page.keyboard.up("Space");
+        } else if (
+          level === "3" &&
+          underwater === "true" &&
+          Date.now() - lastSwimStrokeAt >= 250
+        ) {
+          lastSwimStrokeAt = Date.now();
+          await page.keyboard.down("Space");
+          await page.waitForTimeout(50);
+          await page.keyboard.up("Space");
+        } else {
+          await page.waitForTimeout(50);
         }
-        await page.waitForTimeout(50);
       }
     }
     throw new Error("Маршрут не достиг ожидаемого игрового состояния");
@@ -336,46 +350,126 @@ test("the pause menu returns to the game catalog", async ({ page }) => {
   await expect(page.locator(".game-card")).toHaveCount(2);
 });
 
-test("activates a checkpoint and advances to the next level at the exit", async ({
-  page,
+test("activates checkpoints, enters the water chapter, and swims with touch", async ({
+  browser,
 }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.request.post("/login", {
-    form: {
-      nickname: "Игрок кампании",
-      password: "browser-test-password",
-    },
+  test.setTimeout(240_000);
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+    isMobile: true,
+    hasTouch: true,
+    baseURL: test.info().project.use.baseURL as string,
   });
-  await page.goto("/ilsur-platformer/");
-  const state = page.locator("#game-state");
-  const timeBonus = page.locator("#time-bonus");
-  await driveRouteUntil(
-    page,
-    state,
-    async () => (await state.getAttribute("data-time-bonus-active")) === "true",
-  );
-  await expect(timeBonus).toBeVisible();
-  await expect(timeBonus).toHaveText("−1 секунда → +10 очков");
-  await expect(timeBonus).toHaveScreenshot("third-game-time-bonus-label.png");
-  const scoreBeforeBonusTick = Number(await state.getAttribute("data-score"));
-  const secondsBeforeBonusTick = Number(await state.getAttribute("data-time"));
-  await expect
-    .poll(async () => Number(await state.getAttribute("data-score")))
-    .toBeGreaterThan(scoreBeforeBonusTick);
-  await expect
-    .poll(async () => Number(await state.getAttribute("data-time")))
-    .toBeLessThan(secondsBeforeBonusTick);
+  try {
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.request.post("/login", {
+      form: {
+        nickname: "Игрок кампании",
+        password: "browser-test-password",
+      },
+    });
+    await page.goto("/ilsur-platformer/");
+    const state = page.locator("#game-state");
+    const timeBonus = page.locator("#time-bonus");
+    await driveRouteUntil(
+      page,
+      state,
+      async () =>
+        (await state.getAttribute("data-time-bonus-active")) === "true",
+    );
+    await expect(timeBonus).toBeVisible();
+    await expect(timeBonus).toHaveText("−1 секунда → +10 очков");
+    await expect(timeBonus).toHaveScreenshot("third-game-time-bonus-label.png");
+    const scoreBeforeBonusTick = Number(await state.getAttribute("data-score"));
+    const secondsBeforeBonusTick = Number(
+      await state.getAttribute("data-time"),
+    );
+    await expect
+      .poll(async () => Number(await state.getAttribute("data-score")))
+      .toBeGreaterThan(scoreBeforeBonusTick);
+    await expect
+      .poll(async () => Number(await state.getAttribute("data-time")))
+      .toBeLessThan(secondsBeforeBonusTick);
 
-  await driveRouteUntil(
-    page,
-    state,
-    async () => (await state.getAttribute("data-level")) === "2",
-  );
-  await expect(page.locator("#level-time")).toHaveText("03:00");
-  await expect(page.locator("#lives")).toHaveText(/^[3-6]$/);
-  await expect(state).toHaveAttribute("data-checkpoint", "0");
-  await expect(page.locator("#level-name")).toHaveText("Подземелье");
+    await driveRouteUntil(
+      page,
+      state,
+      async () => (await state.getAttribute("data-level")) === "2",
+    );
+    await expect(page.locator("#level-time")).toHaveText("03:00");
+    await expect(page.locator("#lives")).toHaveText(/^[3-6]$/);
+    await expect(state).toHaveAttribute("data-checkpoint", "0");
+    await expect(page.locator("#level-name")).toHaveText("Подземелье");
+    await driveRouteUntil(
+      page,
+      state,
+      async () => (await state.getAttribute("data-level")) === "3",
+    );
+    await expect(page.locator("#level-name")).toHaveText("Вода");
+    await expect(state).toHaveAttribute("data-underwater", "true");
+    await expect(state).toHaveAttribute("data-moving-platform-count", "0");
+    await expect(state).toHaveAttribute("data-solid-obstacle-count", "7");
+    await expect(state).toHaveAttribute("data-firebar-count", "6");
+    await expect(state).toHaveAttribute(
+      "data-enemy-kinds",
+      /^(fish|jellyfish)(,(fish|jellyfish))*$/,
+    );
+    await expect
+      .poll(async () =>
+        Number(await state.getAttribute("data-player-velocity-x")),
+      )
+      .toBe(0);
+    await page.getByRole("button", { name: "Пауза" }).click();
+    await page.addStyleTag({
+      content: "#campaign-overlay, .game-hud { display: none !important; }",
+    });
+    await expect(page).toHaveScreenshot("third-game-water-1280x720.png", {
+      clip: { x: 320, y: 365, width: 280, height: 80 },
+    });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page).toHaveScreenshot("third-game-water-844x390.png", {
+      clip: { x: 210, y: 175, width: 180, height: 55 },
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page).toHaveScreenshot("third-game-water-390x844.png");
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.keyboard.press("Escape");
+
+    await page.evaluate(() => {
+      document
+        .querySelectorAll<HTMLButtonElement>("[data-action]")
+        .forEach((button) => {
+          button.setPointerCapture = () => {};
+        });
+    });
+    const jump = page.getByRole("button", { name: "Прыжок" });
+    const touch = (pointerId: number) => ({
+      pointerId,
+      pointerType: "touch",
+      button: 0,
+      bubbles: true,
+      cancelable: true,
+    });
+    await expect
+      .poll(async () => state.getAttribute("data-grounded"))
+      .toBe("true");
+    for (let pointerId = 10; pointerId < 13; pointerId += 1) {
+      const jumpsBefore = Number(await state.getAttribute("data-jumps-used"));
+      const yBeforeStroke = Number(await state.getAttribute("data-player-y"));
+      await jump.dispatchEvent("pointerdown", touch(pointerId));
+      await expect
+        .poll(async () => Number(await state.getAttribute("data-jumps-used")))
+        .toBe(jumpsBefore + 1);
+      await jump.dispatchEvent("pointerup", touch(pointerId));
+      await expect
+        .poll(async () => Number(await state.getAttribute("data-player-y")))
+        .toBeLessThan(yBeforeStroke);
+      await page.waitForTimeout(80);
+    }
+  } finally {
+    await context.close();
+  }
 });
 
 test("landscape touch controls perform both jumps in a jump sequence", async ({
