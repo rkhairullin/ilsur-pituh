@@ -174,6 +174,19 @@ async function driveRouteUntil(
         await page.keyboard.up("Space");
         pitJumpStartedAt = Date.now();
       } else if (
+        enemyX &&
+        enemyId &&
+        grounded === "false" &&
+        jumpsUsed === "2" &&
+        playerX >= Number(enemyX) - 250 &&
+        (!pitX ||
+          playerX < nextPit - 250 ||
+          playerX > nextPit + nextPitWidth + 250)
+      ) {
+        await page.keyboard.up("ArrowRight");
+        await page.waitForTimeout(50);
+        await page.keyboard.down("ArrowRight");
+      } else if (
         obstacleX &&
         grounded === "true" &&
         playerX >= nextObstacle - 160 &&
