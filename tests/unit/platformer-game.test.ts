@@ -15,6 +15,7 @@ import {
   TIME_BONUS_SECONDS_PER_SECOND,
   WORLD_WIDTH,
   createGameState,
+  getSubmersion,
   losePlayerLife,
   pauseGame,
   restartGame,
@@ -36,6 +37,93 @@ const neutral: GameControls = {
   crouch: false,
   shoot: false,
 };
+
+test("swimming slows movement, adds drag, softens falls, and allows repeat strokes", () => {
+  const state = createGameState();
+  const water = LEVELS[2]!;
+  state.campaign.levelIndex = 2;
+  state.player.x = 1500;
+  state.player.y = 300;
+  state.player.grounded = false;
+  state.player.velocityY = 0;
+  expect(getSubmersion(state.player, water)).toBe(1);
+
+  stepGame(state, { ...neutral, right: true }, 0.05);
+  expect(state.player.x).toBe(1506.5);
+  stepGame(state, neutral, 0.05);
+  expect(state.player.velocityX).toBeLessThan(130);
+
+  state.player.velocityY = 0;
+  state.player.y = 300;
+  for (let frame = 0; frame < 10; frame += 1) stepGame(state, neutral, 0.05);
+  expect(state.player.y).toBeLessThan(390);
+
+  stepGame(state, { ...neutral, jump: true }, 0.05);
+  expect(state.player.velocityY).toBeLessThan(-350);
+  const firstStrokeY = state.player.y;
+  stepGame(state, neutral, 0.05);
+  stepGame(state, { ...neutral, jump: true }, 0.05);
+  expect(state.player.jumpsUsed).toBe(2);
+  expect(state.player.y).toBeLessThan(firstStrokeY);
+
+  const crouching = createGameState();
+  crouching.campaign.levelIndex = 2;
+  stepGame(crouching, { ...neutral, crouch: true, right: true }, 0.05);
+  expect(crouching.player.x).toBe(83.75);
+});
+
+test("submersion fades at the surface and aquatic walls stop horizontal movement", () => {
+  const water = LEVELS[2]!;
+  const player = { ...createGameState().player, y: 154 };
+  expect(getSubmersion(player, water)).toBe(0);
+  player.y = 126;
+  expect(getSubmersion(player, water)).toBe(0);
+  player.y = 182;
+  expect(getSubmersion(player, water)).toBe(0.5);
+  player.y = 210;
+  expect(getSubmersion(player, water)).toBe(1);
+  expect(getSubmersion(player, LEVELS[0]!)).toBe(0);
+
+  const state = createGameState();
+  state.campaign.levelIndex = 2;
+  state.enemies = [];
+  state.player.x = 1400;
+  state.player.y = 330;
+  state.player.grounded = false;
+  state.player.velocityY = 0;
+  stepGame(state, { ...neutral, right: true }, 0.05);
+  stepGame(state, { ...neutral, right: true }, 0.05);
+  expect(state.player.x).toBe(1408);
+
+  const leftward = createGameState();
+  leftward.campaign.levelIndex = 2;
+  leftward.enemies = [];
+  leftward.player.x = 1510;
+  leftward.player.y = 330;
+  leftward.player.grounded = false;
+  stepGame(leftward, { ...neutral, left: true }, 0.05);
+  expect(leftward.player.x).toBe(1504);
+
+  const upward = createGameState();
+  upward.campaign.levelIndex = 2;
+  upward.enemies = [];
+  upward.player.x = 1460;
+  upward.player.y = 500;
+  upward.player.grounded = false;
+  upward.player.velocityY = -1200;
+  stepGame(upward, neutral, 0.05);
+  expect(upward.player.y).toBe(450);
+  expect(upward.player.velocityY).toBe(0);
+
+  const surface = createGameState();
+  surface.campaign.levelIndex = 2;
+  surface.enemies = [];
+  surface.player.x = 6000;
+  surface.player.y = 80;
+  surface.player.grounded = false;
+  stepGame(surface, { ...neutral, right: true }, 0.05);
+  expect(surface.player.x).toBe(6013);
+});
 
 function runtimeEnemy(
   enemy: (typeof LEVELS)[number]["enemies"][number],
@@ -178,19 +266,25 @@ test("route pits require a jump but fit within the double-jump range", () => {
         ),
       ).toBe(false);
       expect(
-        level.enemies.some(
+        !level.enemies.some(
           (enemy) =>
             enemy.x + enemy.width + enemy.patrolDistance / 2 > pit.x &&
             enemy.x - enemy.patrolDistance / 2 < pit.x + pit.width,
         ),
-      ).toBe(false);
+      ).toBe(level.palette !== "water");
       if (pit.width < 430) {
         expect(pit.width).toBeLessThan(doubleJumpDistance);
       } else {
         expect(pit.width).toBeGreaterThan(doubleJumpDistance);
-        expect(level.movingPlatforms.some((boat) => boat.fromX === pit.x)).toBe(
-          true,
-        );
+        if (level.palette === "water") {
+          expect(
+            level.movingPlatforms.some((boat) => boat.fromX === pit.x),
+          ).toBe(false);
+        } else {
+          expect(
+            level.movingPlatforms.some((boat) => boat.fromX === pit.x),
+          ).toBe(true);
+        }
       }
     }
   }
@@ -307,6 +401,28 @@ test("secret pit drops into a bonus tunnel, awards points, and returns to the ro
   expect(state.inSecretRoom).toBe(false);
   expect(state.player.x).toBeGreaterThanOrEqual(room.exitX);
   expect(state.player.y + state.player.height).toBe(GROUND_Y);
+});
+
+test("water pits no longer lead into a secret tunnel", () => {
+  const state = createGameState();
+  const level = LEVELS[2]!;
+  const pit = level.pits.find((candidate) => candidate.x === 6000)!;
+  state.campaign.levelIndex = 2;
+  state.player.x = pit.x + pit.width / 2 - state.player.width / 2;
+  state.player.y = level.groundY - state.player.height;
+  state.player.grounded = true;
+
+  for (let index = 0; index < 80 && state.campaign.lives === 3; index += 1) {
+    stepGame(state, neutral, 0.05);
+  }
+
+  expect(state.campaign.lives).toBe(2);
+  expect(state.inSecretRoom).toBe(false);
+  expect(state.score).toBe(0);
+  expect(state.cameraY).toBe(0);
+  expect(state.player.x).toBe(
+    level.checkpoints[state.campaign.checkpointIndex]!.spawnX,
+  );
 });
 
 test("small characters cannot break bricks; a growth pickup enables breaking", () => {
@@ -948,6 +1064,16 @@ test("player form survives chapter transitions while chapter pickups reset", () 
   expect(state.score).toBe(700);
   expect(state.collectedGrowth).toEqual([]);
   expect(state.enemies).toHaveLength(LEVELS[1]!.enemies.length);
+
+  state.campaign.remainingSeconds = 0;
+  state.player.x = LEVELS[1]!.exitX;
+  stepGame(state, neutral, 0);
+  expect(state.campaign.levelIndex).toBe(2);
+  expect(state.player.size).toBe("fire");
+  expect(state.player.height).toBe(88);
+  expect(
+    state.enemies.every((enemy) => ["fish", "jellyfish"].includes(enemy.kind)),
+  ).toBe(true);
 });
 
 test("boss arena cannot finish before the boss is defeated", () => {

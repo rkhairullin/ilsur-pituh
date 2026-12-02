@@ -97,7 +97,9 @@ export interface LevelDefinition {
   palette: "meadow" | "dungeon" | "water" | "mountains" | "boss";
   worldWidth: number;
   groundY: number;
+  waterSurfaceY: number | null;
   platforms: Platform[];
+  solidObstacles: Platform[];
   pits: Pit[];
   bricks: Brick[];
   growthPickups: GrowthPickup[];
@@ -266,6 +268,7 @@ export function createLevel(options: {
   fireHazardXs?: number[];
   secretRoom?: SecretRoom | null;
   bossArena?: boolean;
+  solidObstacles?: Platform[];
 }): LevelDefinition {
   const worldWidth = options.bossArena ? bossWorldWidth : standardWorldWidth;
   const pits = [...(options.pits ?? [])].sort(
@@ -303,28 +306,29 @@ export function createLevel(options: {
             brick.x < pitX + width && brick.x + brick.width > pitX,
         ),
     );
-  const movingPlatforms: MovingPlatformDefinition[] = pits.flatMap(
-    ([x, width], pitIndex) => {
-      if (width < 430) return [];
-      const count = Math.max(2, Math.floor(width / 420));
-      const segmentWidth = width / count;
-      const boatWidth = Math.min(250, segmentWidth - 92);
-      const travelDistance = Math.max(0, segmentWidth - boatWidth - 92);
-      return Array.from({ length: count }, (_, boatIndex) => {
-        const fromX = x + segmentWidth * boatIndex;
-        const toX = Math.min(x + width - boatWidth, fromX + travelDistance);
-        return {
-          id: `${options.palette}-boat-${pitIndex + 1}-${boatIndex + 1}`,
-          x: fromX,
-          fromX,
-          toX,
-          y: groundY + 4,
-          width: boatWidth,
-          speed: 76 + boatIndex * 8,
-        };
-      });
-    },
-  );
+  const movingPlatforms: MovingPlatformDefinition[] =
+    options.palette === "water"
+      ? []
+      : pits.flatMap(([x, width], pitIndex) => {
+          if (width < 430) return [];
+          const count = Math.max(2, Math.floor(width / 420));
+          const segmentWidth = width / count;
+          const boatWidth = Math.min(250, segmentWidth - 92);
+          const travelDistance = Math.max(0, segmentWidth - boatWidth - 92);
+          return Array.from({ length: count }, (_, boatIndex) => {
+            const fromX = x + segmentWidth * boatIndex;
+            const toX = Math.min(x + width - boatWidth, fromX + travelDistance);
+            return {
+              id: `${options.palette}-boat-${pitIndex + 1}-${boatIndex + 1}`,
+              x: fromX,
+              fromX,
+              toX,
+              y: groundY + 4,
+              width: boatWidth,
+              speed: 76 + boatIndex * 8,
+            };
+          });
+        });
   const requestedEnemyXs = options.enemyXs ?? [];
   const specialEnemyXs = requestedEnemyXs.map((x, index) => {
     const patrolDistance = 100 + (index % 3) * 28;
@@ -335,15 +339,17 @@ export function createLevel(options: {
       checkpointSpawnXs.every(
         (spawnX) => Math.abs(spawnX - candidate) >= 400,
       ) &&
-      requestedEnemyXs.every(
-        (otherX, otherIndex) =>
-          otherIndex === index || Math.abs(otherX - candidate) >= 200,
-      ) &&
-      !pits.some(
-        ([pitX, width]) =>
-          candidate + 42 + patrolDistance / 2 > pitX &&
-          candidate - patrolDistance / 2 < pitX + width,
-      );
+      (options.palette === "water" ||
+        requestedEnemyXs.every(
+          (otherX, otherIndex) =>
+            otherIndex === index || Math.abs(otherX - candidate) >= 200,
+        )) &&
+      (options.palette === "water" ||
+        !pits.some(
+          ([pitX, width]) =>
+            candidate + 42 + patrolDistance / 2 > pitX &&
+            candidate - patrolDistance / 2 < pitX + width,
+        ));
     if (isSafe(x)) return x;
     const candidates = [320, -320, 640, -640, 960, -960, 1280, -1280].map(
       (offset) => x + offset,
@@ -355,28 +361,41 @@ export function createLevel(options: {
     ...(options.pickupXs ?? []),
     ...(options.fireFlowerXs ?? []),
   ].filter((x): x is number => x !== undefined);
+  const commonEnemySpacing = options.palette === "water" ? 200 : 250;
   const commonEnemyXs = Array.from(
-    { length: Math.ceil((worldWidth - 900) / 250) },
-    (_, index) => 900 + index * 250,
+    { length: Math.ceil((worldWidth - 900) / commonEnemySpacing) },
+    (_, index) => 900 + index * commonEnemySpacing,
   )
     .filter(
       (x) =>
         x < worldWidth - 450 &&
         (!options.bossArena || x >= 1400) &&
-        !pits.some(
-          ([pitX, width]) => x + 42 + 50 > pitX && x - 50 < pitX + width,
+        (options.palette === "water" ||
+          !pits.some(
+            ([pitX, width]) => x + 42 + 50 > pitX && x - 50 < pitX + width,
+          )) &&
+        !checkpointSpawnXs.some(
+          (spawnX) =>
+            Math.abs(spawnX - x) < (options.palette === "water" ? 160 : 400),
         ) &&
-        !checkpointSpawnXs.some((spawnX) => Math.abs(spawnX - x) < 400) &&
-        !specialEnemyXs.some((specialX) => Math.abs(specialX - x) < 180) &&
-        !pickupXs.some((pickupX) => Math.abs(pickupX - x) < 220),
+        (options.palette === "water" ||
+          !specialEnemyXs.some((specialX) => Math.abs(specialX - x) < 180)) &&
+        (options.palette === "water" ||
+          !pickupXs.some((pickupX) => Math.abs(pickupX - x) < 220)),
     )
     .filter(() => specialEnemyXs.length > 0 || Boolean(options.bossArena));
   const enemySpawns: EnemySpawn[] = [
     ...commonEnemyXs.map((x, index) => ({
-      id: `${options.palette}-walker-common-${index + 1}`,
-      kind: "walker" as const,
+      id: `${options.palette}-${options.palette === "water" ? (index % 3 === 0 ? "jellyfish" : "fish") : "walker"}-common-${index + 1}`,
+      kind: (options.palette === "water"
+        ? index % 3 === 0
+          ? "jellyfish"
+          : "fish"
+        : "walker") as EnemySpawn["kind"],
       x,
-      y: groundY - 42,
+      y:
+        groundY -
+        (options.palette === "water" ? (index % 3 === 0 ? 190 : 160) : 42),
       width: 42,
       height: 42,
       patrolDistance: 100,
@@ -432,6 +451,7 @@ export function createLevel(options: {
     palette: options.palette,
     worldWidth,
     groundY,
+    waterSurfaceY: options.palette === "water" ? 210 : null,
     platforms: [
       ...buildGround(worldWidth, pits),
       ...(options.platforms ?? []),
@@ -446,6 +466,7 @@ export function createLevel(options: {
           ]
         : []),
     ],
+    solidObstacles: options.solidObstacles ?? [],
     pits: pits.map(([x, width]) => ({ x, width })),
     bricks,
     growthPickups: [...new Set([options.pickupX, ...(options.pickupXs ?? [])])]
@@ -650,6 +671,15 @@ export const LEVELS: LevelDefinition[] = [
       ...createStairs(8500, groundY, 5, 90, 36),
       { x: 9400, y: 350, width: 280, height: 22 },
     ],
+    solidObstacles: [
+      { x: 1450, y: 300, width: 54, height: 150 },
+      { x: 3350, y: 248, width: 58, height: 202 },
+      { x: 4480, y: 286, width: 64, height: 164 },
+      { x: 6600, y: 224, width: 58, height: 226 },
+      { x: 7900, y: 276, width: 64, height: 174 },
+      { x: 10050, y: 238, width: 58, height: 212 },
+      { x: 11400, y: 292, width: 68, height: 158 },
+    ],
     bricks: brickClusters([
       250, 650, 1100, 1800, 2450, 3150, 4550, 4850, 5700, 6900, 7800, 8750,
       9550, 10700, 11800, 13000,
@@ -657,15 +687,22 @@ export const LEVELS: LevelDefinition[] = [
     pickupX: 500,
     pickupXs: [4700, 9000],
     fireFlowerXs: [650, 2800, 9300],
-    enemyXs: [1050, 2300, 4800, 5400, 7350, 9550, 11200],
+    enemyXs: [
+      1050, 2300, 3850, 4200, 4800, 5400, 5750, 7350, 9550, 9850, 11200, 11600,
+    ],
     enemyKinds: [
-      "walker",
       "fish",
       "jellyfish",
-      "walker",
+      "fish",
       "fish",
       "jellyfish",
-      "armored",
+      "fish",
+      "jellyfish",
+      "fish",
+      "jellyfish",
+      "fish",
+      "jellyfish",
+      "fish",
     ],
     stairRewards: [
       { x: 2760, y: 225 },
@@ -683,14 +720,8 @@ export const LEVELS: LevelDefinition[] = [
       { x: 11800, y: 275 },
       { x: 13000, y: 300 },
     ],
-    fireHazardXs: [5200, 9550],
-    secretRoom: {
-      entryX: 6000,
-      entryWidth: 232,
-      floorY: 600,
-      exitX: 6380,
-      points: 1000,
-    },
+    fireHazardXs: [2200, 4100, 5200, 7350, 9550, 11400],
+    secretRoom: null,
   }),
   createLevel({
     name: "Горы",

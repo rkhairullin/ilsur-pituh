@@ -147,6 +147,8 @@ const PROJECTILE_HALF_HEIGHT = 4;
 const MAX_FRAME_SECONDS = 0.05;
 const ENEMIES_PER_EXTRA_LIFE = 3;
 const MAX_LIVES = 6;
+const WATER_GRAVITY = 520;
+const SWIM_STROKE_SPEED = JUMP_SPEED * 0.68;
 
 export function createGameState(encoreLevel = 0): GameState {
   const campaign = createCampaignState(encoreLevel);
@@ -192,6 +194,17 @@ export function createGameState(encoreLevel = 0): GameState {
     knockbackSeconds: 0,
     stompProtectionSeconds: 0,
   };
+}
+
+export function getSubmersion(player: Player, level = LEVELS[0]!) {
+  if (level.waterSurfaceY === null) return 0;
+  return Math.min(
+    1,
+    Math.max(
+      0,
+      (player.y + player.height - level.waterSurfaceY) / player.height,
+    ),
+  );
 }
 
 function createMovingPlatforms(definitions: MovingPlatformDefinition[]) {
@@ -644,6 +657,8 @@ export function stepGame(
       ? 0
       : Number(controls.right) - Number(controls.left);
   const canCrouch = controls.crouch && player.grounded;
+  const submersion = getSubmersion(player, level);
+  const isSwimming = submersion >= 0.6;
   const standingHeight =
     player.size === "small" ? PLAYER_SMALL_HEIGHT : PLAYER_LARGE_HEIGHT;
   const nextHeight = canCrouch ? PLAYER_CROUCHING_HEIGHT : standingHeight;
@@ -654,14 +669,20 @@ export function stepGame(
   }
   player.crouched = canCrouch;
   if (state.knockbackSeconds === 0) {
-    player.velocityX =
-      direction * (player.crouched ? CROUCH_SPEED : MOVE_SPEED);
+    if (direction !== 0) {
+      const groundSpeed = player.crouched ? CROUCH_SPEED : MOVE_SPEED;
+      player.velocityX = direction * groundSpeed * (1 - submersion * 0.5);
+    } else if (submersion > 0) {
+      player.velocityX *= Math.max(0, 1 - 8 * submersion * delta);
+    } else {
+      player.velocityX = 0;
+    }
   }
   if (direction !== 0) player.facing = direction < 0 ? -1 : 1;
 
   const jumpStarted = controls.jump && !state.jumpHeld;
-  if (jumpStarted && player.jumpsUsed < 2 && !player.crouched) {
-    player.velocityY = -JUMP_SPEED;
+  if (jumpStarted && (isSwimming || player.jumpsUsed < 2) && !player.crouched) {
+    player.velocityY = -(isSwimming ? SWIM_STROKE_SPEED : JUMP_SPEED);
     player.grounded = false;
     player.jumpsUsed += 1;
   }
@@ -669,10 +690,26 @@ export function stepGame(
 
   const previousBottom = player.y + player.height;
   const boss = state.enemies.find((enemy) => enemy.kind === "boss");
-  const nextX = Math.min(
+  let nextX = Math.min(
     Math.max(player.x + player.velocityX * delta, 0),
     level.worldWidth - player.width,
   );
+  for (const obstacle of level.solidObstacles) {
+    const overlapsY =
+      player.y < obstacle.y + obstacle.height &&
+      player.y + player.height > obstacle.y;
+    const overlapsX =
+      nextX < obstacle.x + obstacle.width && nextX + player.width > obstacle.x;
+    if (!overlapsX || !overlapsY) continue;
+    if (direction > 0) {
+      nextX = obstacle.x - player.width;
+      player.velocityX = 0;
+    }
+    if (direction < 0) {
+      nextX = obstacle.x + obstacle.width;
+      player.velocityX = 0;
+    }
+  }
   const approachingBossFromAbove =
     boss !== undefined &&
     player.velocityY >= 0 &&
@@ -686,7 +723,8 @@ export function stepGame(
     !approachingBossFromAbove
       ? Math.min(nextX, boss.x - player.width)
       : nextX;
-  player.velocityY += GRAVITY * delta;
+  player.velocityY +=
+    (GRAVITY * (1 - submersion) + WATER_GRAVITY * submersion) * delta;
   player.y += player.velocityY * delta;
   player.grounded = false;
 
@@ -696,6 +734,7 @@ export function stepGame(
     );
     for (const platform of [
       ...level.platforms,
+      ...level.solidObstacles,
       ...state.movingPlatforms,
       ...intactBricks,
     ]) {
@@ -709,6 +748,22 @@ export function stepGame(
         player.velocityY = 0;
         player.grounded = true;
         player.jumpsUsed = 0;
+        break;
+      }
+    }
+  }
+
+  if (player.velocityY < 0) {
+    for (const obstacle of level.solidObstacles) {
+      const overlapsX =
+        player.x < obstacle.x + obstacle.width &&
+        player.x + player.width > obstacle.x;
+      const crossesBottom =
+        previousBottom - player.height >= obstacle.y + obstacle.height &&
+        player.y <= obstacle.y + obstacle.height;
+      if (overlapsX && crossesBottom) {
+        player.y = obstacle.y + obstacle.height;
+        player.velocityY = 0;
         break;
       }
     }

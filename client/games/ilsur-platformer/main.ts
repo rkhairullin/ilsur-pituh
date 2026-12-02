@@ -261,6 +261,22 @@ function renderFrame(now: number) {
   drawPlatformerScene(gameContext, gameCanvas.width, gameCanvas.height, game);
   statusOutput.dataset.playerX = String(Math.round(game.player.x));
   statusOutput.dataset.playerY = String(Math.round(game.player.y));
+  statusOutput.dataset.playerVelocityX = String(
+    Math.round(game.player.velocityX),
+  );
+  statusOutput.dataset.playerVelocityY = String(
+    Math.round(game.player.velocityY),
+  );
+  statusOutput.dataset.underwater = String(
+    game.player.y + game.player.height / 2 >
+      (currentLevel(game.campaign).waterSurfaceY ?? Number.POSITIVE_INFINITY),
+  );
+  statusOutput.dataset.movingPlatformCount = String(
+    currentLevel(game.campaign).movingPlatforms.length,
+  );
+  statusOutput.dataset.solidObstacleCount = String(
+    currentLevel(game.campaign).solidObstacles.length,
+  );
   statusOutput.dataset.grounded = String(game.player.grounded);
   statusOutput.dataset.jumpsUsed = String(game.player.jumpsUsed);
   statusOutput.dataset.crouched = String(game.player.crouched);
