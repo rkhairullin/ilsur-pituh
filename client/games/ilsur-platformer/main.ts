@@ -100,10 +100,7 @@ const statusElements = {
   catalog: catalogControl,
 };
 const input = createInputState();
-const touchSpeedScale = getTouchSpeedScale(
-  typeof matchMedia !== "undefined" &&
-    matchMedia("(any-pointer: coarse)").matches,
-);
+const touchPointers = new Set<number>();
 let game = createGameState();
 const actionButtons = Array.from(
   document.querySelectorAll<HTMLButtonElement>("[data-action]"),
@@ -143,11 +140,13 @@ for (const { button, action } of actionButtons) {
     event.preventDefault();
     button.setPointerCapture(event.pointerId);
     pressPointer(input, event.pointerId, action);
+    if (event.pointerType === "touch") touchPointers.add(event.pointerId);
     syncButtons();
   });
 
   const release = (event: PointerEvent) => {
     releasePointer(input, event.pointerId);
+    touchPointers.delete(event.pointerId);
     syncButtons();
   };
   button.addEventListener("pointerup", release);
@@ -157,12 +156,14 @@ for (const { button, action } of actionButtons) {
 
 function releaseCapturedPointer(event: PointerEvent) {
   if (releasePointer(input, event.pointerId)) syncButtons();
+  touchPointers.delete(event.pointerId);
 }
 window.addEventListener("pointerup", releaseCapturedPointer);
 window.addEventListener("pointercancel", releaseCapturedPointer);
 
 function clearHeldInput() {
   clearInput(input);
+  touchPointers.clear();
   syncButtons();
 }
 
@@ -271,7 +272,12 @@ function renderFrame(now: number) {
       ? 0
       : Math.max((now - previousFrameTime) / 1000, 0);
   previousFrameTime = now;
-  stepGame(game, readControls(input), elapsedSeconds, touchSpeedScale);
+  stepGame(
+    game,
+    readControls(input),
+    elapsedSeconds,
+    getTouchSpeedScale(touchPointers.size > 0),
+  );
   drawPlatformerScene(gameContext, gameCanvas.width, gameCanvas.height, game);
   statusOutput.dataset.playerX = String(Math.round(game.player.x));
   statusOutput.dataset.playerY = String(Math.round(game.player.y));
