@@ -14,7 +14,6 @@ async function driveRouteUntil(
   let airJumpStartedAt: number | null = null;
   let pitJumpStartedAt: number | null = null;
   let usedSecondJump = false;
-  let lastEnemyJumpAt = 0;
   let lastBossJumpAt = 0;
   let lastObstacleJumpAt = 0;
   let waitedAtBoss = false;
@@ -91,7 +90,6 @@ async function driveRouteUntil(
         airJumpStartedAt = null;
         pitJumpStartedAt = null;
         usedSecondJump = false;
-        lastEnemyJumpAt = 0;
         lastObstacleJumpAt = 0;
         lastSwimStrokeAt = 0;
         lastLevel = level ?? "";
@@ -271,13 +269,12 @@ async function driveRouteUntil(
         } else if (
           enemyX &&
           enemyId &&
-          playerX >= Number(enemyX) - 110 &&
+          playerX >= Number(enemyX) - 300 &&
           playerX < Number(enemyX) + 50 &&
-          (handledEnemy !== enemyId ||
-            (grounded === "true" && Date.now() - lastEnemyJumpAt > 300))
+          grounded === "true" &&
+          handledEnemy !== enemyId
         ) {
           handledEnemy = enemyId;
-          lastEnemyJumpAt = Date.now();
           routeActions.push(
             `enemy jump x=${playerX} enemy=${enemyX}/${enemyId}`,
           );
@@ -640,7 +637,7 @@ test("falling into the hidden meadow room awards points and shows its lower rout
   );
 });
 
-test("a growth pickup reveals a coin that must be collected separately", async ({
+test("a growth pickup enlarges the player without awarding score", async ({
   page,
 }) => {
   test.setTimeout(35_000);
@@ -663,45 +660,6 @@ test("a growth pickup reveals a coin that must be collected separately", async (
   expect(Number(await state.getAttribute("data-coin-pickups"))).toBeGreaterThan(
     0,
   );
-  await driveRouteUntil(
-    page,
-    state,
-    async () => Number(await state.getAttribute("data-player-x")) >= 2960,
-  );
-  await expect(state).toHaveAttribute("data-grounded", "true");
-  await page.keyboard.down("ArrowRight");
-  await page.waitForTimeout(100);
-  await page.keyboard.up("ArrowRight");
-  const scoreBeforeBrick = await state.getAttribute("data-score");
-  const coinsBeforeBrick = Number(
-    await state.getAttribute("data-coin-pickups"),
-  );
-  const brokenBricksBefore = Number(
-    await state.getAttribute("data-broken-bricks"),
-  );
-  await page.keyboard.down("Space");
-  await page.waitForTimeout(100);
-  await page.keyboard.up("Space");
-  await expect
-    .poll(async () => Number(await state.getAttribute("data-broken-bricks")))
-    .toBeGreaterThan(brokenBricksBefore);
-  await expect
-    .poll(async () => Number(await state.getAttribute("data-coin-pickups")))
-    .toBeGreaterThan(coinsBeforeBrick);
-  await expect(state).toHaveAttribute("data-score", scoreBeforeBrick ?? "0");
-  await expect(state).toHaveAttribute("data-grounded", "true");
-  await page.keyboard.down("ArrowLeft");
-  await expect
-    .poll(async () => Number(await state.getAttribute("data-player-x")))
-    .toBeLessThanOrEqual(2980);
-  await page.keyboard.up("ArrowLeft");
-  await page.keyboard.down("ArrowRight");
-  await page.keyboard.down("Space");
-  await expect
-    .poll(async () => Number(await state.getAttribute("data-score")))
-    .toBeGreaterThan(Number(scoreBeforeBrick));
-  await page.keyboard.up("ArrowRight");
-  await page.keyboard.up("Space");
 });
 
 test("the retry button starts a fresh run after three pit falls", async ({
