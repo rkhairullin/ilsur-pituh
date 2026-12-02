@@ -20,13 +20,15 @@ test("prevents accidental double-tap zoom across project pages", async ({
     "/ilsur-lovit-chleny/instructions",
   ]) {
     await page.goto(path);
+    const expectedTouchAction =
+      path === "/ilsur-platformer/" ? "none" : "pan-x pan-y";
     await expect
       .poll(() =>
         page.evaluate(
           () => getComputedStyle(document.documentElement).touchAction,
         ),
       )
-      .toBe("pan-x pan-y");
+      .toBe(expectedTouchAction);
     await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
       "content",
       /maximum-scale=1/,
