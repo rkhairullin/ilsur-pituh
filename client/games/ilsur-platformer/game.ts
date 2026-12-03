@@ -132,6 +132,7 @@ export interface GameState {
   reducedMotion: boolean;
   pausedEnding: GameState["ending"];
   brokenBricks: string[];
+  brickRowHitY: number | null;
   coinPickups: CoinPickup[];
   collectedGrowth: string[];
   inSecretRoom: boolean;
@@ -210,6 +211,7 @@ export function createGameState(encoreLevel = 0): GameState {
       matchMedia("(prefers-reduced-motion: reduce)").matches,
     pausedEnding: "none",
     brokenBricks: [],
+    brickRowHitY: null,
     coinPickups: level.bonusCoins.map((coin) => ({ ...coin })),
     collectedGrowth: [],
     inSecretRoom: false,
@@ -269,6 +271,7 @@ function resetAtCheckpoint(state: GameState) {
   state.player.grounded = true;
   state.player.crouched = false;
   state.player.jumpsUsed = 0;
+  state.brickRowHitY = null;
   state.projectiles = [];
   state.enemyProjectiles = [];
   state.fireCooldown = 0;
@@ -319,6 +322,7 @@ function resetForNextLevel(state: GameState) {
   state.fireCooldown = 0;
   state.jumpHeld = false;
   state.brokenBricks = [];
+  state.brickRowHitY = null;
   state.coinPickups = level.bonusCoins.map((coin) => ({ ...coin }));
   state.timeBonusActive = false;
   state.timeBonusProgress = 0;
@@ -924,6 +928,7 @@ export function stepGame(
         player.velocityY = 0;
         player.grounded = true;
         player.jumpsUsed = 0;
+        state.brickRowHitY = null;
         break;
       }
     }
@@ -945,21 +950,34 @@ export function stepGame(
     }
   }
 
+  const previousTop = previousBottom - player.height;
   const overlappingBrick = level.bricks.find(
     (brick: Brick) =>
       !state.brokenBricks.includes(brick.id) &&
       player.x < brick.x + brick.width &&
       player.x + player.width > brick.x &&
-      previousBottom > brick.y + brick.height &&
+      player.x + player.width / 2 > brick.x &&
+      player.x + player.width / 2 < brick.x + brick.width &&
+      previousTop >= brick.y + brick.height &&
       player.y < brick.y + brick.height &&
       player.velocityY < 0,
   );
   if (overlappingBrick) {
     if (player.size !== "small") {
-      breakBrick(state, overlappingBrick);
+      if (
+        state.brickRowHitY === null ||
+        state.brickRowHitY === overlappingBrick.y
+      ) {
+        breakBrick(state, overlappingBrick);
+        state.brickRowHitY = overlappingBrick.y;
+      } else {
+        player.y = overlappingBrick.y + overlappingBrick.height;
+        player.velocityY = 0;
+      }
+    } else {
+      player.y = overlappingBrick.y + overlappingBrick.height;
+      player.velocityY = 0;
     }
-    player.y = overlappingBrick.y + overlappingBrick.height;
-    player.velocityY = 0;
   }
 
   for (const pickup of level.growthPickups) {
@@ -1028,6 +1046,7 @@ export function stepGame(
     player.velocityY = 0;
     player.grounded = true;
     player.jumpsUsed = 0;
+    state.brickRowHitY = null;
   }
 
   if (!state.inSecretRoom && player.y > level.groundY + 115) {

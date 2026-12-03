@@ -113,7 +113,7 @@ test("defines five themed campaign chapters with long normal routes", () => {
     0, 72, 144, 144, 216, 288, 288, 360, 432,
   ]);
   expect(openingBricks.map((brick) => brick.y)).toEqual([
-    330, 330, 330, 266, 266, 266, 202, 202, 202,
+    314, 314, 314, 250, 250, 250, 186, 186, 186,
   ]);
   expect(LEVELS.slice(0, 4).every((level) => level.enemies.length >= 20)).toBe(
     true,

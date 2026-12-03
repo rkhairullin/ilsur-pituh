@@ -238,7 +238,7 @@ function brickClusters(starts: number[]) {
     patterns[clusterIndex % patterns.length]!.map(
       ([offsetX, offsetY], index) => ({
         x: start + offsetX,
-        y: groundY - 120 + offsetY,
+        y: groundY - 136 + offsetY,
         coins:
           (index + clusterIndex) % 6 === 0
             ? 2
@@ -717,6 +717,10 @@ export const LEVELS: LevelDefinition[] = [
       { x: 1080, y: 330, width: 240, height: 22 },
       ...createStairs(2500, groundY, 4, 92, 32),
       { x: 5000, y: 370, width: 210, height: 22 },
+      // A two-step route lets the small player climb over the tall pipe
+      // beside the brick cluster without breaking any bricks.
+      { x: 4330, y: 370, width: 140, height: 22 },
+      { x: 4480, y: 286, width: 160, height: 22 },
       { x: 7200, y: 320, width: 220, height: 22 },
       ...createStairs(8500, groundY, 5, 90, 36),
       { x: 9400, y: 350, width: 280, height: 22 },
@@ -887,7 +891,6 @@ export const LEVELS: LevelDefinition[] = [
       250, 700, 1950, 2450, 2900, 4050, 4550, 5500, 6100, 7200, 8250, 8600,
       9600, 10200, 11600, 12400, 13400,
     ]),
-    pickupX: 650,
     pickupXs: [5000, 7600, 9800],
     fireFlowerXs: [1050, 10400],
     enemyXs: [
