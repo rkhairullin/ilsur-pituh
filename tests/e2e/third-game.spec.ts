@@ -25,6 +25,7 @@ async function driveRouteUntil(
   let verifiedBossWave = false;
   let lastSwimStrokeAt = 0;
   let lastEnemyJumpAt = 0;
+  let lastEnemyJumpTarget = "";
   let lastLevel = "";
   let lastLives = "";
   const routeActions: string[] = [];
@@ -104,6 +105,8 @@ async function driveRouteUntil(
         pitJumpStartedAt = null;
         usedSecondJump = false;
         lastObstacleJumpAt = 0;
+        lastEnemyJumpAt = 0;
+        lastEnemyJumpTarget = "";
         lastSwimStrokeAt = 0;
         lastLevel = level ?? "";
         lastLives = lives ?? "";
@@ -320,12 +323,13 @@ async function driveRouteUntil(
           playerX < Number(enemyX) + 50 &&
           grounded === "false" &&
           jumpsUsed === "1" &&
-          now - lastEnemyJumpAt > 600 &&
+          (enemyId !== lastEnemyJumpTarget || now - lastEnemyJumpAt > 600) &&
           (!pitX ||
             playerX < nextPit - 250 ||
             playerX > nextPit + nextPitWidth + 250)
         ) {
           lastEnemyJumpAt = now;
+          lastEnemyJumpTarget = enemyId;
           routeActions.push(
             `enemy air jump x=${playerX} enemy=${enemyX}/${enemyId}`,
           );
@@ -339,12 +343,13 @@ async function driveRouteUntil(
           playerX >= Number(enemyX) - 480 &&
           playerX < Number(enemyX) + 50 &&
           grounded === "true" &&
-          now - lastEnemyJumpAt > 900 &&
+          (enemyId !== lastEnemyJumpTarget || now - lastEnemyJumpAt > 900) &&
           (!pitX ||
             playerX < nextPit - 250 ||
             playerX > nextPit + nextPitWidth + 250)
         ) {
           lastEnemyJumpAt = now;
+          lastEnemyJumpTarget = enemyId;
           routeActions.push(
             `enemy jump x=${playerX} enemy=${enemyX}/${enemyId}`,
           );
