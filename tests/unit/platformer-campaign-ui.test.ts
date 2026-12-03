@@ -90,7 +90,7 @@ test("renders game-over and completed campaign messages", () => {
   expect(elements.levelName.textContent).toBe("Логово босса");
   expect(elements.title.textContent).toBe("Браво, королева! 🌈");
   expect(elements.message.textContent).toBe(
-    "Финал был ослепителен! На бис — на 20 секунд меньше в каждом уровне.",
+    "Финал был ослепителен! На бис — на 20 секунд меньше в каждом уровне, мир и враги быстрее на 10%.",
   );
   expect(elements.restart.hidden).toBe(false);
   expect(elements.resume.hidden).toBe(true);

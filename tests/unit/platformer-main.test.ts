@@ -78,6 +78,8 @@ async function mount(
     ["#campaign-overlay", new Element()],
     ["#overlay-title", new Element()],
     ["#overlay-message", new Element()],
+    ["#result-status", new Element()],
+    ["#retry-result", new Button("retry-result")],
     ["#resume", new Button("resume")],
     ["#restart", new Button("restart")],
     ["#catalog", new Element()],
@@ -122,6 +124,8 @@ async function mount(
 }
 
 afterEach(() => {
+  vi.doUnmock("../../client/games/ilsur-platformer/game.js");
+  vi.doUnmock("../../client/games/ilsur-platformer/results.js");
   vi.unstubAllGlobals();
   vi.resetModules();
 });
@@ -199,6 +203,169 @@ test("formats the flag score and the regular time tally labels", async () => {
   );
 });
 
+test("saves a completed campaign result and exposes retry after a network failure", async () => {
+  const gameModulePath = "../../client/games/ilsur-platformer/game.js";
+  const resultModulePath = "../../client/games/ilsur-platformer/results.js";
+  const send = vi
+    .fn<(key: string, body: object) => Promise<boolean>>()
+    .mockResolvedValueOnce(true)
+    .mockResolvedValueOnce(false)
+    .mockResolvedValueOnce(true);
+  vi.doMock(gameModulePath, async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../client/games/ilsur-platformer/game.js")
+      >();
+    return {
+      ...actual,
+      stepGame: (state: ReturnType<typeof actual.createGameState>) => {
+        state.score = 250;
+        state.enemyDefeats = 2;
+        state.elapsedSeconds = 12.345;
+        state.campaign.status = "complete";
+      },
+    };
+  });
+  vi.doMock(resultModulePath, async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../client/games/ilsur-platformer/results.js")
+      >();
+    return { ...actual, sendCampaignRound: send };
+  });
+
+  const harness = await mount();
+  harness.advance(0);
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+  expect(send.mock.calls[1]?.[1]).toEqual({
+    score: 250,
+    caught: 2,
+    elapsedMs: 12_345,
+    encoreLevel: 0,
+  });
+  expect(harness.elements.get("#result-status")?.textContent).toBe(
+    "Результат не подтверждён. Повтори сохранение.",
+  );
+  expect(harness.elements.get("#retry-result")?.hidden).toBe(false);
+  fire(harness.elements.get("#retry-result")!, "click");
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(3));
+  expect(send.mock.calls[2]?.[0]).toBe(send.mock.calls[1]?.[0]);
+  expect(harness.elements.get("#result-status")?.textContent).toBe(
+    "Общий результат серии сохранён",
+  );
+  expect(harness.elements.get("#retry-result")?.hidden).toBe(true);
+});
+
+test("saves a game-over result in the selected encore ranking", async () => {
+  const gameModulePath = "../../client/games/ilsur-platformer/game.js";
+  const resultModulePath = "../../client/games/ilsur-platformer/results.js";
+  const send = vi
+    .fn<(key: string, body: object) => Promise<boolean>>()
+    .mockResolvedValue(true);
+  vi.doMock(gameModulePath, async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../client/games/ilsur-platformer/game.js")
+      >();
+    return {
+      ...actual,
+      createGameState: () => actual.createGameState(2),
+      stepGame: (state: ReturnType<typeof actual.createGameState>) => {
+        state.score = 420;
+        state.enemyDefeats = 3;
+        state.elapsedSeconds = 25.5;
+        state.campaign.encoreLevel = 2;
+        state.campaign.status = "game-over";
+      },
+    };
+  });
+  vi.doMock(resultModulePath, async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../client/games/ilsur-platformer/results.js")
+      >();
+    return { ...actual, sendCampaignRound: send };
+  });
+
+  const harness = await mount();
+  harness.advance(0);
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+
+  expect(send.mock.calls[1]?.[1]).toEqual({
+    score: 420,
+    caught: 3,
+    elapsedMs: 25_500,
+    encoreLevel: 2,
+  });
+  expect(harness.elements.get("#result-status")?.textContent).toBe(
+    "Общий результат серии сохранён",
+  );
+});
+
+test("adds encore results to the saved regular campaign series", async () => {
+  const gameModulePath = "../../client/games/ilsur-platformer/game.js";
+  const resultModulePath = "../../client/games/ilsur-platformer/results.js";
+  const send = vi.fn<(key: string, body: object) => Promise<boolean>>(
+    async () => true,
+  );
+  let finishes = 0;
+  vi.doMock(gameModulePath, async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../client/games/ilsur-platformer/game.js")
+      >();
+    return {
+      ...actual,
+      stepGame: (state: ReturnType<typeof actual.createGameState>) => {
+        finishes += 1;
+        if (finishes === 1) {
+          state.score = 2000;
+          state.enemyDefeats = 4;
+          state.elapsedSeconds = 120;
+          state.campaign.levelIndex = LEVELS.length - 1;
+          state.campaign.status = "complete";
+        } else {
+          state.score = 550;
+          state.enemyDefeats = 2;
+          state.elapsedSeconds = 30;
+          state.campaign.status = "game-over";
+        }
+      },
+    };
+  });
+  vi.doMock(resultModulePath, async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../client/games/ilsur-platformer/results.js")
+      >();
+    return { ...actual, sendCampaignRound: send };
+  });
+
+  const harness = await mount();
+  harness.advance(0);
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+  const seriesKey = send.mock.calls[1]?.[0];
+  expect(send.mock.calls[1]?.[1]).toEqual({
+    score: 2000,
+    caught: 4,
+    elapsedMs: 120_000,
+    encoreLevel: 0,
+  });
+
+  fire(harness.elements.get("#restart")!, "click");
+  expect(harness.output.dataset.encore).toBe("1");
+  harness.advance(16);
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(4));
+  expect(send.mock.calls[2]?.[0]).toBe(seriesKey);
+  expect(send.mock.calls[3]).toEqual([
+    seriesKey,
+    { score: 2550, caught: 6, elapsedMs: 150_000, encoreLevel: 1 },
+  ]);
+  expect(harness.elements.get("#result-status")?.textContent).toBe(
+    "Общий результат серии сохранён",
+  );
+});
+
 test("pauses the timer with Escape or the pause control and resumes explicitly", async () => {
   const harness = await mount();
   harness.advance(0);
@@ -263,6 +430,50 @@ test("shows game over after three timed lives and restarts a fresh campaign", as
   );
 });
 
+test("restarts a failed encore in the same result series", async () => {
+  const gameModulePath = "../../client/games/ilsur-platformer/game.js";
+  const resultModulePath = "../../client/games/ilsur-platformer/results.js";
+  const send = vi.fn<(key: string, body: object) => Promise<boolean>>(
+    async () => true,
+  );
+  vi.doMock(gameModulePath, async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../client/games/ilsur-platformer/game.js")
+      >();
+    const failedEncore = actual.createGameState(2);
+    failedEncore.campaign.status = "game-over";
+    let firstState = true;
+    return {
+      ...actual,
+      createGameState: (encoreLevel = 0) => {
+        if (firstState) {
+          firstState = false;
+          return failedEncore;
+        }
+        return actual.createGameState(encoreLevel);
+      },
+    };
+  });
+  vi.doMock(resultModulePath, async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../client/games/ilsur-platformer/results.js")
+      >();
+    return { ...actual, sendCampaignRound: send };
+  });
+
+  const harness = await mount();
+  harness.advance(0);
+  const originalKey = send.mock.calls[0]?.[0];
+  fire(harness.elements.get("#restart")!, "click");
+
+  expect(harness.output.dataset.status).toBe("playing");
+  expect(harness.output.dataset.encore).toBe("2");
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+  expect(send.mock.calls[1]).toEqual([originalKey, { encoreLevel: 2 }]);
+});
+
 test("restarts a completed campaign as a harder encore", async () => {
   const gameModulePath = "../../client/games/ilsur-platformer/game.js";
   const gameModule = await import(gameModulePath);
@@ -308,6 +519,28 @@ test("restarts a completed campaign as a harder encore", async () => {
   expect(harness.output.dataset.status).toBe("playing");
   expect(harness.output.dataset.encore).toBe("1");
   expect(harness.output.dataset.time).toBe("220");
+});
+
+test("does not restart an encore after its timer reaches the minimum", async () => {
+  const gameModulePath = "../../client/games/ilsur-platformer/game.js";
+  const gameModule = await import(gameModulePath);
+  const completedGame = gameModule.createGameState(20);
+  completedGame.campaign.levelIndex = LEVELS.length - 1;
+  completedGame.campaign.status = "complete";
+  vi.doMock(gameModulePath, async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../client/games/ilsur-platformer/game.js")
+      >();
+    return { ...actual, createGameState: () => completedGame };
+  });
+
+  const harness = await mount();
+  harness.advance(0);
+  fire(harness.elements.get("#restart")!, "click");
+
+  expect(harness.output.dataset.status).toBe("complete");
+  expect(harness.output.dataset.encore).toBe("20");
 });
 
 test("handles pointer controls, cancellation, blur, and hidden documents", async () => {

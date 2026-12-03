@@ -71,7 +71,7 @@ test("Packman instructions can return to the catalog", async ({ page }) => {
   await page.goto(path);
   await page.getByRole("link", { name: "В каталог" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator(".game-card")).toHaveCount(2);
+  await expect(page.locator(".game-card")).toHaveCount(3);
 });
 
 test("Packman instructions match portrait play and game rules", async ({

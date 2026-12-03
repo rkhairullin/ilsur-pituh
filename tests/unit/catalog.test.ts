@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { games, renderCatalog, renderRating } from "../../server/catalog.js";
 
-test("renders both games in order with an escaped player name", () => {
+test("renders all three games in order with an escaped player name", () => {
   const page = renderCatalog(`<Игрок> & \"Рок\" 'n'`, () => []);
 
   expect(page).toContain("<h1>Ильсур - пИтух</h1>");
@@ -14,10 +14,14 @@ test("renders both games in order with an escaped player name", () => {
   );
   expect(page).toContain('href="/ilsur-lovit-chleny/instructions"');
   expect(page).toContain('href="/packman/instructions"');
+  expect(page).toContain('href="/ilsur-platformer/"');
   expect(page).toContain('src="/catalog/game-preview.webp"');
   expect(page).toContain('src="/catalog/packman-preview.webp"');
-  expect(page.match(/>К игре<\/a>/g)).toHaveLength(2);
-  expect(page).toContain('<p class="library-count">02 <span>ИГРЫ</span></p>');
+  expect(page).toContain('src="/catalog/platformer-preview.png"');
+  expect(page).toContain("Ильсур — Питушарио");
+  expect(page).toContain("Трубы делают каминг-аут, грибы выходят из шкафа");
+  expect(page.match(/>К игре<\/a>/g)).toHaveLength(3);
+  expect(page).toContain('<p class="library-count">03 <span>ИГРЫ</span></p>');
   expect(page.indexOf("Ильсур ловит члены")).toBeLessThan(
     page.indexOf("Ильсур-Пакман-Членоед"),
   );
@@ -39,6 +43,8 @@ test("awards medals to the first three places and shows the latest game separate
     caught: 5,
     circle: 1,
     round: 1,
+    elapsedMs: null,
+    encoreLevel: 0,
     finishedAt: 0,
   }));
   const page = renderRating(
@@ -71,6 +77,8 @@ test("renders the Packman leaderboard without points and includes progress and d
     caught: 25,
     circle: 3,
     round: 6,
+    elapsedMs: null,
+    encoreLevel: 0,
     finishedAt: Date.UTC(2026, 0, 2),
   };
   const page = renderRating(
@@ -89,4 +97,38 @@ test("renders the Packman leaderboard without points and includes progress and d
   expect(page).toContain("Членов напихано:</dt><dd>80");
   expect(page).not.toContain("Очков:");
   expect(page).not.toContain("Очков</dt>");
+});
+
+test("renders the summed platformer result and deepest encore level", () => {
+  const record = {
+    place: 1,
+    nickname: "Быстрый игрок",
+    score: 2300,
+    caught: 7,
+    circle: 1,
+    round: 1,
+    elapsedMs: 150_000,
+    encoreLevel: 2,
+    finishedAt: Date.UTC(2026, 0, 2),
+  };
+  const page = renderRating(
+    games[2]!,
+    [record],
+    record,
+    { games: 1, score: 2300, caught: 7 },
+    record,
+  );
+
+  expect(page).toContain(
+    "🥇 Быстрый игрок · Очков: 2300 · Время: 02:30 · На бис до уровня 2 · Дата: 2026-01-02",
+  );
+  expect(page).toContain(
+    "Место: 1 · Очков: 2300 · Время прохождения: 02:30 · На бис до уровня 2",
+  );
+  expect(page).toContain(
+    "Последняя игра · Очков: 2300 · Время прохождения: 02:30 · На бис до уровня 2",
+  );
+  expect(page).toContain("<h2>Топ-20</h2>");
+  expect(page).toContain("<h2>Завершено серий</h2><p>1</p>");
+  expect(page).not.toContain("На бис · круг");
 });

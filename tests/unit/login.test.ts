@@ -443,6 +443,167 @@ test("saves Packman progress separately and refreshes both catalog rankings", as
   }
 });
 
+test("saves and ranks platformer campaigns separately by score and time", async () => {
+  const app = makeApp();
+  const login = async (nickname: string) =>
+    String((await enter(app, nickname)).headers["set-cookie"]).split(";")[0]!;
+  const alice = await login("Финишер");
+  const bob = await login("Быстрый финишер");
+  const round = (id: string) =>
+    `/api/games/ilsur-platformer/rounds/00000000-0000-4000-8000-${id}`;
+  const post = (url: string, cookie: string, payload?: object) =>
+    app.inject({ method: "POST", url, headers: { cookie }, payload });
+
+  try {
+    expect((await app.inject("/ilsur-platformer/")).headers.location).toBe(
+      "/login?returnTo=%2Filsur-platformer%2F",
+    );
+    const unauthorizedRating = await app.inject("/ilsur-platformer/rating");
+    expect(unauthorizedRating.headers.location).toBe("/login");
+    expect(
+      (
+        await app.inject({
+          url: "/ilsur-platformer/rating",
+          headers: { cookie: alice },
+        })
+      ).body,
+    ).toContain("У тебя пока нет результата");
+
+    const invalidRound = round("000000000001");
+    expect(
+      (await post(invalidRound, alice, { encoreLevel: 0 })).statusCode,
+    ).toBe(204);
+    for (const payload of [
+      { score: -1, caught: 0, elapsedMs: 1000, encoreLevel: 0 },
+      { score: 100, caught: 0, elapsedMs: 0, encoreLevel: 0 },
+      { score: 100, caught: 0, elapsedMs: 86_400_001, encoreLevel: 0 },
+      { score: "100", caught: 0, elapsedMs: 1000, encoreLevel: 0 },
+      { score: 100, caught: 0, elapsedMs: 1.5, encoreLevel: 0 },
+      { score: 100, caught: 0, elapsedMs: 1000, encoreLevel: -1 },
+    ])
+      expect((await post(invalidRound, alice, payload)).statusCode).toBe(400);
+
+    const slow = {
+      score: 1000,
+      caught: 2,
+      elapsedMs: 90_000,
+      encoreLevel: 0,
+    };
+    expect((await post(round("000000000001"), alice, slow)).statusCode).toBe(
+      204,
+    );
+    expect((await post(round("000000000001"), alice, slow)).statusCode).toBe(
+      204,
+    );
+    expect(
+      (
+        await post(round("000000000001"), alice, {
+          ...slow,
+          elapsedMs: 80_000,
+        })
+      ).statusCode,
+    ).toBe(409);
+    expect(
+      (await post(round("000000000002"), bob, { encoreLevel: 0 })).statusCode,
+    ).toBe(204);
+    expect(
+      (
+        await post(round("000000000002"), bob, {
+          score: 1000,
+          caught: 0,
+          elapsedMs: 60_000,
+          encoreLevel: 0,
+        })
+      ).statusCode,
+    ).toBe(204);
+    expect(
+      (
+        await post(round("000000000002"), bob, {
+          score: 3000,
+          caught: 3,
+          elapsedMs: 100_000,
+          encoreLevel: 2,
+        })
+      ).statusCode,
+    ).toBe(204);
+    expect(
+      (await post(round("000000000003"), alice, { encoreLevel: 0 })).statusCode,
+    ).toBe(204);
+    expect(
+      (
+        await post(round("000000000003"), alice, {
+          score: 900,
+          caught: 1,
+          elapsedMs: 30_000,
+          encoreLevel: 0,
+        })
+      ).statusCode,
+    ).toBe(204);
+
+    expect(
+      (await post(round("000000000004"), alice, { encoreLevel: 1 })).statusCode,
+    ).toBe(204);
+    expect(
+      (
+        await post(round("000000000004"), alice, {
+          score: 1000,
+          caught: 2,
+          elapsedMs: 90_000,
+          encoreLevel: 0,
+        })
+      ).statusCode,
+    ).toBe(204);
+    expect(
+      (
+        await post(round("000000000004"), alice, {
+          score: 2300,
+          caught: 4,
+          elapsedMs: 120_000,
+          encoreLevel: 1,
+        })
+      ).statusCode,
+    ).toBe(204);
+    expect(
+      (
+        await post(round("000000000004"), alice, {
+          score: 2300,
+          caught: 4,
+          elapsedMs: 120_000,
+          encoreLevel: 1,
+        })
+      ).statusCode,
+    ).toBe(204);
+
+    const catalog = await app.inject({ url: "/", headers: { cookie: alice } });
+    expect(catalog.body).toContain('href="/ilsur-platformer/rating"');
+    expect(catalog.body).toContain(
+      "Быстрый финишер · Очков: 3000 · Время: 01:40 · На бис до уровня 2",
+    );
+    expect(catalog.body).toContain("На бис до уровня 1");
+
+    const rating = await app.inject({
+      url: "/ilsur-platformer/rating",
+      headers: { cookie: alice },
+    });
+    expect(rating.body).toContain(
+      "🥇 Быстрый финишер · Очков: 3000 · Время: 01:40 · На бис до уровня 2",
+    );
+    expect(rating.body).toContain(
+      "Место: 2 · Очков: 2300 · Время прохождения: 02:00 · На бис до уровня 1",
+    );
+    expect(rating.body).toContain(
+      "Последняя игра · Очков: 2300 · Время прохождения: 02:00 · На бис до уровня 1",
+    );
+    expect(rating.body).not.toContain("Членов напихано:");
+    expect(rating.body).toContain("<h2>Топ-20</h2>");
+    expect(rating.body).not.toContain("На бис · круг");
+    expect(rating.body).toContain("Быстрый финишер");
+    expect(rating.body).toContain("<h2>Завершено серий</h2><p>3</p>");
+  } finally {
+    await Promise.all(apps.splice(0).map((running) => running.close()));
+  }
+});
+
 test("requires login for instructions and returns to them after login", async () => {
   const app = makeApp();
   const url = "/ilsur-lovit-chleny/instructions";
@@ -556,14 +717,15 @@ test("opens the third game by private direct link after shared login", async () 
   expect(game.headers["cache-control"]).toBe("no-store");
   expect(game.body).toContain("<canvas");
   expect(game.body).toContain("Игровой мир платформера с Ильсуром");
+  expect(game.body).toContain("<title>Ильсур — Питушарио</title>");
 
   const catalog = await app.inject({
     url: "/",
     headers: { cookie: `${cookie.name}=${cookie.value}` },
   });
   expect(catalog.statusCode).toBe(200);
-  expect(catalog.body).not.toContain("ilsur-platformer");
-  expect(catalog.body).not.toContain("Большое приключение Ильсура");
+  expect(catalog.body).toContain('href="/ilsur-platformer/"');
+  expect(catalog.body).toContain("Ильсур — Питушарио");
 
   expect(
     (await app.inject("/games/ilsur-platformer/index.html")).statusCode,

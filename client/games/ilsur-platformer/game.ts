@@ -8,6 +8,7 @@ import {
   levelGoalLayout,
   createCampaignState,
   currentLevel,
+  encoreSpeedMultiplier,
   loseLife,
   levelDurationSeconds,
   setPaused,
@@ -120,6 +121,7 @@ export interface GameState {
   jumpHeld: boolean;
   cameraY: number;
   score: number;
+  elapsedSeconds: number;
   flagBonusPoints: number;
   flagHeight: number;
   enemyDefeats: number;
@@ -198,6 +200,7 @@ export function createGameState(encoreLevel = 0): GameState {
     jumpHeld: false,
     cameraY: 0,
     score: 0,
+    elapsedSeconds: 0,
     flagBonusPoints: 0,
     flagHeight: FLAGPOLE_HEIGHT,
     enemyDefeats: 0,
@@ -775,6 +778,8 @@ export function stepGame(
   speedScale = 1,
 ) {
   if (state.campaign.status !== "playing") return;
+  if (Number.isFinite(deltaSeconds) && deltaSeconds > 0)
+    state.elapsedSeconds += deltaSeconds;
   if (state.timeBonusActive) {
     updateTimeBonus(state, deltaSeconds);
     return;
@@ -803,7 +808,8 @@ export function stepGame(
   }
 
   const delta = Math.min(Math.max(deltaSeconds, 0), MAX_FRAME_SECONDS);
-  updateFireHazards(state, delta);
+  const worldDelta = delta * encoreSpeedMultiplier(state.campaign.encoreLevel);
+  updateFireHazards(state, worldDelta);
   const level = currentLevel(state.campaign);
   const player = state.player;
   state.hurtCooldown = Math.max(0, state.hurtCooldown - delta);
@@ -819,7 +825,7 @@ export function stepGame(
       player.x < platform.x + platform.width &&
       Math.abs(player.y + player.height - platform.y) < 2,
   );
-  updateMovingPlatforms(state, delta);
+  updateMovingPlatforms(state, worldDelta);
   if (boat) player.x += boat.speed * boat.direction * delta;
   for (const particle of state.particles) {
     particle.remainingSeconds -= delta;
@@ -1054,13 +1060,14 @@ export function stepGame(
     return;
   }
 
-  if (updateEnemies(state, delta, previousBottom)) return;
+  if (updateEnemies(state, worldDelta, previousBottom)) return;
 
   state.enemyProjectiles = state.enemyProjectiles.filter((projectile) => {
-    projectile.x += projectile.velocityX * delta;
+    projectile.x += projectile.velocityX * worldDelta;
     projectile.velocityY +=
-      (projectile.kind === "bubble" ? -40 : PROJECTILE_GRAVITY * 0.55) * delta;
-    projectile.y += projectile.velocityY * delta;
+      (projectile.kind === "bubble" ? -40 : PROJECTILE_GRAVITY * 0.55) *
+      worldDelta;
+    projectile.y += projectile.velocityY * worldDelta;
     const hitPlayer =
       projectile.x + PROJECTILE_HALF_WIDTH > player.x &&
       projectile.x - PROJECTILE_HALF_WIDTH < player.x + player.width &&

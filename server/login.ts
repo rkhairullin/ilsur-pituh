@@ -285,6 +285,8 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
         caught?: unknown;
         circle?: unknown;
         round?: unknown;
+        elapsedMs?: unknown;
+        encoreLevel?: unknown;
       };
     }>(
       `/api/games/${entry.id}/rounds/:key`,
@@ -302,7 +304,22 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
         if (!body || typeof body !== "object" || Array.isArray(body)) {
           return reply.code(400).send({ error: "Неверные данные партии" });
         }
-        if (Object.keys(body).length === 0) {
+        const isPlatformer = entry.id === "ilsur-platformer";
+        const encoreLevel = isPlatformer ? body.encoreLevel : 0;
+        if (
+          isPlatformer &&
+          (typeof encoreLevel !== "number" ||
+            !Number.isSafeInteger(encoreLevel) ||
+            encoreLevel < 0)
+        ) {
+          return reply.code(400).send({ error: "Неверный уровень «На бис»" });
+        }
+        const hasResult = isPlatformer
+          ? body.score !== undefined ||
+            body.caught !== undefined ||
+            body.elapsedMs !== undefined
+          : Object.keys(body).length > 0;
+        if (!hasResult) {
           return leaderboard.start(entry.id, key, player.id, session)
             ? reply.code(204).send()
             : reply.code(409).send({ error: "Партия недоступна" });
@@ -317,6 +334,14 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
           !Number.isSafeInteger(caught) ||
           caught < 0 ||
           caught > caughtLimit ||
+          (isPlatformer &&
+            (typeof body.score !== "number" ||
+              !Number.isSafeInteger(body.score) ||
+              body.score < 0 ||
+              typeof body.elapsedMs !== "number" ||
+              !Number.isSafeInteger(body.elapsedMs) ||
+              body.elapsedMs < 1 ||
+              body.elapsedMs > 86_400_000)) ||
           (isPackman &&
             (typeof circle !== "number" ||
               !Number.isSafeInteger(circle) ||
@@ -327,6 +352,7 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
               round < 1 ||
               round > 7)) ||
           (!isPackman &&
+            !isPlatformer &&
             (typeof score !== "number" ||
               !Number.isSafeInteger(score) ||
               score % 10 !== 0 ||
@@ -344,6 +370,8 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
           caught,
           circle as number,
           round as number,
+          isPlatformer ? (body.elapsedMs as number) : null,
+          isPlatformer ? (encoreLevel as number) : 0,
         )
           ? reply.code(204).send()
           : reply

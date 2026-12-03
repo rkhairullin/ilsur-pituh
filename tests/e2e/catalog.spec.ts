@@ -34,7 +34,7 @@ test("catalog opens the second game's instructions and then Packman", async ({
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openCatalog(page);
-  await expect(page.locator(".library-count")).toContainText("02");
+  await expect(page.locator(".library-count")).toContainText("03");
   await expect(
     page.getByRole("heading", { name: "Ильсур-Пакман-Членоед" }),
   ).toBeVisible();
@@ -80,6 +80,9 @@ for (const viewport of [
     await expect(
       page.getByRole("img", { name: "Ильсур и радужные петухи в лабиринте" }),
     ).toHaveJSProperty("naturalWidth", 1200);
+    await expect(
+      page.getByRole("img", { name: "Ильсур проходит платформенный уровень" }),
+    ).toHaveJSProperty("naturalWidth", 1280);
     await expect(
       page.locator(".game-card").first().getByText("Пока нет результатов"),
     ).toBeVisible();

@@ -18,7 +18,13 @@ import {
   touchSpeedScale as getTouchSpeedScale,
 } from "./input.js";
 import { drawPlatformerScene } from "./scene.js";
-import { currentLevel } from "./campaign.js";
+import { currentLevel, encoreSpeedMultiplier } from "./campaign.js";
+import {
+  addCampaignResults,
+  createCampaignResultSaver,
+  EMPTY_CAMPAIGN_RESULT,
+  sendCampaignRound,
+} from "./results.js";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#scene");
 const context = canvas?.getContext("2d");
@@ -39,6 +45,10 @@ const campaignOverlay =
   document.querySelector<HTMLElement>("#campaign-overlay");
 const overlayTitle = document.querySelector<HTMLElement>("#overlay-title");
 const overlayMessage = document.querySelector<HTMLElement>("#overlay-message");
+const resultStatusOutput =
+  document.querySelector<HTMLElement>("#result-status");
+const retryResultButton =
+  document.querySelector<HTMLButtonElement>("#retry-result");
 const resumeButton = document.querySelector<HTMLButtonElement>("#resume");
 const restartButton = document.querySelector<HTMLButtonElement>("#restart");
 const catalogLink = document.querySelector<HTMLAnchorElement>("#catalog");
@@ -60,6 +70,8 @@ if (
   !campaignOverlay ||
   !overlayTitle ||
   !overlayMessage ||
+  !resultStatusOutput ||
+  !retryResultButton ||
   !resumeButton ||
   !restartButton ||
   !catalogLink
@@ -83,6 +95,8 @@ const pauseControl = pauseButton;
 const overlay = campaignOverlay;
 const titleLabel = overlayTitle;
 const messageLabel = overlayMessage;
+const resultStatusLabel = resultStatusOutput;
+const retryResultControl = retryResultButton;
 const resumeControl = resumeButton;
 const restartControl = restartButton;
 const catalogControl = catalogLink;
@@ -102,6 +116,10 @@ const statusElements = {
 const input = createInputState();
 const touchPointers = new Set<number>();
 let game = createGameState();
+const resultSaver = createCampaignResultSaver(sendCampaignRound);
+let savedCampaignResult = false;
+let currentRunAdded = false;
+let seriesResult = { ...EMPTY_CAMPAIGN_RESULT };
 const actionButtons = Array.from(
   document.querySelectorAll<HTMLButtonElement>("[data-action]"),
 ).flatMap((button) => {
@@ -189,8 +207,22 @@ pauseControl.addEventListener("click", pause);
 resumeControl.addEventListener("pointerup", resume);
 resumeControl.addEventListener("click", resume);
 function activateRestart() {
-  if (game.campaign.status === "complete") startHarderEncore(game);
-  else restartGame(game);
+  if (game.campaign.status === "complete") {
+    if (!startHarderEncore(game)) return;
+    resultSaver.continue(game.campaign.encoreLevel);
+  } else {
+    const wasEncore = game.campaign.encoreLevel > 0;
+    restartGame(game);
+    if (wasEncore) resultSaver.continue(game.campaign.encoreLevel);
+    else {
+      seriesResult = { ...EMPTY_CAMPAIGN_RESULT };
+      resultSaver.startNew(game.campaign.encoreLevel);
+    }
+  }
+  savedCampaignResult = false;
+  currentRunAdded = false;
+  resultStatusLabel.hidden = true;
+  retryResultControl.hidden = true;
   clearHeldInput();
   previousFrameTime = null;
   updateStatus();
@@ -229,6 +261,10 @@ function updateStatus() {
   renderCampaignStatus(game.campaign, statusElements, statusOutput);
   scoreLabel.textContent = String(game.score);
   statusOutput.dataset.score = String(game.score);
+  statusOutput.dataset.elapsedSeconds = String(game.elapsedSeconds);
+  statusOutput.dataset.worldSpeedMultiplier = String(
+    encoreSpeedMultiplier(game.campaign.encoreLevel),
+  );
   statusOutput.dataset.flagBonus = String(game.flagBonusPoints);
   statusOutput.dataset.enemyDefeats = String(game.enemyDefeats);
   statusOutput.dataset.timeBonus = String(game.timeBonusPoints);
@@ -279,6 +315,7 @@ export function formatTimeBonusLabel(ending: string, flagBonusPoints: number) {
 }
 
 function renderFrame(now: number) {
+  const previousStatus = game.campaign.status;
   const elapsedSeconds =
     previousFrameTime === null
       ? 0
@@ -290,6 +327,14 @@ function renderFrame(now: number) {
     elapsedSeconds,
     getTouchSpeedScale(touchPointers.size > 0),
   );
+  const finished =
+    game.campaign.status === "complete" || game.campaign.status === "game-over";
+  const wasFinished =
+    previousStatus === "complete" || previousStatus === "game-over";
+  if (!wasFinished && finished && !savedCampaignResult) {
+    savedCampaignResult = true;
+    void saveCampaignResult();
+  }
   drawPlatformerScene(gameContext, gameCanvas.width, gameCanvas.height, game);
   statusOutput.dataset.playerX = String(Math.round(game.player.x));
   statusOutput.dataset.playerY = String(Math.round(game.player.y));
@@ -385,5 +430,27 @@ function renderFrame(now: number) {
   syncButtons();
   requestAnimationFrame(renderFrame);
 }
+
+async function saveCampaignResult() {
+  if (!currentRunAdded) {
+    seriesResult = addCampaignResults(seriesResult, {
+      score: game.score,
+      caught: game.enemyDefeats,
+      elapsedMs: Math.max(1, Math.round(game.elapsedSeconds * 1000)),
+      encoreLevel: game.campaign.encoreLevel,
+    });
+    currentRunAdded = true;
+  }
+  retryResultControl.hidden = true;
+  resultStatusLabel.hidden = false;
+  resultStatusLabel.textContent = "Сохраняем общий результат серии…";
+  const saved = await resultSaver.save(seriesResult);
+  resultStatusLabel.textContent = saved
+    ? "Общий результат серии сохранён"
+    : "Результат не подтверждён. Повтори сохранение.";
+  retryResultControl.hidden = saved;
+}
+
+retryResultControl.addEventListener("click", () => void saveCampaignResult());
 
 requestAnimationFrame(renderFrame);
