@@ -201,7 +201,7 @@ async function driveRouteUntil(
       const nextObstacle = Number(obstacleX);
       const obstacleKey = `${level}:${obstacleX}`;
       const widePit = nextPitWidth >= 430;
-      const pitLead = widePit ? 250 : 180;
+      const pitLead = widePit ? 250 : 80;
       if (grounded === "true") {
         airJumpStartedAt = null;
         usedSecondJump = false;
