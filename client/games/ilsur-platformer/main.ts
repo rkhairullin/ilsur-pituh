@@ -15,6 +15,7 @@ import {
   readControls,
   releasePointer,
   updateKeyboardInput,
+  touchSpeedScale as getTouchSpeedScale,
 } from "./input.js";
 import { drawPlatformerScene } from "./scene.js";
 import { currentLevel } from "./campaign.js";
@@ -99,6 +100,7 @@ const statusElements = {
   catalog: catalogControl,
 };
 const input = createInputState();
+const touchPointers = new Set<number>();
 let game = createGameState();
 const actionButtons = Array.from(
   document.querySelectorAll<HTMLButtonElement>("[data-action]"),
@@ -138,11 +140,13 @@ for (const { button, action } of actionButtons) {
     event.preventDefault();
     button.setPointerCapture(event.pointerId);
     pressPointer(input, event.pointerId, action);
+    if (event.pointerType === "touch") touchPointers.add(event.pointerId);
     syncButtons();
   });
 
   const release = (event: PointerEvent) => {
     releasePointer(input, event.pointerId);
+    touchPointers.delete(event.pointerId);
     syncButtons();
   };
   button.addEventListener("pointerup", release);
@@ -150,8 +154,16 @@ for (const { button, action } of actionButtons) {
   button.addEventListener("lostpointercapture", release);
 }
 
+function releaseCapturedPointer(event: PointerEvent) {
+  if (releasePointer(input, event.pointerId)) syncButtons();
+  touchPointers.delete(event.pointerId);
+}
+window.addEventListener("pointerup", releaseCapturedPointer);
+window.addEventListener("pointercancel", releaseCapturedPointer);
+
 function clearHeldInput() {
   clearInput(input);
+  touchPointers.clear();
   syncButtons();
 }
 
@@ -260,7 +272,12 @@ function renderFrame(now: number) {
       ? 0
       : Math.max((now - previousFrameTime) / 1000, 0);
   previousFrameTime = now;
-  stepGame(game, readControls(input), elapsedSeconds);
+  stepGame(
+    game,
+    readControls(input),
+    elapsedSeconds,
+    getTouchSpeedScale(touchPointers.size > 0),
+  );
   drawPlatformerScene(gameContext, gameCanvas.width, gameCanvas.height, game);
   statusOutput.dataset.playerX = String(Math.round(game.player.x));
   statusOutput.dataset.playerY = String(Math.round(game.player.y));
@@ -295,6 +312,9 @@ function renderFrame(now: number) {
     : "";
   statusOutput.dataset.nextObstacleWidth = nextObstacle
     ? String(nextObstacle.width)
+    : "";
+  statusOutput.dataset.nextObstacleY = nextObstacle
+    ? String(nextObstacle.y)
     : "";
   const nextPit = currentLevel(game.campaign).pits.find(
     (pit) => pit.x + pit.width > game.player.x,
@@ -331,6 +351,9 @@ function renderFrame(now: number) {
     : "";
   statusOutput.dataset.nextEnemyId = nextEnemy?.id ?? "";
   statusOutput.dataset.nextEnemyKind = nextEnemy?.kind ?? "";
+  statusOutput.dataset.nextEnemyY = nextEnemy
+    ? String(Math.round(nextEnemy.y))
+    : "";
   const currentBoat = game.movingPlatforms.find(
     (platform) =>
       game.player.grounded &&

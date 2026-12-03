@@ -309,9 +309,14 @@ test("handles pointer controls, cancellation, blur, and hidden documents", async
   fire(harness.window, "keyup", { code: "ArrowLeft" });
   expect(left.getAttribute("aria-pressed")).toBe("false");
 
-  fire(right, "pointerdown", { button: 0, pointerId: 2 });
-  fire(right, "pointerup", { pointerId: 2 });
+  fire(right, "pointerdown", {
+    button: 0,
+    pointerId: 2,
+    pointerType: "touch",
+  });
+  fire(harness.window, "pointerup", { pointerId: 2 });
   expect(right.getAttribute("aria-pressed")).toBe("false");
+  fire(harness.window, "pointerup", { pointerId: 2 });
   fire(right, "pointerdown", { button: 0, pointerId: 3 });
   fire(right, "lostpointercapture", { pointerId: 3 });
   expect(right.getAttribute("aria-pressed")).toBe("false");
@@ -326,6 +331,19 @@ test("handles pointer controls, cancellation, blur, and hidden documents", async
   fire(harness.document, "visibilitychange");
   expect(right.getAttribute("aria-pressed")).toBe("false");
   expect(harness.output.dataset.status).toBe("paused");
+});
+
+test("applies the touch speed scale only while a touch pointer is held", async () => {
+  const harness = await mount();
+  const right = harness.buttons[1]!;
+  fire(right, "pointerdown", {
+    button: 0,
+    pointerId: 9,
+    pointerType: "touch",
+  });
+  expect(right.getAttribute("aria-pressed")).toBe("true");
+  fire(harness.window, "pointerup", { pointerId: 9, pointerType: "touch" });
+  expect(right.getAttribute("aria-pressed")).toBe("false");
 });
 
 test("reports when the Canvas, drawing context, or game status is missing", async () => {

@@ -7,6 +7,7 @@ import {
   pressPointer,
   readControls,
   releasePointer,
+  touchSpeedScale,
   updateKeyboardInput,
 } from "../../client/games/ilsur-platformer/input.js";
 
@@ -75,4 +76,9 @@ test("clears held controls and validates action names", () => {
   expect(isGameAction(undefined)).toBe(false);
   expect(isGameAction("dance")).toBe(false);
   for (const action of GAME_ACTIONS) expect(isGameAction(action)).toBe(true);
+});
+
+test("reduces movement and firing speed for touch controls only", () => {
+  expect(touchSpeedScale(true)).toBe(0.75);
+  expect(touchSpeedScale(false)).toBe(1);
 });
