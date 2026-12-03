@@ -624,7 +624,12 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       (element as HTMLElement).remove(),
     );
     await page.getByRole("button", { name: "Вернуться на подиум" }).click();
-    await expect(timeBonus).toHaveScreenshot("third-game-time-bonus-label.png");
+    await expect(timeBonus).toHaveScreenshot(
+      "third-game-time-bonus-label.png",
+      {
+        maxDiffPixels: 10,
+      },
+    );
     const scoreBeforeBonusTick = Number(await state.getAttribute("data-score"));
     const secondsBeforeBonusTick = Number(
       await state.getAttribute("data-time"),

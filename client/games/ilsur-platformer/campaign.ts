@@ -163,7 +163,7 @@ function createStairs(
   }));
 }
 
-function brickClusters(starts: number[]) {
+function brickClusters(starts: number[], keepOriginalHeight: number[] = []) {
   const patterns: Array<Array<[number, number]>> = [
     [
       [0, 0],
@@ -238,7 +238,7 @@ function brickClusters(starts: number[]) {
     patterns[clusterIndex % patterns.length]!.map(
       ([offsetX, offsetY], index) => ({
         x: start + offsetX,
-        y: groundY - 120 + offsetY,
+        y: groundY - (keepOriginalHeight.includes(start) ? 120 : 136) + offsetY,
         coins:
           (index + clusterIndex) % 6 === 0
             ? 2
@@ -582,10 +582,15 @@ export const LEVELS: LevelDefinition[] = [
       { x: 7100, y: 350, width: 280, height: 22 },
       { x: 9400, y: 315, width: 240, height: 22 },
     ],
-    bricks: brickClusters([
-      240, 650, 1020, 1700, 2200, 3000, 4300, 5200, 6400, 7600, 8900, 9800,
-      10900, 11900, 12300, 13350,
-    ]),
+    // Keep this cluster at its original height: the lifted bottom row blocks
+    // the jump from the adjacent pit before the player can clear its far edge.
+    bricks: brickClusters(
+      [
+        240, 650, 1020, 1700, 2200, 3000, 4300, 5200, 6400, 7600, 8900, 9800,
+        10900, 11900, 12300, 13350,
+      ],
+      [8900],
+    ),
     pickupX: 420,
     pickupXs: [6900, 9650],
     fireFlowerXs: [650, 3250, 9300],
@@ -717,6 +722,10 @@ export const LEVELS: LevelDefinition[] = [
       { x: 1080, y: 330, width: 240, height: 22 },
       ...createStairs(2500, groundY, 4, 92, 32),
       { x: 5000, y: 370, width: 210, height: 22 },
+      // A two-step route lets the small player climb over the tall pipe
+      // beside the brick cluster without breaking any bricks.
+      { x: 4330, y: 370, width: 140, height: 22 },
+      { x: 4480, y: 286, width: 160, height: 22 },
       { x: 7200, y: 320, width: 220, height: 22 },
       ...createStairs(8500, groundY, 5, 90, 36),
       { x: 9400, y: 350, width: 280, height: 22 },
@@ -887,7 +896,6 @@ export const LEVELS: LevelDefinition[] = [
       250, 700, 1950, 2450, 2900, 4050, 4550, 5500, 6100, 7200, 8250, 8600,
       9600, 10200, 11600, 12400, 13400,
     ]),
-    pickupX: 650,
     pickupXs: [5000, 7600, 9800],
     fireFlowerXs: [1050, 10400],
     enemyXs: [

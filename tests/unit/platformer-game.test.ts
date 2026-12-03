@@ -522,13 +522,109 @@ test("small characters cannot break bricks; a growth pickup enables breaking", (
   grown.player.y = brick.y + brick.height + 1;
   grown.player.height = 88;
   grown.player.grounded = false;
+  const jumpStartY = grown.player.y;
   grown.jumpHeld = false;
   stepGame(grown, { ...neutral, jump: true }, 0.05);
   expect(grown.brokenBricks).toContain(brick.id);
+  expect(grown.player.velocityY).toBeLessThan(0);
+  expect(grown.player.y).toBeLessThan(jumpStartY);
   expect(grown.score).toBe(0);
   expect(
     grown.coinPickups.filter((coin) => coin.id.startsWith(`${brick.id}-coin`)),
   ).toHaveLength(brick.coins);
+});
+
+test("one jump breaks a single brick row and stops at the next row", () => {
+  const state = createGameState();
+  state.enemies = [];
+  const level = LEVELS[0]!;
+  const lowerRowBrick = level.bricks.find(
+    (brick) => brick.x === 384 && brick.y === level.groundY - 136,
+  )!;
+  const upperRowBrick = level.bricks.find(
+    (brick) => brick.x === 384 && brick.y === lowerRowBrick.y - 64,
+  )!;
+  state.player.size = "large";
+  state.player.height = 88;
+  state.player.x = lowerRowBrick.x;
+  state.player.y = lowerRowBrick.y + lowerRowBrick.height + 1;
+  state.player.grounded = false;
+
+  stepGame(state, { ...neutral, jump: true }, 0.05);
+  expect(state.brokenBricks).toContain(lowerRowBrick.id);
+  expect(state.player.velocityY).toBeLessThan(0);
+
+  for (let frame = 0; frame < 10 && state.player.velocityY < 0; frame += 1) {
+    stepGame(state, neutral, 0.05);
+  }
+
+  expect(state.brokenBricks).not.toContain(upperRowBrick.id);
+  expect(state.player.velocityY).toBe(0);
+  expect(state.player.y).toBe(upperRowBrick.y + upperRowBrick.height);
+});
+
+test("a large player does not break a brick from a side overlap", () => {
+  const state = createGameState();
+  state.enemies = [];
+  const brick = LEVELS[0]!.bricks.find(
+    (item) => item.x === 384 && item.y === LEVELS[0]!.groundY - 136,
+  )!;
+  state.player.size = "large";
+  state.player.height = 88;
+  state.player.x = brick.x - state.player.width + 1;
+  state.player.y = brick.y + 10;
+  state.player.velocityY = -100;
+  state.player.grounded = false;
+
+  stepGame(state, neutral, 0.01);
+
+  expect(state.brokenBricks).toEqual([]);
+});
+
+test("removes the inaccessible boss mushroom and leaves a small-player route around the water pipe", () => {
+  const bossLevel = LEVELS[4]!;
+  expect(bossLevel.growthPickups.some((pickup) => pickup.x === 650)).toBe(
+    false,
+  );
+  expect(bossLevel.growthPickups.length).toBeGreaterThan(0);
+
+  const waterLevel = LEVELS[2]!;
+  const route = waterLevel.platforms
+    .filter((platform) => platform.x >= 4300 && platform.x <= 4650)
+    .sort((left, right) => left.y - right.y);
+  expect(route).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ x: 4330, y: 370 }),
+      expect.objectContaining({ x: 4480, y: 286 }),
+    ]),
+  );
+  expect(waterLevel.bricks.some((brick) => brick.x === 4550)).toBe(false);
+  expect(waterLevel.bricks.find((brick) => brick.x === 4850)!.y).toBe(
+    waterLevel.groundY - 136,
+  );
+});
+
+test("a small player can swim over the water pipe without breaking bricks", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = 2;
+  state.campaign.remainingSeconds = 999;
+  state.enemies = [];
+  state.enemyProjectiles = [];
+  state.player.x = 4200;
+  state.player.y = LEVELS[2]!.groundY - state.player.height;
+  state.player.grounded = true;
+
+  for (let frame = 0; frame < 900 && state.player.x < 4660; frame += 1) {
+    stepGame(
+      state,
+      { ...neutral, right: true, jump: frame % 12 === 0 },
+      1 / 60,
+    );
+  }
+
+  expect(state.player.x).toBeGreaterThanOrEqual(4660);
+  expect(state.player.size).toBe("small");
+  expect(state.brokenBricks).toEqual([]);
 });
 
 test("a large player can collect a later growth pickup without changing size", () => {
