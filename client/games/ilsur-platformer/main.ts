@@ -229,11 +229,16 @@ function updateStatus() {
   renderCampaignStatus(game.campaign, statusElements, statusOutput);
   scoreLabel.textContent = String(game.score);
   statusOutput.dataset.score = String(game.score);
+  statusOutput.dataset.flagBonus = String(game.flagBonusPoints);
   statusOutput.dataset.enemyDefeats = String(game.enemyDefeats);
   statusOutput.dataset.timeBonus = String(game.timeBonusPoints);
   statusOutput.dataset.timeBonusActive = String(game.timeBonusActive);
   statusOutput.dataset.ending = game.ending;
-  timeBonusLabel.hidden = !game.timeBonusActive;
+  timeBonusLabel.hidden = !game.timeBonusActive && game.ending !== "flag";
+  timeBonusLabel.textContent = formatTimeBonusLabel(
+    game.ending,
+    game.flagBonusPoints,
+  );
   statusOutput.dataset.playerSize = game.player.size;
   statusOutput.dataset.inSecretRoom = String(game.inSecretRoom);
   statusOutput.dataset.brokenBricks = String(game.brokenBricks.length);
@@ -265,6 +270,12 @@ function updateStatus() {
   statusOutput.dataset.bonusCoinCount = String(
     currentLevel(game.campaign).bonusCoins.length,
   );
+}
+
+export function formatTimeBonusLabel(ending: string, flagBonusPoints: number) {
+  return ending === "flag"
+    ? `Флаг: +${flagBonusPoints} очков`
+    : "−1 секунда → +10 очков";
 }
 
 function renderFrame(now: number) {

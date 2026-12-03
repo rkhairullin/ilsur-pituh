@@ -950,6 +950,104 @@ export function currentLevel(campaign: CampaignState): LevelDefinition {
   return LEVELS[campaign.levelIndex]!;
 }
 
+export interface CastleDesign {
+  tiers: number;
+  width: number;
+  height: number;
+  wall: string;
+  shadow: string;
+  trim: string;
+  window: string;
+  flag: string;
+  flagMark: string;
+}
+
+export interface LevelGoalLayout {
+  castle: CastleDesign;
+  castleLeft: number;
+  flagX: number;
+  doorX: number;
+  doorEntryX: number;
+}
+
+const CASTLE_PALETTES: Record<
+  LevelDefinition["palette"],
+  Omit<CastleDesign, "tiers" | "width" | "height">
+> = {
+  meadow: {
+    wall: "#a85d49",
+    shadow: "#653943",
+    trim: "#f4cb62",
+    window: "#27162f",
+    flag: "#64cf74",
+    flagMark: "#fff7fc",
+  },
+  dungeon: {
+    wall: "#51405e",
+    shadow: "#2b1b3a",
+    trim: "#ff8958",
+    window: "#ffd27a",
+    flag: "#ff8958",
+    flagMark: "#fff1cb",
+  },
+  water: {
+    wall: "#24758a",
+    shadow: "#16495f",
+    trim: "#8be8ed",
+    window: "#e0fff7",
+    flag: "#62d9dc",
+    flagMark: "#fff7fc",
+  },
+  mountains: {
+    wall: "#78849b",
+    shadow: "#46516d",
+    trim: "#eff1e6",
+    window: "#bcefff",
+    flag: "#eff1e6",
+    flagMark: "#66718b",
+  },
+  boss: {
+    wall: "#592b58",
+    shadow: "#301932",
+    trim: "#ed5c85",
+    window: "#ffbd62",
+    flag: "#ed5c85",
+    flagMark: "#fff7fc",
+  },
+};
+
+export function castleDesignForLevel(
+  levelIndex: number,
+  palette: LevelDefinition["palette"],
+): CastleDesign {
+  const tiers = Math.max(
+    1,
+    Math.min(LEVELS.length, Math.floor(levelIndex) + 1),
+  );
+  return {
+    tiers,
+    width: 152 + tiers * 26,
+    height: 82 + tiers * 23,
+    ...CASTLE_PALETTES[palette],
+  };
+}
+
+export function levelGoalLayout(
+  level: LevelDefinition,
+  levelIndex: number,
+): LevelGoalLayout {
+  const castle = castleDesignForLevel(levelIndex, level.palette);
+  const castleLeft = level.exitX - castle.width;
+  const doorX = level.exitX - 48;
+  return {
+    castle,
+    castleLeft,
+    flagX: castleLeft - 30,
+    doorX,
+    doorEntryX: doorX + 8,
+  };
+}
+
 export function activateCheckpoint(
   campaign: CampaignState,
   playerX: number,

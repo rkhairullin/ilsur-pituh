@@ -1,5 +1,94 @@
-import { VIEW_HEIGHT, VIEW_WIDTH, type GameState } from "./game.js";
-import { currentLevel } from "./campaign.js";
+import {
+  FLAGPOLE_HEIGHT,
+  VIEW_HEIGHT,
+  VIEW_WIDTH,
+  type GameState,
+} from "./game.js";
+import { currentLevel, levelGoalLayout } from "./campaign.js";
+
+function drawCastle(
+  context: CanvasRenderingContext2D,
+  groundY: number,
+  left: number,
+  width: number,
+  tiers: number,
+  wall: string,
+  shadow: string,
+  trim: string,
+  window: string,
+  palette: "meadow" | "dungeon" | "water" | "mountains" | "boss",
+) {
+  const baseHeight = 72;
+  const wallTop = groundY - baseHeight;
+  context.fillStyle = shadow;
+  context.fillRect(left - 5, wallTop - 3, width + 10, baseHeight + 3);
+  context.fillStyle = wall;
+  context.fillRect(left, wallTop, width, baseHeight);
+
+  for (let row = 1; row < 4; row += 1) {
+    const y = wallTop + row * 18;
+    context.fillStyle = shadow;
+    context.fillRect(left + 4, y, width - 8, 3);
+    context.fillStyle = shadow;
+    const offset = row % 2 === 0 ? 10 : 24;
+    for (let x = left + offset; x < left + width - 8; x += 38) {
+      context.fillRect(x, y - 15, 3, 18);
+    }
+  }
+
+  const sideTowerWidth = 30;
+  for (const towerX of [left + 12, left + width - sideTowerWidth - 12]) {
+    context.fillStyle = wall;
+    context.fillRect(towerX, wallTop - 24, sideTowerWidth, 28);
+    context.fillStyle = trim;
+    for (let crenel = 0; crenel < 3; crenel += 1) {
+      context.fillRect(towerX + crenel * 12, wallTop - 30, 8, 8);
+    }
+  }
+
+  const towerBaseWidth = Math.min(94, 54 + tiers * 8);
+  const towerCenter = left + width * 0.48;
+  for (let tier = 0; tier < tiers; tier += 1) {
+    const tierWidth = towerBaseWidth - tier * 8;
+    const tierX = towerCenter - tierWidth / 2;
+    const tierTop = wallTop - (tier + 1) * 27;
+    context.fillStyle = shadow;
+    context.fillRect(tierX - 3, tierTop - 2, tierWidth + 6, 29);
+    context.fillStyle = wall;
+    context.fillRect(tierX, tierTop, tierWidth, 27);
+    context.fillStyle = trim;
+    context.fillRect(tierX, tierTop, tierWidth, 4);
+    context.fillRect(tierX + 8, tierTop - 7, 9, 8);
+    context.fillRect(tierX + tierWidth - 17, tierTop - 7, 9, 8);
+    context.fillStyle = window;
+    context.fillRect(towerCenter - 4, tierTop + 12, 8, 11);
+  }
+
+  if (palette === "dungeon") {
+    context.fillStyle = trim;
+    context.fillRect(left + 8, groundY - 7, width - 16, 4);
+  } else if (palette === "water") {
+    context.fillStyle = trim;
+    context.fillRect(left + 8, wallTop + 10, width - 16, 4);
+    context.fillRect(left + 18, wallTop + 26, width - 36, 3);
+    for (let x = left + 18; x < left + width - 34; x += 42) {
+      context.fillRect(x + 7, wallTop + 44, 15, 4);
+      context.fillRect(x + 10, wallTop + 39, 9, 5);
+      context.fillRect(x + 13, wallTop + 34, 3, 5);
+    }
+  } else if (palette === "mountains") {
+    context.fillStyle = trim;
+    context.fillRect(left + 4, wallTop - 3, width - 8, 5);
+  }
+
+  const doorX = left + width - 48;
+  context.fillStyle = trim;
+  context.fillRect(doorX - 3, groundY - 58, 42, 58);
+  context.fillStyle = shadow;
+  context.fillRect(doorX, groundY - 54, 36, 54);
+  context.fillStyle = window;
+  context.fillRect(doorX + 25, groundY - 28, 4, 4);
+}
 
 export function drawPlatformerScene(
   context: CanvasRenderingContext2D,
@@ -356,22 +445,46 @@ export function drawPlatformerScene(
     context.fillRect(checkpoint.x, level.groundY - 74, 6, 74);
     context.fillRect(checkpoint.x + 6, level.groundY - 74, 36, 20);
   }
-  const exitWaving = state.ending === "flag";
-  const flagX =
-    level.exitX - 52 + (exitWaving ? Math.sin(state.worldTime * 12) * 7 : 0);
-  context.fillStyle = "#62d9dc";
-  context.fillRect(level.exitX - 60, level.groundY - 90, 8, 90);
-  context.fillStyle = "#f4cb62";
-  context.fillRect(flagX, level.groundY - 90, 50, 32);
-  context.fillStyle = "#dc4c9b";
-  context.fillRect(flagX + 8, level.groundY - 82, 34, 16);
-  context.fillStyle = "#62d9dc";
-  context.fillRect(level.exitX - 4, level.groundY - 92, 20, 92);
-  context.fillRect(level.exitX + 12, level.groundY - 92, 56, 12);
-  context.fillRect(level.exitX + 22, level.groundY - 80, 38, 12);
-  context.fillRect(level.exitX + 32, level.groundY - 68, 20, 12);
-  context.fillStyle = "#f4cb62";
-  context.fillRect(level.exitX + 4, level.groundY - 26, 48, 26);
+  const goal = levelGoalLayout(level, state.campaign.levelIndex);
+  drawCastle(
+    context,
+    level.groundY,
+    goal.castleLeft,
+    goal.castle.width,
+    goal.castle.tiers,
+    goal.castle.wall,
+    goal.castle.shadow,
+    goal.castle.trim,
+    goal.castle.window,
+    level.palette,
+  );
+
+  context.fillStyle = goal.castle.shadow;
+  context.fillRect(goal.flagX - 8, level.groundY - 8, 22, 8);
+  context.fillStyle = goal.castle.trim;
+  context.fillRect(goal.flagX - 4, level.groundY - 6, 14, 6);
+  context.fillStyle = "#438b62";
+  context.fillRect(
+    goal.flagX,
+    level.groundY - FLAGPOLE_HEIGHT,
+    7,
+    FLAGPOLE_HEIGHT,
+  );
+  context.fillStyle = goal.castle.trim;
+  context.fillRect(goal.flagX - 3, level.groundY - FLAGPOLE_HEIGHT - 7, 13, 8);
+  const flagHeight =
+    state.ending === "flag" || state.ending === "slide"
+      ? state.flagHeight
+      : FLAGPOLE_HEIGHT;
+  const flagTop = level.groundY - flagHeight - 42;
+  const wave = state.ending === "flag" ? Math.sin(state.worldTime * 12) * 3 : 0;
+  for (let row = 0; row < 6; row += 1) {
+    context.fillStyle = goal.castle.flag;
+    context.fillRect(goal.flagX + 7 + wave, flagTop + row * 6, 52 - row * 7, 6);
+  }
+  context.fillStyle = goal.castle.flagMark;
+  context.fillRect(goal.flagX + 20 + wave, flagTop + 13, 10, 10);
+  context.fillRect(goal.flagX + 22 + wave, flagTop + 10, 6, 16);
 
   for (const projectile of state.projectiles) {
     context.fillStyle = "#f4cb62";
@@ -390,34 +503,36 @@ export function drawPlatformerScene(
     context.fillRect(projectile.x - 3, projectile.y - 4, 5, 4);
   }
 
-  const player = state.player;
-  const headHeight = player.crouched ? 20 : player.size === "small" ? 24 : 38;
-  const bodyTop = player.y + headHeight;
-  context.fillStyle =
-    player.size === "fire"
-      ? "#f27b48"
-      : player.size === "large"
-        ? "#9be56f"
-        : "#f4cb62";
-  context.fillRect(
-    player.x + 3,
-    bodyTop,
-    player.width - 6,
-    player.height - headHeight,
-  );
-  context.fillStyle = "#f3ecf6";
-  context.fillRect(player.x + 5, player.y, player.width - 10, headHeight);
-  context.fillStyle = "#dc4c9b";
-  context.fillRect(player.x + 8, player.y - 8, 6, 10);
-  context.fillRect(player.x + 18, player.y - 12, 6, 14);
-  context.fillRect(player.x + 28, player.y - 8, 6, 10);
-  context.fillStyle = "#251137";
-  const eyeX = player.facing === 1 ? player.x + 28 : player.x + 10;
-  context.fillRect(eyeX, player.y + 12, 5, 5);
-  if (state.ending === "death" || state.ending === "defeat") {
+  if (state.ending !== "timeBonus") {
+    const player = state.player;
+    const headHeight = player.crouched ? 20 : player.size === "small" ? 24 : 38;
+    const bodyTop = player.y + headHeight;
+    context.fillStyle =
+      player.size === "fire"
+        ? "#f27b48"
+        : player.size === "large"
+          ? "#9be56f"
+          : "#f4cb62";
+    context.fillRect(
+      player.x + 3,
+      bodyTop,
+      player.width - 6,
+      player.height - headHeight,
+    );
     context.fillStyle = "#f3ecf6";
-    context.fillRect(player.x + 8, player.y + 12, 8, 4);
-    context.fillRect(player.x + 25, player.y + 12, 8, 4);
+    context.fillRect(player.x + 5, player.y, player.width - 10, headHeight);
+    context.fillStyle = "#dc4c9b";
+    context.fillRect(player.x + 8, player.y - 8, 6, 10);
+    context.fillRect(player.x + 18, player.y - 12, 6, 14);
+    context.fillRect(player.x + 28, player.y - 8, 6, 10);
+    context.fillStyle = "#251137";
+    const eyeX = player.facing === 1 ? player.x + 28 : player.x + 10;
+    context.fillRect(eyeX, player.y + 12, 5, 5);
+    if (state.ending === "death" || state.ending === "defeat") {
+      context.fillStyle = "#f3ecf6";
+      context.fillRect(player.x + 8, player.y + 12, 8, 4);
+      context.fillRect(player.x + 25, player.y + 12, 8, 4);
+    }
   }
 
   if (state.ending === "death" || state.ending === "defeat") {

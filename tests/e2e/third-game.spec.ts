@@ -532,10 +532,33 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     await driveRouteUntil(
       page,
       state,
+      async () => (await state.getAttribute("data-ending")) === "flag",
+    );
+    await expect(timeBonus).toBeVisible();
+    await expect(timeBonus).toHaveText(/Флаг: \+\d+ очков/);
+    expect(Number(await state.getAttribute("data-flag-bonus"))).toBeGreaterThan(
+      0,
+    );
+    await page.getByRole("button", { name: "Пауза" }).click();
+    const hidePausedOverlay = await page.addStyleTag({
+      content: "#campaign-overlay { display: none !important; }",
+    });
+    await expect(page).toHaveScreenshot("third-game-finish-castle.png", {
+      clip: { x: 975, y: 380, width: 270, height: 145 },
+      maxDiffPixels: 60,
+    });
+    await hidePausedOverlay.evaluate((element) =>
+      (element as HTMLElement).remove(),
+    );
+    await page.getByRole("button", { name: "Вернуться на подиум" }).click();
+    await driveRouteUntil(
+      page,
+      state,
       async () =>
         (await state.getAttribute("data-time-bonus-active")) === "true",
     );
     await expect(timeBonus).toBeVisible();
+    await expect(state).toHaveAttribute("data-ending", "timeBonus");
     await expect(timeBonus).toHaveText("−1 секунда → +10 очков");
     await expect(timeBonus).toHaveScreenshot("third-game-time-bonus-label.png");
     const scoreBeforeBonusTick = Number(await state.getAttribute("data-score"));
