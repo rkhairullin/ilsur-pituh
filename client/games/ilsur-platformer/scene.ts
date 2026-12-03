@@ -356,9 +356,22 @@ export function drawPlatformerScene(
     context.fillRect(checkpoint.x, level.groundY - 74, 6, 74);
     context.fillRect(checkpoint.x + 6, level.groundY - 74, 36, 20);
   }
+  const exitWaving = state.ending === "flag";
+  const flagX =
+    level.exitX - 52 + (exitWaving ? Math.sin(state.worldTime * 12) * 7 : 0);
   context.fillStyle = "#62d9dc";
   context.fillRect(level.exitX - 60, level.groundY - 90, 8, 90);
-  context.fillRect(level.exitX - 52, level.groundY - 90, 50, 32);
+  context.fillStyle = "#f4cb62";
+  context.fillRect(flagX, level.groundY - 90, 50, 32);
+  context.fillStyle = "#dc4c9b";
+  context.fillRect(flagX + 8, level.groundY - 82, 34, 16);
+  context.fillStyle = "#62d9dc";
+  context.fillRect(level.exitX - 4, level.groundY - 92, 20, 92);
+  context.fillRect(level.exitX + 12, level.groundY - 92, 56, 12);
+  context.fillRect(level.exitX + 22, level.groundY - 80, 38, 12);
+  context.fillRect(level.exitX + 32, level.groundY - 68, 20, 12);
+  context.fillStyle = "#f4cb62";
+  context.fillRect(level.exitX + 4, level.groundY - 26, 48, 26);
 
   for (const projectile of state.projectiles) {
     context.fillStyle = "#f4cb62";
@@ -401,6 +414,28 @@ export function drawPlatformerScene(
   context.fillStyle = "#251137";
   const eyeX = player.facing === 1 ? player.x + 28 : player.x + 10;
   context.fillRect(eyeX, player.y + 12, 5, 5);
+  if (state.ending === "death" || state.ending === "defeat") {
+    context.fillStyle = "#f3ecf6";
+    context.fillRect(player.x + 8, player.y + 12, 8, 4);
+    context.fillRect(player.x + 25, player.y + 12, 8, 4);
+  }
+
+  if (state.ending === "death" || state.ending === "defeat") {
+    const fadeIn = Math.max(
+      0,
+      1 - state.endingSeconds / (state.reducedMotion ? 0.08 : 0.22),
+    );
+    context.fillStyle = `rgba(18, 9, 29, ${0.34 * fadeIn})`;
+    context.fillRect(state.cameraX, 0, VIEW_WIDTH, VIEW_HEIGHT);
+    context.fillStyle = "#fff7fc";
+    context.fillRect(state.cameraX + VIEW_WIDTH / 2 - 102, 80, 204, 42);
+    context.fillStyle = "#dc4c9b";
+    context.fillRect(state.cameraX + VIEW_WIDTH / 2 - 94, 88, 188, 26);
+    context.fillStyle = "#fff7fc";
+    context.font = "bold 18px sans-serif";
+    context.textAlign = "center";
+    context.fillText("ЖИЗНЬ ПОТЕРЯНА", state.cameraX + VIEW_WIDTH / 2, 108);
+  }
 
   context.restore();
   context.restore();

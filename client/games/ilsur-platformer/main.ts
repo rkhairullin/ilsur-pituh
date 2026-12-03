@@ -232,6 +232,7 @@ function updateStatus() {
   statusOutput.dataset.enemyDefeats = String(game.enemyDefeats);
   statusOutput.dataset.timeBonus = String(game.timeBonusPoints);
   statusOutput.dataset.timeBonusActive = String(game.timeBonusActive);
+  statusOutput.dataset.ending = game.ending;
   timeBonusLabel.hidden = !game.timeBonusActive;
   statusOutput.dataset.playerSize = game.player.size;
   statusOutput.dataset.inSecretRoom = String(game.inSecretRoom);

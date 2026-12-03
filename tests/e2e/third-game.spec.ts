@@ -33,7 +33,7 @@ async function driveRouteUntil(
   try {
     for (let frame = 0; frame < 20_000; frame += 1) {
       await page.clock.runFor(50);
-      const now = frame * 50;
+      const now = await page.evaluate(() => Date.now());
       if (await stop()) return;
       const {
         x,
@@ -49,6 +49,7 @@ async function driveRouteUntil(
         bossX,
         bossVulnerable,
         status,
+        ending,
         onBoat,
         onBoatId,
         onBoatX,
@@ -76,6 +77,7 @@ async function driveRouteUntil(
           bossX: dataset.bossX,
           bossVulnerable: dataset.bossVulnerable,
           status: dataset.status,
+          ending: dataset.ending,
           onBoat: dataset.onBoat,
           onBoatId: dataset.onBoatId,
           onBoatX: dataset.onBoatX,
@@ -96,6 +98,9 @@ async function driveRouteUntil(
         );
       }
       if (level !== lastLevel || lives !== lastLives) {
+        if (lastLives && lives !== lastLives) {
+          routeActions.push(`life ${lastLives}->${lives} at x=${x}`);
+        }
         handledPit = "";
         handledBoat = "";
         handledFirebar = "";
@@ -104,10 +109,17 @@ async function driveRouteUntil(
         pitJumpStartedAt = null;
         usedSecondJump = false;
         lastObstacleJumpAt = 0;
+        lastEnemyJumpAt = 0;
         lastSwimStrokeAt = 0;
         lastLevel = level ?? "";
         lastLives = lives ?? "";
       }
+      if (ending === "death" || ending === "defeat") {
+        await page.keyboard.up("ArrowRight");
+        await page.keyboard.up("Space");
+        continue;
+      }
+      await page.keyboard.down("ArrowRight");
       const playerX = Number(x);
       const playerY = Number(y);
       if (!verifiedBossWave && Number(bossHealth) > 0) {
@@ -217,6 +229,43 @@ async function driveRouteUntil(
         await page.clock.runFor(80);
         await page.keyboard.up("Space");
       } else if (
+        enemyX &&
+        enemyId &&
+        level !== "3" &&
+        playerX >= Number(enemyX) - 480 &&
+        playerX < Number(enemyX) + 50 &&
+        grounded === "true" &&
+        now - lastEnemyJumpAt > 250 &&
+        (!pitX ||
+          playerX < nextPit - 250 ||
+          playerX > nextPit + nextPitWidth + 250)
+      ) {
+        lastEnemyJumpAt = now;
+        routeActions.push(`enemy jump x=${playerX} enemy=${enemyX}/${enemyId}`);
+        await page.keyboard.down("Space");
+        await page.clock.runFor(50);
+        await page.keyboard.up("Space");
+      } else if (
+        enemyX &&
+        enemyId &&
+        level !== "3" &&
+        playerX >= Number(enemyX) - 300 &&
+        playerX < Number(enemyX) + 50 &&
+        grounded === "false" &&
+        jumpsUsed === "1" &&
+        now - lastEnemyJumpAt > 250 &&
+        (!pitX ||
+          playerX < nextPit - 250 ||
+          playerX > nextPit + nextPitWidth + 250)
+      ) {
+        lastEnemyJumpAt = now;
+        routeActions.push(
+          `enemy air jump x=${playerX} enemy=${enemyX}/${enemyId}`,
+        );
+        await page.keyboard.down("Space");
+        await page.clock.runFor(50);
+        await page.keyboard.up("Space");
+      } else if (
         obstacleX &&
         grounded === "true" &&
         playerX >= nextObstacle - 160 &&
@@ -312,45 +361,6 @@ async function driveRouteUntil(
             await page.clock.runFor(50);
             await page.keyboard.up("Space");
           }
-        } else if (
-          enemyX &&
-          enemyId &&
-          level !== "3" &&
-          playerX >= Number(enemyX) - 300 &&
-          playerX < Number(enemyX) + 50 &&
-          grounded === "false" &&
-          jumpsUsed === "1" &&
-          now - lastEnemyJumpAt > 600 &&
-          (!pitX ||
-            playerX < nextPit - 250 ||
-            playerX > nextPit + nextPitWidth + 250)
-        ) {
-          lastEnemyJumpAt = now;
-          routeActions.push(
-            `enemy air jump x=${playerX} enemy=${enemyX}/${enemyId}`,
-          );
-          await page.keyboard.down("Space");
-          await page.clock.runFor(50);
-          await page.keyboard.up("Space");
-        } else if (
-          enemyX &&
-          enemyId &&
-          level !== "3" &&
-          playerX >= Number(enemyX) - 480 &&
-          playerX < Number(enemyX) + 50 &&
-          grounded === "true" &&
-          now - lastEnemyJumpAt > 900 &&
-          (!pitX ||
-            playerX < nextPit - 250 ||
-            playerX > nextPit + nextPitWidth + 250)
-        ) {
-          lastEnemyJumpAt = now;
-          routeActions.push(
-            `enemy jump x=${playerX} enemy=${enemyX}/${enemyId}`,
-          );
-          await page.keyboard.down("Space");
-          await page.clock.runFor(50);
-          await page.keyboard.up("Space");
         } else {
           await page.keyboard.down("ArrowRight");
         }

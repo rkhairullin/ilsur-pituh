@@ -53,7 +53,7 @@ export function renderCampaignStatus(
     elements.message.textContent =
       "Корона отдыхает, таймер тоже. Переведи дух!";
   } else if (campaign.status === "game-over") {
-    elements.title.textContent = "Драма на весь подиум!";
+    elements.title.textContent = "Gay over";
     elements.message.textContent =
       "Жизни закончились, зато блёстки держатся. Попробуем ещё?";
     elements.restart.textContent = "Ещё попытка!";

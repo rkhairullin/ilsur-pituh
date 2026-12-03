@@ -75,7 +75,7 @@ test("renders game-over and completed campaign messages", () => {
   const elements = makeElements();
   campaign.status = "game-over";
   renderCampaignStatus(campaign, elements, new TextElement());
-  expect(elements.title.textContent).toBe("Драма на весь подиум!");
+  expect(elements.title.textContent).toBe("Gay over");
   expect(elements.message.textContent).toBe(
     "Жизни закончились, зато блёстки держатся. Попробуем ещё?",
   );
