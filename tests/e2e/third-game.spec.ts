@@ -50,6 +50,7 @@ async function driveRouteUntil(
         bossX,
         bossVulnerable,
         status,
+        ending,
         onBoat,
         onBoatId,
         onBoatX,
@@ -77,6 +78,7 @@ async function driveRouteUntil(
           bossX: dataset.bossX,
           bossVulnerable: dataset.bossVulnerable,
           status: dataset.status,
+          ending: dataset.ending,
           onBoat: dataset.onBoat,
           onBoatId: dataset.onBoatId,
           onBoatX: dataset.onBoatX,
@@ -111,6 +113,12 @@ async function driveRouteUntil(
         lastLevel = level ?? "";
         lastLives = lives ?? "";
       }
+      if (ending === "death" || ending === "defeat") {
+        await page.keyboard.up("ArrowRight");
+        await page.keyboard.up("Space");
+        continue;
+      }
+      await page.keyboard.down("ArrowRight");
       const playerX = Number(x);
       const playerY = Number(y);
       if (!verifiedBossWave && Number(bossHealth) > 0) {
