@@ -25,6 +25,7 @@ async function driveRouteUntil(
   let verifiedBossWave = false;
   let lastSwimStrokeAt = 0;
   let lastEnemyJumpAt = 0;
+  let lastEnemyId = "";
   let lastLevel = "";
   let lastLives = "";
   const routeActions: string[] = [];
@@ -91,6 +92,10 @@ async function driveRouteUntil(
           obstacleY: dataset.nextObstacleY,
         };
       });
+      if (enemyId !== lastEnemyId) {
+        lastEnemyJumpAt = 0;
+        lastEnemyId = enemyId ?? "";
+      }
       if (status === "game-over") {
         if (await stop()) return;
         throw new Error(
@@ -232,10 +237,10 @@ async function driveRouteUntil(
         enemyX &&
         enemyId &&
         level !== "3" &&
-        playerX >= Number(enemyX) - 480 &&
+        playerX >= Number(enemyX) - 600 &&
         playerX < Number(enemyX) + 50 &&
         grounded === "true" &&
-        now - lastEnemyJumpAt > 250 &&
+        now - lastEnemyJumpAt > 150 &&
         (!pitX ||
           playerX < nextPit - 250 ||
           playerX > nextPit + nextPitWidth + 250)
@@ -249,11 +254,11 @@ async function driveRouteUntil(
         enemyX &&
         enemyId &&
         level !== "3" &&
-        playerX >= Number(enemyX) - 300 &&
+        playerX >= Number(enemyX) - 450 &&
         playerX < Number(enemyX) + 50 &&
         grounded === "false" &&
         jumpsUsed === "1" &&
-        now - lastEnemyJumpAt > 250 &&
+        now - lastEnemyJumpAt > 150 &&
         (!pitX ||
           playerX < nextPit - 250 ||
           playerX > nextPit + nextPitWidth + 250)
