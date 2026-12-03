@@ -29,6 +29,7 @@ function makeContext() {
     scale: vi.fn(),
     fillStyle: "",
     fillRect: vi.fn(),
+    fillText: vi.fn(),
     restore: vi.fn(),
   } as unknown as CanvasRenderingContext2D;
 }
@@ -211,4 +212,24 @@ test("draws a revealed coin as a separate pickup", () => {
 
   expect(context.fillRect).toHaveBeenCalledWith(5004, 160, 12, 24);
   expect(context.fillRect).toHaveBeenCalledWith(5008, 164, 4, 7);
+});
+
+test("animates the waving flag and draws reduced-motion death feedback", () => {
+  const context = makeContext();
+  const state = createGameState();
+  state.ending = "flag";
+  state.worldTime = 0.5;
+  drawPlatformerScene(context, 960, 540, state);
+  expect(context.fillRect).toHaveBeenCalledWith(
+    expect.closeTo(LEVELS[0]!.exitX - 52 + Math.sin(6) * 7, 8),
+    LEVELS[0]!.groundY - 90,
+    50,
+    32,
+  );
+
+  state.ending = "death";
+  state.endingSeconds = 0.1;
+  state.reducedMotion = true;
+  drawPlatformerScene(context, 960, 540, state);
+  expect(context.fillText).toHaveBeenCalledWith("ЖИЗНЬ ПОТЕРЯНА", 480, 108);
 });

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   FIRE_INTERVAL,
   GROUND_Y,
@@ -37,6 +37,23 @@ const neutral: GameControls = {
   crouch: false,
   shoot: false,
 };
+
+function finishDeathAnimation(state: ReturnType<typeof createGameState>) {
+  for (let frame = 0; frame < 30 && state.ending !== "none"; frame += 1) {
+    stepGame(state, neutral, 0.05);
+  }
+}
+
+function finishLevelAnimation(state: ReturnType<typeof createGameState>) {
+  const startingLevel = state.campaign.levelIndex;
+  for (
+    let frame = 0;
+    frame < 40 && state.campaign.levelIndex === startingLevel;
+    frame += 1
+  ) {
+    stepGame(state, neutral, 0.05);
+  }
+}
 
 test("swimming slows movement, adds drag, softens falls, and allows repeat strokes", () => {
   const state = createGameState();
@@ -379,6 +396,7 @@ test("falling into a normal pit costs a life and returns to the checkpoint", () 
   }
 
   expect(state.campaign.lives).toBe(2);
+  finishDeathAnimation(state);
   expect(state.player.x).toBe(80);
   expect(state.player.grounded).toBe(true);
 });
@@ -403,6 +421,10 @@ test("losing a life resets size and powerups at the checkpoint", () => {
 
   expect(state.campaign.lives).toBe(2);
   expect(state.campaign.remainingSeconds).toBe(123);
+  expect(state.ending).toBe("death");
+  for (let frame = 0; frame < 30 && state.ending !== "none"; frame += 1) {
+    stepGame(state, neutral, 0.05);
+  }
   expect(state.player.size).toBe("small");
   expect(state.player.height).toBe(56);
   expect(state.player.x).toBe(level.checkpoints[1]!.spawnX);
@@ -418,6 +440,9 @@ test("losing a life resets size and powerups at the checkpoint", () => {
   growthState.campaign.checkpointIndex = 1;
   growthState.collectedGrowth = [level.growthPickups[0]!.id];
   losePlayerLife(growthState);
+  for (let frame = 0; frame < 30 && growthState.ending !== "none"; frame += 1) {
+    stepGame(growthState, neutral, 0.05);
+  }
   expect(growthState.player.size).toBe("small");
   expect(growthState.player.height).toBe(56);
   expect(growthState.collectedGrowth).toEqual([]);
@@ -463,6 +488,7 @@ test("water pits no longer lead into a secret tunnel", () => {
   expect(state.inSecretRoom).toBe(false);
   expect(state.score).toBe(0);
   expect(state.cameraY).toBe(0);
+  finishDeathAnimation(state);
   expect(state.player.x).toBe(
     level.checkpoints[state.campaign.checkpointIndex]!.spawnX,
   );
@@ -749,6 +775,8 @@ test("ranged attacks aim in either direction and a fatal hostile projectile ends
     },
   ];
   stepGame(fatal, neutral, 0.016);
+  expect(fatal.ending).toBe("death");
+  finishDeathAnimation(fatal);
   expect(fatal.campaign.status).toBe("game-over");
   expect(fatal.shotsFired).toBe(0);
 });
@@ -894,6 +922,8 @@ test("ignores defeated bosses, blocks entry into a living boss, and ends after a
   enemy.homeX = enemy.x;
   enemy.y = GROUND_Y - enemy.height;
   stepGame(fatal, neutral, 0.01);
+  expect(fatal.ending).toBe("death");
+  finishDeathAnimation(fatal);
   expect(fatal.campaign.status).toBe("game-over");
 });
 
@@ -1021,6 +1051,13 @@ test("level completion animates the remaining seconds into points", () => {
   expect(state.player.x).toBe(playerX);
 
   stepGame(state, neutral, 12 / TIME_BONUS_SECONDS_PER_SECOND);
+  for (
+    let frame = 0;
+    frame < 40 && state.campaign.levelIndex === 0;
+    frame += 1
+  ) {
+    stepGame(state, neutral, 0.05);
+  }
 
   expect(state.timeBonusActive).toBe(false);
   expect(state.score).toBe(13 * SCORE_VALUES.remainingSecond);
@@ -1038,6 +1075,7 @@ test("entering the final chapter spawns a visible boss and a full enemy wave", (
   state.enemies = [];
 
   stepGame(state, neutral, 0);
+  finishLevelAnimation(state);
 
   expect(state.campaign.levelIndex).toBe(4);
   expect(state.campaign.lives).toBe(3);
@@ -1100,6 +1138,7 @@ test("player form survives chapter transitions while chapter pickups reset", () 
   state.player.x = LEVELS[0]!.exitX;
 
   stepGame(state, neutral, 0);
+  finishLevelAnimation(state);
 
   expect(state.campaign.levelIndex).toBe(1);
   expect(state.player.size).toBe("fire");
@@ -1111,6 +1150,7 @@ test("player form survives chapter transitions while chapter pickups reset", () 
   state.campaign.remainingSeconds = 0;
   state.player.x = LEVELS[1]!.exitX;
   stepGame(state, neutral, 0);
+  finishLevelAnimation(state);
   expect(state.campaign.levelIndex).toBe(2);
   expect(state.player.size).toBe("fire");
   expect(state.player.height).toBe(88);
@@ -1156,6 +1196,13 @@ test("boss arena cannot finish before the boss is defeated", () => {
   state.campaign.remainingSeconds = 0;
   state.player.x = LEVELS[4]!.exitX;
   stepGame(state, neutral, 0);
+  for (
+    let frame = 0;
+    frame < 40 && state.campaign.status !== "complete";
+    frame += 1
+  ) {
+    stepGame(state, neutral, 0.05);
+  }
   expect(state.campaign.status).toBe("complete");
 });
 
@@ -1170,6 +1217,8 @@ test("falling always costs a life, drops the player to small, and keeps time", (
   stepGame(state, neutral, 0.01);
 
   expect(state.campaign.lives).toBe(2);
+  expect(state.ending).toBe("death");
+  finishDeathAnimation(state);
   expect(state.player.size).toBe("small");
   expect(state.player.height).toBe(56);
   expect(state.player.y + state.player.height).toBe(GROUND_Y);
@@ -1300,6 +1349,7 @@ test("timer expiry respawns at the active checkpoint with fresh time", () => {
   state.fireCooldown = 1;
 
   stepGame(state, neutral, NORMAL_LEVEL_SECONDS + 1);
+  finishDeathAnimation(state);
 
   expect(state.campaign.lives).toBe(2);
   expect(state.campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS);
@@ -1312,33 +1362,129 @@ test("timer expiry respawns at the active checkpoint with fresh time", () => {
   expect(state.fireCooldown).toBe(0);
 });
 
-test("timer expiry with the final life enters game over without advancing physics", () => {
+test("timer expiry with the final life plays defeat before game over", () => {
   const state = createGameState();
   state.campaign.lives = 1;
   state.player.x = 400;
 
   stepGame(state, { ...neutral, right: true }, NORMAL_LEVEL_SECONDS + 1);
 
-  expect(state.campaign.status).toBe("game-over");
+  expect(state.campaign.status).toBe("playing");
+  expect(state.ending).toBe("death");
   expect(state.campaign.lives).toBe(0);
   expect(state.player.x).toBe(400);
+  const score = state.score;
+  stepGame(state, { ...neutral, right: true }, 0.05);
+  expect(state.score).toBe(score);
+  finishDeathAnimation(state);
+  expect(state.campaign.status).toBe("game-over");
 });
 
-test("losing a life respawns at the checkpoint and the last loss ends the game", () => {
+test("losing a life plays a short death scene before checkpoint respawn", () => {
   const state = createGameState();
   state.player.x = 4160;
   stepGame(state, neutral, 0);
   state.player.x = 4300;
   expect(losePlayerLife(state)).toBe(true);
   expect(state.campaign.lives).toBe(2);
-  expect(state.player.x).toBe(4160);
+  expect(state.ending).toBe("death");
+  expect(state.player.x).toBe(4300);
   expect(state.campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS);
+  const score = state.score;
+  for (let frame = 0; frame < 30 && state.ending !== "none"; frame += 1) {
+    stepGame(state, { ...neutral, right: true, jump: true }, 0.05);
+  }
+  expect(state.ending).toBe("none");
+  expect(state.player.x).toBe(4160);
+  expect(state.player.y + state.player.height).toBe(GROUND_Y);
+  expect(state.score).toBe(score);
 
   state.campaign.lives = 1;
   expect(losePlayerLife(state)).toBe(true);
   expect(state.campaign.lives).toBe(0);
-  expect(state.campaign.status).toBe("game-over");
+  expect(state.campaign.status).toBe("playing");
+  expect(state.ending).toBe("death");
   expect(losePlayerLife(state)).toBe(false);
+  for (let frame = 0; frame < 30 && state.ending !== "none"; frame += 1) {
+    stepGame(state, neutral, 0.05);
+  }
+  expect(state.campaign.status).toBe("game-over");
+});
+
+test("death animation pauses and resumes without losing its phase", () => {
+  const state = createGameState();
+  expect(losePlayerLife(state)).toBe(true);
+  stepGame(state, neutral, 0.2);
+  const playerY = state.player.y;
+  expect(pauseGame(state)).toBe(true);
+  expect(state.pausedEnding).toBe("death");
+  stepGame(state, { ...neutral, right: true }, 1);
+  expect(state.player.y).toBe(playerY);
+  expect(resumeGame(state)).toBe(true);
+  expect(state.ending).toBe("death");
+  finishDeathAnimation(state);
+  expect(state.campaign.lives).toBe(2);
+  expect(state.ending).toBe("none");
+});
+
+test("reduced motion shortens the death animation", () => {
+  const state = createGameState();
+  state.reducedMotion = true;
+  expect(losePlayerLife(state)).toBe(true);
+  for (let frame = 0; frame < 8 && state.ending !== "none"; frame += 1) {
+    stepGame(state, neutral, 0.05);
+  }
+  expect(state.ending).toBe("none");
+  expect(state.campaign.lives).toBe(2);
+});
+
+test("reads reduced-motion preference when matchMedia is available", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  try {
+    expect(createGameState().reducedMotion).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("cannot lose a life after the campaign has completed", () => {
+  const state = createGameState();
+  state.campaign.status = "complete";
+  expect(losePlayerLife(state)).toBe(false);
+  expect(state.campaign.lives).toBe(3);
+  expect(state.ending).toBe("none");
+});
+
+test("castle transition advances the player with reduced and full motion", () => {
+  const state = createGameState();
+  state.ending = "castle";
+  state.player.x = LEVELS[0]!.exitX - 100;
+  stepGame(state, neutral, 0.05);
+  expect(state.player.x).toBe(LEVELS[0]!.exitX - 91);
+  state.reducedMotion = true;
+  stepGame(state, neutral, 0.05);
+  expect(state.player.x).toBe(80);
+  expect(state.campaign.levelIndex).toBe(1);
+});
+
+test("level exit runs through flag, slide, and castle phases", () => {
+  const state = createGameState();
+  state.reducedMotion = true;
+  state.enemies = [];
+  state.campaign.remainingSeconds = 0;
+  state.player.x = LEVELS[0]!.exitX;
+  stepGame(state, neutral, 0);
+  expect(state.ending).toBe("flag");
+  stepGame(state, neutral, 0.05);
+  stepGame(state, neutral, 0.05);
+  expect(state.ending).toBe("slide");
+  stepGame(state, neutral, 0.05);
+  stepGame(state, neutral, 0.05);
+  expect(state.ending).toBe("castle");
+  stepGame(state, neutral, 0.05);
+  stepGame(state, neutral, 0.05);
+  expect(state.campaign.levelIndex).toBe(1);
+  expect(state.ending).toBe("none");
 });
 
 test("exits move through all levels and complete the final arena", () => {
@@ -1348,6 +1494,13 @@ test("exits move through all levels and complete the final arena", () => {
     state.campaign.remainingSeconds = 0;
     state.player.x = previousLevel.exitX;
     stepGame(state, neutral, 0);
+    for (
+      let frame = 0;
+      frame < 40 && state.campaign.levelIndex === index - 1;
+      frame += 1
+    ) {
+      stepGame(state, neutral, 0.05);
+    }
     expect(state.campaign.levelIndex).toBe(index);
     expect(state.player.x).toBe(80);
     expect(state.campaign.checkpointIndex).toBe(0);
@@ -1360,6 +1513,13 @@ test("exits move through all levels and complete the final arena", () => {
   state.campaign.remainingSeconds = 0;
   state.player.x = LEVELS.at(-1)!.exitX;
   stepGame(state, neutral, 0);
+  for (
+    let frame = 0;
+    frame < 40 && state.campaign.status !== "complete";
+    frame += 1
+  ) {
+    stepGame(state, neutral, 0.05);
+  }
   expect(state.campaign.status).toBe("complete");
   expect(state.campaign.levelIndex).toBe(LEVELS.length - 1);
 });

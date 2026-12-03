@@ -122,6 +122,10 @@ export interface GameState {
   timeBonusPoints: number;
   timeBonusActive: boolean;
   timeBonusProgress: number;
+  ending: "none" | "flag" | "slide" | "castle" | "death" | "defeat";
+  endingSeconds: number;
+  reducedMotion: boolean;
+  pausedEnding: GameState["ending"];
   brokenBricks: string[];
   coinPickups: CoinPickup[];
   collectedGrowth: string[];
@@ -182,6 +186,12 @@ export function createGameState(encoreLevel = 0): GameState {
     timeBonusPoints: 0,
     timeBonusActive: false,
     timeBonusProgress: 0,
+    ending: "none",
+    endingSeconds: 0,
+    reducedMotion:
+      typeof matchMedia !== "undefined" &&
+      matchMedia("(prefers-reduced-motion: reduce)").matches,
+    pausedEnding: "none",
     brokenBricks: [],
     coinPickups: level.bonusCoins.map((coin) => ({ ...coin })),
     collectedGrowth: [],
@@ -261,6 +271,8 @@ function resetAtCheckpoint(state: GameState) {
   );
   state.cameraY = 0;
   state.inSecretRoom = false;
+  state.ending = "none";
+  state.endingSeconds = 0;
 }
 
 function resetForNextLevel(state: GameState) {
@@ -289,6 +301,8 @@ function resetForNextLevel(state: GameState) {
   state.coinPickups = level.bonusCoins.map((coin) => ({ ...coin }));
   state.timeBonusActive = false;
   state.timeBonusProgress = 0;
+  state.ending = "none";
+  state.endingSeconds = 0;
   state.collectedGrowth = [];
   state.collectedFlowers = [];
   state.inSecretRoom = false;
@@ -514,17 +528,27 @@ function updateEnemies(
     if (state.stompProtectionSeconds > 0 && player.velocityY < 0) continue;
     if (state.hurtCooldown > 0) continue;
     damagePlayer(state, enemy.x + enemy.width / 2);
-    if (state.campaign.status !== "playing") return true;
     return true;
   }
   return false;
 }
 
 export function pauseGame(state: GameState) {
+  if (state.ending !== "none" && state.campaign.status === "playing") {
+    state.pausedEnding = state.ending;
+    state.campaign.status = "paused";
+    return true;
+  }
   return setPaused(state.campaign, true);
 }
 
 export function resumeGame(state: GameState) {
+  if (state.campaign.status === "paused" && state.pausedEnding !== "none") {
+    state.campaign.status = "playing";
+    state.ending = state.pausedEnding;
+    state.pausedEnding = "none";
+    return true;
+  }
   return setPaused(state.campaign, false);
 }
 
@@ -551,9 +575,22 @@ export function startHarderEncore(state: GameState) {
 }
 
 export function losePlayerLife(state: GameState) {
+  if (state.ending !== "none" || state.campaign.status === "game-over") {
+    return false;
+  }
   const lost = loseLife(state.campaign);
-  if (lost && state.campaign.status === "playing") {
-    resetAtCheckpoint(state);
+  if (lost) {
+    state.campaign.status = "playing";
+    state.ending = "death";
+    state.endingSeconds = 0;
+    state.pausedEnding = "none";
+    state.timeBonusActive = false;
+    state.player.velocityX = 0;
+    state.player.velocityY = -360;
+    state.projectiles = [];
+    state.enemyProjectiles = [];
+    state.fireCooldown = 0;
+    state.jumpHeld = false;
   }
   return lost;
 }
@@ -563,6 +600,80 @@ function finishLevel(state: GameState) {
   if (movedToNextLevel) {
     state.campaign.lives = Math.max(state.campaign.lives, INITIAL_LIVES);
     resetForNextLevel(state);
+  }
+}
+
+function beginLevelEnding(state: GameState) {
+  state.ending = "flag";
+  state.endingSeconds = 0;
+  state.pausedEnding = "none";
+  state.timeBonusActive = false;
+  state.player.velocityX = 0;
+  state.player.velocityY = 0;
+  state.player.grounded = false;
+}
+
+function stepEnding(state: GameState, elapsed: number) {
+  const delta = Math.max(0, Math.min(elapsed, MAX_FRAME_SECONDS));
+  state.endingSeconds += delta;
+  const short = state.reducedMotion;
+  if (state.ending === "death" || state.ending === "defeat") {
+    const deathDuration = short ? 0.38 : 0.95;
+    const riseDuration = deathDuration * 0.28;
+    const hangDuration = deathDuration * 0.14;
+    const fallStart = riseDuration + hangDuration;
+    if (state.endingSeconds < riseDuration) {
+      state.player.y -= delta * (short ? 130 : 210);
+    } else if (state.endingSeconds >= fallStart) {
+      state.player.velocityY += GRAVITY * delta * 0.9;
+    } else {
+      state.player.velocityY = 0;
+    }
+    state.player.y += state.player.velocityY * delta;
+    if (state.endingSeconds >= deathDuration) {
+      if (state.campaign.lives > 0) {
+        resetAtCheckpoint(state);
+        state.ending = "none";
+        state.endingSeconds = 0;
+      } else {
+        state.ending = "none";
+        state.campaign.status = "game-over";
+      }
+    }
+    return;
+  }
+  const flagTime = short ? 0.08 : 0.35;
+  const slideTime = short ? 0.1 : 0.6;
+  const castleTime = short ? 0.1 : 0.45;
+  const level = currentLevel(state.campaign);
+  if (state.ending === "flag") {
+    state.player.y = Math.max(
+      level.groundY - state.player.height - 72,
+      state.player.y - delta * 320,
+    );
+    if (state.endingSeconds >= flagTime) {
+      state.ending = "slide";
+      state.endingSeconds = 0;
+    }
+  } else if (state.ending === "slide") {
+    state.player.y = Math.min(
+      level.groundY - state.player.height,
+      state.player.y + delta * 250,
+    );
+    if (state.endingSeconds >= slideTime) {
+      state.ending = "castle";
+      state.endingSeconds = 0;
+    }
+  } else {
+    state.player.x += delta * (short ? 60 : 180);
+    state.cameraX = Math.min(
+      Math.max(state.player.x - VIEW_WIDTH * 0.36, 0),
+      level.worldWidth - VIEW_WIDTH,
+    );
+    if (state.endingSeconds >= castleTime) {
+      state.ending = "none";
+      finishLevel(state);
+    }
   }
 }
 
@@ -578,7 +689,7 @@ function updateTimeBonus(state: GameState, elapsedSeconds: number) {
   if (state.campaign.remainingSeconds === 0) {
     state.timeBonusActive = false;
     state.timeBonusProgress = 0;
-    finishLevel(state);
+    beginLevelEnding(state);
   }
 }
 
@@ -614,16 +725,32 @@ export function stepGame(
   speedScale = 1,
 ) {
   if (state.campaign.status !== "playing") return;
+  if (state.ending !== "none") {
+    stepEnding(state, deltaSeconds);
+    return;
+  }
   if (state.timeBonusActive) {
     updateTimeBonus(state, deltaSeconds);
     return;
   }
   const timerResult = advanceCampaignTime(state.campaign, deltaSeconds);
   if (timerResult === "life-lost") {
-    resetAtCheckpoint(state);
+    state.ending = "death";
+    state.endingSeconds = 0;
+    state.player.velocityX = 0;
+    state.player.velocityY = -360;
+    state.projectiles = [];
+    state.enemyProjectiles = [];
     return;
   }
-  if (timerResult === "game-over") return;
+  if (timerResult === "game-over") {
+    state.campaign.status = "playing";
+    state.ending = "death";
+    state.endingSeconds = 0;
+    state.player.velocityX = 0;
+    state.player.velocityY = -360;
+    return;
+  }
 
   const delta = Math.min(Math.max(deltaSeconds, 0), MAX_FRAME_SECONDS);
   updateFireHazards(state, delta);
@@ -885,7 +1012,7 @@ export function stepGame(
       projectile.y > 0
     );
   });
-  if (state.campaign.status !== "playing") return;
+  if (state.ending !== "none" || state.campaign.status !== "playing") return;
 
   state.fireCooldown = Math.max(0, state.fireCooldown - delta);
   if (controls.shoot && player.size === "fire" && state.fireCooldown === 0) {
@@ -962,7 +1089,7 @@ export function stepGame(
         player.velocityX = 0;
         player.velocityY = 0;
       } else {
-        finishLevel(state);
+        beginLevelEnding(state);
       }
     }
   }

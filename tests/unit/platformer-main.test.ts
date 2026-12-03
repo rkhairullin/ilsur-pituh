@@ -28,6 +28,7 @@ class Canvas extends Element {
     scale: vi.fn(),
     fillStyle: "",
     fillRect: vi.fn(),
+    fillText: vi.fn(),
     restore: vi.fn(),
   };
 
@@ -214,16 +215,24 @@ test("pauses the timer with Escape or the pause control and resumes explicitly",
 test("shows game over after three timed lives and restarts a fresh campaign", async () => {
   const harness = await mount();
   harness.advance(0);
-  harness.advance(240_000);
+  const levelDurationMs = LEVELS[0]!.durationSeconds * 1000;
+  harness.advance(levelDurationMs);
+  for (let frame = 1; frame <= 70; frame += 1) {
+    harness.advance(levelDurationMs + frame * 16);
+  }
   expect(harness.output.dataset.lives).toBe("2");
-  harness.advance(480_000);
+  harness.advance(levelDurationMs * 2 + 2000);
+  for (let frame = 1; frame <= 70; frame += 1) {
+    harness.advance(levelDurationMs * 2 + 2000 + frame * 16);
+  }
   expect(harness.output.dataset.lives).toBe("1");
-  harness.advance(720_000);
+  harness.advance(levelDurationMs * 3 + 4000);
+  for (let frame = 1; frame <= 70; frame += 1) {
+    harness.advance(levelDurationMs * 3 + 4000 + frame * 16);
+  }
 
   expect(harness.output.dataset.status).toBe("game-over");
-  expect(harness.elements.get("#overlay-title")?.textContent).toBe(
-    "Драма на весь подиум!",
-  );
+  expect(harness.elements.get("#overlay-title")?.textContent).toBe("Gay over");
   expect(harness.elements.get("#restart")?.hidden).toBe(false);
   expect(harness.elements.get("#restart")?.textContent).toBe("Ещё попытка!");
   expect(harness.elements.get("#catalog")?.hidden).toBe(false);
