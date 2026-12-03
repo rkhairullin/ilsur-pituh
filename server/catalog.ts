@@ -28,6 +28,15 @@ export const games: GameCard[] = [
       "Ильсур мчит по радужному лабиринту, собирает члены и ускользает от четырёх очень разных поклонников",
     id: "ilsur-pacman",
   },
+  {
+    title: "Ильсур — Питушарио",
+    href: "/ilsur-platformer/",
+    image: "/catalog/platformer-preview.png",
+    imageAlt: "Ильсур проходит платформенный уровень",
+    description:
+      "Ильсур — Питушарио: радуга здесь не фон, а маршрут прайд-парада. Трубы делают каминг-аут, грибы выходят из шкафа, а финальный босс всё ещё не понял, что уровень давно стал инклюзивным",
+    id: "ilsur-platformer",
+  },
 ];
 
 function escapeHtml(value: string) {
@@ -43,7 +52,17 @@ function escapeHtml(value: string) {
 
 function renderRecords(records: RecordEntry[], withDate = false, gameId = "") {
   if (!records.length) return "<p>Пока нет результатов</p>";
-  return `<ol>${records.map((record) => `<li>${withDate ? (["🥇 ", "🥈 ", "🥉 "][record.place - 1] ?? "") : ""}${escapeHtml(record.nickname)}${gameId === "ilsur-pacman" ? ` · Членов напихано: ${record.caught} · Круг: ${record.circle} · Раунд: ${record.round}` : ` · Очков: ${record.score} · Членов напихано: ${record.caught}`}${withDate ? ` · Дата: ${new Date(record.finishedAt).toISOString().slice(0, 10)}` : ""}</li>`).join("")}</ol>`;
+  return `<ol>${records.map((record) => `<li>${withDate ? (["🥇 ", "🥈 ", "🥉 "][record.place - 1] ?? "") : ""}${escapeHtml(record.nickname)}${gameId === "ilsur-pacman" ? ` · Членов напихано: ${record.caught} · Круг: ${record.circle} · Раунд: ${record.round}` : gameId === "ilsur-platformer" ? ` · Очков: ${record.score} · Время: ${formatElapsed(record.elapsedMs)}${encoreProgress(record.encoreLevel)}` : ` · Очков: ${record.score} · Членов напихано: ${record.caught}`}${withDate ? ` · Дата: ${new Date(record.finishedAt).toISOString().slice(0, 10)}` : ""}</li>`).join("")}</ol>`;
+}
+
+function encoreProgress(level: number) {
+  return level > 0 ? ` · На бис до уровня ${level}` : "";
+}
+
+function formatElapsed(milliseconds: number | null) {
+  if (milliseconds === null) return "—";
+  const seconds = Math.floor(milliseconds / 1000);
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 export function renderRating(
@@ -52,13 +71,32 @@ export function renderRating(
   personal: RecordEntry | undefined,
   totals: { games: number; score: number; caught: number },
   latest?: Pick<RecordEntry, "score" | "caught"> &
-    Partial<Pick<RecordEntry, "circle" | "round">>,
+    Partial<
+      Pick<RecordEntry, "circle" | "round" | "elapsedMs" | "encoreLevel">
+    >,
 ) {
   const isPackman = game.id === "ilsur-pacman";
+  const isPlatformer = game.id === "ilsur-platformer";
   const recordSummary = (record: RecordEntry) =>
     isPackman
       ? `Членов напихано: ${record.caught} · Круг: ${record.circle} · Раунд: ${record.round}`
-      : `Очков: ${record.score} · Членов напихано: ${record.caught}`;
+      : isPlatformer
+        ? `Очков: ${record.score} · Время прохождения: ${formatElapsed(record.elapsedMs)}${encoreProgress(record.encoreLevel)}`
+        : `Очков: ${record.score} · Членов напихано: ${record.caught}`;
+  const platformerLatest = latest
+    ? `Очков: ${latest.score} · Время прохождения: ${formatElapsed(latest.elapsedMs ?? null)}${encoreProgress(latest.encoreLevel ?? 0)}`
+    : "";
+  const rankings = `<section><h2>Топ-20</h2>${renderRecords(records, true, game.id)}</section>`;
+  const personalResults = isPlatformer
+    ? `<section><h2>Личные результаты</h2><p>${personal ? `Место: ${personal.place} · ${recordSummary(personal)}` : "У тебя пока нет результата"}</p>${latest ? `<p>Последняя игра · ${platformerLatest}</p>` : ""}</section>`
+    : `<section><h2>Твоё место</h2><p>${personal ? `Место: ${personal.place} · ${recordSummary(personal)}` : "У тебя пока нет результата"}</p>${latest ? `<p>Последняя игра · ${isPackman ? `Членов напихано: ${latest.caught} · Круг: ${latest.circle} · Раунд: ${latest.round}` : `Очков: ${latest.score} · Членов напихано: ${latest.caught}`}</p>` : ""}</section>`;
+  const totalsContent = isPlatformer
+    ? `<section><h2>Завершено серий</h2><p>${totals.games}</p></section>`
+    : `<section><h2>За всё время</h2><dl>
+<dt>Сыграно партий:</dt><dd>${totals.games}</dd>
+${isPackman ? "" : `<dt>Очков:</dt><dd>${totals.score}</dd>`}
+<dt>Членов напихано:</dt><dd>${totals.caught}</dd>
+</dl></section>`;
   return `<!doctype html>
 <html lang="ru">
 <head>
@@ -72,15 +110,11 @@ export function renderRating(
 </head>
 <body>
 <main class="catalog rating-page">
-<nav><a class="catalog-button" href="/">Каталог игр</a> <a class="catalog-button" href="${game.href}instructions">Играть</a></nav>
+<nav><a class="catalog-button" href="/">Каталог игр</a> <a class="catalog-button" href="${isPlatformer ? game.href : `${game.href}instructions`}">Играть</a></nav>
 <h1>Рейтинг · ${game.title}</h1>
-<section><h2>Топ-20</h2>${renderRecords(records, true, game.id)}</section>
-<section><h2>Твоё место</h2><p>${personal ? `Место: ${personal.place} · ${recordSummary(personal)}` : "У тебя пока нет результата"}</p>${latest ? `<p>Последняя игра · ${isPackman ? `Членов напихано: ${latest.caught} · Круг: ${latest.circle} · Раунд: ${latest.round}` : `Очков: ${latest.score} · Членов напихано: ${latest.caught}`}</p>` : ""}</section>
-<section><h2>За всё время</h2><dl>
-<dt>Сыграно партий:</dt><dd>${totals.games}</dd>
-${isPackman ? "" : `<dt>Очков:</dt><dd>${totals.score}</dd>`}
-<dt>Членов напихано:</dt><dd>${totals.caught}</dd>
-</dl></section>
+${rankings}
+${personalResults}
+${totalsContent}
 </main>
 </body>
 </html>`;
@@ -91,9 +125,11 @@ export function renderCatalog(
   top: (game: string) => RecordEntry[],
 ) {
   const cards = games
-    .map(
-      (game) => `<article class="game-card">
-  <a class="game-card__preview" href="${game.href}instructions" aria-label="Открыть игру ${game.title}">
+    .map((game) => {
+      const launchHref =
+        game.id === "ilsur-platformer" ? game.href : `${game.href}instructions`;
+      return `<article class="game-card">
+  <a class="game-card__preview" href="${launchHref}" aria-label="Открыть игру ${game.title}">
     <img src="${game.image}" alt="${game.imageAlt}" width="1200" height="675">
     <span class="game-card__play-indicator" aria-hidden="true">▶</span>
   </a>
@@ -101,10 +137,10 @@ export function renderCatalog(
     <h2>${game.title}</h2>
     <p class="game-card__description">${game.description}</p>
     <div class="game-card__rating"><h3>Топ-5</h3>${renderRecords(top(game.id), false, game.id)}<a href="${game.href}rating">Полный рейтинг</a></div>
-    <a class="catalog-button" href="${game.href}instructions">К игре</a>
+    <a class="catalog-button" href="${launchHref}">К игре</a>
   </div>
-</article>`,
-    )
+ </article>`;
+    })
     .join("\n");
 
   return `<!doctype html>

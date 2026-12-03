@@ -1,5 +1,9 @@
 import type { CampaignState } from "./campaign.js";
-import { currentLevel, levelDurationSeconds } from "./campaign.js";
+import {
+  currentLevel,
+  encoreSpeedMultiplier,
+  levelDurationSeconds,
+} from "./campaign.js";
 
 export interface CampaignStatusElement {
   hidden: boolean;
@@ -60,8 +64,10 @@ export function renderCampaignStatus(
   } else if (campaign.status === "complete") {
     elements.title.textContent = "Браво, королева! 🌈";
     if (canStartEncore) {
-      elements.message.textContent =
-        "Финал был ослепителен! На бис — на 20 секунд меньше в каждом уровне.";
+      const fasterBy = Math.round(
+        (encoreSpeedMultiplier(campaign.encoreLevel + 1) - 1) * 100,
+      );
+      elements.message.textContent = `Финал был ослепителен! На бис — на 20 секунд меньше в каждом уровне, мир и враги быстрее на ${fasterBy}%.`;
       elements.restart.textContent = "На бис: сложнее!";
     } else {
       elements.message.textContent =

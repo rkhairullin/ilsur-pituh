@@ -41,6 +41,31 @@ const neutral: GameControls = {
   shoot: false,
 };
 
+test("encore speeds up the world while preserving player movement and timer pace", () => {
+  const normal = createGameState(0);
+  const encore = createGameState(1);
+  const normalEnemy = normal.enemies.find((enemy) => enemy.speed > 0)!;
+  const encoreEnemy = encore.enemies.find(
+    (enemy) => enemy.id === normalEnemy.id,
+  )!;
+  const normalEnemyStart = normalEnemy.x;
+  const encoreEnemyStart = encoreEnemy.x;
+  const controls = { ...neutral, right: true };
+
+  stepGame(normal, controls, 0.05, 0.8);
+  stepGame(encore, controls, 0.05, 0.8);
+
+  expect(encore.worldTime).toBeCloseTo(normal.worldTime * 1.1);
+  expect(encoreEnemy.x - encoreEnemyStart).toBeCloseTo(
+    (normalEnemy.x - normalEnemyStart) * 1.1,
+  );
+  expect(encore.player.x).toBe(normal.player.x);
+  expect(encore.elapsedSeconds).toBe(normal.elapsedSeconds);
+  expect(NORMAL_LEVEL_SECONDS - normal.campaign.remainingSeconds).toBeCloseTo(
+    NORMAL_LEVEL_SECONDS - 20 - encore.campaign.remainingSeconds,
+  );
+});
+
 function finishDeathAnimation(state: ReturnType<typeof createGameState>) {
   for (let frame = 0; frame < 30 && state.ending !== "none"; frame += 1) {
     stepGame(state, neutral, 0.05);

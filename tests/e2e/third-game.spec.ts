@@ -201,7 +201,7 @@ async function driveRouteUntil(
       const nextObstacle = Number(obstacleX);
       const obstacleKey = `${level}:${obstacleX}`;
       const widePit = nextPitWidth >= 430;
-      const pitLead = widePit ? 250 : 50;
+      const pitLead = widePit ? 250 : 40;
       if (grounded === "true") {
         airJumpStartedAt = null;
         usedSecondJump = false;
@@ -487,8 +487,20 @@ test("direct private link requires login and opens a Canvas prototype", async ({
   await expect(page.getByRole("button", { name: "Пауза" })).toBeVisible();
 
   await page.goto("/");
-  await expect(page.locator(".game-card")).toHaveCount(2);
-  await expect(page.locator("main")).not.toContainText("Большое приключение");
+  await expect(page.locator(".game-card")).toHaveCount(3);
+  await expect(page.locator("main")).toContainText("Ильсур — Питушарио");
+  await expect(page.locator(".game-card").nth(2)).toContainText(
+    "маршрут прайд-парада",
+  );
+  await expect(
+    page.locator(".game-card").nth(2).locator(".game-card__preview"),
+  ).toHaveAttribute("href", "/ilsur-platformer/");
+  await page
+    .locator(".game-card")
+    .nth(2)
+    .getByRole("link", { name: "К игре" })
+    .click();
+  await expect(page).toHaveURL("/ilsur-platformer/");
 });
 
 test("pause and resume stop and restart the level timer", async ({ page }) => {
@@ -564,7 +576,7 @@ test("the pause menu returns to the game catalog", async ({ page }) => {
   await expect(page).toHaveScreenshot("third-game-pause-1280x720.png");
   await page.getByRole("link", { name: "В каталог" }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.locator(".game-card")).toHaveCount(2);
+  await expect(page.locator(".game-card")).toHaveCount(3);
 });
 
 test("activates checkpoints, enters the water chapter, and swims with touch", async ({
@@ -860,6 +872,18 @@ test("the retry button starts a fresh run after three pit falls", async ({
       password: "browser-test-password",
     },
   });
+  let failedSave = false;
+  const resultKeys: string[] = [];
+  await page.route("**/api/games/ilsur-platformer/rounds/*", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.elapsedMs === undefined) return route.continue();
+    resultKeys.push(route.request().url().split("/").at(-1)!);
+    if (!failedSave) {
+      failedSave = true;
+      return route.fulfill({ status: 503, body: "offline" });
+    }
+    return route.continue();
+  });
   await page.goto("/ilsur-platformer/");
   const state = page.locator("#game-state");
   await driveRouteUntil(
@@ -868,6 +892,19 @@ test("the retry button starts a fresh run after three pit falls", async ({
     async () => (await state.getAttribute("data-status")) === "game-over",
     1700,
   );
+
+  await expect(page.getByRole("status")).toHaveText(
+    "Результат не подтверждён. Повтори сохранение.",
+  );
+  await expect(
+    page.getByRole("button", { name: "Повторить сохранение" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Повторить сохранение" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Общий результат серии сохранён",
+  );
+  expect(resultKeys).toHaveLength(2);
+  expect(resultKeys[0]).toBe(resultKeys[1]);
 
   await page.getByRole("button", { name: "Ещё попытка!" }).click();
 

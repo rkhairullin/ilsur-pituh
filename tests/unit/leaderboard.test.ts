@@ -42,6 +42,8 @@ test("limits the ranking, returns a personal place outside the top, and isolates
       caught: 1,
       circle: 1,
       round: 1,
+      elapsedMs: null,
+      encoreLevel: 0,
     });
     board.finish("arcade", "later", 22, "session", 0, 0);
     expect(board.latest("arcade", 22)).toEqual({
@@ -49,6 +51,8 @@ test("limits the ranking, returns a personal place outside the top, and isolates
       caught: 0,
       circle: 1,
       round: 1,
+      elapsedMs: null,
+      encoreLevel: 0,
     });
     expect(board.latest("empty", 22)).toBeUndefined();
     expect(board.ranking("arcade", 20, 22).personal?.score).toBe(10);
@@ -132,6 +136,136 @@ test("ranks Packman by catches, then circle, then round, and keeps the best run 
   }
 });
 
+test("sums an encore series and ranks it by total score then elapsed time", () => {
+  const database = new DatabaseSync(":memory:");
+  try {
+    database.exec(
+      "CREATE TABLE players (id INTEGER PRIMARY KEY, nickname TEXT)",
+    );
+    const insert = database.prepare(
+      "INSERT OR IGNORE INTO players VALUES (?, ?)",
+    );
+    const board = createLeaderboard(database);
+    const save = (
+      player: number,
+      key: string,
+      score: number,
+      elapsedMs: number,
+      encoreLevel = 0,
+      caught = 0,
+    ) => {
+      insert.run(player, `Player ${player}`);
+      expect(board.start("ilsur-platformer", key, player, "session")).toBe(
+        true,
+      );
+      expect(
+        board.finish(
+          "ilsur-platformer",
+          key,
+          player,
+          "session",
+          score,
+          caught,
+          1,
+          1,
+          elapsedMs,
+          encoreLevel,
+        ),
+      ).toBe(true);
+    };
+    save(1, "alice-slower", 1000, 91_000, 0, 3);
+    save(1, "alice-series", 1000, 70_000, 0, 4);
+    expect(
+      board.finish(
+        "ilsur-platformer",
+        "alice-series",
+        1,
+        "session",
+        2550,
+        9,
+        1,
+        1,
+        150_000,
+        2,
+      ),
+    ).toBe(true);
+    expect(
+      board.finish(
+        "ilsur-platformer",
+        "alice-series",
+        1,
+        "session",
+        2550,
+        9,
+        1,
+        1,
+        150_000,
+        2,
+      ),
+    ).toBe(true);
+    expect(
+      board.finish(
+        "ilsur-platformer",
+        "alice-series",
+        1,
+        "session",
+        1000,
+        4,
+        1,
+        1,
+        70_000,
+        0,
+      ),
+    ).toBe(false);
+    save(2, "bob", 1000, 80_000, 0, 3);
+    save(3, "cara", 1500, 120_000, 0, 4);
+
+    expect(
+      board
+        .ranking("ilsur-platformer", 10)
+        .top.map(({ playerId, place, score, elapsedMs, encoreLevel }) => ({
+          playerId,
+          place,
+          score,
+          elapsedMs,
+          encoreLevel,
+        })),
+    ).toEqual([
+      {
+        playerId: 1,
+        place: 1,
+        score: 2550,
+        elapsedMs: 150_000,
+        encoreLevel: 2,
+      },
+      {
+        playerId: 3,
+        place: 2,
+        score: 1500,
+        elapsedMs: 120_000,
+        encoreLevel: 0,
+      },
+      {
+        playerId: 2,
+        place: 3,
+        score: 1000,
+        elapsedMs: 80_000,
+        encoreLevel: 0,
+      },
+    ]);
+    expect(board.latest("ilsur-platformer", 1)).toMatchObject({
+      score: 2550,
+      elapsedMs: 150_000,
+      encoreLevel: 2,
+    });
+    expect(board.ranking("ilsur-platformer", 10).top).toHaveLength(3);
+    expect(board.totals("ilsur-platformer", 1).games).toBe(2);
+    expect(board.ranking("ilsur-lovit-chleny", 10).top).toEqual([]);
+  } finally {
+    database.close();
+  }
+});
+
 test("adds progress columns when opening an existing leaderboard database", () => {
   const database = new DatabaseSync(":memory:");
   try {
@@ -151,6 +285,7 @@ test("adds progress columns when opening an existing leaderboard database", () =
     expect(board.ranking("ilsur-pacman", 5).top[0]).toMatchObject({
       circle: 1,
       round: 3,
+      elapsedMs: null,
     });
   } finally {
     database.close();

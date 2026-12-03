@@ -34,7 +34,7 @@ test("catalog opens the second game's instructions and then Packman", async ({
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openCatalog(page);
-  await expect(page.locator(".library-count")).toContainText("02");
+  await expect(page.locator(".library-count")).toContainText("03");
   await expect(
     page.getByRole("heading", { name: "Ильсур-Пакман-Членоед" }),
   ).toBeVisible();
@@ -60,44 +60,61 @@ for (const viewport of [
   { width: 390, height: 844 },
 ]) {
   test(`@visual catalog ${viewport.width}x${viewport.height}`, async ({
-    page,
+    browser,
   }) => {
-    await page.setViewportSize(viewport);
-    await openCatalog(page);
-    await expect(
-      page.getByRole("heading", { name: "Ильсур - пИтух" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", {
-        name: "Игры, где можно отпетушить Ильсура",
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("img", {
-        name: "Скриншот игрового экрана во время полёта банана",
-      }),
-    ).toHaveJSProperty("naturalWidth", 1200);
-    await expect(
-      page.getByRole("img", { name: "Ильсур и радужные петухи в лабиринте" }),
-    ).toHaveJSProperty("naturalWidth", 1200);
-    await expect(
-      page.locator(".game-card").first().getByText("Пока нет результатов"),
-    ).toBeVisible();
-    expect(
-      await page.evaluate(() => [
-        document.documentElement.scrollWidth,
-        document.documentElement.clientWidth,
-      ]),
-    ).toEqual([viewport.width, viewport.width]);
-    await page
-      .getByRole("heading", { name: "Ильсур-Пакман-Членоед" })
-      .scrollIntoViewIfNeeded();
-    await expect(page).toHaveScreenshot(
-      `catalog-second-game-${viewport.width}x${viewport.height}.png`,
-    );
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(page).toHaveScreenshot(
-      `catalog-${viewport.width}x${viewport.height}.png`,
-    );
+    const builtApp = new URL("../../dist/server/app.js", import.meta.url);
+    const { createApp } = (await import(
+      builtApp.href
+    )) as typeof import("../../server/app.js");
+    const server = createApp({
+      password: "browser-test-password",
+      databasePath: ":memory:",
+      secureCookie: false,
+    });
+    const baseURL = await server.listen({ host: "127.0.0.1", port: 0 });
+    const context = await browser.newContext({ baseURL, viewport });
+    const page = await context.newPage();
+    try {
+      await openCatalog(page);
+      await expect(
+        page.getByRole("heading", { name: "Ильсур - пИтух" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("heading", {
+          name: "Игры, где можно отпетушить Ильсура",
+        }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("img", {
+          name: "Скриншот игрового экрана во время полёта банана",
+        }),
+      ).toHaveJSProperty("naturalWidth", 1200);
+      await expect(
+        page.getByRole("img", {
+          name: "Ильсур и радужные петухи в лабиринте",
+        }),
+      ).toHaveJSProperty("naturalWidth", 1200);
+      await expect(
+        page.getByRole("img", {
+          name: "Ильсур проходит платформенный уровень",
+        }),
+      ).toHaveJSProperty("naturalWidth", 1280);
+      await expect(
+        page.locator(".game-card").first().getByText("Пока нет результатов"),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(() => [
+          document.documentElement.scrollWidth,
+          document.documentElement.clientWidth,
+        ]),
+      ).toEqual([viewport.width, viewport.width]);
+      await expect(page).toHaveScreenshot(
+        `catalog-${viewport.width}x${viewport.height}.png`,
+        { fullPage: true },
+      );
+    } finally {
+      await context.close();
+      await server.close();
+    }
   });
 }

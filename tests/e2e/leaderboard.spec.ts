@@ -140,6 +140,68 @@ test("a completed round survives a network retry and appears in another browser 
   }
 });
 
+test("platformer series sum encore results and show the deepest level", async ({
+  page,
+}) => {
+  const builtApp = new URL("../../dist/server/app.js", import.meta.url);
+  const { createApp } = (await import(
+    builtApp.href
+  )) as typeof import("../../server/app.js");
+  const server = createApp({
+    password: "ranking-test",
+    databasePath: ":memory:",
+    secureCookie: false,
+  });
+  const baseURL = await server.listen({ host: "127.0.0.1", port: 0 });
+  try {
+    await page.request.post(`${baseURL}/login`, {
+      form: { nickname: "Игрок приключения", password: "ranking-test" },
+    });
+    const url = `${baseURL}/api/games/ilsur-platformer/rounds/${crypto.randomUUID()}`;
+    const checkpoints = [
+      { encoreLevel: 0, score: 1800, caught: 3, elapsedMs: 120_000 },
+      { encoreLevel: 1, score: 2100, caught: 4, elapsedMs: 150_000 },
+      { encoreLevel: 2, score: 2250, caught: 5, elapsedMs: 175_000 },
+    ];
+
+    for (const { encoreLevel, score, caught, elapsedMs } of checkpoints) {
+      const start = await page.request.post(url, { data: { encoreLevel } });
+      expect(start.status()).toBe(204);
+      const result = await page.request.post(url, {
+        data: { encoreLevel, score, caught, elapsedMs },
+      });
+      expect(result.status()).toBe(204);
+      if (encoreLevel === 1) {
+        const retry = await page.request.post(url, {
+          data: { encoreLevel, score, caught, elapsedMs },
+        });
+        expect(retry.status()).toBe(204);
+      }
+    }
+
+    await page.goto(`${baseURL}/ilsur-platformer/rating`);
+    await expect(page.getByRole("heading", { name: "Топ-20" })).toBeVisible();
+    await expect(page.locator("main")).toContainText(
+      "Игрок приключения · Очков: 2250 · Время: 02:55 · На бис до уровня 2",
+    );
+    await expect(page.locator("main")).toContainText("Завершено серий1");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(1280);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(390);
+    await page.goto(`${baseURL}/`);
+    await expect(page.locator(".game-card")).toHaveCount(3);
+    await expect(page.locator(".game-card").nth(2)).toContainText(
+      "Игрок приключения · Очков: 2250 · Время: 02:55 · На бис до уровня 2",
+    );
+  } finally {
+    await server.close();
+  }
+});
+
 test("@visual empty ranking on desktop and mobile", async ({ page }) => {
   await page.request.post("/login", {
     form: { nickname: "Новый игрок", password: "browser-test-password" },

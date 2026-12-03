@@ -4,6 +4,15 @@ export const INITIAL_LIVES = 3;
 export const NORMAL_LEVEL_SECONDS = 240;
 export const BOSS_ARENA_SECONDS = 420;
 export const ENCORE_TIME_PENALTY_SECONDS = 20;
+export const ENCORE_SPEED_INCREMENT = 0.1;
+export const ENCORE_SPEED_CAP = 2;
+
+export function encoreSpeedMultiplier(encoreLevel: number) {
+  const level = Number.isFinite(encoreLevel)
+    ? Math.max(0, Math.floor(encoreLevel))
+    : 0;
+  return Math.min(1 + level * ENCORE_SPEED_INCREMENT, ENCORE_SPEED_CAP);
+}
 
 export interface Checkpoint {
   x: number;

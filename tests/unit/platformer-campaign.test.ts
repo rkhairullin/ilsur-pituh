@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import {
   BOSS_ARENA_SECONDS,
   ENCORE_TIME_PENALTY_SECONDS,
+  ENCORE_SPEED_CAP,
+  ENCORE_SPEED_INCREMENT,
   INITIAL_LIVES,
   LEVELS,
   NORMAL_LEVEL_SECONDS,
@@ -12,6 +14,7 @@ import {
   createCampaignState,
   createLevel,
   currentLevel,
+  encoreSpeedMultiplier,
   levelGoalLayout,
   loseLife,
   levelDurationSeconds,
@@ -375,6 +378,17 @@ test("encore runs have less time while retries keep the current difficulty", () 
   expect(advanceCampaignTime(campaign, 1)).toBe("life-lost");
   expect(campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS - 20);
   expect(campaign.encoreLevel).toBe(1);
+});
+
+test("encore world speed rises predictably and stops at its configured cap", () => {
+  expect(ENCORE_SPEED_INCREMENT).toBe(0.1);
+  expect(ENCORE_SPEED_CAP).toBe(2);
+  expect([0, 1, 2, 5, 10, 11, 50].map(encoreSpeedMultiplier)).toEqual([
+    1, 1.1, 1.2, 1.5, 2, 2, 2,
+  ]);
+  expect(encoreSpeedMultiplier(-3)).toBe(1);
+  expect(encoreSpeedMultiplier(Number.NaN)).toBe(1);
+  expect(encoreSpeedMultiplier(2.8)).toBe(1.2);
 });
 
 test("timer expiry loses a life, restores time, and ends after the last life", () => {
