@@ -8,9 +8,11 @@ import {
   activateCheckpoint,
   advanceCampaignTime,
   advanceLevel,
+  castleDesignForLevel,
   createCampaignState,
   createLevel,
   currentLevel,
+  levelGoalLayout,
   loseLife,
   levelDurationSeconds,
   setPaused,
@@ -163,6 +165,27 @@ test("defines five themed campaign chapters with long normal routes", () => {
   );
   expect(LEVELS[2]?.secretRoom).toBeNull();
   expect(LEVELS[3]?.secretRoom).not.toBeNull();
+});
+
+test("castle tiers grow through the campaign and follow each level palette", () => {
+  const designs = LEVELS.map((level, index) =>
+    castleDesignForLevel(index, level.palette),
+  );
+
+  expect(designs.map((design) => design.tiers)).toEqual([1, 2, 3, 4, 5]);
+  for (let index = 1; index < designs.length; index += 1) {
+    expect(designs[index]!.width).toBeGreaterThan(designs[index - 1]!.width);
+    expect(designs[index]!.height).toBeGreaterThan(designs[index - 1]!.height);
+  }
+  expect(designs[1]!.wall).not.toBe(designs[0]!.wall);
+  expect(designs[2]!.trim).not.toBe(designs[1]!.trim);
+
+  for (const [index, level] of LEVELS.entries()) {
+    const goal = levelGoalLayout(level, index);
+    expect(goal.flagX).toBeLessThan(goal.castleLeft);
+    expect(goal.doorX).toBeGreaterThan(goal.castleLeft);
+    expect(goal.doorEntryX).toBeLessThan(level.exitX);
+  }
 });
 
 test("builds empty, sorted, edge-touching, and boss layouts safely", () => {

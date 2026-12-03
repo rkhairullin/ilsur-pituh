@@ -105,7 +105,7 @@ async function mount(
   vi.stubGlobal("document", document);
   vi.stubGlobal("window", window);
   vi.stubGlobal("requestAnimationFrame", requestAnimationFrame);
-  await import("../../client/games/ilsur-platformer/main.js");
+  const app = await import("../../client/games/ilsur-platformer/main.js");
   return {
     canvas: canvas as Canvas,
     output: output as Element,
@@ -117,6 +117,7 @@ async function mount(
     frames,
     requestAnimationFrame,
     advance: (time: number) => frames.shift()?.(time),
+    app,
   };
 }
 
@@ -144,6 +145,7 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   expect(harness.output.dataset.bossHealth).toBe("0");
   expect(harness.output.dataset.bossX).toBe("");
   expect(harness.output.dataset.score).toBe("0");
+  expect(harness.output.dataset.flagBonus).toBe("0");
   expect(harness.elements.get("#level-time")?.textContent).toBe("04:00");
   expect(harness.canvas?.context.fillRect).toHaveBeenCalled();
   expect(harness.requestAnimationFrame).toHaveBeenCalledTimes(2);
@@ -185,6 +187,16 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   expect(harness.buttons[1]?.getAttribute("aria-pressed")).toBe("false");
   harness.advance(1000);
   expect(harness.requestAnimationFrame).toHaveBeenCalledTimes(6);
+});
+
+test("formats the flag score and the regular time tally labels", async () => {
+  const harness = await mount();
+  expect(harness.app.formatTimeBonusLabel("flag", 2000)).toBe(
+    "Флаг: +2000 очков",
+  );
+  expect(harness.app.formatTimeBonusLabel("timeBonus", 0)).toBe(
+    "−1 секунда → +10 очков",
+  );
 });
 
 test("pauses the timer with Escape or the pause control and resumes explicitly", async () => {

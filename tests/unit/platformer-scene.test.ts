@@ -1,6 +1,12 @@
 import { expect, test, vi } from "vitest";
-import { createGameState } from "../../client/games/ilsur-platformer/game.js";
-import { LEVELS } from "../../client/games/ilsur-platformer/campaign.js";
+import {
+  FLAGPOLE_HEIGHT,
+  createGameState,
+} from "../../client/games/ilsur-platformer/game.js";
+import {
+  LEVELS,
+  levelGoalLayout,
+} from "../../client/games/ilsur-platformer/campaign.js";
 import { drawPlatformerScene } from "../../client/games/ilsur-platformer/scene.js";
 import type { Enemy } from "../../client/games/ilsur-platformer/game.js";
 
@@ -71,7 +77,88 @@ test("draws activated and pending checkpoints with a visible level exit", () => 
 
   expect(context.fillRect).toHaveBeenCalledWith(4160, 376, 6, 74);
   expect(context.fillRect).toHaveBeenCalledWith(8320, 376, 6, 74);
-  expect(context.fillRect).toHaveBeenCalledWith(12898, 360, 8, 90);
+  const goal = levelGoalLayout(LEVELS[0]!, 0);
+  expect(context.fillRect).toHaveBeenCalledWith(
+    goal.flagX,
+    LEVELS[0]!.groundY - FLAGPOLE_HEIGHT,
+    7,
+    FLAGPOLE_HEIGHT,
+  );
+});
+
+test("keeps the captured flag still when reduced motion is enabled", () => {
+  const context = makeContext();
+  const state = createGameState();
+  const level = LEVELS[0]!;
+  const goal = levelGoalLayout(level, 0);
+  state.ending = "flag";
+  state.flagHeight = 120;
+  state.worldTime = 0.1;
+  state.reducedMotion = true;
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillRect).toHaveBeenCalledWith(
+    goal.flagX + 7,
+    level.groundY - state.flagHeight - 42,
+    52,
+    6,
+  );
+});
+
+test("waves the captured flag when motion is allowed", () => {
+  const context = makeContext();
+  const state = createGameState();
+  const level = LEVELS[0]!;
+  const goal = levelGoalLayout(level, 0);
+  const wave = Math.sin(0.1 * 12) * 3;
+  state.ending = "flag";
+  state.flagHeight = 120;
+  state.worldTime = 0.1;
+  state.reducedMotion = false;
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillRect).toHaveBeenCalledWith(
+    goal.flagX + 7 + wave,
+    level.groundY - state.flagHeight - 42,
+    52,
+    6,
+  );
+});
+
+test("hides the player and hazards after entering the castle for the time tally", () => {
+  const context = makeContext();
+  const state = createGameState();
+  state.ending = "timeBonus";
+  const { player } = state;
+  const enemy = runtimeEnemy(LEVELS[0]!.enemies[0]!);
+  state.enemies = [enemy];
+  state.projectiles.push({ x: 120, y: 300, velocityX: 0, velocityY: 0 });
+  state.enemyProjectiles.push({
+    x: 180,
+    y: 300,
+    velocityX: 0,
+    velocityY: 0,
+    kind: "paper",
+  });
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillRect).not.toHaveBeenCalledWith(
+    player.x + 3,
+    player.y + 24,
+    player.width - 6,
+    player.height - 24,
+  );
+  expect(context.fillRect).not.toHaveBeenCalledWith(
+    enemy.x + 4,
+    enemy.y,
+    enemy.width - 8,
+    22,
+  );
+  expect(context.fillRect).not.toHaveBeenCalledWith(113, 296, 14, 8);
+  expect(context.fillRect).not.toHaveBeenCalledWith(173, 295, 14, 10);
 });
 
 test("renders the hidden room at its lower camera offset and hides broken bricks", () => {
@@ -220,11 +307,12 @@ test("animates the waving flag and draws reduced-motion death feedback", () => {
   state.ending = "flag";
   state.worldTime = 0.5;
   drawPlatformerScene(context, 960, 540, state);
+  const goal = levelGoalLayout(LEVELS[0]!, 0);
   expect(context.fillRect).toHaveBeenCalledWith(
-    expect.closeTo(LEVELS[0]!.exitX - 52 + Math.sin(6) * 7, 8),
-    LEVELS[0]!.groundY - 90,
-    50,
-    32,
+    expect.closeTo(goal.flagX + 7 + Math.sin(6) * 3, 8),
+    LEVELS[0]!.groundY - FLAGPOLE_HEIGHT - 42,
+    52,
+    6,
   );
 
   state.ending = "death";

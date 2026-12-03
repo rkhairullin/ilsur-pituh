@@ -25,6 +25,10 @@ async function driveRouteUntil(
   let verifiedBossWave = false;
   let lastSwimStrokeAt = 0;
   let lastEnemyJumpAt = 0;
+  let lastEnemyId = "";
+  const jumpedEnemies = new Set<string>();
+  const firebarsSeenActive = new Set<string>();
+  const firebarsReady = new Set<string>();
   let lastLevel = "";
   let lastLives = "";
   const routeActions: string[] = [];
@@ -91,6 +95,10 @@ async function driveRouteUntil(
           obstacleY: dataset.nextObstacleY,
         };
       });
+      if (enemyId !== lastEnemyId) {
+        lastEnemyJumpAt = 0;
+        lastEnemyId = enemyId ?? "";
+      }
       if (status === "game-over") {
         if (await stop()) return;
         throw new Error(
@@ -110,6 +118,7 @@ async function driveRouteUntil(
         usedSecondJump = false;
         lastObstacleJumpAt = 0;
         lastEnemyJumpAt = 0;
+        jumpedEnemies.clear();
         lastSwimStrokeAt = 0;
         lastLevel = level ?? "";
         lastLives = lives ?? "";
@@ -137,11 +146,58 @@ async function driveRouteUntil(
         await page.keyboard.down("ArrowRight");
         continue;
       }
+      if (
+        enemyId?.includes("-flyer-") &&
+        level !== "3" &&
+        playerX >= Number(enemyX) - 180 &&
+        playerX < Number(enemyX) + 42
+      ) {
+        await page.keyboard.up("ArrowRight");
+        if (grounded === "true") {
+          await page.keyboard.down("ArrowDown");
+          await page.keyboard.down("ArrowRight");
+          await page.clock.runFor(50);
+          await page.keyboard.up("ArrowDown");
+        } else {
+          await page.clock.runFor(50);
+        }
+        continue;
+      }
+      if (
+        enemyId?.includes("-burrower-") &&
+        level !== "3" &&
+        playerX >= Number(enemyX) - 600 &&
+        playerX < Number(enemyX) + 42
+      ) {
+        if (Number(enemyY) < 440) {
+          await page.keyboard.up("ArrowRight");
+        } else {
+          await page.keyboard.down("ArrowRight");
+        }
+        await page.clock.runFor(50);
+        continue;
+      }
       const nextPit = Number(pitX);
       const nextPitWidth = Number(pitWidth);
       const pitKey = `${level}:${pitX}`;
       const nextFirebar = Number(firebarX);
       const firebarKey = `${level}:${firebarX}`;
+      if (
+        firebarX &&
+        playerX >= nextFirebar - 320 &&
+        playerX < nextFirebar - 150 &&
+        handledFirebar !== firebarKey &&
+        !firebarsReady.has(firebarKey)
+      ) {
+        await page.keyboard.up("ArrowRight");
+        if (firebarActive === "true") {
+          firebarsSeenActive.add(firebarKey);
+        } else if (firebarsSeenActive.has(firebarKey)) {
+          firebarsReady.add(firebarKey);
+        }
+        await page.clock.runFor(50);
+        continue;
+      }
       const nextObstacle = Number(obstacleX);
       const obstacleKey = `${level}:${obstacleX}`;
       const widePit = nextPitWidth >= 430;
@@ -172,7 +228,7 @@ async function driveRouteUntil(
         grounded === "false" &&
         jumpsUsed === "1" &&
         !usedSecondJump &&
-        playerX >= nextPit - pitLead &&
+        playerX >= nextPit - 50 &&
         playerX < nextPit + nextPitWidth + 24
       ) {
         handledPit = pitKey;
@@ -232,15 +288,17 @@ async function driveRouteUntil(
         enemyX &&
         enemyId &&
         level !== "3" &&
-        playerX >= Number(enemyX) - 480 &&
+        !jumpedEnemies.has(enemyId) &&
+        playerX >= Number(enemyX) - (enemyId.includes("-flyer-") ? 140 : 240) &&
         playerX < Number(enemyX) + 50 &&
         grounded === "true" &&
-        now - lastEnemyJumpAt > 250 &&
+        now - lastEnemyJumpAt > 150 &&
         (!pitX ||
           playerX < nextPit - 250 ||
           playerX > nextPit + nextPitWidth + 250)
       ) {
         lastEnemyJumpAt = now;
+        jumpedEnemies.add(enemyId);
         routeActions.push(`enemy jump x=${playerX} enemy=${enemyX}/${enemyId}`);
         await page.keyboard.down("Space");
         await page.clock.runFor(50);
@@ -249,16 +307,18 @@ async function driveRouteUntil(
         enemyX &&
         enemyId &&
         level !== "3" &&
-        playerX >= Number(enemyX) - 300 &&
+        !jumpedEnemies.has(enemyId) &&
+        playerX >= Number(enemyX) - (enemyId.includes("-flyer-") ? 100 : 180) &&
         playerX < Number(enemyX) + 50 &&
         grounded === "false" &&
         jumpsUsed === "1" &&
-        now - lastEnemyJumpAt > 250 &&
+        now - lastEnemyJumpAt > 150 &&
         (!pitX ||
           playerX < nextPit - 250 ||
           playerX > nextPit + nextPitWidth + 250)
       ) {
         lastEnemyJumpAt = now;
+        jumpedEnemies.add(enemyId);
         routeActions.push(
           `enemy air jump x=${playerX} enemy=${enemyX}/${enemyId}`,
         );
@@ -526,9 +586,23 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
         password: "browser-test-password",
       },
     });
+    await page.clock.install();
+    pagesWithGameClock.add(page);
     await page.goto("/ilsur-platformer/");
     const state = page.locator("#game-state");
     const timeBonus = page.locator("#time-bonus");
+    await driveRouteUntil(
+      page,
+      state,
+      async () => (await state.getAttribute("data-ending")) === "flag",
+    );
+    await expect(timeBonus).toBeVisible();
+    await expect(timeBonus).toHaveText(/Флаг: \+\d+ очков/);
+    expect(Number(await state.getAttribute("data-flag-bonus"))).toBeGreaterThan(
+      0,
+    );
+    await page.getByRole("button", { name: "Пауза" }).click();
+    await page.getByRole("button", { name: "Вернуться на подиум" }).click();
     await driveRouteUntil(
       page,
       state,
@@ -536,7 +610,20 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
         (await state.getAttribute("data-time-bonus-active")) === "true",
     );
     await expect(timeBonus).toBeVisible();
+    await expect(state).toHaveAttribute("data-ending", "timeBonus");
     await expect(timeBonus).toHaveText("−1 секунда → +10 очков");
+    await page.getByRole("button", { name: "Пауза" }).click();
+    const hidePausedOverlay = await page.addStyleTag({
+      content: "#campaign-overlay { display: none !important; }",
+    });
+    await expect(page).toHaveScreenshot("third-game-castle-entry.png", {
+      clip: { x: 975, y: 380, width: 270, height: 145 },
+      maxDiffPixels: 60,
+    });
+    await hidePausedOverlay.evaluate((element) =>
+      (element as HTMLElement).remove(),
+    );
+    await page.getByRole("button", { name: "Вернуться на подиум" }).click();
     await expect(timeBonus).toHaveScreenshot("third-game-time-bonus-label.png");
     const scoreBeforeBonusTick = Number(await state.getAttribute("data-score"));
     const secondsBeforeBonusTick = Number(

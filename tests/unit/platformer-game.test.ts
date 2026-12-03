@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import {
   FIRE_INTERVAL,
+  FLAGPOLE_HEIGHT,
   GROUND_Y,
   GRAVITY,
   JUMP_SPEED,
@@ -15,6 +16,7 @@ import {
   TIME_BONUS_SECONDS_PER_SECOND,
   WORLD_WIDTH,
   createGameState,
+  flagBonusForHeight,
   getSubmersion,
   losePlayerLife,
   pauseGame,
@@ -26,6 +28,7 @@ import {
 import {
   LEVELS,
   NORMAL_LEVEL_SECONDS,
+  levelGoalLayout,
 } from "../../client/games/ilsur-platformer/campaign.js";
 import type { Enemy } from "../../client/games/ilsur-platformer/game.js";
 import type { GameControls } from "../../client/games/ilsur-platformer/input.js";
@@ -48,7 +51,7 @@ function finishLevelAnimation(state: ReturnType<typeof createGameState>) {
   const startingLevel = state.campaign.levelIndex;
   for (
     let frame = 0;
-    frame < 40 && state.campaign.levelIndex === startingLevel;
+    frame < 80 && state.campaign.levelIndex === startingLevel;
     frame += 1
   ) {
     stepGame(state, neutral, 0.05);
@@ -173,9 +176,10 @@ test("moves in both directions, limits the world edges, and follows the player",
   state.player.x = 0;
   stepGame(state, { ...neutral, left: true }, 0.05);
   expect(state.player.x).toBe(0);
-  state.player.x = WORLD_WIDTH - 120;
+  const goal = levelGoalLayout(LEVELS[0]!, 0);
+  state.player.x = goal.flagX - state.player.width - 120;
   stepGame(state, { ...neutral, right: true }, 0.05);
-  expect(state.player.x).toBe(WORLD_WIDTH - 107);
+  expect(state.player.x).toBe(goal.flagX - state.player.width - 107);
   expect(state.cameraX).toBeGreaterThan(0);
 
   state.player.x = 80;
@@ -1025,42 +1029,57 @@ test("enemy extra lives stop at the campaign life cap", () => {
   expect(state.campaign.lives).toBe(6);
 });
 
-test("level completion animates the remaining seconds into points", () => {
+test("flag height sets a bounded classic-style score bonus", () => {
+  expect(flagBonusForHeight(0)).toBe(100);
+  expect(flagBonusForHeight(FLAGPOLE_HEIGHT * 0.2)).toBe(400);
+  expect(flagBonusForHeight(FLAGPOLE_HEIGHT * 0.4)).toBe(800);
+  expect(flagBonusForHeight(FLAGPOLE_HEIGHT * 0.6)).toBe(2000);
+  expect(flagBonusForHeight(FLAGPOLE_HEIGHT * 0.8)).toBe(5000);
+  expect(flagBonusForHeight(FLAGPOLE_HEIGHT * 2)).toBe(5000);
+  expect(flagBonusForHeight(Number.NaN)).toBe(100);
+});
+
+test("flag, castle entry, and then time tally complete a level", () => {
   const state = createGameState();
+  state.reducedMotion = true;
   state.enemies = [];
   state.player.x = LEVELS[0]!.exitX;
+  state.player.y = LEVELS[0]!.groundY - state.player.height - FLAGPOLE_HEIGHT;
   state.campaign.remainingSeconds = 12.2;
 
   stepGame(state, neutral, 0);
 
-  expect(state.timeBonusActive).toBe(true);
-  expect(state.score).toBe(0);
+  expect(state.ending).toBe("flag");
+  expect(state.timeBonusActive).toBe(false);
+  expect(state.flagBonusPoints).toBe(5000);
+  expect(state.score).toBe(5000);
   expect(state.campaign.levelIndex).toBe(0);
   expect(state.campaign.remainingSeconds).toBe(13);
 
+  stepGame(state, neutral, 0.05);
+  stepGame(state, neutral, 0.05);
+  expect(state.ending).toBe("slide");
+  stepGame(state, neutral, 0.05);
+  stepGame(state, neutral, 0.05);
+  expect(state.ending).toBe("castle");
+  expect(state.timeBonusActive).toBe(false);
+  stepGame(state, neutral, 0.05);
+  expect(state.ending).toBe("timeBonus");
+  expect(state.timeBonusActive).toBe(true);
+  expect(state.score).toBe(5000);
+  expect(state.campaign.levelIndex).toBe(0);
   const playerX = state.player.x;
-  stepGame(
-    state,
-    { ...neutral, right: true, jump: true },
-    1 / TIME_BONUS_SECONDS_PER_SECOND,
-  );
 
-  expect(state.score).toBe(SCORE_VALUES.remainingSecond);
+  stepGame(state, neutral, 1 / TIME_BONUS_SECONDS_PER_SECOND);
+  expect(state.score).toBe(5000 + SCORE_VALUES.remainingSecond);
   expect(state.timeBonusPoints).toBe(SCORE_VALUES.remainingSecond);
   expect(state.campaign.remainingSeconds).toBe(12);
   expect(state.player.x).toBe(playerX);
 
   stepGame(state, neutral, 12 / TIME_BONUS_SECONDS_PER_SECOND);
-  for (
-    let frame = 0;
-    frame < 40 && state.campaign.levelIndex === 0;
-    frame += 1
-  ) {
-    stepGame(state, neutral, 0.05);
-  }
 
   expect(state.timeBonusActive).toBe(false);
-  expect(state.score).toBe(13 * SCORE_VALUES.remainingSecond);
+  expect(state.score).toBe(5000 + 13 * SCORE_VALUES.remainingSecond);
   expect(state.timeBonusPoints).toBe(13 * SCORE_VALUES.remainingSecond);
   expect(state.campaign.levelIndex).toBe(1);
   expect(state.campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS);
@@ -1113,6 +1132,18 @@ test("time bonus ignores invalid and nonpositive frame durations", () => {
   expect(state.score).toBe(0);
 });
 
+test("a timer reaching zero outside the finish tally does not advance the campaign", () => {
+  const state = createGameState();
+  state.timeBonusActive = true;
+  state.campaign.remainingSeconds = 1;
+
+  stepGame(state, neutral, 1 / TIME_BONUS_SECONDS_PER_SECOND);
+
+  expect(state.timeBonusActive).toBe(false);
+  expect(state.ending).toBe("none");
+  expect(state.campaign.levelIndex).toBe(0);
+});
+
 test("moving boats travel back and forth and carry a player standing on them", () => {
   const state = createGameState();
   const boat = state.movingPlatforms[0]!;
@@ -1143,7 +1174,7 @@ test("player form survives chapter transitions while chapter pickups reset", () 
   expect(state.campaign.levelIndex).toBe(1);
   expect(state.player.size).toBe("fire");
   expect(state.player.height).toBe(88);
-  expect(state.score).toBe(700);
+  expect(state.score).toBe(700 + flagBonusForHeight(0));
   expect(state.collectedGrowth).toEqual([]);
   expect(state.enemies).toHaveLength(LEVELS[1]!.enemies.length);
 
@@ -1198,7 +1229,7 @@ test("boss arena cannot finish before the boss is defeated", () => {
   stepGame(state, neutral, 0);
   for (
     let frame = 0;
-    frame < 40 && state.campaign.status !== "complete";
+    frame < 80 && state.campaign.status !== "complete";
     frame += 1
   ) {
     stepGame(state, neutral, 0.05);
@@ -1458,23 +1489,28 @@ test("cannot lose a life after the campaign has completed", () => {
 test("castle transition advances the player with reduced and full motion", () => {
   const state = createGameState();
   state.ending = "castle";
-  state.player.x = LEVELS[0]!.exitX - 100;
+  const goal = levelGoalLayout(LEVELS[0]!, 0);
+  state.player.x = goal.doorEntryX - 100;
   stepGame(state, neutral, 0.05);
-  expect(state.player.x).toBe(LEVELS[0]!.exitX - 91);
+  expect(state.player.x).toBeCloseTo(goal.doorEntryX - 90.5);
   state.reducedMotion = true;
   stepGame(state, neutral, 0.05);
-  expect(state.player.x).toBe(80);
-  expect(state.campaign.levelIndex).toBe(1);
+  expect(state.player.x).toBeCloseTo(goal.doorEntryX);
+  expect(state.ending).toBe("timeBonus");
+  expect(state.timeBonusActive).toBe(true);
+  expect(state.campaign.levelIndex).toBe(0);
 });
 
-test("level exit runs through flag, slide, and castle phases", () => {
+test("level exit awards the flag, enters the castle, then advances", () => {
   const state = createGameState();
   state.reducedMotion = true;
   state.enemies = [];
   state.campaign.remainingSeconds = 0;
   state.player.x = LEVELS[0]!.exitX;
+  state.player.y = LEVELS[0]!.groundY - state.player.height - FLAGPOLE_HEIGHT;
   stepGame(state, neutral, 0);
   expect(state.ending).toBe("flag");
+  expect(state.flagBonusPoints).toBe(5000);
   stepGame(state, neutral, 0.05);
   stepGame(state, neutral, 0.05);
   expect(state.ending).toBe("slide");
@@ -1482,6 +1518,8 @@ test("level exit runs through flag, slide, and castle phases", () => {
   stepGame(state, neutral, 0.05);
   expect(state.ending).toBe("castle");
   stepGame(state, neutral, 0.05);
+  expect(state.ending).toBe("timeBonus");
+  expect(state.campaign.levelIndex).toBe(0);
   stepGame(state, neutral, 0.05);
   expect(state.campaign.levelIndex).toBe(1);
   expect(state.ending).toBe("none");
@@ -1496,7 +1534,7 @@ test("exits move through all levels and complete the final arena", () => {
     stepGame(state, neutral, 0);
     for (
       let frame = 0;
-      frame < 40 && state.campaign.levelIndex === index - 1;
+      frame < 80 && state.campaign.levelIndex === index - 1;
       frame += 1
     ) {
       stepGame(state, neutral, 0.05);
@@ -1515,7 +1553,7 @@ test("exits move through all levels and complete the final arena", () => {
   stepGame(state, neutral, 0);
   for (
     let frame = 0;
-    frame < 40 && state.campaign.status !== "complete";
+    frame < 80 && state.campaign.status !== "complete";
     frame += 1
   ) {
     stepGame(state, neutral, 0.05);

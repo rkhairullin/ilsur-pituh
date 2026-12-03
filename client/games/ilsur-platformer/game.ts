@@ -5,6 +5,7 @@ import {
   activateCheckpoint,
   advanceCampaignTime,
   advanceLevel,
+  levelGoalLayout,
   createCampaignState,
   currentLevel,
   loseLife,
@@ -32,6 +33,7 @@ export const PROJECTILE_LAUNCH_DOWN_SPEED = 160;
 export const PROJECTILE_BOUNCE = 0.8;
 export const PROJECTILE_MIN_BOUNCE_SPEED = 180;
 export const TIME_BONUS_SECONDS_PER_SECOND = 30;
+export const FLAGPOLE_HEIGHT = 232;
 const PLAYER_HURT_COOLDOWN_SECONDS = 4.5;
 export const SCORE_VALUES = {
   coin: 100,
@@ -118,11 +120,14 @@ export interface GameState {
   jumpHeld: boolean;
   cameraY: number;
   score: number;
+  flagBonusPoints: number;
+  flagHeight: number;
   enemyDefeats: number;
   timeBonusPoints: number;
   timeBonusActive: boolean;
   timeBonusProgress: number;
-  ending: "none" | "flag" | "slide" | "castle" | "death" | "defeat";
+  ending:
+    "none" | "flag" | "slide" | "castle" | "timeBonus" | "death" | "defeat";
   endingSeconds: number;
   reducedMotion: boolean;
   pausedEnding: GameState["ending"];
@@ -154,6 +159,16 @@ const MAX_LIVES = 6;
 const WATER_GRAVITY = 520;
 const SWIM_STROKE_SPEED = JUMP_SPEED * 0.68;
 
+export function flagBonusForHeight(height: number) {
+  const safeHeight = Number.isFinite(height) ? height : 0;
+  const ratio = Math.min(1, Math.max(0, safeHeight / FLAGPOLE_HEIGHT));
+  if (ratio >= 0.8) return 5000;
+  if (ratio >= 0.6) return 2000;
+  if (ratio >= 0.4) return 800;
+  if (ratio >= 0.2) return 400;
+  return 100;
+}
+
 export function createGameState(encoreLevel = 0): GameState {
   const campaign = createCampaignState(encoreLevel);
   const level = currentLevel(campaign);
@@ -182,6 +197,8 @@ export function createGameState(encoreLevel = 0): GameState {
     jumpHeld: false,
     cameraY: 0,
     score: 0,
+    flagBonusPoints: 0,
+    flagHeight: FLAGPOLE_HEIGHT,
     enemyDefeats: 0,
     timeBonusPoints: 0,
     timeBonusActive: false,
@@ -271,6 +288,10 @@ function resetAtCheckpoint(state: GameState) {
   );
   state.cameraY = 0;
   state.inSecretRoom = false;
+  state.flagBonusPoints = 0;
+  state.flagHeight = FLAGPOLE_HEIGHT;
+  state.timeBonusActive = false;
+  state.timeBonusProgress = 0;
   state.ending = "none";
   state.endingSeconds = 0;
 }
@@ -301,6 +322,8 @@ function resetForNextLevel(state: GameState) {
   state.coinPickups = level.bonusCoins.map((coin) => ({ ...coin }));
   state.timeBonusActive = false;
   state.timeBonusProgress = 0;
+  state.flagBonusPoints = 0;
+  state.flagHeight = FLAGPOLE_HEIGHT;
   state.ending = "none";
   state.endingSeconds = 0;
   state.collectedGrowth = [];
@@ -604,13 +627,31 @@ function finishLevel(state: GameState) {
 }
 
 function beginLevelEnding(state: GameState) {
+  const level = currentLevel(state.campaign);
+  const goal = levelGoalLayout(level, state.campaign.levelIndex);
+  state.flagHeight = Math.min(
+    FLAGPOLE_HEIGHT,
+    Math.max(0, level.groundY - (state.player.y + state.player.height)),
+  );
+  state.flagBonusPoints = flagBonusForHeight(state.flagHeight);
+  state.score += state.flagBonusPoints;
+  state.player.x = goal.flagX - state.player.width / 2;
+  state.player.y = level.groundY - state.player.height - state.flagHeight;
   state.ending = "flag";
   state.endingSeconds = 0;
   state.pausedEnding = "none";
   state.timeBonusActive = false;
+  state.timeBonusProgress = 0;
   state.player.velocityX = 0;
   state.player.velocityY = 0;
   state.player.grounded = false;
+}
+
+function enterCastle(state: GameState) {
+  state.ending = "timeBonus";
+  state.endingSeconds = 0;
+  state.timeBonusActive = true;
+  state.timeBonusProgress = 0;
 }
 
 function stepEnding(state: GameState, elapsed: number) {
@@ -643,36 +684,37 @@ function stepEnding(state: GameState, elapsed: number) {
     return;
   }
   const flagTime = short ? 0.08 : 0.35;
-  const slideTime = short ? 0.1 : 0.6;
-  const castleTime = short ? 0.1 : 0.45;
+  const slideTime = short ? 0.1 : 0.65;
   const level = currentLevel(state.campaign);
+  const goal = levelGoalLayout(level, state.campaign.levelIndex);
   if (state.ending === "flag") {
-    state.player.y = Math.max(
-      level.groundY - state.player.height - 72,
-      state.player.y - delta * 320,
-    );
+    state.player.y = level.groundY - state.player.height - state.flagHeight;
     if (state.endingSeconds >= flagTime) {
       state.ending = "slide";
       state.endingSeconds = 0;
     }
   } else if (state.ending === "slide") {
-    state.player.y = Math.min(
-      level.groundY - state.player.height,
-      state.player.y + delta * 250,
-    );
+    state.flagHeight = short
+      ? 0
+      : Math.max(0, state.flagHeight - (FLAGPOLE_HEIGHT / slideTime) * delta);
+    state.player.y = level.groundY - state.player.height - state.flagHeight;
     if (state.endingSeconds >= slideTime) {
+      state.flagHeight = 0;
+      state.player.y = level.groundY - state.player.height;
+      state.player.grounded = true;
       state.ending = "castle";
       state.endingSeconds = 0;
     }
   } else {
-    state.player.x += delta * (short ? 60 : 180);
+    state.player.x = short
+      ? goal.doorEntryX
+      : Math.min(goal.doorEntryX, state.player.x + delta * 190);
     state.cameraX = Math.min(
       Math.max(state.player.x - VIEW_WIDTH * 0.36, 0),
       level.worldWidth - VIEW_WIDTH,
     );
-    if (state.endingSeconds >= castleTime) {
-      state.ending = "none";
-      finishLevel(state);
+    if (state.player.x >= goal.doorEntryX) {
+      enterCastle(state);
     }
   }
 }
@@ -689,7 +731,11 @@ function updateTimeBonus(state: GameState, elapsedSeconds: number) {
   if (state.campaign.remainingSeconds === 0) {
     state.timeBonusActive = false;
     state.timeBonusProgress = 0;
-    beginLevelEnding(state);
+    if (state.ending === "timeBonus") {
+      state.ending = "none";
+      state.endingSeconds = 0;
+      finishLevel(state);
+    }
   }
 }
 
@@ -725,12 +771,12 @@ export function stepGame(
   speedScale = 1,
 ) {
   if (state.campaign.status !== "playing") return;
-  if (state.ending !== "none") {
-    stepEnding(state, deltaSeconds);
-    return;
-  }
   if (state.timeBonusActive) {
     updateTimeBonus(state, deltaSeconds);
+    return;
+  }
+  if (state.ending !== "none") {
+    stepEnding(state, deltaSeconds);
     return;
   }
   const timerResult = advanceCampaignTime(state.campaign, deltaSeconds);
@@ -1078,19 +1124,13 @@ export function stepGame(
   );
 
   activateCheckpoint(state.campaign, player.x);
-  if (player.x >= level.exitX) {
+  const goal = levelGoalLayout(level, state.campaign.levelIndex);
+  if (player.x + player.width >= goal.flagX) {
     if (!state.enemies.some((enemy) => enemy.kind === "boss")) {
       state.campaign.remainingSeconds = Math.ceil(
         state.campaign.remainingSeconds,
       );
-      if (state.campaign.remainingSeconds > 0) {
-        state.timeBonusActive = true;
-        state.timeBonusProgress = 0;
-        player.velocityX = 0;
-        player.velocityY = 0;
-      } else {
-        beginLevelEnding(state);
-      }
+      beginLevelEnding(state);
     }
   }
   state.cameraX = Math.min(
