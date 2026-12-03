@@ -142,6 +142,23 @@ async function driveRouteUntil(
         await page.keyboard.down("ArrowRight");
         continue;
       }
+      if (
+        enemyId?.includes("-flyer-") &&
+        level !== "3" &&
+        playerX >= Number(enemyX) - 180 &&
+        playerX < Number(enemyX) + 42
+      ) {
+        await page.keyboard.up("ArrowRight");
+        if (grounded === "true") {
+          await page.keyboard.down("ArrowDown");
+          await page.keyboard.down("ArrowRight");
+          await page.clock.runFor(50);
+          await page.keyboard.up("ArrowDown");
+        } else {
+          await page.clock.runFor(50);
+        }
+        continue;
+      }
       const nextPit = Number(pitX);
       const nextPitWidth = Number(pitWidth);
       const pitKey = `${level}:${pitX}`;
@@ -237,7 +254,7 @@ async function driveRouteUntil(
         enemyX &&
         enemyId &&
         level !== "3" &&
-        playerX >= Number(enemyX) - 600 &&
+        playerX >= Number(enemyX) - (enemyId.includes("-flyer-") ? 180 : 600) &&
         playerX < Number(enemyX) + 50 &&
         grounded === "true" &&
         now - lastEnemyJumpAt > 150 &&
@@ -254,7 +271,7 @@ async function driveRouteUntil(
         enemyX &&
         enemyId &&
         level !== "3" &&
-        playerX >= Number(enemyX) - 450 &&
+        playerX >= Number(enemyX) - (enemyId.includes("-flyer-") ? 120 : 450) &&
         playerX < Number(enemyX) + 50 &&
         grounded === "false" &&
         jumpsUsed === "1" &&
@@ -545,16 +562,6 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       0,
     );
     await page.getByRole("button", { name: "Пауза" }).click();
-    const hidePausedOverlay = await page.addStyleTag({
-      content: "#campaign-overlay { display: none !important; }",
-    });
-    await expect(page).toHaveScreenshot("third-game-finish-castle.png", {
-      clip: { x: 975, y: 380, width: 270, height: 145 },
-      maxDiffPixels: 60,
-    });
-    await hidePausedOverlay.evaluate((element) =>
-      (element as HTMLElement).remove(),
-    );
     await page.getByRole("button", { name: "Вернуться на подиум" }).click();
     await driveRouteUntil(
       page,
@@ -565,6 +572,18 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     await expect(timeBonus).toBeVisible();
     await expect(state).toHaveAttribute("data-ending", "timeBonus");
     await expect(timeBonus).toHaveText("−1 секунда → +10 очков");
+    await page.getByRole("button", { name: "Пауза" }).click();
+    const hidePausedOverlay = await page.addStyleTag({
+      content: "#campaign-overlay { display: none !important; }",
+    });
+    await expect(page).toHaveScreenshot("third-game-castle-entry.png", {
+      clip: { x: 975, y: 380, width: 270, height: 145 },
+      maxDiffPixels: 60,
+    });
+    await hidePausedOverlay.evaluate((element) =>
+      (element as HTMLElement).remove(),
+    );
+    await page.getByRole("button", { name: "Вернуться на подиум" }).click();
     await expect(timeBonus).toHaveScreenshot("third-game-time-bonus-label.png");
     const scoreBeforeBonusTick = Number(await state.getAttribute("data-score"));
     const secondsBeforeBonusTick = Number(

@@ -477,7 +477,10 @@ export function drawPlatformerScene(
       ? state.flagHeight
       : FLAGPOLE_HEIGHT;
   const flagTop = level.groundY - flagHeight - 42;
-  const wave = state.ending === "flag" ? Math.sin(state.worldTime * 12) * 3 : 0;
+  const wave =
+    state.ending === "flag" && !state.reducedMotion
+      ? Math.sin(state.worldTime * 12) * 3
+      : 0;
   for (let row = 0; row < 6; row += 1) {
     context.fillStyle = goal.castle.flag;
     context.fillRect(goal.flagX + 7 + wave, flagTop + row * 6, 52 - row * 7, 6);

@@ -86,6 +86,47 @@ test("draws activated and pending checkpoints with a visible level exit", () => 
   );
 });
 
+test("keeps the captured flag still when reduced motion is enabled", () => {
+  const context = makeContext();
+  const state = createGameState();
+  const level = LEVELS[0]!;
+  const goal = levelGoalLayout(level, 0);
+  state.ending = "flag";
+  state.flagHeight = 120;
+  state.worldTime = 0.1;
+  state.reducedMotion = true;
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillRect).toHaveBeenCalledWith(
+    goal.flagX + 7,
+    level.groundY - state.flagHeight - 42,
+    52,
+    6,
+  );
+});
+
+test("waves the captured flag when motion is allowed", () => {
+  const context = makeContext();
+  const state = createGameState();
+  const level = LEVELS[0]!;
+  const goal = levelGoalLayout(level, 0);
+  const wave = Math.sin(0.1 * 12) * 3;
+  state.ending = "flag";
+  state.flagHeight = 120;
+  state.worldTime = 0.1;
+  state.reducedMotion = false;
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillRect).toHaveBeenCalledWith(
+    goal.flagX + 7 + wave,
+    level.groundY - state.flagHeight - 42,
+    52,
+    6,
+  );
+});
+
 test("hides the player after entering the castle for the time tally", () => {
   const context = makeContext();
   const state = createGameState();
