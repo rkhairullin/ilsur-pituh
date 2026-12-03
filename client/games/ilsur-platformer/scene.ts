@@ -291,7 +291,8 @@ export function drawPlatformerScene(
     context.fillRect(flower.x + 12, flower.y, 12, 12);
   }
 
-  for (const enemy of state.enemies) {
+  const showLevelActors = state.ending !== "timeBonus";
+  for (const enemy of showLevelActors ? state.enemies : []) {
     if (!enemy.visible) {
       if (enemy.kind === "burrower" && enemy.windupSeconds > 0) {
         context.fillStyle = "#d79a58";
@@ -489,12 +490,12 @@ export function drawPlatformerScene(
   context.fillRect(goal.flagX + 20 + wave, flagTop + 13, 10, 10);
   context.fillRect(goal.flagX + 22 + wave, flagTop + 10, 6, 16);
 
-  for (const projectile of state.projectiles) {
+  for (const projectile of showLevelActors ? state.projectiles : []) {
     context.fillStyle = "#f4cb62";
     context.fillRect(projectile.x - 7, projectile.y - 4, 14, 8);
   }
 
-  for (const projectile of state.enemyProjectiles) {
+  for (const projectile of showLevelActors ? state.enemyProjectiles : []) {
     context.fillStyle =
       projectile.kind === "fire"
         ? "#ff7b4c"

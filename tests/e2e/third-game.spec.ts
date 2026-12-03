@@ -26,6 +26,9 @@ async function driveRouteUntil(
   let lastSwimStrokeAt = 0;
   let lastEnemyJumpAt = 0;
   let lastEnemyId = "";
+  const jumpedEnemies = new Set<string>();
+  const firebarsSeenActive = new Set<string>();
+  const firebarsReady = new Set<string>();
   let lastLevel = "";
   let lastLives = "";
   const routeActions: string[] = [];
@@ -115,6 +118,7 @@ async function driveRouteUntil(
         usedSecondJump = false;
         lastObstacleJumpAt = 0;
         lastEnemyJumpAt = 0;
+        jumpedEnemies.clear();
         lastSwimStrokeAt = 0;
         lastLevel = level ?? "";
         lastLives = lives ?? "";
@@ -159,11 +163,41 @@ async function driveRouteUntil(
         }
         continue;
       }
+      if (
+        enemyId?.includes("-burrower-") &&
+        level !== "3" &&
+        playerX >= Number(enemyX) - 600 &&
+        playerX < Number(enemyX) + 42
+      ) {
+        if (Number(enemyY) < 440) {
+          await page.keyboard.up("ArrowRight");
+        } else {
+          await page.keyboard.down("ArrowRight");
+        }
+        await page.clock.runFor(50);
+        continue;
+      }
       const nextPit = Number(pitX);
       const nextPitWidth = Number(pitWidth);
       const pitKey = `${level}:${pitX}`;
       const nextFirebar = Number(firebarX);
       const firebarKey = `${level}:${firebarX}`;
+      if (
+        firebarX &&
+        playerX >= nextFirebar - 320 &&
+        playerX < nextFirebar - 150 &&
+        handledFirebar !== firebarKey &&
+        !firebarsReady.has(firebarKey)
+      ) {
+        await page.keyboard.up("ArrowRight");
+        if (firebarActive === "true") {
+          firebarsSeenActive.add(firebarKey);
+        } else if (firebarsSeenActive.has(firebarKey)) {
+          firebarsReady.add(firebarKey);
+        }
+        await page.clock.runFor(50);
+        continue;
+      }
       const nextObstacle = Number(obstacleX);
       const obstacleKey = `${level}:${obstacleX}`;
       const widePit = nextPitWidth >= 430;
@@ -194,7 +228,7 @@ async function driveRouteUntil(
         grounded === "false" &&
         jumpsUsed === "1" &&
         !usedSecondJump &&
-        playerX >= nextPit - pitLead &&
+        playerX >= nextPit - 50 &&
         playerX < nextPit + nextPitWidth + 24
       ) {
         handledPit = pitKey;
@@ -254,7 +288,8 @@ async function driveRouteUntil(
         enemyX &&
         enemyId &&
         level !== "3" &&
-        playerX >= Number(enemyX) - (enemyId.includes("-flyer-") ? 180 : 600) &&
+        !jumpedEnemies.has(enemyId) &&
+        playerX >= Number(enemyX) - (enemyId.includes("-flyer-") ? 140 : 240) &&
         playerX < Number(enemyX) + 50 &&
         grounded === "true" &&
         now - lastEnemyJumpAt > 150 &&
@@ -263,6 +298,7 @@ async function driveRouteUntil(
           playerX > nextPit + nextPitWidth + 250)
       ) {
         lastEnemyJumpAt = now;
+        jumpedEnemies.add(enemyId);
         routeActions.push(`enemy jump x=${playerX} enemy=${enemyX}/${enemyId}`);
         await page.keyboard.down("Space");
         await page.clock.runFor(50);
@@ -271,7 +307,8 @@ async function driveRouteUntil(
         enemyX &&
         enemyId &&
         level !== "3" &&
-        playerX >= Number(enemyX) - (enemyId.includes("-flyer-") ? 120 : 450) &&
+        !jumpedEnemies.has(enemyId) &&
+        playerX >= Number(enemyX) - (enemyId.includes("-flyer-") ? 100 : 180) &&
         playerX < Number(enemyX) + 50 &&
         grounded === "false" &&
         jumpsUsed === "1" &&
@@ -281,6 +318,7 @@ async function driveRouteUntil(
           playerX > nextPit + nextPitWidth + 250)
       ) {
         lastEnemyJumpAt = now;
+        jumpedEnemies.add(enemyId);
         routeActions.push(
           `enemy air jump x=${playerX} enemy=${enemyX}/${enemyId}`,
         );
@@ -548,6 +586,8 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
         password: "browser-test-password",
       },
     });
+    await page.clock.install();
+    pagesWithGameClock.add(page);
     await page.goto("/ilsur-platformer/");
     const state = page.locator("#game-state");
     const timeBonus = page.locator("#time-bonus");

@@ -127,11 +127,21 @@ test("waves the captured flag when motion is allowed", () => {
   );
 });
 
-test("hides the player after entering the castle for the time tally", () => {
+test("hides the player and hazards after entering the castle for the time tally", () => {
   const context = makeContext();
   const state = createGameState();
   state.ending = "timeBonus";
   const { player } = state;
+  const enemy = runtimeEnemy(LEVELS[0]!.enemies[0]!);
+  state.enemies = [enemy];
+  state.projectiles.push({ x: 120, y: 300, velocityX: 0, velocityY: 0 });
+  state.enemyProjectiles.push({
+    x: 180,
+    y: 300,
+    velocityX: 0,
+    velocityY: 0,
+    kind: "paper",
+  });
 
   drawPlatformerScene(context, 960, 540, state);
 
@@ -141,6 +151,14 @@ test("hides the player after entering the castle for the time tally", () => {
     player.width - 6,
     player.height - 24,
   );
+  expect(context.fillRect).not.toHaveBeenCalledWith(
+    enemy.x + 4,
+    enemy.y,
+    enemy.width - 8,
+    22,
+  );
+  expect(context.fillRect).not.toHaveBeenCalledWith(113, 296, 14, 8);
+  expect(context.fillRect).not.toHaveBeenCalledWith(173, 295, 14, 10);
 });
 
 test("renders the hidden room at its lower camera offset and hides broken bricks", () => {
