@@ -313,6 +313,9 @@ function renderFrame(now: number) {
   statusOutput.dataset.nextObstacleWidth = nextObstacle
     ? String(nextObstacle.width)
     : "";
+  statusOutput.dataset.nextObstacleY = nextObstacle
+    ? String(nextObstacle.y)
+    : "";
   const nextPit = currentLevel(game.campaign).pits.find(
     (pit) => pit.x + pit.width > game.player.x,
   );
@@ -348,6 +351,9 @@ function renderFrame(now: number) {
     : "";
   statusOutput.dataset.nextEnemyId = nextEnemy?.id ?? "";
   statusOutput.dataset.nextEnemyKind = nextEnemy?.kind ?? "";
+  statusOutput.dataset.nextEnemyY = nextEnemy
+    ? String(Math.round(nextEnemy.y))
+    : "";
   const currentBoat = game.movingPlatforms.find(
     (platform) =>
       game.player.grounded &&

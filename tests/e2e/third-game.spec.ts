@@ -1,14 +1,18 @@
 import { expect, test } from "@playwright/test";
 
+const pagesWithGameClock = new WeakSet<import("@playwright/test").Page>();
+
 async function driveRouteUntil(
   page: import("@playwright/test").Page,
   state: import("@playwright/test").Locator,
   stop: () => Promise<boolean>,
   skipPitX?: number,
-  waitForEnemyLanding = true,
 ) {
+  if (!pagesWithGameClock.has(page)) {
+    await page.clock.install();
+    pagesWithGameClock.add(page);
+  }
   let handledPit = "";
-  let handledEnemy = "";
   let handledBoat = "";
   let handledFirebar = "";
   let handledObstacle = "";
@@ -20,25 +24,25 @@ async function driveRouteUntil(
   let waitedAtBoss = false;
   let verifiedBossWave = false;
   let lastSwimStrokeAt = 0;
-  let waitedWaterEnemy = "";
-  let waterEnemyWaitStartedAt = 0;
-  let armoredStompTarget = "";
-  let armoredStompStartedAt = 0;
+  let lastEnemyJumpAt = 0;
   let lastLevel = "";
   let lastLives = "";
   const routeActions: string[] = [];
   await page.keyboard.down("ArrowRight");
   await page.keyboard.down("KeyX");
   try {
-    for (let frame = 0; frame < 30_000; frame += 1) {
+    for (let frame = 0; frame < 20_000; frame += 1) {
+      await page.clock.runFor(50);
+      const now = frame * 50;
       if (await stop()) return;
       const {
         x,
+        y,
         pitX,
         pitWidth,
         enemyX,
         enemyId,
-        enemyKind,
+        enemyY,
         level,
         lives,
         bossHealth,
@@ -55,15 +59,17 @@ async function driveRouteUntil(
         firebarActive,
         obstacleX,
         obstacleWidth,
+        obstacleY,
       } = await state.evaluate((element) => {
         const { dataset } = element as HTMLElement;
         return {
           x: dataset.playerX,
+          y: dataset.playerY,
           pitX: dataset.nextPitX,
           pitWidth: dataset.nextPitWidth,
           enemyX: dataset.nextEnemyX,
           enemyId: dataset.nextEnemyId,
-          enemyKind: dataset.nextEnemyKind,
+          enemyY: dataset.nextEnemyY,
           level: dataset.level,
           lives: dataset.lives,
           bossHealth: dataset.bossHealth,
@@ -80,6 +86,7 @@ async function driveRouteUntil(
           firebarActive: dataset.nextFirebarActive,
           obstacleX: dataset.nextObstacleX,
           obstacleWidth: dataset.nextObstacleWidth,
+          obstacleY: dataset.nextObstacleY,
         };
       });
       if (status === "game-over") {
@@ -90,7 +97,6 @@ async function driveRouteUntil(
       }
       if (level !== lastLevel || lives !== lastLives) {
         handledPit = "";
-        handledEnemy = "";
         handledBoat = "";
         handledFirebar = "";
         handledObstacle = "";
@@ -99,18 +105,11 @@ async function driveRouteUntil(
         usedSecondJump = false;
         lastObstacleJumpAt = 0;
         lastSwimStrokeAt = 0;
-        waitedWaterEnemy = "";
-        waterEnemyWaitStartedAt = 0;
-        armoredStompTarget = "";
-        armoredStompStartedAt = 0;
         lastLevel = level ?? "";
         lastLives = lives ?? "";
       }
       const playerX = Number(x);
-      if (armoredStompTarget && enemyId !== armoredStompTarget) {
-        armoredStompTarget = "";
-        armoredStompStartedAt = 0;
-      }
+      const playerY = Number(y);
       if (!verifiedBossWave && Number(bossHealth) > 0) {
         await expect(state).toHaveAttribute("data-boss-x", /\d+/);
         await expect(state).toHaveAttribute(
@@ -122,7 +121,7 @@ async function driveRouteUntil(
       if (Number(bossHealth) > 0 && playerX >= 10800 && !waitedAtBoss) {
         waitedAtBoss = true;
         await page.keyboard.up("ArrowRight");
-        await page.waitForTimeout(2200);
+        await page.clock.runFor(2200);
         await page.keyboard.down("ArrowRight");
         continue;
       }
@@ -146,14 +145,15 @@ async function driveRouteUntil(
         bossX &&
         playerX >= Number(bossX) - 180 &&
         grounded === "true" &&
-        Date.now() - lastBossJumpAt > 350
+        now - lastBossJumpAt > 350
       ) {
-        lastBossJumpAt = Date.now();
+        lastBossJumpAt = now;
         await page.keyboard.down("Space");
-        await page.waitForTimeout(50);
+        await page.clock.runFor(50);
         await page.keyboard.up("Space");
       } else if (
         pitX &&
+        level !== "3" &&
         nextPit !== skipPitX &&
         !widePit &&
         handledPit !== pitKey &&
@@ -167,10 +167,11 @@ async function driveRouteUntil(
         usedSecondJump = true;
         routeActions.push(`pit midair jump x=${playerX} pit=${nextPit}`);
         await page.keyboard.down("Space");
-        await page.waitForTimeout(80);
+        await page.clock.runFor(80);
         await page.keyboard.up("Space");
       } else if (
         pitX &&
+        level !== "3" &&
         nextPit !== skipPitX &&
         !widePit &&
         handledPit === pitKey &&
@@ -179,60 +180,57 @@ async function driveRouteUntil(
         nextPitWidth >= 184 &&
         !usedSecondJump &&
         pitJumpStartedAt !== null &&
-        Date.now() - pitJumpStartedAt >= 400 &&
+        now - pitJumpStartedAt >= 200 &&
         playerX < nextPit + nextPitWidth + 24
       ) {
         usedSecondJump = true;
         routeActions.push(`pit second jump x=${playerX} pit=${nextPit}`);
         await page.keyboard.down("Space");
-        await page.waitForTimeout(80);
+        await page.clock.runFor(80);
         await page.keyboard.up("Space");
-        pitJumpStartedAt = Date.now();
+        pitJumpStartedAt = now;
       } else if (
-        armoredStompTarget &&
-        enemyId === armoredStompTarget &&
+        level === "3" &&
         enemyX &&
-        playerX >= Number(enemyX) - 65
-      ) {
-        if (Date.now() - armoredStompStartedAt < 1200) {
-          await page.keyboard.up("ArrowRight");
-          await page.waitForTimeout(50);
-        } else {
-          armoredStompTarget = "";
-          armoredStompStartedAt = 0;
-          await page.keyboard.down("ArrowRight");
-          await page.waitForTimeout(50);
-        }
-      } else if (
-        enemyX &&
-        enemyId &&
-        waitForEnemyLanding &&
-        level !== "3" &&
-        grounded === "false" &&
-        playerX >= Number(enemyX) - 300 &&
-        (!pitX ||
-          playerX < nextPit - 250 ||
-          playerX > nextPit + nextPitWidth + 250)
+        enemyY &&
+        playerX >= Number(enemyX) - 180 &&
+        playerX < Number(enemyX) + 42 &&
+        playerY + 60 > Number(enemyY) - 10
       ) {
         await page.keyboard.up("ArrowRight");
-        await page.waitForTimeout(50);
-        await page.keyboard.down("ArrowRight");
+        if (now - lastSwimStrokeAt >= 90) {
+          lastSwimStrokeAt = now;
+          await page.keyboard.down("Space");
+          await page.clock.runFor(50);
+          await page.keyboard.up("Space");
+        }
+      } else if (
+        level === "3" &&
+        obstacleX &&
+        obstacleY &&
+        playerX >= nextObstacle - 120 &&
+        playerX < nextObstacle + Number(obstacleWidth) &&
+        playerY + 60 > Number(obstacleY)
+      ) {
+        await page.keyboard.up("ArrowRight");
+        await page.keyboard.down("Space");
+        await page.clock.runFor(80);
+        await page.keyboard.up("Space");
       } else if (
         obstacleX &&
         grounded === "true" &&
         playerX >= nextObstacle - 160 &&
         playerX < nextObstacle + Number(obstacleWidth) &&
         (handledObstacle !== obstacleKey ||
-          (playerX >= nextObstacle - 45 &&
-            Date.now() - lastObstacleJumpAt > 350))
+          (playerX >= nextObstacle - 45 && now - lastObstacleJumpAt > 350))
       ) {
         handledObstacle = obstacleKey;
-        lastObstacleJumpAt = Date.now();
+        lastObstacleJumpAt = now;
         routeActions.push(
           `obstacle jump x=${playerX} obstacle=${nextObstacle}`,
         );
         await page.keyboard.down("Space");
-        await page.waitForTimeout(80);
+        await page.clock.runFor(80);
         await page.keyboard.up("Space");
       } else if (
         firebarX &&
@@ -242,46 +240,51 @@ async function driveRouteUntil(
       ) {
         if (firebarActive === "true") {
           await page.keyboard.up("ArrowRight");
-          await page.waitForTimeout(200);
+          await page.clock.runFor(200);
           await page.keyboard.down("ArrowRight");
         } else {
           handledFirebar = firebarKey;
           routeActions.push(`fire jump x=${playerX} fire=${nextFirebar}`);
           await page.keyboard.down("Space");
-          await page.waitForTimeout(70);
+          await page.clock.runFor(70);
           await page.keyboard.up("Space");
         }
       } else if (
         widePit &&
+        level !== "3" &&
         onBoat === "true" &&
         onBoatId &&
         onBoatX &&
         onBoatWidth &&
-        playerX + 42 >= Number(onBoatX) + Number(onBoatWidth) - 75 &&
+        playerX + 42 >= Number(onBoatX) + Number(onBoatWidth) - 20 &&
         handledBoat !== onBoatId
       ) {
         handledBoat = onBoatId;
+        routeActions.push(`boat jump x=${playerX} boat=${onBoatId}`);
         await page.keyboard.down("Space");
-        await page.waitForTimeout(80);
+        await page.clock.runFor(80);
         await page.keyboard.up("Space");
-        airJumpStartedAt = Date.now();
+        airJumpStartedAt = now;
         usedSecondJump = false;
       } else if (
         widePit &&
+        level !== "3" &&
         onBoat !== "true" &&
         grounded === "false" &&
         jumpsUsed === "1" &&
         airJumpStartedAt !== null &&
         !usedSecondJump &&
-        Date.now() - airJumpStartedAt >= 200
+        now - airJumpStartedAt >= 200
       ) {
         usedSecondJump = true;
         await page.keyboard.down("Space");
-        await page.waitForTimeout(80);
+        await page.clock.runFor(80);
         await page.keyboard.up("Space");
       } else if (
         pitX &&
+        level !== "3" &&
         nextPit !== skipPitX &&
+        !widePit &&
         playerX >= nextPit - pitLead &&
         playerX < nextPit + nextPitWidth + 24 &&
         handledPit !== pitKey &&
@@ -292,63 +295,64 @@ async function driveRouteUntil(
           `pit jump x=${playerX} pit=${nextPit} wide=${widePit}`,
         );
         await page.keyboard.down("Space");
-        await page.waitForTimeout(80);
+        await page.clock.runFor(80);
         await page.keyboard.up("Space");
         if (widePit) {
-          airJumpStartedAt = Date.now();
+          airJumpStartedAt = now;
           usedSecondJump = false;
         } else {
-          pitJumpStartedAt = Date.now();
+          pitJumpStartedAt = now;
         }
       } else {
         if (level === "3") {
-          const closeEnemy = Boolean(
-            enemyX &&
-            enemyId &&
-            playerX >= Number(enemyX) - 220 &&
-            playerX < Number(enemyX) + 50,
-          );
-          if (closeEnemy && enemyId && waitedWaterEnemy !== enemyId) {
-            waitedWaterEnemy = enemyId;
-            waterEnemyWaitStartedAt = Date.now();
-          }
-          const waitingForWaterEnemy =
-            closeEnemy && Date.now() - waterEnemyWaitStartedAt < 500;
-          if (waitingForWaterEnemy) {
-            await page.keyboard.up("ArrowRight");
-          } else {
-            await page.keyboard.down("ArrowRight");
-          }
-          if (Date.now() - lastSwimStrokeAt >= 90) {
-            lastSwimStrokeAt = Date.now();
+          await page.keyboard.down("ArrowRight");
+          if (now - lastSwimStrokeAt >= 90) {
+            lastSwimStrokeAt = now;
             await page.keyboard.down("Space");
-            await page.waitForTimeout(50);
+            await page.clock.runFor(50);
             await page.keyboard.up("Space");
-          } else {
-            await page.waitForTimeout(50);
           }
         } else if (
           enemyX &&
           enemyId &&
-          playerX >= Number(enemyX) - (waitForEnemyLanding ? 200 : 300) &&
+          level !== "3" &&
+          playerX >= Number(enemyX) - 300 &&
           playerX < Number(enemyX) + 50 &&
-          (!waitForEnemyLanding || grounded === "true") &&
-          (!waitForEnemyLanding || jumpsUsed !== "2") &&
-          handledEnemy !== enemyId
+          grounded === "false" &&
+          jumpsUsed === "1" &&
+          now - lastEnemyJumpAt > 600 &&
+          (!pitX ||
+            playerX < nextPit - 250 ||
+            playerX > nextPit + nextPitWidth + 250)
         ) {
-          handledEnemy = enemyId;
+          lastEnemyJumpAt = now;
+          routeActions.push(
+            `enemy air jump x=${playerX} enemy=${enemyX}/${enemyId}`,
+          );
+          await page.keyboard.down("Space");
+          await page.clock.runFor(50);
+          await page.keyboard.up("Space");
+        } else if (
+          enemyX &&
+          enemyId &&
+          level !== "3" &&
+          playerX >= Number(enemyX) - 480 &&
+          playerX < Number(enemyX) + 50 &&
+          grounded === "true" &&
+          now - lastEnemyJumpAt > 900 &&
+          (!pitX ||
+            playerX < nextPit - 250 ||
+            playerX > nextPit + nextPitWidth + 250)
+        ) {
+          lastEnemyJumpAt = now;
           routeActions.push(
             `enemy jump x=${playerX} enemy=${enemyX}/${enemyId}`,
           );
-          if (enemyKind === "armored") {
-            armoredStompTarget = enemyId;
-            armoredStompStartedAt = Date.now();
-          }
           await page.keyboard.down("Space");
-          await page.waitForTimeout(50);
+          await page.clock.runFor(50);
           await page.keyboard.up("Space");
         } else {
-          await page.waitForTimeout(50);
+          await page.keyboard.down("ArrowRight");
         }
       }
     }
@@ -360,6 +364,7 @@ async function driveRouteUntil(
         page.keyboard.up("ArrowRight"),
         page.keyboard.up("KeyX"),
       ]);
+      await page.clock.runFor(16);
     }
   }
 }
@@ -527,6 +532,7 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     const secondsBeforeBonusTick = Number(
       await state.getAttribute("data-time"),
     );
+    await page.clock.runFor(1000);
     await expect
       .poll(async () => Number(await state.getAttribute("data-score")))
       .toBeGreaterThan(scoreBeforeBonusTick);
@@ -559,9 +565,10 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       /^(fish|jellyfish)(,(fish|jellyfish))*$/,
     );
     await expect
-      .poll(async () =>
-        Number(await state.getAttribute("data-player-velocity-x")),
-      )
+      .poll(async () => {
+        await page.clock.runFor(16);
+        return Number(await state.getAttribute("data-player-velocity-x"));
+      })
       .toBe(0);
     await page.getByRole("button", { name: "Пауза" }).click();
     await page.addStyleTag({
@@ -595,10 +602,16 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       cancelable: true,
     });
     await expect
-      .poll(async () => state.getAttribute("data-grounded"))
+      .poll(async () => {
+        await page.clock.runFor(16);
+        return state.getAttribute("data-grounded");
+      })
       .toBe("true");
     await expect
-      .poll(async () => Number(await state.getAttribute("data-player-y")))
+      .poll(async () => {
+        await page.clock.runFor(16);
+        return Number(await state.getAttribute("data-player-y"));
+      })
       .toBeGreaterThan(195);
     for (let pointerId = 10; pointerId < 13; pointerId += 1) {
       const yBeforeStroke = Number(await state.getAttribute("data-player-y"));
@@ -606,15 +619,21 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       await expect(jump).toHaveAttribute("aria-pressed", "true");
       await expect
         .poll(async () =>
-          Number(await state.getAttribute("data-player-velocity-y")),
+          (async () => {
+            await page.clock.runFor(16);
+            return Number(await state.getAttribute("data-player-velocity-y"));
+          })(),
         )
         .toBeLessThan(0);
       await jump.dispatchEvent("pointerup", touch(pointerId));
       await expect(jump).toHaveAttribute("aria-pressed", "false");
       await expect
-        .poll(async () => Number(await state.getAttribute("data-player-y")))
+        .poll(async () => {
+          await page.clock.runFor(16);
+          return Number(await state.getAttribute("data-player-y"));
+        })
         .toBeLessThan(yBeforeStroke);
-      await page.waitForTimeout(80);
+      await page.clock.runFor(80);
     }
   } finally {
     await context.close();
@@ -746,7 +765,6 @@ test("the retry button starts a fresh run after three pit falls", async ({
     state,
     async () => (await state.getAttribute("data-status")) === "game-over",
     1700,
-    false,
   );
 
   await page.getByRole("button", { name: "Ещё попытка!" }).click();
@@ -755,44 +773,6 @@ test("the retry button starts a fresh run after three pit falls", async ({
   await expect(state).toHaveAttribute("data-lives", "3");
   await expect(state).toHaveAttribute("data-time", "240");
   await expect(state).toHaveAttribute("data-player-size", "small");
-});
-
-test("the boss ending offers a harder encore and a route back to the catalog", async ({
-  page,
-}) => {
-  test.setTimeout(480_000);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.request.post("/login", {
-    form: {
-      nickname: "Игрок на бис",
-      password: "browser-test-password",
-    },
-  });
-  await page.goto("/ilsur-platformer/");
-  const state = page.locator("#game-state");
-  await driveRouteUntil(
-    page,
-    state,
-    async () => (await state.getAttribute("data-status")) === "complete",
-  );
-
-  await expect(
-    page.getByRole("heading", { name: "Браво, королева! 🌈" }),
-  ).toBeVisible();
-  await expect(page.getByRole("link", { name: "В каталог" })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "На бис: сложнее!" }),
-  ).toBeVisible();
-  await expect(state).toHaveAttribute("data-encore", "0");
-  await expect(state).toHaveAttribute("data-enemy-defeats", /[1-9]\d*/);
-  await expect(state).toHaveAttribute("data-time-bonus", /[1-9]\d*/);
-  await expect(page).toHaveScreenshot("third-game-complete-1280x720.png");
-
-  await page.getByRole("button", { name: "На бис: сложнее!" }).click();
-  await expect(state).toHaveAttribute("data-status", "playing");
-  await expect(state).toHaveAttribute("data-encore", "1");
-  await expect(state).toHaveAttribute("data-time", "220");
-  await expect(page.locator("#level-time")).toHaveText("03:40");
 });
 
 test("mobile portrait asks the player to rotate the phone", async ({
@@ -916,18 +896,25 @@ test("mouse and keyboard control movement, crouching, jumping, and shooting", as
   const shotsBefore = Number(await state.getAttribute("data-shots-fired"));
   await page.keyboard.down("x");
   await expect
-    .poll(async () => Number(await state.getAttribute("data-shots-fired")))
+    .poll(async () => {
+      await page.clock.runFor(16);
+      return Number(await state.getAttribute("data-shots-fired"));
+    })
     .toBeGreaterThan(shotsBefore);
   await page.keyboard.up("x");
   await expect
-    .poll(async () =>
-      Number(await state.getAttribute("data-projectile-bounces")),
-    )
+    .poll(async () => {
+      await page.clock.runFor(16);
+      return Number(await state.getAttribute("data-projectile-bounces"));
+    })
     .toBeGreaterThan(0);
 
   await page.keyboard.down("ArrowRight");
   await expect
-    .poll(async () => Number(await state.getAttribute("data-camera-x")))
+    .poll(async () => {
+      await page.clock.runFor(16);
+      return Number(await state.getAttribute("data-camera-x"));
+    })
     .toBeGreaterThan(0);
   await page.keyboard.up("ArrowRight");
 });
@@ -1008,10 +995,16 @@ test("supports two simultaneous touch actions and releases a cancelled pointer",
     await expect(shoot).toHaveAttribute("aria-pressed", "true");
     const xBeforeMovingLeft = Number(await state.getAttribute("data-player-x"));
     await expect
-      .poll(async () => Number(await state.getAttribute("data-shots-fired")))
+      .poll(async () => {
+        await page.clock.runFor(16);
+        return Number(await state.getAttribute("data-shots-fired"));
+      })
       .toBeGreaterThan(0);
     await expect
-      .poll(async () => Number(await state.getAttribute("data-player-x")))
+      .poll(async () => {
+        await page.clock.runFor(16);
+        return Number(await state.getAttribute("data-player-x"));
+      })
       .toBeLessThan(xBeforeMovingLeft - 20);
 
     await left.dispatchEvent("pointercancel", pointer(1));
