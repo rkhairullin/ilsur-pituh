@@ -167,6 +167,15 @@ test("defines five themed campaign chapters with long normal routes", () => {
   expect(LEVELS[3]?.secretRoom).not.toBeNull();
 });
 
+test("lifts brick clusters while preserving clearance above the meadow pit", () => {
+  const meadow = LEVELS[0]!;
+  const pitEdgeCluster = meadow.bricks.find((brick) => brick.x === 8900);
+  const liftedCluster = meadow.bricks.find((brick) => brick.x === 9800);
+
+  expect(pitEdgeCluster?.y).toBe(meadow.groundY - 120);
+  expect(liftedCluster?.y).toBe(meadow.groundY - 136);
+});
+
 test("castle tiers grow through the campaign and follow each level palette", () => {
   const designs = LEVELS.map((level, index) =>
     castleDesignForLevel(index, level.palette),
