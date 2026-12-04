@@ -79,6 +79,6 @@ test("clears held controls and validates action names", () => {
 });
 
 test("reduces movement and firing speed for touch controls only", () => {
-  expect(touchSpeedScale(true)).toBe(0.75);
+  expect(touchSpeedScale(true)).toBe(0.5625);
   expect(touchSpeedScale(false)).toBe(1);
 });

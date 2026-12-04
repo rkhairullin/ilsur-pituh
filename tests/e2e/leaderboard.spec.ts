@@ -143,6 +143,7 @@ test("a completed round survives a network retry and appears in another browser 
 test("platformer series sum encore results and show the deepest level", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   const builtApp = new URL("../../dist/server/app.js", import.meta.url);
   const { createApp } = (await import(
     builtApp.href

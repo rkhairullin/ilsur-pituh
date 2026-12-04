@@ -63,6 +63,87 @@ test("draws the world, platforms, player, and projectiles in the camera view", (
   expect(context.restore).toHaveBeenCalledTimes(2);
 });
 
+test("alternates the hero's arms and legs during walking", () => {
+  const context = makeContext();
+  const state = createGameState();
+  const { player } = state;
+  player.velocityX = 100;
+  player.grounded = true;
+  const legPositionsAt = (worldTime: number) => {
+    state.worldTime = worldTime;
+    context.fillRect = vi.fn();
+    drawPlatformerScene(context, 960, 540, state);
+    return vi
+      .mocked(context.fillRect)
+      .mock.calls.filter(
+        ([, y, width, height]) =>
+          y === player.y + player.height - 18 && width === 11 && height === 18,
+      )
+      .map(([x]) => x);
+  };
+
+  const restPose = legPositionsAt(0);
+  const oppositeStep = legPositionsAt(Math.PI / 28);
+
+  expect(restPose).toEqual([player.x + 7, player.x + player.width - 18]);
+  expect(oppositeStep).toEqual([player.x + 12, player.x + player.width - 23]);
+});
+
+test("keeps character limbs still when reduced motion is enabled", () => {
+  const context = makeContext();
+  const state = createGameState();
+  state.player.velocityX = 100;
+  state.player.grounded = true;
+  state.reducedMotion = true;
+  const legPositionsAt = (worldTime: number) => {
+    state.worldTime = worldTime;
+    context.fillRect = vi.fn();
+    drawPlatformerScene(context, 960, 540, state);
+    return vi
+      .mocked(context.fillRect)
+      .mock.calls.filter(
+        ([, y, width, height]) =>
+          y === state.player.y + state.player.height - 18 &&
+          width === 11 &&
+          height === 18,
+      )
+      .map(([x]) => x);
+  };
+
+  expect(legPositionsAt(0)).toEqual(legPositionsAt(Math.PI / 28));
+});
+
+test("animates enemy wings and freezes them for reduced motion", () => {
+  const context = makeContext();
+  const state = createGameState();
+  const flyer = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "flyer")!,
+  );
+  state.enemies = [flyer];
+  const wingHeightsAt = (age: number) => {
+    flyer.age = age;
+    context.fillRect = vi.fn();
+    drawPlatformerScene(context, 960, 540, state);
+    return vi
+      .mocked(context.fillRect)
+      .mock.calls.filter(
+        ([x, , width, height]) =>
+          (x === flyer.x - 8 || x === flyer.x + flyer.width - 4) &&
+          width === 12 &&
+          height === 9,
+      )
+      .map(([, y]) => y);
+  };
+
+  const wingsAtRest = wingHeightsAt(0);
+  const wingsInMotion = wingHeightsAt(Math.PI / 28);
+  expect(wingsAtRest).toEqual([flyer.y + 12, flyer.y + 12]);
+  expect(wingsInMotion).toEqual([flyer.y + 17, flyer.y + 7]);
+
+  state.reducedMotion = true;
+  expect(wingHeightsAt(0)).toEqual(wingHeightsAt(Math.PI / 28));
+});
+
 test("renders only the large secret room with its exit pipe and collectible coins", () => {
   const context = makeContext();
   const state = createGameState();
@@ -95,8 +176,8 @@ test("renders only the large secret room with its exit pipe and collectible coin
   const entryPipeShaft = drawCalls.findIndex(
     ([x, y]) => x === 114 && y === 646,
   );
-  const playerBody = drawCalls.findIndex(([x, y]) => x === 83 && y === 418);
-  expect(playerBody).toBeGreaterThan(entryPipeShaft);
+  const playerHead = drawCalls.findIndex(([x, y]) => x === 85 && y === 394);
+  expect(playerHead).toBeGreaterThan(entryPipeShaft);
 
   state.player.size = "large";
   state.player.height = 88;
@@ -341,6 +422,50 @@ test("highlights a damaged thrower, a recovering boss, and a right-facing fish",
     10,
     fish.height - 24,
   );
+});
+
+test("animates fish tails and jellyfish tentacles unless reduced motion is enabled", () => {
+  const context = makeContext();
+  const state = createGameState();
+  const fish = runtimeEnemy(
+    LEVELS[2]!.enemies.find((enemy) => enemy.kind === "fish")!,
+  );
+  const jellyfish = runtimeEnemy(
+    LEVELS[2]!.enemies.find((enemy) => enemy.kind === "jellyfish")!,
+  );
+  state.enemies = [fish, jellyfish];
+
+  const positionsAt = (age: number) => {
+    fish.age = age;
+    jellyfish.age = age;
+    context.fillRect = vi.fn();
+    drawPlatformerScene(context, 960, 540, state);
+    const calls = vi.mocked(context.fillRect).mock.calls;
+    return {
+      fishTailY: calls.find(
+        ([x, , width, height]) =>
+          x === fish.x + fish.width &&
+          width === 10 &&
+          height === fish.height - 24,
+      )?.[1],
+      jellyTentacleY: calls.find(
+        ([x, , width, height]) =>
+          x === jellyfish.x + 4 &&
+          width === 6 &&
+          height === jellyfish.height - 20,
+      )?.[1],
+    };
+  };
+
+  const restingPositions = positionsAt(0);
+  const movingPositions = positionsAt(Math.PI / 24);
+  expect(movingPositions.fishTailY).not.toBe(restingPositions.fishTailY);
+  expect(movingPositions.jellyTentacleY).not.toBe(
+    restingPositions.jellyTentacleY,
+  );
+
+  state.reducedMotion = true;
+  expect(positionsAt(0)).toEqual(positionsAt(Math.PI / 24));
 });
 
 test("draws a revealed coin as a separate pickup", () => {

@@ -40,6 +40,7 @@ export const FLAGPOLE_HEIGHT = 232;
 const PLAYER_HURT_COOLDOWN_SECONDS = 4.5;
 const PIPE_FLOWER_CYCLE_SECONDS = 4.8;
 const PIPE_FLOWER_TRANSITION_SECONDS = 0.75;
+const ENEMY_DEFEAT_ANIMATION_SECONDS = 0.48;
 export const SCORE_VALUES = {
   coin: 100,
   enemy: 200,
@@ -88,6 +89,12 @@ export interface Enemy extends EnemySpawn {
   vulnerableSeconds: number;
   flashSeconds: number;
   visible: boolean;
+}
+
+export interface DefeatedEnemy extends Enemy {
+  defeatTimeRemaining: number;
+  defeatVelocityX: number;
+  defeatVelocityY: number;
 }
 
 export interface EnemyProjectile {
@@ -153,6 +160,7 @@ export interface GameState {
   pipeSecretRoom: PipeSecretRoom | null;
   movingPlatforms: MovingPlatformState[];
   enemies: Enemy[];
+  defeatedEnemies: DefeatedEnemy[];
   particles: BrickParticle[];
   airBubbles: AirBubble[];
   airBubbleSpawnSeconds: number;
@@ -255,6 +263,7 @@ export function createGameState(encoreLevel = 0): GameState {
     pipeSecretRoom: null,
     movingPlatforms: createMovingPlatforms(level.movingPlatforms),
     enemies: createEnemies(level.enemies),
+    defeatedEnemies: [],
     particles: [],
     airBubbles: [],
     airBubbleSpawnSeconds: 0,
@@ -387,6 +396,7 @@ function resetForNextLevel(state: GameState) {
   state.pipeSecretRoom = null;
   state.movingPlatforms = createMovingPlatforms(level.movingPlatforms);
   state.enemies = createEnemies(level.enemies);
+  state.defeatedEnemies = [];
   state.particles = [];
   state.hurtCooldown = 0;
   state.knockbackSeconds = 0;
@@ -419,12 +429,22 @@ function breakBrick(state: GameState, brick: Brick) {
   }
 }
 
-function damageEnemy(state: GameState, enemy: Enemy) {
+function damageEnemy(
+  state: GameState,
+  enemy: Enemy,
+  knockbackDirection = enemy.direction,
+) {
   if (enemy.kind === "boss" && enemy.vulnerableSeconds <= 0) return;
   enemy.health -= 1;
   enemy.flashSeconds = 0.18;
   if (enemy.health > 0) return;
   state.enemies = state.enemies.filter((item) => item.id !== enemy.id);
+  state.defeatedEnemies.push({
+    ...enemy,
+    defeatTimeRemaining: ENEMY_DEFEAT_ANIMATION_SECONDS,
+    defeatVelocityX: knockbackDirection * 220,
+    defeatVelocityY: -250,
+  });
   state.enemyDefeats += 1;
   state.score += SCORE_VALUES.enemy;
   if (state.enemyDefeats % ENEMIES_PER_EXTRA_LIFE === 0) {
@@ -533,6 +553,15 @@ function updateEnemies(
   previousBottom: number,
 ) {
   const player = state.player;
+  for (const enemy of state.defeatedEnemies) {
+    enemy.defeatTimeRemaining = Math.max(0, enemy.defeatTimeRemaining - delta);
+    enemy.x += enemy.defeatVelocityX * delta;
+    enemy.defeatVelocityY += 900 * delta;
+    enemy.y += enemy.defeatVelocityY * delta;
+  }
+  state.defeatedEnemies = state.defeatedEnemies.filter(
+    (enemy) => enemy.defeatTimeRemaining > 0,
+  );
   for (const enemy of [...state.enemies]) {
     if (enemy.kind === "boss" && enemy.health <= 0) continue;
     enemy.age += delta;
@@ -618,7 +647,13 @@ function updateEnemies(
       player.y < enemy.y + enemy.height && player.y + player.height > enemy.y;
     if (!overlapsX || !overlapsY) continue;
     if (player.velocityY > 0 && previousBottom <= enemy.y + 16) {
-      if (enemy.kind !== "pipe-flower") damageEnemy(state, enemy);
+      if (enemy.kind !== "pipe-flower") {
+        damageEnemy(
+          state,
+          enemy,
+          player.x + player.width / 2 < enemy.x + enemy.width / 2 ? 1 : -1,
+        );
+      }
       player.velocityY = -JUMP_SPEED * 0.55;
       player.grounded = false;
       player.jumpsUsed = 1;
@@ -890,6 +925,7 @@ function stepPipeSecretRoom(
   room: PipeSecretRoom,
   controls: GameControls,
   deltaSeconds: number,
+  speedScale: number,
 ) {
   const delta = Number.isFinite(deltaSeconds)
     ? Math.max(0, Math.min(deltaSeconds, 0.05))
@@ -942,7 +978,8 @@ function stepPipeSecretRoom(
   const direction = Number(controls.right) - Number(controls.left);
   const canCrouch = controls.crouch && player.grounded;
   player.crouched = canCrouch;
-  player.velocityX = direction * (canCrouch ? CROUCH_SPEED : MOVE_SPEED);
+  player.velocityX =
+    direction * (canCrouch ? CROUCH_SPEED : MOVE_SPEED) * speedScale;
   if (direction !== 0) player.facing = direction < 0 ? -1 : 1;
   const jumpStarted = controls.jump && !state.jumpHeld;
   if (jumpStarted && player.jumpsUsed < 2 && !player.crouched) {
@@ -1063,7 +1100,13 @@ export function stepGame(
     return;
   }
   if (state.pipeSecretRoom) {
-    stepPipeSecretRoom(state, state.pipeSecretRoom, controls, deltaSeconds);
+    stepPipeSecretRoom(
+      state,
+      state.pipeSecretRoom,
+      controls,
+      deltaSeconds,
+      speedScale,
+    );
     return;
   }
   const timerResult = advanceCampaignTime(state.campaign, deltaSeconds);
@@ -1420,7 +1463,7 @@ export function stepGame(
         projectile.y - PROJECTILE_HALF_HEIGHT < enemy.y + enemy.height,
     );
     if (hitEnemy) {
-      damageEnemy(state, hitEnemy);
+      damageEnemy(state, hitEnemy, projectile.velocityX < 0 ? -1 : 1);
       projectile.x = -1;
       continue;
     }

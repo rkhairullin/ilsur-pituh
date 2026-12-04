@@ -597,6 +597,8 @@ test("applies the touch speed scale only while a touch pointer is held", async (
     pointerType: "touch",
   });
   expect(right.getAttribute("aria-pressed")).toBe("true");
+  harness.advance(16);
+  expect(harness.output.dataset.playerVelocityX).toBe("146");
   fire(harness.window, "pointerup", { pointerId: 9, pointerType: "touch" });
   expect(right.getAttribute("aria-pressed")).toBe("false");
 });

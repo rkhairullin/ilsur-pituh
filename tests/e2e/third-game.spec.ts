@@ -25,6 +25,8 @@ async function driveRouteUntil(
   let verifiedBossWave = false;
   let lastSwimStrokeAt = 0;
   let lastEnemyJumpAt = 0;
+  let lastEnemyProjectileCount = 0;
+  let pendingEnemyProjectileDodge = false;
   let lastEnemyId = "";
   const jumpedEnemies = new Set<string>();
   const firebarsSeenActive = new Set<string>();
@@ -60,6 +62,7 @@ async function driveRouteUntil(
         onBoatWidth,
         grounded,
         jumpsUsed,
+        enemyProjectileCount,
         firebarX,
         firebarActive,
         obstacleX,
@@ -88,6 +91,7 @@ async function driveRouteUntil(
           onBoatWidth: dataset.onBoatWidth,
           grounded: dataset.grounded,
           jumpsUsed: dataset.jumpsUsed,
+          enemyProjectileCount: dataset.enemyProjectileCount,
           firebarX: dataset.nextFirebarX,
           firebarActive: dataset.nextFirebarActive,
           obstacleX: dataset.nextObstacleX,
@@ -99,6 +103,11 @@ async function driveRouteUntil(
         lastEnemyJumpAt = 0;
         lastEnemyId = enemyId ?? "";
       }
+      const projectileCount = Number(enemyProjectileCount ?? 0);
+      if (projectileCount > lastEnemyProjectileCount) {
+        pendingEnemyProjectileDodge = true;
+      }
+      lastEnemyProjectileCount = projectileCount;
       if (status === "game-over") {
         if (await stop()) return routeActions;
         throw new Error(
@@ -118,6 +127,8 @@ async function driveRouteUntil(
         usedSecondJump = false;
         lastObstacleJumpAt = 0;
         lastEnemyJumpAt = 0;
+        lastEnemyProjectileCount = projectileCount;
+        pendingEnemyProjectileDodge = false;
         jumpedEnemies.clear();
         lastSwimStrokeAt = 0;
         lastLevel = level ?? "";
@@ -131,6 +142,23 @@ async function driveRouteUntil(
       await page.keyboard.down("ArrowRight");
       const playerX = Number(x);
       const playerY = Number(y);
+      if (
+        pendingEnemyProjectileDodge &&
+        level !== "3" &&
+        enemyId?.includes("-thrower-") &&
+        playerX >= Number(enemyX) - 500 &&
+        playerX < Number(enemyX) + 42 &&
+        (grounded === "true" || jumpsUsed === "1")
+      ) {
+        pendingEnemyProjectileDodge = false;
+        routeActions.push(
+          `projectile dodge x=${playerX} enemy=${enemyX}/${enemyId}`,
+        );
+        await page.keyboard.down("Space");
+        await page.clock.runFor(50);
+        await page.keyboard.up("Space");
+        continue;
+      }
       if (!verifiedBossWave && Number(bossHealth) > 0) {
         await expect(state).toHaveAttribute("data-boss-x", /\d+/);
         await expect(state).toHaveAttribute(
@@ -175,7 +203,25 @@ async function driveRouteUntil(
         playerX >= Number(enemyX) - 600 &&
         playerX < Number(enemyX) + 42
       ) {
-        if (Number(enemyY) < 440) {
+        const burrowerVisible = Number(enemyY) < 440;
+        const closeToBurrower = playerX >= Number(enemyX) - 460;
+        if (
+          burrowerVisible &&
+          closeToBurrower &&
+          grounded === "true" &&
+          !jumpedEnemies.has(enemyId)
+        ) {
+          await page.keyboard.up("ArrowRight");
+          jumpedEnemies.add(enemyId);
+          routeActions.push(
+            `burrower jump x=${playerX} enemy=${enemyX}/${enemyId}`,
+          );
+          await page.keyboard.down("Space");
+          await page.clock.runFor(50);
+          await page.keyboard.up("Space");
+          continue;
+        }
+        if (closeToBurrower && !burrowerVisible) {
           await page.keyboard.up("ArrowRight");
         } else {
           await page.keyboard.down("ArrowRight");
@@ -1072,7 +1118,7 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
     page,
     state,
     async () =>
-      Number(await state.getAttribute("data-player-x")) >= pipeX - 120 &&
+      Number(await state.getAttribute("data-player-x")) >= pipeX - 175 &&
       (await state.getAttribute("data-grounded")) === "true",
   );
 
@@ -1091,6 +1137,7 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
   await page.keyboard.up("ArrowRight");
   await page.keyboard.up("Space");
   let standingOnPipe = false;
+  let lastLandingState = "not sampled";
   for (let frame = 0; frame < 100; frame += 1) {
     await page.clock.runFor(50);
     const [playerX, playerY, size, grounded] = await Promise.all([
@@ -1104,6 +1151,17 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
     const obstacleWidth = Number(
       await state.getAttribute("data-next-obstacle-width"),
     );
+    lastLandingState = JSON.stringify({
+      approachX,
+      targetPipeX,
+      pipeX,
+      playerX,
+      playerY,
+      playerHeight,
+      grounded,
+      obstacleY,
+      obstacleWidth,
+    });
     if (
       grounded === "true" &&
       Math.abs(playerY + playerHeight - obstacleY) < 2 &&
@@ -1114,7 +1172,10 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
       break;
     }
   }
-  expect(standingOnPipe).toBe(true);
+  expect(
+    standingOnPipe,
+    `Герой не приземлился на трубу: ${lastLandingState}`,
+  ).toBe(true);
 
   const returnX = Number(await state.getAttribute("data-player-x"));
   const score = Number(await state.getAttribute("data-score"));
@@ -1372,6 +1433,146 @@ test("supports two simultaneous touch actions and releases a cancelled pointer",
   } finally {
     await context.close();
   }
+});
+
+test("slows touch movement again while keeping keyboard speed unchanged", async ({
+  page,
+  browser,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.clock.install();
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок клавиатурной скорости",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  const desktopState = page.locator("#game-state");
+  await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(16);
+  await expect(desktopState).toHaveAttribute("data-player-velocity-x", "260");
+  await page.keyboard.up("ArrowRight");
+
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+    baseURL: test.info().project.use.baseURL as string,
+  });
+  try {
+    const touchPage = await context.newPage();
+    await touchPage.clock.install();
+    await touchPage.request.post("/login", {
+      form: {
+        nickname: "Игрок сенсорной скорости",
+        password: "browser-test-password",
+      },
+    });
+    await touchPage.goto("/ilsur-platformer/");
+    await touchPage.evaluate(() => {
+      document
+        .querySelectorAll<HTMLButtonElement>("[data-action]")
+        .forEach((button) => {
+          button.setPointerCapture = () => {};
+        });
+    });
+    const right = touchPage.getByRole("button", { name: "Вправо" });
+    await right.dispatchEvent("pointerdown", {
+      pointerId: 41,
+      pointerType: "touch",
+      button: 0,
+      bubbles: true,
+      cancelable: true,
+    });
+    await touchPage.clock.runFor(16);
+    await expect(touchPage.locator("#game-state")).toHaveAttribute(
+      "data-player-velocity-x",
+      "146",
+    );
+    await right.dispatchEvent("pointerup", {
+      pointerId: 41,
+      pointerType: "touch",
+      button: 0,
+      bubbles: true,
+      cancelable: true,
+    });
+  } finally {
+    await context.close();
+  }
+});
+
+test("@visual shows the hero's walking cycle", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => {
+    let seed = 43;
+    Math.random = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  });
+  await page.clock.install();
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок анимации шага",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(350);
+  await page.keyboard.up("ArrowRight");
+  await page.clock.runFor(50);
+  await page.getByRole("button", { name: "Пауза" }).click();
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-status",
+    "paused",
+  );
+  await page.locator("#campaign-overlay").evaluate((overlay) => {
+    (overlay as HTMLElement).style.display = "none";
+  });
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-walking-cycle.png",
+    { maxDiffPixelRatio: 0.035 },
+  );
+});
+
+test("@visual shows a defeated enemy's knockback animation", async ({
+  page,
+}) => {
+  test.setTimeout(35_000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => {
+    let seed = 43;
+    Math.random = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  });
+  await page.clock.install();
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок анимации врага",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await driveRouteUntil(
+    page,
+    state,
+    async () => Number(await state.getAttribute("data-enemy-defeats")) > 0,
+  );
+  await page.keyboard.press("Escape");
+  await expect(state).toHaveAttribute("data-status", "paused");
+  await expect(state).toHaveAttribute("data-enemy-defeats", /^[1-9][0-9]*$/);
+  await page.locator("#campaign-overlay").evaluate((overlay) => {
+    (overlay as HTMLElement).style.display = "none";
+  });
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-enemy-knockback.png",
+    { maxDiffPixelRatio: 0.07 },
+  );
 });
 
 for (const viewport of [

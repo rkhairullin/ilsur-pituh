@@ -44,7 +44,7 @@ export function createInputState(): InputState {
 }
 
 export function touchSpeedScale(isTouchDevice: boolean) {
-  return isTouchDevice ? 0.75 : 1;
+  return isTouchDevice ? 0.5625 : 1;
 }
 
 export function updateKeyboardInput(

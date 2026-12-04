@@ -322,12 +322,9 @@ function renderFrame(now: number) {
       ? 0
       : Math.max((now - previousFrameTime) / 1000, 0);
   previousFrameTime = now;
-  stepGame(
-    game,
-    readControls(input),
-    elapsedSeconds,
-    getTouchSpeedScale(touchPointers.size > 0),
-  );
+  const touchActive = touchPointers.size > 0;
+  const speedScale = getTouchSpeedScale(touchActive);
+  stepGame(game, readControls(input), elapsedSeconds, speedScale);
   const finished =
     game.campaign.status === "complete" || game.campaign.status === "game-over";
   const wasFinished =
