@@ -212,6 +212,16 @@ async function driveRouteUntil(
         airJumpStartedAt = null;
         usedSecondJump = false;
         pitJumpStartedAt = null;
+        if (
+          pitX &&
+          level !== "3" &&
+          nextPit !== skipPitX &&
+          !widePit &&
+          playerX >= nextPit - pitLead &&
+          playerX < nextPit + nextPitWidth + 24
+        ) {
+          handledPit = "";
+        }
       }
       if (
         pitX &&
@@ -273,8 +283,7 @@ async function driveRouteUntil(
         nextPitWidth >= 160 &&
         !usedSecondJump &&
         pitJumpStartedAt !== null &&
-        now - pitJumpStartedAt >= 500 &&
-        playerX >= nextPit - 60 &&
+        playerX >= nextPit - (nextPitWidth >= 200 ? 10 : 60) &&
         playerX < nextPit + nextPitWidth + 24
       ) {
         usedSecondJump = true;
