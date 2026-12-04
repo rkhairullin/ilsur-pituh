@@ -27,6 +27,7 @@ export const WORLD_WIDTH = LEVELS[0]!.worldWidth;
 export const GROUND_Y = LEVELS[0]!.groundY;
 export const GRAVITY = 1800;
 export const MOVE_SPEED = 260;
+const SHOOTING_RUN_MULTIPLIER = 1.35;
 export const CROUCH_SPEED = 150;
 export const JUMP_SPEED = 640;
 export const MAX_JUMP_HEIGHT = (JUMP_SPEED * JUMP_SPEED) / (2 * GRAVITY);
@@ -320,6 +321,14 @@ export function chooseSecretPipe(pipes: PipeDefinition[]) {
 function resetAtCheckpoint(state: GameState) {
   const level = currentLevel(state.campaign);
   const checkpoint = level.checkpoints[state.campaign.checkpointIndex]!;
+  const bossDefinition = level.enemies.find((enemy) => enemy.kind === "boss");
+  if (bossDefinition) {
+    state.enemies = state.enemies.filter((enemy) => enemy.kind !== "boss");
+    state.enemies.push(...createEnemies([bossDefinition]));
+    state.defeatedEnemies = state.defeatedEnemies.filter(
+      (enemy) => enemy.kind !== "boss",
+    );
+  }
   state.player.x = checkpoint.spawnX;
   state.player.size = "small";
   state.player.height = PLAYER_SMALL_HEIGHT;
@@ -1199,8 +1208,14 @@ export function stepGame(
   if (state.knockbackSeconds === 0) {
     if (direction !== 0) {
       const groundSpeed = player.crouched ? CROUCH_SPEED : MOVE_SPEED;
+      const shootingRunMultiplier =
+        controls.shoot && !player.crouched ? SHOOTING_RUN_MULTIPLIER : 1;
       player.velocityX =
-        direction * groundSpeed * speedScale * (1 - submersion * 0.5);
+        direction *
+        groundSpeed *
+        shootingRunMultiplier *
+        speedScale *
+        (1 - submersion * 0.5);
     } else if (submersion > 0) {
       player.velocityX *= Math.max(0, 1 - 8 * submersion * delta);
     } else {

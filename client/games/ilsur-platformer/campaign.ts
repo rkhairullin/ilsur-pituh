@@ -405,9 +405,16 @@ export function createLevel(options: {
   bossArena?: boolean;
 }): LevelDefinition {
   const worldWidth = options.bossArena ? bossWorldWidth : standardWorldWidth;
-  const pits = [...(options.pits ?? [])].sort(
-    ([left], [right]) => left - right,
-  );
+  const maxJumpPitWidth = options.palette === "water" ? 128 : 216;
+  const pits = [...(options.pits ?? [])]
+    .sort(([left], [right]) => left - right)
+    .map(
+      ([x, width]) =>
+        [x, width >= 430 ? width : Math.min(width, maxJumpPitWidth)] as [
+          number,
+          number,
+        ],
+    );
   const checkpointXs = [
     0,
     worldWidth * 0.32,

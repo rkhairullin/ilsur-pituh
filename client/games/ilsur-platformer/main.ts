@@ -135,7 +135,6 @@ function syncButtons() {
   const controls = readControls(input);
   for (const { button, action } of actionButtons) {
     button.setAttribute("aria-pressed", String(controls[action]));
-    if (action === "shoot") button.disabled = game.player.size !== "fire";
   }
 }
 
@@ -248,6 +247,7 @@ window.addEventListener("blur", () => {
   clearHeldInput();
   pause();
 });
+window.addEventListener("pagehide", clearHeldInput);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     clearHeldInput();

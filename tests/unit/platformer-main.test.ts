@@ -136,6 +136,7 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   });
   expect(harness.requestAnimationFrame).toHaveBeenCalledOnce();
   harness.advance(0);
+  expect(harness.buttons[4]?.disabled).toBe(false);
   expect(harness.output.dataset.playerX).toBe("80");
   expect(harness.output.dataset.playerHeight).toBe("56");
   expect(harness.output.dataset.level).toBe("1");
@@ -586,6 +587,10 @@ test("handles pointer controls, cancellation, blur, and hidden documents", async
   fire(harness.document, "visibilitychange");
   expect(right.getAttribute("aria-pressed")).toBe("false");
   expect(harness.output.dataset.status).toBe("paused");
+
+  fire(left, "pointerdown", { button: 0, pointerId: 6 });
+  fire(harness.window, "pagehide");
+  expect(left.getAttribute("aria-pressed")).toBe("false");
 });
 
 test("applies the touch speed scale only while a touch pointer is held", async () => {

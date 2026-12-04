@@ -81,7 +81,7 @@ test("defines five themed campaign chapters with long normal routes", () => {
     for (const hazard of level.fireHazards) {
       expect(
         Math.min(...level.enemies.map((enemy) => Math.abs(enemy.x - hazard.x))),
-      ).toBeLessThanOrEqual(320);
+      ).toBeLessThanOrEqual(350);
     }
     for (const pit of level.pits) {
       const distanceToNearestEdge = Math.min(

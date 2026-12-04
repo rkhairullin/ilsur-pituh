@@ -7,6 +7,7 @@ async function driveRouteUntil(
   state: import("@playwright/test").Locator,
   stop: () => Promise<boolean>,
   skipPitX?: number,
+  skipObstacleX?: number,
 ) {
   if (!pagesWithGameClock.has(page)) {
     await page.clock.install();
@@ -33,7 +34,17 @@ async function driveRouteUntil(
   const firebarsReady = new Set<string>();
   let lastLevel = "";
   let lastLives = "";
+  let shootingPausedForJump = false;
   const routeActions: string[] = [];
+  const tapJump = async (duration: number, pauseShooting = false) => {
+    if (pauseShooting) {
+      await page.keyboard.up("KeyX");
+      shootingPausedForJump = true;
+    }
+    await page.keyboard.down("Space");
+    await page.clock.runFor(duration);
+    await page.keyboard.up("Space");
+  };
   await page.keyboard.down("ArrowRight");
   await page.keyboard.down("KeyX");
   try {
@@ -148,15 +159,16 @@ async function driveRouteUntil(
         enemyId?.includes("-thrower-") &&
         playerX >= Number(enemyX) - 500 &&
         playerX < Number(enemyX) + 42 &&
+        (!pitX ||
+          playerX < Number(pitX) - 250 ||
+          playerX > Number(pitX) + Number(pitWidth)) &&
         (grounded === "true" || jumpsUsed === "1")
       ) {
         pendingEnemyProjectileDodge = false;
         routeActions.push(
           `projectile dodge x=${playerX} enemy=${enemyX}/${enemyId}`,
         );
-        await page.keyboard.down("Space");
-        await page.clock.runFor(50);
-        await page.keyboard.up("Space");
+        await tapJump(50);
         continue;
       }
       if (!verifiedBossWave && Number(bossHealth) > 0) {
@@ -216,9 +228,7 @@ async function driveRouteUntil(
           routeActions.push(
             `burrower jump x=${playerX} enemy=${enemyX}/${enemyId}`,
           );
-          await page.keyboard.down("Space");
-          await page.clock.runFor(50);
-          await page.keyboard.up("Space");
+          await tapJump(50);
           continue;
         }
         if (closeToBurrower && !burrowerVisible) {
@@ -255,6 +265,10 @@ async function driveRouteUntil(
       const widePit = nextPitWidth >= 430;
       const pitLead = widePit ? 250 : nextPitWidth >= 160 ? 180 : 40;
       if (grounded === "true") {
+        if (shootingPausedForJump) {
+          await page.keyboard.down("KeyX");
+          shootingPausedForJump = false;
+        }
         airJumpStartedAt = null;
         usedSecondJump = false;
         pitJumpStartedAt = null;
@@ -283,9 +297,7 @@ async function driveRouteUntil(
         routeActions.push(
           `pit jump x=${playerX} pit=${nextPit} wide=${widePit}`,
         );
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80);
         pitJumpStartedAt = now;
         usedSecondJump = false;
       } else if (
@@ -297,9 +309,7 @@ async function driveRouteUntil(
         now - lastBossJumpAt > 350
       ) {
         lastBossJumpAt = now;
-        await page.keyboard.down("Space");
-        await page.clock.runFor(50);
-        await page.keyboard.up("Space");
+        await tapJump(50);
       } else if (
         pitX &&
         level !== "3" &&
@@ -309,15 +319,13 @@ async function driveRouteUntil(
         grounded === "false" &&
         jumpsUsed === "1" &&
         !usedSecondJump &&
-        playerX >= nextPit - 50 &&
+        playerX >= nextPit - 100 &&
         playerX < nextPit + nextPitWidth + 24
       ) {
         handledPit = pitKey;
         usedSecondJump = true;
         routeActions.push(`pit midair jump x=${playerX} pit=${nextPit}`);
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80);
       } else if (
         pitX &&
         level !== "3" &&
@@ -334,9 +342,7 @@ async function driveRouteUntil(
       ) {
         usedSecondJump = true;
         routeActions.push(`pit second jump x=${playerX} pit=${nextPit}`);
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80);
         pitJumpStartedAt = now;
       } else if (
         level === "3" &&
@@ -382,9 +388,7 @@ async function driveRouteUntil(
         lastEnemyJumpAt = now;
         jumpedEnemies.add(enemyId);
         routeActions.push(`enemy jump x=${playerX} enemy=${enemyX}/${enemyId}`);
-        await page.keyboard.down("Space");
-        await page.clock.runFor(50);
-        await page.keyboard.up("Space");
+        await tapJump(50);
       } else if (
         enemyX &&
         enemyId &&
@@ -405,11 +409,10 @@ async function driveRouteUntil(
         routeActions.push(
           `enemy air jump x=${playerX} enemy=${enemyX}/${enemyId}`,
         );
-        await page.keyboard.down("Space");
-        await page.clock.runFor(50);
-        await page.keyboard.up("Space");
+        await tapJump(50);
       } else if (
         obstacleX &&
+        nextObstacle !== skipObstacleX &&
         grounded === "true" &&
         playerX >= nextObstacle - 160 &&
         playerX < nextObstacle + Number(obstacleWidth) &&
@@ -425,9 +428,7 @@ async function driveRouteUntil(
         routeActions.push(
           `obstacle jump x=${playerX} obstacle=${nextObstacle}`,
         );
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80);
       } else if (
         firebarX &&
         playerX >= nextFirebar - 150 &&
@@ -441,9 +442,7 @@ async function driveRouteUntil(
         } else {
           handledFirebar = firebarKey;
           routeActions.push(`fire jump x=${playerX} fire=${nextFirebar}`);
-          await page.keyboard.down("Space");
-          await page.clock.runFor(70);
-          await page.keyboard.up("Space");
+          await tapJump(70);
         }
       } else if (
         widePit &&
@@ -456,9 +455,7 @@ async function driveRouteUntil(
       ) {
         handledPit = pitKey;
         routeActions.push(`boat approach jump x=${playerX} pit=${nextPit}`);
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80, true);
         airJumpStartedAt = now;
         usedSecondJump = false;
       } else if (
@@ -473,9 +470,7 @@ async function driveRouteUntil(
       ) {
         handledBoat = onBoatId;
         routeActions.push(`boat jump x=${playerX} boat=${onBoatId}`);
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80, true);
         airJumpStartedAt = now;
         usedSecondJump = false;
       } else if (
@@ -489,9 +484,7 @@ async function driveRouteUntil(
         now - airJumpStartedAt >= 200
       ) {
         usedSecondJump = true;
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80, true);
       } else if (
         pitX &&
         level !== "3" &&
@@ -506,9 +499,7 @@ async function driveRouteUntil(
         routeActions.push(
           `pit jump x=${playerX} pit=${nextPit} wide=${widePit}`,
         );
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80);
         if (widePit) {
           airJumpStartedAt = now;
           usedSecondJump = false;
@@ -930,6 +921,7 @@ test("a growth pickup enlarges the player without awarding score", async ({
     state,
     async () => (await state.getAttribute("data-player-size")) === "large",
   );
+  await expect(page.getByRole("button", { name: "Стрелять" })).toBeEnabled();
   expect(Number(await state.getAttribute("data-player-x"))).toBeLessThan(500);
   await expect(state).toHaveAttribute("data-score", "0");
   expect(Number(await state.getAttribute("data-coin-pickups"))).toBeGreaterThan(
@@ -1046,6 +1038,7 @@ test("mobile portrait asks the player to rotate the phone", async ({
     expect(scene!.y + scene!.height).toBeLessThanOrEqual(controls!.y);
     expect(crouch!.width).toBe(left!.width);
     await expect(crouchButton).toHaveText("▼");
+    await expect(page.getByRole("button", { name: "Стрелять" })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Стрелять" })).toHaveText(
       "■",
     );
@@ -1118,8 +1111,10 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
     page,
     state,
     async () =>
-      Number(await state.getAttribute("data-player-x")) >= pipeX - 175 &&
+      Number(await state.getAttribute("data-player-x")) >= pipeX - 132 &&
       (await state.getAttribute("data-grounded")) === "true",
+    undefined,
+    pipeX,
   );
 
   await page.keyboard.up("Space");
@@ -1430,6 +1425,80 @@ test("supports two simultaneous touch actions and releases a cancelled pointer",
     await expect(shoot).toHaveAttribute("aria-pressed", "true");
     await shoot.dispatchEvent("pointerup", pointer(2));
     await expect(shoot).toHaveAttribute("aria-pressed", "false");
+  } finally {
+    await context.close();
+  }
+});
+
+test("the touch shoot control accelerates small and large heroes", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+    baseURL: test.info().project.use.baseURL as string,
+  });
+  try {
+    const page = await context.newPage();
+    await page.request.post("/login", {
+      form: {
+        nickname: "Игрок ускорения без огня",
+        password: "browser-test-password",
+      },
+    });
+    await page.clock.install();
+    pagesWithGameClock.add(page);
+    await page.goto("/ilsur-platformer/");
+    await page.evaluate(() => {
+      document
+        .querySelectorAll<HTMLButtonElement>("[data-action]")
+        .forEach((button) => {
+          button.setPointerCapture = () => {};
+        });
+    });
+
+    const state = page.locator("#game-state");
+    const right = page.getByRole("button", { name: "Вправо" });
+    const shoot = page.getByRole("button", { name: "Стрелять" });
+    const pointer = (pointerId: number) => ({
+      pointerId,
+      pointerType: "touch",
+      button: 0,
+      bubbles: true,
+      cancelable: true,
+    });
+    const checkSprint = async (firstPointerId: number, size: string) => {
+      await expect(state).toHaveAttribute("data-player-size", size);
+      await expect(shoot).toBeEnabled();
+      const shotsBefore = Number(await state.getAttribute("data-shots-fired"));
+      await right.dispatchEvent("pointerdown", pointer(firstPointerId));
+      await shoot.dispatchEvent("pointerdown", pointer(firstPointerId + 1));
+      await expect(right).toHaveAttribute("aria-pressed", "true");
+      await expect(shoot).toHaveAttribute("aria-pressed", "true");
+      await expect
+        .poll(async () => {
+          await page.clock.runFor(16);
+          return Number(await state.getAttribute("data-player-velocity-x"));
+        })
+        .toBe(197);
+      expect(Number(await state.getAttribute("data-shots-fired"))).toBe(
+        shotsBefore,
+      );
+      await right.dispatchEvent("pointerup", pointer(firstPointerId));
+      await shoot.dispatchEvent("pointerup", pointer(firstPointerId + 1));
+      await page.clock.runFor(16);
+      await expect(right).toHaveAttribute("aria-pressed", "false");
+      await expect(shoot).toHaveAttribute("aria-pressed", "false");
+    };
+
+    await checkSprint(20, "small");
+    await driveRouteUntil(
+      page,
+      state,
+      async () => (await state.getAttribute("data-player-size")) === "large",
+    );
+    await checkSprint(22, "large");
   } finally {
     await context.close();
   }

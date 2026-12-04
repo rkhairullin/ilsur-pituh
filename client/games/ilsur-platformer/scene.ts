@@ -202,6 +202,7 @@ export function drawPlatformerScene(
   context.translate(offsetX, offsetY);
   context.scale(scale, scale);
   const level = currentLevel(state.campaign);
+  const goal = levelGoalLayout(level, state.campaign.levelIndex);
   if (state.pipeSecretRoom) {
     const room = state.pipeSecretRoom;
     const roomColors: Record<typeof level.palette, [string, string, string]> = {
@@ -403,7 +404,9 @@ export function drawPlatformerScene(
   }
 
   for (const brick of level.bricks) {
-    if (state.brokenBricks.includes(brick.id)) continue;
+    if (state.brokenBricks.includes(brick.id) || brick.x >= goal.flagX) {
+      continue;
+    }
     context.fillStyle = "#ba633f";
     context.fillRect(brick.x, brick.y, brick.width, brick.height);
     context.fillStyle = "#f0a15b";
@@ -600,7 +603,6 @@ export function drawPlatformerScene(
     context.fillRect(checkpoint.x, level.groundY - 74, 6, 74);
     context.fillRect(checkpoint.x + 6, level.groundY - 74, 36, 20);
   }
-  const goal = levelGoalLayout(level, state.campaign.levelIndex);
   drawCastle(
     context,
     level.groundY,
