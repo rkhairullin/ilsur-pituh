@@ -43,7 +43,7 @@ test("defines five themed campaign chapters with long normal routes", () => {
       (level) => level.durationSeconds === NORMAL_LEVEL_SECONDS,
     ),
   ).toBe(true);
-  expect(LEVELS[2]?.durationSeconds).toBe(180);
+  expect(LEVELS[2]?.durationSeconds).toBe(300);
   expect(LEVELS[4]?.bossArena).toBe(true);
   expect(LEVELS[4]?.durationSeconds).toBe(BOSS_ARENA_SECONDS);
   expect(LEVELS.every((level) => level.checkpoints.length >= 2)).toBe(true);
@@ -81,7 +81,7 @@ test("defines five themed campaign chapters with long normal routes", () => {
     for (const hazard of level.fireHazards) {
       expect(
         Math.min(...level.enemies.map((enemy) => Math.abs(enemy.x - hazard.x))),
-      ).toBeLessThanOrEqual(220);
+      ).toBeLessThanOrEqual(320);
     }
     for (const pit of level.pits) {
       const distanceToNearestEdge = Math.min(
@@ -145,6 +145,7 @@ test("defines five themed campaign chapters with long normal routes", () => {
         (boat) => boat.fromX >= pit.x && boat.fromX < pit.x + pit.width,
       );
       expect(boats.length).toBeGreaterThanOrEqual(2);
+      expect(new Set(boats.map((boat) => boat.y)).size).toBeGreaterThan(1);
       for (const [index, boat] of boats.slice(0, -1).entries()) {
         const gap = boats[index + 1]!.fromX - (boat.fromX + boat.width);
         expect(gap).toBeGreaterThanOrEqual(90);
@@ -163,11 +164,29 @@ test("defines five themed campaign chapters with long normal routes", () => {
   expect(new Set(LEVELS.slice(0, 4).map((level) => level.palette)).size).toBe(
     4,
   );
-  expect(LEVELS.slice(0, 2).every((level) => level.secretRoom !== null)).toBe(
+  expect(LEVELS.slice(0, 4).every((level) => level.secretRoom !== null)).toBe(
     true,
   );
-  expect(LEVELS[2]?.secretRoom).toBeNull();
-  expect(LEVELS[3]?.secretRoom).not.toBeNull();
+  expect(LEVELS.every((level) => level.secretRoom !== null)).toBe(true);
+  expect(LEVELS.every((level) => level.pipes.length > 0)).toBe(true);
+  expect(LEVELS[4]?.secretRoom?.coins).toHaveLength(64);
+  expect(LEVELS[4]?.secretRoom).not.toBe(LEVELS[3]?.secretRoom);
+  for (const level of LEVELS.slice(0, 4)) {
+    expect(level.pipes.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(level.pipes.map((pipe) => pipe.x)).size).toBe(
+      level.pipes.length,
+    );
+    expect(level.pipes.some((pipe) => pipe.kind === "plain")).toBe(true);
+    expect(level.pipes.some((pipe) => pipe.kind === "flower")).toBe(true);
+    expect(level.pipes.some((pipe) => pipe.kind === "firebar")).toBe(true);
+    for (const pipe of level.pipes.filter(
+      (candidate) => candidate.kind === "flower",
+    )) {
+      expect(
+        level.enemies.some((enemy) => enemy.id === `${pipe.id}-flower`),
+      ).toBe(true);
+    }
+  }
 });
 
 test("lifts brick clusters while preserving clearance above the meadow pit", () => {
@@ -287,6 +306,18 @@ test("builds empty, sorted, edge-touching, and boss layouts safely", () => {
     durationSeconds: 30,
   });
   expect(noSpecialEnemies.enemies).toEqual([]);
+
+  const distantFirebar = createLevel({
+    name: "Карусель вдали от огня",
+    location: "Тест",
+    palette: "meadow",
+    durationSeconds: 30,
+    solidObstacles: [{ x: 7000, y: 366, width: 72, height: 84 }],
+    firebarPipeIndexes: [0],
+    fireHazardXs: [1000],
+  });
+  expect(distantFirebar.pipes[0]?.kind).toBe("firebar");
+  expect(distantFirebar.fireHazards[0]?.x).toBe(1000);
 });
 
 test("keeps common enemies across chapters and adds local enemies and stair rewards", () => {
@@ -338,7 +369,9 @@ test("keeps common enemies across chapters and adds local enemies and stair rewa
   expect(water.fireHazards).toHaveLength(6);
   expect(water.enemies.length).toBeGreaterThanOrEqual(60);
   expect(
-    water.enemies.every((enemy) => ["fish", "jellyfish"].includes(enemy.kind)),
+    water.enemies.every((enemy) =>
+      ["fish", "jellyfish", "pipe-flower"].includes(enemy.kind),
+    ),
   ).toBe(true);
   for (const hazard of water.fireHazards) {
     expect(

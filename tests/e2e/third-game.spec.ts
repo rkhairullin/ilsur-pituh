@@ -38,7 +38,7 @@ async function driveRouteUntil(
     for (let frame = 0; frame < 20_000; frame += 1) {
       await page.clock.runFor(50);
       const now = await page.evaluate(() => Date.now());
-      if (await stop()) return;
+      if (await stop()) return routeActions;
       const {
         x,
         y,
@@ -100,7 +100,7 @@ async function driveRouteUntil(
         lastEnemyId = enemyId ?? "";
       }
       if (status === "game-over") {
-        if (await stop()) return;
+        if (await stop()) return routeActions;
         throw new Error(
           `Попытки закончились: глава ${level}, x=${x}, жизни=${lives}, враг=${enemyX}/${enemyId}, провал ${pitX} (${pitWidth}), препятствие ${obstacleX}, огонь ${firebarX}, grounded=${grounded}, jumps=${jumpsUsed}, чекпоинт ${await state.getAttribute("data-checkpoint")}; маршрут: ${routeActions.slice(-8).join(" | ")}`,
         );
@@ -149,6 +149,9 @@ async function driveRouteUntil(
       if (
         enemyId?.includes("-flyer-") &&
         level !== "3" &&
+        (!pitX ||
+          Number(x) < Number(pitX) - 250 ||
+          Number(x) > Number(pitX) + Number(pitWidth)) &&
         playerX >= Number(enemyX) - 180 &&
         playerX < Number(enemyX) + 42
       ) {
@@ -166,6 +169,9 @@ async function driveRouteUntil(
       if (
         enemyId?.includes("-burrower-") &&
         level !== "3" &&
+        (!pitX ||
+          Number(x) < Number(pitX) - 250 ||
+          Number(x) > Number(pitX) + Number(pitWidth)) &&
         playerX >= Number(enemyX) - 600 &&
         playerX < Number(enemyX) + 42
       ) {
@@ -201,13 +207,42 @@ async function driveRouteUntil(
       const nextObstacle = Number(obstacleX);
       const obstacleKey = `${level}:${obstacleX}`;
       const widePit = nextPitWidth >= 430;
-      const pitLead = widePit ? 250 : 40;
+      const pitLead = widePit ? 250 : nextPitWidth >= 160 ? 180 : 40;
       if (grounded === "true") {
         airJumpStartedAt = null;
         usedSecondJump = false;
         pitJumpStartedAt = null;
+        if (
+          pitX &&
+          level !== "3" &&
+          nextPit !== skipPitX &&
+          !widePit &&
+          playerX >= nextPit - pitLead &&
+          playerX < nextPit + nextPitWidth
+        ) {
+          handledPit = "";
+        }
       }
       if (
+        pitX &&
+        level !== "3" &&
+        nextPit !== skipPitX &&
+        !widePit &&
+        handledPit !== pitKey &&
+        grounded === "true" &&
+        playerX >= nextPit - pitLead &&
+        playerX < nextPit + nextPitWidth
+      ) {
+        handledPit = pitKey;
+        routeActions.push(
+          `pit jump x=${playerX} pit=${nextPit} wide=${widePit}`,
+        );
+        await page.keyboard.down("Space");
+        await page.clock.runFor(80);
+        await page.keyboard.up("Space");
+        pitJumpStartedAt = now;
+        usedSecondJump = false;
+      } else if (
         Number(bossHealth) > 0 &&
         bossVulnerable === "true" &&
         bossX &&
@@ -245,10 +280,10 @@ async function driveRouteUntil(
         handledPit === pitKey &&
         grounded === "false" &&
         jumpsUsed === "1" &&
-        nextPitWidth >= 184 &&
+        nextPitWidth >= 160 &&
         !usedSecondJump &&
         pitJumpStartedAt !== null &&
-        now - pitJumpStartedAt >= 200 &&
+        playerX >= nextPit - (nextPitWidth >= 200 ? 10 : 60) &&
         playerX < nextPit + nextPitWidth + 24
       ) {
         usedSecondJump = true;
@@ -295,7 +330,8 @@ async function driveRouteUntil(
         now - lastEnemyJumpAt > 150 &&
         (!pitX ||
           playerX < nextPit - 250 ||
-          playerX > nextPit + nextPitWidth + 250)
+          playerX > nextPit + nextPitWidth ||
+          Number(enemyX) > nextPit + nextPitWidth + 100)
       ) {
         lastEnemyJumpAt = now;
         jumpedEnemies.add(enemyId);
@@ -315,7 +351,8 @@ async function driveRouteUntil(
         now - lastEnemyJumpAt > 150 &&
         (!pitX ||
           playerX < nextPit - 250 ||
-          playerX > nextPit + nextPitWidth + 250)
+          playerX > nextPit + nextPitWidth ||
+          Number(enemyX) > nextPit + nextPitWidth + 100)
       ) {
         lastEnemyJumpAt = now;
         jumpedEnemies.add(enemyId);
@@ -331,7 +368,11 @@ async function driveRouteUntil(
         playerX >= nextObstacle - 160 &&
         playerX < nextObstacle + Number(obstacleWidth) &&
         (handledObstacle !== obstacleKey ||
-          (playerX >= nextObstacle - 45 && now - lastObstacleJumpAt > 350))
+          (playerX >= nextObstacle - 45 &&
+            now - lastObstacleJumpAt > 350 &&
+            (!pitX ||
+              playerX < nextPit - 280 ||
+              playerX > nextPit + nextPitWidth + 280)))
       ) {
         handledObstacle = obstacleKey;
         lastObstacleJumpAt = now;
@@ -358,6 +399,22 @@ async function driveRouteUntil(
           await page.clock.runFor(70);
           await page.keyboard.up("Space");
         }
+      } else if (
+        widePit &&
+        level !== "3" &&
+        onBoat !== "true" &&
+        grounded === "true" &&
+        playerX >= nextPit - 80 &&
+        playerX < nextPit + 24 &&
+        handledPit !== pitKey
+      ) {
+        handledPit = pitKey;
+        routeActions.push(`boat approach jump x=${playerX} pit=${nextPit}`);
+        await page.keyboard.down("Space");
+        await page.clock.runFor(80);
+        await page.keyboard.up("Space");
+        airJumpStartedAt = now;
+        usedSecondJump = false;
       } else if (
         widePit &&
         level !== "3" &&
@@ -591,6 +648,9 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
   });
   try {
     const page = await context.newPage();
+    await page.addInitScript(() => {
+      Math.random = () => 0;
+    });
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.request.post("/login", {
       form: {
@@ -669,14 +729,14 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       async () => (await state.getAttribute("data-level")) === "3",
     );
     await expect(page.locator("#level-name")).toHaveText("Вода");
-    await expect(page.locator("#level-time")).toHaveText("03:00");
+    await expect(page.locator("#level-time")).toHaveText("05:00");
     await expect(state).toHaveAttribute("data-underwater", "true");
     await expect(state).toHaveAttribute("data-moving-platform-count", "0");
     await expect(state).toHaveAttribute("data-solid-obstacle-count", "7");
     await expect(state).toHaveAttribute("data-firebar-count", "6");
     await expect(state).toHaveAttribute(
       "data-enemy-kinds",
-      /^(fish|jellyfish)(,(fish|jellyfish))*$/,
+      /^(fish|jellyfish|pipe-flower)(,(fish|jellyfish|pipe-flower))*$/,
     );
     await expect
       .poll(async () => {
@@ -804,36 +864,6 @@ test("landscape touch controls perform both jumps in a jump sequence", async ({
   } finally {
     await context.close();
   }
-});
-
-test("falling into the hidden meadow room awards points and shows its lower route", async ({
-  page,
-}) => {
-  test.setTimeout(45_000);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.request.post("/login", {
-    form: {
-      nickname: "Игрок подземелья",
-      password: "browser-test-password",
-    },
-  });
-  await page.goto("/ilsur-platformer/");
-  const state = page.locator("#game-state");
-  await driveRouteUntil(
-    page,
-    state,
-    async () => (await state.getAttribute("data-in-secret-room")) === "true",
-    5800,
-  );
-  await expect(state).toHaveAttribute("data-in-secret-room", "true");
-  await expect(state).toHaveAttribute("data-camera-y", "170");
-  const enemyDefeats = Number(await state.getAttribute("data-enemy-defeats"));
-  expect(Number(await state.getAttribute("data-score"))).toBeGreaterThanOrEqual(
-    500 + enemyDefeats * 200,
-  );
-  expect(Number(await state.getAttribute("data-lives"))).toBeGreaterThanOrEqual(
-    3,
-  );
 });
 
 test("a growth pickup enlarges the player without awarding score", async ({
@@ -985,6 +1015,194 @@ test("mobile portrait asks the player to rotate the phone", async ({
   } finally {
     await context.close();
   }
+});
+
+test("pipe flowers emerge and hide on a deterministic cycle", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.clock.install();
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок цветка из трубы",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await expect(state).toHaveAttribute("data-next-pipe-flower-x", /^[0-9]+$/);
+
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(50);
+      return state.getAttribute("data-next-pipe-flower-visible");
+    })
+    .toBe("false");
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(50);
+      return state.getAttribute("data-next-pipe-flower-visible");
+    })
+    .toBe("true");
+
+  for (let frame = 0; frame < 55; frame += 1) await page.clock.runFor(50);
+  await expect(state).toHaveAttribute("data-next-pipe-flower-visible", "false");
+  for (let frame = 0; frame < 35; frame += 1) await page.clock.runFor(50);
+  await expect(state).toHaveAttribute("data-next-pipe-flower-visible", "true");
+});
+
+test("down on the unmarked secret pipe opens its coin room and returns in place", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.clock.install();
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок тайной трубы",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  const pipeX = Number(await state.getAttribute("data-next-obstacle-x"));
+  await driveRouteUntil(
+    page,
+    state,
+    async () =>
+      Number(await state.getAttribute("data-player-x")) >= pipeX - 120 &&
+      (await state.getAttribute("data-grounded")) === "true",
+  );
+
+  await page.keyboard.up("Space");
+  await page.clock.runFor(50);
+  const approachX = Number(await state.getAttribute("data-player-x"));
+  const targetPipeWidth = Number(
+    await state.getAttribute("data-next-obstacle-width"),
+  );
+  const targetPipeX = pipeX + (targetPipeWidth - 42) / 2;
+  await page.keyboard.down("Space");
+  if (approachX < targetPipeX) await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(
+    Math.max(50, Math.round(((targetPipeX - approachX) / 260) * 1000)),
+  );
+  await page.keyboard.up("ArrowRight");
+  await page.keyboard.up("Space");
+  let standingOnPipe = false;
+  for (let frame = 0; frame < 100; frame += 1) {
+    await page.clock.runFor(50);
+    const [playerX, playerY, size, grounded] = await Promise.all([
+      state.getAttribute("data-player-x").then(Number),
+      state.getAttribute("data-player-y").then(Number),
+      state.getAttribute("data-player-size"),
+      state.getAttribute("data-grounded"),
+    ]);
+    const playerHeight = size === "small" ? 56 : 88;
+    const obstacleY = Number(await state.getAttribute("data-next-obstacle-y"));
+    const obstacleWidth = Number(
+      await state.getAttribute("data-next-obstacle-width"),
+    );
+    if (
+      grounded === "true" &&
+      Math.abs(playerY + playerHeight - obstacleY) < 2 &&
+      playerX + 42 > pipeX &&
+      playerX < pipeX + obstacleWidth
+    ) {
+      standingOnPipe = true;
+      break;
+    }
+  }
+  expect(standingOnPipe).toBe(true);
+
+  const returnX = Number(await state.getAttribute("data-player-x"));
+  const score = Number(await state.getAttribute("data-score"));
+  await page.keyboard.down("ArrowDown");
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(50);
+      return state.getAttribute("data-in-secret-room");
+    })
+    .toBe("true");
+  await page.keyboard.up("ArrowDown");
+  await page.clock.runFor(1000);
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-player-y")))
+    .toBeLessThanOrEqual(576);
+  const playerSize = await state.getAttribute("data-player-size");
+  await expect(state).toHaveAttribute(
+    "data-player-height",
+    playerSize === "small" ? "56" : "88",
+  );
+  const playerBodyColor = await page
+    .locator("#scene")
+    .evaluate((canvas: HTMLCanvasElement) => {
+      const gameState = document.querySelector("#game-state")!;
+      const size = gameState.getAttribute("data-player-size");
+      const height = Number(gameState.getAttribute("data-player-height"));
+      const playerY = Number(gameState.getAttribute("data-player-y"));
+      const playerX = Number(gameState.getAttribute("data-player-x"));
+      const cameraX = Number(gameState.getAttribute("data-camera-x"));
+      const cameraY = Number(gameState.getAttribute("data-camera-y"));
+      const crouched = gameState.getAttribute("data-crouched") === "true";
+      const headHeight = crouched ? 20 : size === "small" ? 24 : 38;
+      const pixel = canvas
+        .getContext("2d")!
+        .getImageData(
+          Math.floor(playerX - cameraX + 21),
+          Math.floor(
+            playerY - cameraY + headHeight + (height - headHeight) / 2,
+          ),
+          1,
+          1,
+        ).data;
+      return Array.from(pixel).slice(0, 3);
+    });
+  expect(playerBodyColor).toEqual(
+    playerSize === "fire"
+      ? [242, 123, 72]
+      : playerSize === "large"
+        ? [155, 229, 111]
+        : [244, 203, 98],
+  );
+  await expect(state).toHaveAttribute("data-score", String(score));
+  await expect(state).toHaveAttribute("data-camera-x", "0");
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-secret-pipe-room.png",
+    { maxDiffPixelRatio: 0.02 },
+  );
+  await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(300);
+  await page.keyboard.up("ArrowRight");
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-score")))
+    .toBeGreaterThan(score);
+  await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(14000);
+  await page.keyboard.up("ArrowRight");
+  await page.keyboard.down("Space");
+  await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(350);
+  await page.keyboard.up("ArrowRight");
+  await page.keyboard.up("Space");
+  await page.clock.runFor(600);
+  await expect
+    .poll(async () => {
+      const [playerX, playerY, grounded] = await Promise.all([
+        state.getAttribute("data-player-x").then(Number),
+        state.getAttribute("data-player-y").then(Number),
+        state.getAttribute("data-grounded"),
+      ]);
+      return grounded === "true" && playerX + 42 > 2800 && playerY < 632;
+    })
+    .toBe(true);
+  await page.keyboard.down("ArrowDown");
+  await page.clock.runFor(50);
+  await page.keyboard.up("ArrowDown");
+  await page.clock.runFor(700);
+  await expect(state).toHaveAttribute("data-in-secret-room", "false");
+  await expect(state).toHaveAttribute("data-player-x", String(returnX));
 });
 
 test("mouse and keyboard control movement, crouching, jumping, and shooting", async ({

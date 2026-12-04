@@ -92,12 +92,18 @@ export interface Pit {
   width: number;
 }
 
+export interface PipeDefinition extends Platform {
+  id: string;
+  kind: "plain" | "flower" | "firebar";
+}
+
 export interface SecretRoom {
-  entryX: number;
-  entryWidth: number;
+  width: number;
   floorY: number;
-  exitX: number;
-  points: number;
+  entryPipeX: number;
+  exitPipeX: number;
+  platforms: Platform[];
+  coins: LevelBonusCoin[];
 }
 
 export interface LevelDefinition {
@@ -108,6 +114,7 @@ export interface LevelDefinition {
   groundY: number;
   waterSurfaceY: number | null;
   platforms: Platform[];
+  pipes: PipeDefinition[];
   solidObstacles: Platform[];
   pits: Pit[];
   bricks: Brick[];
@@ -136,6 +143,122 @@ export interface CampaignState {
 const groundY = 450;
 const standardWorldWidth = 13000;
 const bossWorldWidth = 14000;
+
+export function createSecretRoomDefinition(layout: number): SecretRoom {
+  const layouts: Platform[][] = [
+    [
+      { x: 360, y: 520, width: 250, height: 22 },
+      { x: 760, y: 430, width: 220, height: 22 },
+      { x: 1120, y: 560, width: 290, height: 22 },
+      { x: 1540, y: 440, width: 240, height: 22 },
+      { x: 1950, y: 530, width: 300, height: 22 },
+      { x: 2390, y: 410, width: 280, height: 22 },
+    ],
+    [
+      { x: 340, y: 450, width: 300, height: 22 },
+      { x: 740, y: 550, width: 260, height: 22 },
+      { x: 1100, y: 400, width: 250, height: 22 },
+      { x: 1480, y: 520, width: 300, height: 22 },
+      { x: 1900, y: 390, width: 250, height: 22 },
+      { x: 2310, y: 510, width: 320, height: 22 },
+    ],
+    [
+      { x: 350, y: 560, width: 280, height: 22 },
+      { x: 720, y: 420, width: 270, height: 22 },
+      { x: 1080, y: 510, width: 300, height: 22 },
+      { x: 1510, y: 390, width: 280, height: 22 },
+      { x: 1910, y: 540, width: 300, height: 22 },
+      { x: 2360, y: 430, width: 270, height: 22 },
+    ],
+    [
+      { x: 330, y: 480, width: 270, height: 22 },
+      { x: 700, y: 560, width: 280, height: 22 },
+      { x: 1080, y: 410, width: 280, height: 22 },
+      { x: 1480, y: 520, width: 270, height: 22 },
+      { x: 1860, y: 400, width: 300, height: 22 },
+      { x: 2300, y: 540, width: 300, height: 22 },
+    ],
+    [
+      { x: 350, y: 520, width: 300, height: 22 },
+      { x: 760, y: 390, width: 250, height: 22 },
+      { x: 1120, y: 550, width: 280, height: 22 },
+      { x: 1510, y: 420, width: 300, height: 22 },
+      { x: 1950, y: 500, width: 280, height: 22 },
+      { x: 2380, y: 390, width: 300, height: 22 },
+    ],
+  ];
+  const groups: Array<Array<[number, number]>> = [
+    [
+      [205, 570],
+      [320, 470],
+      [620, 350],
+      [900, 360],
+      [1050, 480],
+      [1390, 360],
+      [1710, 370],
+      [1840, 450],
+      [2210, 360],
+      [2670, 340],
+    ],
+    [
+      [205, 570],
+      [300, 390],
+      [640, 350],
+      [1000, 450],
+      [1360, 320],
+      [1780, 430],
+      [2180, 310],
+      [2630, 430],
+    ],
+    [
+      [205, 570],
+      [310, 430],
+      [640, 330],
+      [990, 380],
+      [1400, 310],
+      [1790, 430],
+      [2180, 320],
+      [2630, 410],
+    ],
+    [
+      [205, 570],
+      [300, 410],
+      [630, 350],
+      [990, 320],
+      [1390, 430],
+      [1770, 330],
+      [2180, 430],
+      [2640, 340],
+    ],
+    [
+      [205, 570],
+      [300, 450],
+      [640, 330],
+      [1000, 420],
+      [1380, 320],
+      [1770, 440],
+      [2180, 330],
+      [2640, 420],
+    ],
+  ];
+  const coinGroups =
+    groups[((layout % groups.length) + groups.length) % groups.length]!;
+  return {
+    width: 3000,
+    floorY: 720,
+    entryPipeX: 110,
+    exitPipeX: 2800,
+    platforms:
+      layouts[((layout % layouts.length) + layouts.length) % layouts.length]!,
+    coins: coinGroups.flatMap(([x, y], groupIndex) =>
+      Array.from({ length: 8 }, (_, index) => ({
+        id: `secret-${layout}-${groupIndex + 1}-${index + 1}`,
+        x: x + index * 32,
+        y: y - Math.sin((index / 7) * Math.PI) * 72,
+      })),
+    ),
+  };
+}
 
 function buildGround(worldWidth: number, pits: Array<[number, number]>) {
   const sortedPits = [...pits].sort(([left], [right]) => left - right);
@@ -276,6 +399,8 @@ export function createLevel(options: {
   stairRewards?: Array<{ x: number; y: number }>;
   coinArcs?: Array<{ x: number; y: number; count?: number; rise?: number }>;
   fireHazardXs?: number[];
+  flowerPipeIndexes?: number[];
+  firebarPipeIndexes?: number[];
   secretRoom?: SecretRoom | null;
   bossArena?: boolean;
 }): LevelDefinition {
@@ -332,12 +457,15 @@ export function createLevel(options: {
               x: fromX,
               fromX,
               toX,
-              y: groundY + 4,
+              y: groundY - 22 + (boatIndex % 2) * 72,
               width: boatWidth,
               speed: 76 + boatIndex * 8,
             };
           });
         });
+  const obstacles = options.solidObstacles ?? [];
+  const flowerPipeIndexes = new Set(options.flowerPipeIndexes ?? []);
+  const firebarPipeIndexes = new Set(options.firebarPipeIndexes ?? []);
   const requestedEnemyXs = options.enemyXs ?? [];
   const specialEnemyXs = requestedEnemyXs.map((x, index) => {
     const patrolDistance = 100 + (index % 3) * 28;
@@ -365,6 +493,42 @@ export function createLevel(options: {
     );
     return candidates.find(isSafe) ?? x;
   });
+  const pipes: PipeDefinition[] = obstacles.map((obstacle, index) => ({
+    ...obstacle,
+    id: `${options.palette}-pipe-${index + 1}`,
+    kind: flowerPipeIndexes.has(index)
+      ? "flower"
+      : firebarPipeIndexes.has(index)
+        ? "firebar"
+        : "plain",
+  }));
+  for (const [enemyIndex, x] of specialEnemyXs.entries()) {
+    if (options.enemyKinds?.[enemyIndex] !== "pipe-flower") continue;
+    const closestPipe = pipes.reduce<PipeDefinition | undefined>(
+      (closest, pipe) =>
+        !closest ||
+        Math.abs(pipe.x + pipe.width / 2 - x) <
+          Math.abs(closest.x + closest.width / 2 - x)
+          ? pipe
+          : closest,
+      undefined,
+    );
+    if (
+      closestPipe &&
+      Math.abs(closestPipe.x + closestPipe.width / 2 - x) < 160
+    ) {
+      closestPipe.kind = "flower";
+    } else {
+      pipes.push({
+        id: `${options.palette}-pipe-special-${enemyIndex + 1}`,
+        kind: "flower",
+        x,
+        y: groundY - 84,
+        width: 72,
+        height: 84,
+      });
+    }
+  }
   const pickupXs = [
     options.pickupX,
     ...(options.pickupXs ?? []),
@@ -377,7 +541,6 @@ export function createLevel(options: {
     "flyer",
     "burrower",
     "armored",
-    "pipe-flower",
   ] as const;
   const commonEnemyXs = Array.from(
     { length: Math.ceil((worldWidth - 900) / commonEnemySpacing) },
@@ -438,32 +601,48 @@ export function createLevel(options: {
         health: kind === "armored" ? 3 : 1,
       };
     }),
-    ...specialEnemyXs.map((x, index) => {
+    ...specialEnemyXs.flatMap((x, index) => {
       const kind = options.enemyKinds?.[index] ?? "walker";
+      if (kind === "pipe-flower") return [];
       const health = kind === "armored" ? 3 : 1;
-      return {
-        id: `${options.palette}-${kind}-${index + 1}`,
-        kind,
-        x,
-        y:
-          groundY -
-          (kind === "flyer"
-            ? 150
-            : kind === "fish"
-              ? 160
-              : kind === "jellyfish"
-                ? 190
-                : 42),
+      return [
+        {
+          id: `${options.palette}-${kind}-${index + 1}`,
+          kind,
+          x,
+          y:
+            groundY -
+            (kind === "flyer"
+              ? 150
+              : kind === "fish"
+                ? 160
+                : kind === "jellyfish"
+                  ? 190
+                  : 42),
+          width: 42,
+          height: 42,
+          patrolDistance: 100 + (index % 3) * 28,
+          speed:
+            kind === "fish" || kind === "flyer"
+              ? 86 + (index % 2) * 14
+              : 55 + (index % 2) * 12,
+          health,
+        },
+      ];
+    }),
+    ...pipes
+      .filter((pipe) => pipe.kind === "flower")
+      .map((pipe) => ({
+        id: `${pipe.id}-flower`,
+        kind: "pipe-flower" as const,
+        x: pipe.x + (pipe.width - 42) / 2,
+        y: pipe.y - 42,
         width: 42,
         height: 42,
-        patrolDistance: 100 + (index % 3) * 28,
-        speed:
-          kind === "fish" || kind === "flyer"
-            ? 86 + (index % 2) * 14
-            : 55 + (index % 2) * 12,
-        health,
-      };
-    }),
+        patrolDistance: 0,
+        speed: 0,
+        health: 1,
+      })),
     ...(options.bossArena
       ? [
           {
@@ -480,6 +659,37 @@ export function createLevel(options: {
         ]
       : []),
   ];
+  const fireHazards = (options.fireHazardXs ?? []).map((x, index) => ({
+    id: `${options.palette}-firebar-${index + 1}`,
+    x,
+    y: groundY - 84,
+    length: 74,
+    periodSeconds: 2.8,
+    activeSeconds: 0.75,
+    phaseSeconds: index * 1.2,
+  }));
+  for (const pipe of pipes.filter(
+    (candidate) => candidate.kind === "firebar",
+  )) {
+    const attachedHazard = fireHazards.reduce<
+      (typeof fireHazards)[number] | undefined
+    >(
+      (closest, hazard) =>
+        !closest ||
+        Math.abs(hazard.x - (pipe.x + pipe.width / 2)) <
+          Math.abs(closest.x - (pipe.x + pipe.width / 2))
+          ? hazard
+          : closest,
+      undefined,
+    );
+    if (
+      attachedHazard &&
+      Math.abs(attachedHazard.x - (pipe.x + pipe.width / 2)) < 220
+    ) {
+      attachedHazard.x = pipe.x + pipe.width / 2;
+      attachedHazard.y = pipe.y - 10;
+    }
+  }
 
   return {
     name: options.name,
@@ -488,21 +698,11 @@ export function createLevel(options: {
     worldWidth,
     groundY,
     waterSurfaceY: options.palette === "water" ? 210 : null,
-    platforms: [
-      ...buildGround(worldWidth, pits),
-      ...(options.platforms ?? []),
-      ...(options.secretRoom
-        ? [
-            {
-              x: options.secretRoom.entryX,
-              y: options.secretRoom.floorY,
-              width: options.secretRoom.exitX - options.secretRoom.entryX,
-              height: 24,
-            },
-          ]
-        : []),
-    ],
-    solidObstacles: options.solidObstacles ?? [],
+    platforms: [...buildGround(worldWidth, pits), ...(options.platforms ?? [])],
+    pipes,
+    solidObstacles: pipes.map(
+      ({ id: _id, kind: _kind, ...obstacle }) => obstacle,
+    ),
     pits: pits.map(([x, width]) => ({ x, width })),
     bricks,
     growthPickups: [...new Set([options.pickupX, ...(options.pickupXs ?? [])])]
@@ -537,15 +737,7 @@ export function createLevel(options: {
         });
       }),
     ].filter((coin) => coin.x >= 0 && coin.x + 16 <= worldWidth),
-    fireHazards: (options.fireHazardXs ?? []).map((x, index) => ({
-      id: `${options.palette}-firebar-${index + 1}`,
-      x,
-      y: groundY - 84,
-      length: 74,
-      periodSeconds: 2.8,
-      activeSeconds: 0.75,
-      phaseSeconds: index * 1.2,
-    })),
+    fireHazards,
     movingPlatforms,
     enemies: enemySpawns,
     secretRoom: options.secretRoom ?? null,
@@ -591,6 +783,8 @@ export const LEVELS: LevelDefinition[] = [
       { x: 7100, y: 350, width: 280, height: 22 },
       { x: 9400, y: 315, width: 240, height: 22 },
     ],
+    flowerPipeIndexes: [4, 5],
+    firebarPipeIndexes: [1],
     // Keep this cluster at its original height: the lifted bottom row blocks
     // the jump from the adjacent pit before the player can clear its far edge.
     bricks: brickClusters(
@@ -611,7 +805,7 @@ export const LEVELS: LevelDefinition[] = [
       "walker",
       "burrower",
       "thrower",
-      "pipe-flower",
+      "walker",
       "armored",
     ],
     stairRewards: [
@@ -629,13 +823,7 @@ export const LEVELS: LevelDefinition[] = [
       { x: 13000, y: 300 },
     ],
     fireHazardXs: [2200, 3400, 5200, 6800, 9250, 11600],
-    secretRoom: {
-      entryX: 5800,
-      entryWidth: 216,
-      floorY: 590,
-      exitX: 6160,
-      points: 500,
-    },
+    secretRoom: createSecretRoomDefinition(0),
   }),
   createLevel({
     name: "Подземелье",
@@ -652,6 +840,8 @@ export const LEVELS: LevelDefinition[] = [
       [9800, 176],
       [11700, 200],
     ],
+    flowerPipeIndexes: [3, 5],
+    firebarPipeIndexes: [1],
     solidObstacles: [
       { x: 1900, y: 372, width: 58, height: 78 },
       { x: 2900, y: 366, width: 66, height: 84 },
@@ -705,19 +895,13 @@ export const LEVELS: LevelDefinition[] = [
       { x: 13150, y: 300 },
     ],
     fireHazardXs: [1300, 2800, 4800, 6050, 9200, 10650],
-    secretRoom: {
-      entryX: 7550,
-      entryWidth: 224,
-      floorY: 610,
-      exitX: 7920,
-      points: 800,
-    },
+    secretRoom: createSecretRoomDefinition(1),
   }),
   createLevel({
     name: "Вода",
     location: "Вода",
     palette: "water",
-    durationSeconds: 180,
+    durationSeconds: 300,
     pits: [
       [1850, 160],
       [3900, 800],
@@ -748,6 +932,8 @@ export const LEVELS: LevelDefinition[] = [
       { x: 10050, y: 238, width: 58, height: 212 },
       { x: 11400, y: 292, width: 68, height: 158 },
     ],
+    flowerPipeIndexes: [2, 4],
+    firebarPipeIndexes: [6],
     bricks: brickClusters([
       250, 650, 1100, 1800, 2450, 3150, 4550, 4850, 5700, 6900, 7800, 8750,
       9550, 10700, 11800, 13000,
@@ -789,7 +975,7 @@ export const LEVELS: LevelDefinition[] = [
       { x: 13000, y: 300 },
     ],
     fireHazardXs: [2200, 4100, 5200, 7350, 9550, 11400],
-    secretRoom: null,
+    secretRoom: createSecretRoomDefinition(2),
   }),
   createLevel({
     name: "Горы",
@@ -815,6 +1001,8 @@ export const LEVELS: LevelDefinition[] = [
       { x: 9550, y: 366, width: 66, height: 84 },
       { x: 10700, y: 368, width: 64, height: 82 },
     ],
+    flowerPipeIndexes: [4, 6],
+    firebarPipeIndexes: [0],
     platforms: [
       ...createStairs(700, groundY, 7, 92, 38),
       ...createStairs(4300, groundY, 5, 104, 46),
@@ -859,13 +1047,7 @@ export const LEVELS: LevelDefinition[] = [
       { x: 13100, y: 280 },
     ],
     fireHazardXs: [1250, 2850, 4800, 7350, 9700, 11700],
-    secretRoom: {
-      entryX: 8050,
-      entryWidth: 168,
-      floorY: 590,
-      exitX: 8360,
-      points: 1200,
-    },
+    secretRoom: createSecretRoomDefinition(3),
   }),
   createLevel({
     name: "Логово босса",
@@ -917,7 +1099,7 @@ export const LEVELS: LevelDefinition[] = [
       "burrower",
       "armored",
       "thrower",
-      "pipe-flower",
+      "walker",
       "armored",
       "walker",
       "flyer",
@@ -936,7 +1118,7 @@ export const LEVELS: LevelDefinition[] = [
       { x: 13300, y: 300 },
     ],
     fireHazardXs: [1900, 2700, 5200, 7200, 10000, 12600],
-    secretRoom: null,
+    secretRoom: createSecretRoomDefinition(4),
     bossArena: true,
   }),
 ];

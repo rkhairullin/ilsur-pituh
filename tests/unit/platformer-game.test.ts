@@ -15,6 +15,7 @@ import {
   SCORE_VALUES,
   TIME_BONUS_SECONDS_PER_SECOND,
   WORLD_WIDTH,
+  chooseSecretPipe,
   createGameState,
   flagBonusForHeight,
   getSubmersion,
@@ -477,30 +478,16 @@ test("losing a life resets size and powerups at the checkpoint", () => {
   expect(growthState.collectedGrowth).toEqual([]);
 });
 
-test("secret pit drops into a bonus tunnel, awards points, and returns to the route", () => {
-  const state = createGameState();
-  const room = LEVELS[0]!.secretRoom!;
-  state.enemies = [];
-  state.player.x = room.entryX - state.player.width - 2;
-
-  for (let index = 0; index < 80 && state.score === 0; index += 1) {
-    stepGame(state, { ...neutral, right: true }, 0.05);
+test("all four world levels have large secret rooms with many coins", () => {
+  const worldLevels = LEVELS.slice(0, 4);
+  expect(worldLevels.every((level) => level.secretRoom !== null)).toBe(true);
+  for (const level of worldLevels) {
+    expect(level.secretRoom!.width).toBeGreaterThanOrEqual(2800);
+    expect(level.secretRoom!.coins.length).toBeGreaterThanOrEqual(56);
   }
-
-  expect(state.score).toBe(room.points);
-  expect(state.inSecretRoom).toBe(true);
-  expect(state.campaign.lives).toBe(3);
-  expect(state.cameraY).toBeGreaterThan(0);
-
-  for (let index = 0; index < 80 && state.inSecretRoom; index += 1) {
-    stepGame(state, { ...neutral, right: true }, 0.05);
-  }
-  expect(state.inSecretRoom).toBe(false);
-  expect(state.player.x).toBeGreaterThanOrEqual(room.exitX);
-  expect(state.player.y + state.player.height).toBe(GROUND_Y);
 });
 
-test("water pits no longer lead into a secret tunnel", () => {
+test("a pit no longer drops the player into a secret room", () => {
   const state = createGameState();
   const level = LEVELS[2]!;
   const pit = level.pits.find((candidate) => candidate.x === 6000)!;
@@ -686,6 +673,375 @@ test("a mushroom makes the player large and a fire flower enables shooting", () 
   expect(state.player.size).toBe("fire");
   stepGame(state, { ...neutral, shoot: true }, 0.01);
   expect(state.shotsFired).toBe(1);
+});
+
+test("a fire flower grows a small player without enabling fire shots", () => {
+  const state = createGameState();
+  state.enemies = [];
+  const flower = LEVELS[0]!.fireFlowerPickups[0]!;
+  state.player.x = flower.x;
+  state.player.y = LEVELS[0]!.groundY - state.player.height;
+
+  stepGame(state, { ...neutral, shoot: true }, 0.01);
+
+  expect(state.player.size).toBe("large");
+  expect(state.player.height).toBe(88);
+  expect(state.player.y + state.player.height).toBe(LEVELS[0]!.groundY);
+  expect(state.collectedFlowers).toContain(flower.id);
+  expect(state.shotsFired).toBe(0);
+});
+
+test("pipe flowers cycle from hidden to open and back to a safe hidden state", () => {
+  const state = createGameState();
+  const flower = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "pipe-flower")!,
+  );
+  const pipe = LEVELS[0]!.pipes.find(
+    (candidate) => candidate.kind === "flower",
+  )!;
+  state.enemies = [flower];
+  flower.age = 0.1;
+
+  stepGame(state, neutral, 0.01);
+  expect(flower.visible).toBe(false);
+  expect(flower.y).toBe(pipe.y);
+
+  flower.age = 1.5;
+  stepGame(state, neutral, 0.01);
+  expect(flower.visible).toBe(true);
+  expect(flower.y).toBe(flower.homeY);
+
+  flower.age = 3.675;
+  stepGame(state, neutral, 0.01);
+  expect(flower.visible).toBe(true);
+  expect(flower.y).toBeGreaterThan(flower.homeY);
+  expect(flower.y).toBeLessThan(LEVELS[0]!.groundY);
+
+  flower.age = 4.1;
+  stepGame(state, neutral, 0.01);
+  expect(flower.visible).toBe(false);
+  expect(flower.y).toBe(pipe.y);
+});
+
+test("one pipe is selected randomly for a hidden level on each new run", () => {
+  const pipes = LEVELS[0]!.pipes;
+  const orderedPipes = [...pipes].sort((left, right) => left.x - right.x);
+  expect(chooseSecretPipe([])).toBeNull();
+
+  const random = vi.spyOn(Math, "random").mockReturnValue(0);
+  try {
+    expect(chooseSecretPipe(pipes)).toBe(orderedPipes[0]!.id);
+    random.mockReturnValue(0.9999);
+    expect(chooseSecretPipe(pipes)).toBe(orderedPipes.at(-1)!.id);
+  } finally {
+    random.mockRestore();
+  }
+});
+
+test("a flower pipe accepts secret entry only while its flower is hidden", () => {
+  const random = vi.spyOn(Math, "random").mockReturnValue(0.75);
+  try {
+    const state = createGameState();
+    const level = LEVELS[0]!;
+    const pipe = level.pipes.find(
+      (candidate) => candidate.id === state.secretPipeId,
+    )!;
+    expect(pipe.kind).toBe("flower");
+    const flower = state.enemies.find(
+      (enemy) => enemy.id === `${pipe.id}-flower`,
+    )!;
+    state.hurtCooldown = 1;
+    state.player.x = pipe.x + (pipe.width - state.player.width) / 2;
+    state.player.y = pipe.y - state.player.height;
+    state.player.grounded = true;
+    flower.age = 1.5;
+
+    stepGame(state, { ...neutral, crouch: true }, 0.01);
+    expect(state.inSecretRoom).toBe(false);
+    expect(flower.visible).toBe(true);
+
+    flower.age = 4.1;
+    stepGame(state, { ...neutral, crouch: true }, 0.01);
+    expect(flower.visible).toBe(false);
+    expect(state.inSecretRoom).toBe(true);
+  } finally {
+    random.mockRestore();
+  }
+});
+
+test("down on a selected hidden pipe opens a playable room and returns through it", () => {
+  const random = vi.spyOn(Math, "random").mockReturnValue(0);
+  try {
+    const state = createGameState();
+    const level = LEVELS[0]!;
+    const pipe = level.pipes.find(
+      (candidate) => candidate.id === state.secretPipeId,
+    )!;
+    state.enemies = [];
+    state.player.x = pipe.x + (pipe.width - state.player.width) / 2;
+    state.player.height = 42;
+    state.player.crouched = true;
+    state.player.y = pipe.y - state.player.height;
+    state.player.grounded = true;
+    const returnX = state.player.x;
+    const scoreBeforeEntry = state.score;
+
+    stepGame(state, { ...neutral, crouch: true }, 0.01);
+
+    expect(state.inSecretRoom).toBe(true);
+    expect(state.pipeSecretRoom).not.toBeNull();
+    expect(state.score - scoreBeforeEntry).toBeLessThanOrEqual(
+      SCORE_VALUES.coin,
+    );
+    const scoreAfterEntry = state.score;
+    expect(state.pipeSecretRoom!.phase).toBe("entering");
+    expect(state.player.height).toBe(56);
+    expect(state.player.crouched).toBe(false);
+    expect(state.elapsedSeconds).toBe(0.01);
+
+    for (let index = 0; index < 13; index += 1) stepGame(state, neutral, 0.05);
+    expect(state.pipeSecretRoom!.phase).toBe("playing");
+    expect(state.elapsedSeconds).toBe(0.01);
+    stepGame(state, neutral, Number.NaN);
+    const roomStartX = state.player.x;
+
+    const coin = state.pipeSecretRoom!.coins[0]!;
+    for (
+      let index = 0;
+      index < 8 && state.score === scoreAfterEntry;
+      index += 1
+    )
+      stepGame(state, { ...neutral, right: true }, 0.05);
+    expect(state.score).toBe(scoreAfterEntry + SCORE_VALUES.coin);
+    expect(state.pipeSecretRoom!.coins).not.toContain(coin);
+    expect(state.player.x).toBeGreaterThan(roomStartX);
+
+    state.player.x = roomStartX;
+    state.player.y = state.pipeSecretRoom!.floorY - state.player.height - 1;
+    state.player.grounded = true;
+    stepGame(state, { ...neutral, jump: true }, 0.05);
+    expect(state.player.grounded).toBe(false);
+    expect(state.player.jumpsUsed).toBe(1);
+
+    const platform = state.pipeSecretRoom!.platforms[0]!;
+    state.player.x = platform.x - state.player.width - 1;
+    state.player.y = platform.y - 10;
+    state.player.velocityY = 0;
+    stepGame(state, { ...neutral, right: true }, 0.05);
+    expect(state.player.x).toBe(platform.x - state.player.width);
+    expect(state.player.velocityX).toBe(0);
+
+    state.player.x = platform.x + platform.width + 1;
+    state.player.y = platform.y - 10;
+    stepGame(state, { ...neutral, left: true }, 0.05);
+    expect(state.player.x).toBe(platform.x + platform.width);
+
+    state.pipeSecretRoom!.platforms.push({
+      x: platform.x,
+      y: platform.y + 20,
+      width: platform.width,
+      height: platform.height,
+    });
+    state.player.x = platform.x + 10;
+    state.player.y = platform.y - state.player.height - 2;
+    state.player.velocityY = 600;
+    state.player.grounded = false;
+    stepGame(state, neutral, 0.05);
+    expect(state.player.grounded).toBe(true);
+    expect(state.player.y + state.player.height).toBe(platform.y);
+
+    state.player.x = 10;
+    state.player.y = state.pipeSecretRoom!.floorY - state.player.height - 1;
+    state.player.velocityY = 100;
+    state.player.grounded = false;
+    state.player.jumpsUsed = 1;
+    stepGame(state, neutral, 0.05);
+    expect(state.player.grounded).toBe(true);
+    expect(state.player.jumpsUsed).toBe(0);
+
+    state.player.x =
+      state.pipeSecretRoom!.exitPipeX +
+      (state.pipeSecretRoom!.entryPipeWidth - state.player.width) / 2;
+    state.player.y =
+      state.pipeSecretRoom!.floorY -
+      state.pipeSecretRoom!.entryPipeHeight -
+      state.player.height;
+    state.player.grounded = true;
+    stepGame(state, neutral, 0.05);
+    stepGame(state, { ...neutral, crouch: true }, 0.05);
+    expect(state.pipeSecretRoom!.phase).toBe("exiting");
+    state.pipeSecretRoom!.transitionStartY = undefined;
+    state.pipeSecretRoom!.phaseSeconds = 0;
+    stepGame(state, neutral, 0.05);
+    expect(state.pipeSecretRoom!.phase).toBe("exiting");
+    for (let index = 0; index < 13; index += 1) stepGame(state, neutral, 0.05);
+
+    expect(state.inSecretRoom).toBe(false);
+    expect(state.pipeSecretRoom).toBeNull();
+    expect(state.player.x).toBe(returnX);
+    expect(state.player.y).toBe(pipe.y - state.player.height);
+  } finally {
+    random.mockRestore();
+  }
+});
+
+test("water swimming emits rising air bubbles and clears them at the surface", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = 2;
+  state.player.y = 300;
+  state.player.grounded = false;
+
+  stepGame(state, neutral, 0.05);
+  expect(state.airBubbles).toHaveLength(1);
+  const bubbleY = state.airBubbles[0]!.y;
+  stepGame(state, neutral, 0.05);
+  expect(state.airBubbles[0]!.y).toBeLessThan(bubbleY);
+
+  state.airBubbles = [{ x: 100, y: 211, size: 6, remainingSeconds: 1 }];
+  stepGame(state, neutral, 0.05);
+  expect(state.airBubbles).toHaveLength(0);
+
+  state.airBubbles = [{ x: 100, y: 300, size: 6, remainingSeconds: 0.01 }];
+  stepGame(state, neutral, 0.05);
+  expect(state.airBubbles).toHaveLength(0);
+
+  state.player.y = 100;
+  state.airBubbles = [{ x: 100, y: 150, size: 6, remainingSeconds: 1 }];
+  stepGame(state, neutral, 0.05);
+  expect(state.airBubbles).toHaveLength(0);
+});
+
+test("a run without a selected secret pipe keeps crouching in the main level", () => {
+  const state = createGameState();
+  const pipe = LEVELS[0]!.pipes[0]!;
+  state.secretPipeId = null;
+  state.player.x = pipe.x + (pipe.width - state.player.width) / 2;
+  state.player.y = pipe.y - state.player.height;
+  state.player.grounded = true;
+
+  stepGame(state, { ...neutral, crouch: true }, 0.05);
+
+  expect(state.inSecretRoom).toBe(false);
+  expect(state.pipeSecretRoom).toBeNull();
+});
+
+test("secret pipe entry restores a crouched large player to full height", () => {
+  const state = createGameState();
+  const pipe = LEVELS[0]!.pipes.find(
+    (candidate) => candidate.kind === "plain",
+  )!;
+  state.secretPipeId = pipe.id;
+  state.enemies = [];
+  state.player.size = "large";
+  state.player.height = 42;
+  state.player.crouched = true;
+  state.player.x = pipe.x + (pipe.width - state.player.width) / 2;
+  state.player.y = pipe.y - state.player.height;
+  state.player.grounded = true;
+
+  stepGame(state, { ...neutral, crouch: true }, 0.05);
+
+  expect(state.inSecretRoom).toBe(true);
+  expect(state.player.height).toBe(88);
+  expect(state.player.crouched).toBe(false);
+});
+
+test("pipe flowers cannot be killed by a stomp or ordinary contact", () => {
+  const stompState = createGameState();
+  const stompFlower = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "pipe-flower")!,
+  );
+  stompState.enemies = [stompFlower];
+  stompFlower.age = 1.5;
+  stompState.player.x = stompFlower.x;
+  stompState.player.y = stompFlower.y - stompState.player.height - 1;
+  stompState.player.grounded = false;
+  stompState.player.velocityY = 100;
+
+  stepGame(stompState, neutral, 0.02);
+
+  expect(stompFlower.health).toBe(1);
+  expect(stompState.enemies).toContain(stompFlower);
+  expect(stompState.player.velocityY).toBeLessThan(0);
+
+  const contactState = createGameState();
+  const contactFlower = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "pipe-flower")!,
+  );
+  contactState.enemies = [contactFlower];
+  contactFlower.age = 1.5;
+  contactState.player.size = "large";
+  contactState.player.height = 88;
+  contactState.player.y = LEVELS[0]!.groundY - 88;
+  contactState.player.x = contactFlower.x;
+
+  stepGame(contactState, neutral, 0.01);
+
+  expect(contactFlower.health).toBe(1);
+  expect(contactState.enemies).toContain(contactFlower);
+  expect(contactState.player.size).toBe("small");
+});
+
+test("a pipe is a standing surface and its flower only hurts while exposed", () => {
+  const pipe = LEVELS[0]!.pipes[0]!;
+  const state = createGameState();
+  const initialLives = state.campaign.lives;
+  state.enemies = [];
+  state.coinPickups = [];
+  state.player.x = pipe.x + (pipe.width - state.player.width) / 2;
+  state.player.y = pipe.y - state.player.height - 1;
+  state.player.velocityY = 100;
+  state.player.grounded = false;
+
+  stepGame(state, neutral, 0.05);
+
+  expect(state.player.grounded).toBe(true);
+  expect(state.player.y + state.player.height).toBe(pipe.y);
+  expect(state.campaign.lives).toBe(initialLives);
+  expect(pipe.kind).toBe("plain");
+});
+
+test("only fireballs can defeat a visible pipe flower", () => {
+  const hiddenState = createGameState();
+  const hiddenFlower = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "pipe-flower")!,
+  );
+  hiddenState.enemies = [hiddenFlower];
+  hiddenFlower.age = 4.1;
+  hiddenState.projectiles = [
+    {
+      x: hiddenFlower.x + 20,
+      y: LEVELS[0]!.groundY - 20,
+      velocityX: 0,
+      velocityY: 0,
+    },
+  ];
+
+  stepGame(hiddenState, neutral, 0.01);
+
+  expect(hiddenFlower.health).toBe(1);
+  expect(hiddenState.enemies).toContain(hiddenFlower);
+  expect(hiddenState.projectiles).toHaveLength(1);
+
+  const fireState = createGameState();
+  const fireFlower = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "pipe-flower")!,
+  );
+  fireState.enemies = [fireFlower];
+  fireFlower.age = 1.5;
+  fireState.projectiles = [
+    {
+      x: fireFlower.x + 20,
+      y: fireFlower.y + 20,
+      velocityX: 0,
+      velocityY: 0,
+    },
+  ];
+
+  stepGame(fireState, neutral, 0.01);
+
+  expect(fireState.enemies).not.toContain(fireFlower);
+  expect(fireState.enemyDefeats).toBe(1);
 });
 
 test("damage downgrades fire to large and large to small; small damage costs a life", () => {
@@ -1307,7 +1663,9 @@ test("player form survives chapter transitions while chapter pickups reset", () 
   expect(state.player.size).toBe("fire");
   expect(state.player.height).toBe(88);
   expect(
-    state.enemies.every((enemy) => ["fish", "jellyfish"].includes(enemy.kind)),
+    state.enemies.every((enemy) =>
+      ["fish", "jellyfish", "pipe-flower"].includes(enemy.kind),
+    ),
   ).toBe(true);
 });
 

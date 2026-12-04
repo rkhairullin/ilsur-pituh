@@ -45,6 +45,12 @@ test("draws the world, platforms, player, and projectiles in the camera view", (
   const state = createGameState();
   state.cameraX = 140;
   state.projectiles.push({ x: 220, y: 420, velocityX: 560, velocityY: 160 });
+  state.airBubbles.push({
+    x: 220,
+    y: 420,
+    size: 6,
+    remainingSeconds: 1,
+  });
   drawPlatformerScene(context, 960, 540, state);
 
   expect(context.clearRect).toHaveBeenCalledWith(0, 0, 960, 540);
@@ -53,7 +59,54 @@ test("draws the world, platforms, player, and projectiles in the camera view", (
   expect(context.scale).toHaveBeenCalledWith(1, 1);
   expect(context.fillRect).toHaveBeenCalledWith(0, 450, 1700, 90);
   expect(context.fillRect).toHaveBeenCalledWith(213, 416, 14, 8);
+  expect(context.fillRect).toHaveBeenCalledWith(217, 420, 6, 6);
   expect(context.restore).toHaveBeenCalledTimes(2);
+});
+
+test("renders only the large secret room with its exit pipe and collectible coins", () => {
+  const context = makeContext();
+  const state = createGameState();
+  state.pipeSecretRoom = {
+    phase: "playing",
+    phaseSeconds: 0,
+    roomWidth: 3000,
+    floorY: 720,
+    entryPipeX: 110,
+    exitPipeX: 2800,
+    entryPipeWidth: 84,
+    entryPipeHeight: 88,
+    platforms: [{ x: 400, y: 500, width: 180, height: 22 }],
+    coins: [{ id: "coin-one", x: 205, y: 570 }],
+    returnX: 620,
+    returnY: 394,
+    returnCameraX: 0,
+    exitArmed: true,
+  };
+  state.inSecretRoom = true;
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillRect).toHaveBeenCalledWith(0, 720, 3000, 180);
+  expect(context.fillRect).toHaveBeenCalledWith(209, 570, 12, 24);
+  expect(context.fillRect).toHaveBeenCalledWith(110, 632, 84, 14);
+  expect(context.fillRect).toHaveBeenCalledWith(2800, 632, 84, 14);
+  expect(context.fillRect).not.toHaveBeenCalledWith(120, 374, 190, 70);
+  const drawCalls = vi.mocked(context.fillRect).mock.calls;
+  const entryPipeShaft = drawCalls.findIndex(
+    ([x, y]) => x === 114 && y === 646,
+  );
+  const playerBody = drawCalls.findIndex(([x, y]) => x === 83 && y === 418);
+  expect(playerBody).toBeGreaterThan(entryPipeShaft);
+
+  state.player.size = "large";
+  state.player.height = 88;
+  state.player.crouched = true;
+  state.player.facing = -1;
+  drawPlatformerScene(context, 960, 540, state);
+
+  state.player.size = "fire";
+  state.player.crouched = false;
+  drawPlatformerScene(context, 960, 540, state);
 });
 
 test("centers a scaled viewport and draws the crouched player facing left", () => {

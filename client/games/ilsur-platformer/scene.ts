@@ -4,7 +4,71 @@ import {
   VIEW_WIDTH,
   type GameState,
 } from "./game.js";
-import { currentLevel, levelGoalLayout } from "./campaign.js";
+import {
+  currentLevel,
+  levelGoalLayout,
+  type PipeDefinition,
+} from "./campaign.js";
+
+function drawPipe(context: CanvasRenderingContext2D, pipe: PipeDefinition) {
+  const rimHeight = 14;
+  context.fillStyle = "#14562f";
+  context.fillRect(
+    pipe.x + 4,
+    pipe.y + rimHeight,
+    pipe.width - 8,
+    pipe.height - rimHeight,
+  );
+  context.fillStyle = "#238443";
+  context.fillRect(
+    pipe.x + 9,
+    pipe.y + rimHeight,
+    pipe.width - 18,
+    pipe.height - rimHeight,
+  );
+  context.fillStyle = "#0f4829";
+  context.fillRect(pipe.x + 13, pipe.y + rimHeight, 5, pipe.height - rimHeight);
+  context.fillStyle = "#55bd52";
+  context.fillRect(pipe.x, pipe.y, pipe.width, rimHeight);
+  context.fillRect(pipe.x - 5, pipe.y - 6, pipe.width + 10, 8);
+  context.fillStyle = "#84df65";
+  context.fillRect(pipe.x + 8, pipe.y + 2, pipe.width - 16, 4);
+}
+
+function drawPlayer(
+  context: CanvasRenderingContext2D,
+  state: GameState,
+  showDefeatEyes = false,
+) {
+  const player = state.player;
+  const headHeight = player.crouched ? 20 : player.size === "small" ? 24 : 38;
+  context.fillStyle =
+    player.size === "fire"
+      ? "#f27b48"
+      : player.size === "large"
+        ? "#9be56f"
+        : "#f4cb62";
+  context.fillRect(
+    player.x + 3,
+    player.y + headHeight,
+    player.width - 6,
+    player.height - headHeight,
+  );
+  context.fillStyle = "#f3ecf6";
+  context.fillRect(player.x + 5, player.y, player.width - 10, headHeight);
+  context.fillStyle = "#dc4c9b";
+  context.fillRect(player.x + 8, player.y - 8, 6, 10);
+  context.fillRect(player.x + 18, player.y - 12, 6, 14);
+  context.fillRect(player.x + 28, player.y - 8, 6, 10);
+  context.fillStyle = "#251137";
+  const eyeX = player.facing === 1 ? player.x + 28 : player.x + 10;
+  context.fillRect(eyeX, player.y + 12, 5, 5);
+  if (showDefeatEyes) {
+    context.fillStyle = "#f3ecf6";
+    context.fillRect(player.x + 8, player.y + 12, 8, 4);
+    context.fillRect(player.x + 25, player.y + 12, 8, 4);
+  }
+}
 
 function drawCastle(
   context: CanvasRenderingContext2D,
@@ -105,6 +169,61 @@ export function drawPlatformerScene(
   context.translate(offsetX, offsetY);
   context.scale(scale, scale);
   const level = currentLevel(state.campaign);
+  if (state.pipeSecretRoom) {
+    const room = state.pipeSecretRoom;
+    const roomColors: Record<typeof level.palette, [string, string, string]> = {
+      meadow: ["#101d35", "#273858", "#73b85b"],
+      dungeon: ["#100d20", "#302548", "#9e79b3"],
+      water: ["#082f4d", "#105b77", "#53c9d2"],
+      mountains: ["#211536", "#4c3157", "#d09b68"],
+      boss: ["#211331", "#57234e", "#ed5c85"],
+    };
+    const [sky, wall, floor] = roomColors[level.palette];
+    context.fillStyle = sky;
+    context.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+    context.save();
+    context.translate(-state.cameraX, -state.cameraY);
+    context.fillStyle = wall;
+    context.fillRect(0, 0, room.roomWidth, room.floorY + 180);
+    context.fillStyle = "rgba(255,255,255,0.08)";
+    for (let x = 80; x < room.roomWidth; x += 260) {
+      context.fillRect(x, 130 + ((x / 260) % 3) * 34, 78, 6);
+      context.fillRect(x + 42, 190 + ((x / 260) % 2) * 28, 36, 5);
+    }
+    context.fillStyle = floor;
+    context.fillRect(0, room.floorY, room.roomWidth, 180);
+    context.fillStyle = "#183a3b";
+    context.fillRect(0, room.floorY, room.roomWidth, 10);
+    for (const platform of room.platforms) {
+      context.fillStyle = "#574b65";
+      context.fillRect(platform.x, platform.y, platform.width, platform.height);
+      context.fillStyle = floor;
+      context.fillRect(platform.x, platform.y, platform.width, 7);
+    }
+    for (const coin of room.coins) {
+      context.fillStyle = "#f4cb62";
+      context.fillRect(coin.x + 4, coin.y, 12, 24);
+      context.fillStyle = "#fff7fc";
+      context.fillRect(coin.x + 8, coin.y + 4, 4, 7);
+    }
+    for (const [id, x] of [
+      ["secret-room-entry-pipe", room.entryPipeX],
+      ["secret-room-exit-pipe", room.exitPipeX],
+    ] as const) {
+      drawPipe(context, {
+        id,
+        kind: "plain",
+        x,
+        y: room.floorY - room.entryPipeHeight,
+        width: room.entryPipeWidth,
+        height: room.entryPipeHeight,
+      });
+    }
+    drawPlayer(context, state);
+    context.restore();
+    context.restore();
+    return;
+  }
   const backgrounds: Record<typeof level.palette, string> = {
     meadow: "#28485d",
     dungeon: "#241b3d",
@@ -215,20 +334,7 @@ export function drawPlatformerScene(
     context.fillRect(platform.x, platform.y, platform.width, 8);
   }
 
-  for (const obstacle of level.solidObstacles) {
-    context.fillStyle = "#26758c";
-    context.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
-    context.fillStyle = "#62d9dc";
-    context.fillRect(obstacle.x, obstacle.y, obstacle.width, 8);
-    context.fillStyle = "#195267";
-    for (
-      let y = obstacle.y + 24;
-      y < obstacle.y + obstacle.height - 8;
-      y += 34
-    ) {
-      context.fillRect(obstacle.x + 8, y, obstacle.width - 16, 5);
-    }
-  }
+  for (const pipe of level.pipes) drawPipe(context, pipe);
 
   for (const boat of state.movingPlatforms) {
     context.fillStyle = "#9e6044";
@@ -321,6 +427,20 @@ export function drawPlatformerScene(
         : enemy.kind === "boss" && enemy.vulnerableSeconds > 0
           ? "#ed5c85"
           : body;
+    if (enemy.kind === "pipe-flower") {
+      context.fillStyle = "#238443";
+      context.fillRect(enemy.x + 16, enemy.y + 18, 10, 24);
+      context.fillStyle = accent;
+      context.fillRect(enemy.x + 3, enemy.y + 10, 12, 11);
+      context.fillRect(enemy.x + 27, enemy.y + 10, 12, 11);
+      context.fillRect(enemy.x + 10, enemy.y + 3, 22, 20);
+      context.fillStyle = "#f4cb62";
+      context.fillRect(enemy.x + 17, enemy.y + 8, 8, 9);
+      context.fillStyle = "#251137";
+      context.fillRect(enemy.x + 14, enemy.y + 10, 3, 4);
+      context.fillRect(enemy.x + 25, enemy.y + 10, 3, 4);
+      continue;
+    }
     if (enemy.kind === "fish") {
       context.fillRect(enemy.x, enemy.y + 8, enemy.width, enemy.height - 16);
       context.fillRect(
@@ -338,17 +458,7 @@ export function drawPlatformerScene(
       context.fillRect(enemy.x, enemy.y + 10, enemy.width, enemy.height - 10);
     }
     context.fillStyle = accent;
-    if (enemy.kind === "pipe-flower") {
-      context.fillRect(
-        enemy.x + 4,
-        enemy.y + enemy.height - 18,
-        enemy.width - 8,
-        18,
-      );
-      context.fillRect(enemy.x - 6, enemy.y + 12, enemy.width + 12, 20);
-      context.fillRect(enemy.x + 8, enemy.y + 4, 10, 10);
-      context.fillRect(enemy.x + 24, enemy.y + 4, 10, 10);
-    } else if (enemy.kind === "armored") {
+    if (enemy.kind === "armored") {
       context.fillRect(
         enemy.x + 4,
         enemy.y + 4,
@@ -365,7 +475,7 @@ export function drawPlatformerScene(
     } else if (enemy.kind !== "fish" && enemy.kind !== "jellyfish") {
       context.fillRect(enemy.x + 4, enemy.y, enemy.width - 8, 22);
     }
-    if (!["pipe-flower", "armored", "fish", "jellyfish"].includes(enemy.kind)) {
+    if (!["armored", "fish", "jellyfish"].includes(enemy.kind)) {
       context.fillStyle = "#fff7fc";
       context.fillRect(enemy.x + 9, enemy.y + 11, 7, 7);
       context.fillRect(enemy.x + enemy.width - 16, enemy.y + 11, 7, 7);
@@ -373,7 +483,7 @@ export function drawPlatformerScene(
       context.fillRect(enemy.x + 11, enemy.y + 13, 3, 4);
       context.fillRect(enemy.x + enemy.width - 14, enemy.y + 13, 3, 4);
     }
-    if (["thrower", "pipe-flower", "jellyfish", "boss"].includes(enemy.kind)) {
+    if (["thrower", "jellyfish", "boss"].includes(enemy.kind)) {
       context.fillStyle = enemy.windupSeconds > 0 ? "#f4cb62" : accent;
       context.fillRect(enemy.x + enemy.width / 2 - 4, enemy.y - 7, 8, 7);
     }
@@ -413,30 +523,6 @@ export function drawPlatformerScene(
     context.fillRect(pickup.x + 6, pickup.y, 18, 16);
     context.fillStyle = "#fff7fc";
     context.fillRect(pickup.x + 12, pickup.y + 5, 4, 5);
-  }
-
-  if (level.secretRoom) {
-    const room = level.secretRoom;
-    context.fillStyle = "#171327";
-    context.fillRect(
-      room.entryX,
-      room.floorY + 24,
-      room.exitX - room.entryX,
-      150,
-    );
-    context.fillStyle = "#62d9dc";
-    context.fillRect(
-      room.entryX,
-      room.floorY + 24,
-      room.exitX - room.entryX,
-      6,
-    );
-    for (let x = room.entryX + 70; x < room.exitX - 25; x += 90) {
-      context.fillStyle = "#f4cb62";
-      context.fillRect(x - 9, room.floorY, 18, 18);
-      context.fillStyle = "#fff7fc";
-      context.fillRect(x - 3, room.floorY + 4, 6, 6);
-    }
   }
 
   for (const [index, checkpoint] of level.checkpoints.entries()) {
@@ -507,36 +593,29 @@ export function drawPlatformerScene(
     context.fillRect(projectile.x - 3, projectile.y - 4, 5, 4);
   }
 
-  if (state.ending !== "timeBonus") {
-    const player = state.player;
-    const headHeight = player.crouched ? 20 : player.size === "small" ? 24 : 38;
-    const bodyTop = player.y + headHeight;
-    context.fillStyle =
-      player.size === "fire"
-        ? "#f27b48"
-        : player.size === "large"
-          ? "#9be56f"
-          : "#f4cb62";
+  for (const bubble of state.airBubbles) {
+    context.fillStyle = "rgba(139, 232, 237, 0.72)";
     context.fillRect(
-      player.x + 3,
-      bodyTop,
-      player.width - 6,
-      player.height - headHeight,
+      bubble.x - bubble.size / 2,
+      bubble.y,
+      bubble.size,
+      bubble.size,
     );
-    context.fillStyle = "#f3ecf6";
-    context.fillRect(player.x + 5, player.y, player.width - 10, headHeight);
-    context.fillStyle = "#dc4c9b";
-    context.fillRect(player.x + 8, player.y - 8, 6, 10);
-    context.fillRect(player.x + 18, player.y - 12, 6, 14);
-    context.fillRect(player.x + 28, player.y - 8, 6, 10);
-    context.fillStyle = "#251137";
-    const eyeX = player.facing === 1 ? player.x + 28 : player.x + 10;
-    context.fillRect(eyeX, player.y + 12, 5, 5);
-    if (state.ending === "death" || state.ending === "defeat") {
-      context.fillStyle = "#f3ecf6";
-      context.fillRect(player.x + 8, player.y + 12, 8, 4);
-      context.fillRect(player.x + 25, player.y + 12, 8, 4);
-    }
+    context.fillStyle = "#fff7fc";
+    context.fillRect(
+      bubble.x - bubble.size / 2 + 1,
+      bubble.y + 1,
+      Math.max(2, bubble.size / 3),
+      2,
+    );
+  }
+
+  if (state.ending !== "timeBonus") {
+    drawPlayer(
+      context,
+      state,
+      state.ending === "death" || state.ending === "defeat",
+    );
   }
 
   if (state.ending === "death" || state.ending === "defeat") {

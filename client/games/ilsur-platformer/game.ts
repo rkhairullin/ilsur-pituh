@@ -17,6 +17,8 @@ import {
   type EnemySpawn,
   type RotatingFireHazard,
   type MovingPlatformDefinition,
+  type PipeDefinition,
+  type SecretRoom,
 } from "./campaign.js";
 
 export const VIEW_WIDTH = 960;
@@ -36,6 +38,8 @@ export const PROJECTILE_MIN_BOUNCE_SPEED = 180;
 export const TIME_BONUS_SECONDS_PER_SECOND = 30;
 export const FLAGPOLE_HEIGHT = 232;
 const PLAYER_HURT_COOLDOWN_SECONDS = 4.5;
+const PIPE_FLOWER_CYCLE_SECONDS = 4.8;
+const PIPE_FLOWER_TRANSITION_SECONDS = 0.75;
 export const SCORE_VALUES = {
   coin: 100,
   enemy: 200,
@@ -108,6 +112,13 @@ export interface CoinPickup {
   y: number;
 }
 
+export interface AirBubble {
+  x: number;
+  y: number;
+  size: number;
+  remainingSeconds: number;
+}
+
 export interface GameState {
   campaign: CampaignState;
   player: Player;
@@ -138,13 +149,35 @@ export interface GameState {
   coinPickups: CoinPickup[];
   collectedGrowth: string[];
   inSecretRoom: boolean;
+  secretPipeId: string | null;
+  pipeSecretRoom: PipeSecretRoom | null;
   movingPlatforms: MovingPlatformState[];
   enemies: Enemy[];
   particles: BrickParticle[];
+  airBubbles: AirBubble[];
+  airBubbleSpawnSeconds: number;
   collectedFlowers: string[];
   hurtCooldown: number;
   knockbackSeconds: number;
   stompProtectionSeconds: number;
+}
+
+export interface PipeSecretRoom {
+  phase: "entering" | "playing" | "exiting";
+  phaseSeconds: number;
+  roomWidth: number;
+  floorY: number;
+  entryPipeX: number;
+  exitPipeX: number;
+  entryPipeWidth: number;
+  entryPipeHeight: number;
+  platforms: Platform[];
+  coins: SecretRoom["coins"];
+  returnX: number;
+  returnY: number;
+  returnCameraX: number;
+  exitArmed: boolean;
+  transitionStartY?: number;
 }
 
 export const PLATFORMS: Platform[] = LEVELS[0]!.platforms;
@@ -218,9 +251,13 @@ export function createGameState(encoreLevel = 0): GameState {
     coinPickups: level.bonusCoins.map((coin) => ({ ...coin })),
     collectedGrowth: [],
     inSecretRoom: false,
+    secretPipeId: chooseSecretPipe(level.pipes),
+    pipeSecretRoom: null,
     movingPlatforms: createMovingPlatforms(level.movingPlatforms),
     enemies: createEnemies(level.enemies),
     particles: [],
+    airBubbles: [],
+    airBubbleSpawnSeconds: 0,
     collectedFlowers: [],
     hurtCooldown: 0,
     knockbackSeconds: 0,
@@ -259,6 +296,16 @@ function createEnemies(definitions: EnemySpawn[]) {
     flashSeconds: 0,
     visible: true,
   }));
+}
+
+export function chooseSecretPipe(pipes: PipeDefinition[]) {
+  const orderedPipes = [...pipes].sort((left, right) => left.x - right.x);
+  if (orderedPipes.length === 0) return null;
+  const index = Math.min(
+    orderedPipes.length - 1,
+    Math.floor(Math.random() * orderedPipes.length),
+  );
+  return orderedPipes[index]!.id;
 }
 
 function resetAtCheckpoint(state: GameState) {
@@ -336,6 +383,8 @@ function resetForNextLevel(state: GameState) {
   state.collectedGrowth = [];
   state.collectedFlowers = [];
   state.inSecretRoom = false;
+  state.secretPipeId = chooseSecretPipe(level.pipes);
+  state.pipeSecretRoom = null;
   state.movingPlatforms = createMovingPlatforms(level.movingPlatforms);
   state.enemies = createEnemies(level.enemies);
   state.particles = [];
@@ -381,6 +430,27 @@ function damageEnemy(state: GameState, enemy: Enemy) {
   if (state.enemyDefeats % ENEMIES_PER_EXTRA_LIFE === 0) {
     state.campaign.lives = Math.min(state.campaign.lives + 1, MAX_LIVES);
   }
+}
+
+function updatePipeFlower(enemy: Enemy) {
+  const cycle = enemy.age % PIPE_FLOWER_CYCLE_SECONDS;
+  const openingStart = PIPE_FLOWER_TRANSITION_SECONDS;
+  const openingEnd = openingStart + PIPE_FLOWER_TRANSITION_SECONDS;
+  const closingStart =
+    PIPE_FLOWER_CYCLE_SECONDS - 2 * PIPE_FLOWER_TRANSITION_SECONDS;
+  const closingEnd = closingStart + PIPE_FLOWER_TRANSITION_SECONDS;
+  let emergence = 0;
+  if (cycle < openingStart) {
+    emergence = 0;
+  } else if (cycle < openingEnd) {
+    emergence = (cycle - openingStart) / PIPE_FLOWER_TRANSITION_SECONDS;
+  } else if (cycle < closingStart) {
+    emergence = 1;
+  } else if (cycle < closingEnd) {
+    emergence = (closingEnd - cycle) / PIPE_FLOWER_TRANSITION_SECONDS;
+  }
+  enemy.visible = emergence > 0;
+  enemy.y = enemy.homeY + enemy.height * (1 - emergence);
 }
 
 function distanceToSegment(
@@ -478,6 +548,7 @@ function updateEnemies(
         enemy.y = enemy.homeY;
       }
     }
+    if (enemy.kind === "pipe-flower") updatePipeFlower(enemy);
     const stationary =
       enemy.kind === "pipe-flower" || enemy.kind === "jellyfish";
     if (!stationary) enemy.x += enemy.speed * enemy.direction * delta;
@@ -499,7 +570,6 @@ function updateEnemies(
 
     const ranged =
       enemy.kind === "thrower" ||
-      enemy.kind === "pipe-flower" ||
       enemy.kind === "jellyfish" ||
       enemy.kind === "boss";
     if (ranged && enemy.visible) {
@@ -548,7 +618,7 @@ function updateEnemies(
       player.y < enemy.y + enemy.height && player.y + player.height > enemy.y;
     if (!overlapsX || !overlapsY) continue;
     if (player.velocityY > 0 && previousBottom <= enemy.y + 16) {
-      damageEnemy(state, enemy);
+      if (enemy.kind !== "pipe-flower") damageEnemy(state, enemy);
       player.velocityY = -JUMP_SPEED * 0.55;
       player.grounded = false;
       player.jumpsUsed = 1;
@@ -771,6 +841,206 @@ function damagePlayer(state: GameState, sourceX: number) {
   losePlayerLife(state);
 }
 
+const SECRET_ROOM_TRANSITION_SECONDS = 0.65;
+const SECRET_ROOM_PIPE_HEIGHT = 88;
+const SECRET_ROOM_PIPE_WIDTH = 84;
+
+function startSecretRoom(state: GameState, definition: SecretRoom) {
+  const entryPipeX = definition.entryPipeX;
+  const returnX = state.player.x;
+  const returnCameraX = state.cameraX;
+  const standingHeight =
+    state.player.size === "small" ? PLAYER_SMALL_HEIGHT : PLAYER_LARGE_HEIGHT;
+  const returnY = state.player.y + state.player.height - standingHeight;
+  state.pipeSecretRoom = {
+    phase: "entering",
+    phaseSeconds: 0,
+    roomWidth: definition.width,
+    floorY: definition.floorY,
+    entryPipeX,
+    exitPipeX: definition.exitPipeX,
+    entryPipeWidth: SECRET_ROOM_PIPE_WIDTH,
+    entryPipeHeight: SECRET_ROOM_PIPE_HEIGHT,
+    platforms: definition.platforms.map((platform) => ({ ...platform })),
+    coins: definition.coins.map((coin) => ({ ...coin })),
+    returnX,
+    returnY,
+    returnCameraX,
+    exitArmed: false,
+  };
+  state.inSecretRoom = true;
+  state.player.x =
+    entryPipeX + (SECRET_ROOM_PIPE_WIDTH - state.player.width) / 2;
+  state.player.height = standingHeight;
+  state.player.y = definition.floorY - standingHeight + 16;
+  state.player.velocityX = 0;
+  state.player.velocityY = 0;
+  state.player.grounded = false;
+  state.player.crouched = false;
+  state.cameraX = 0;
+  state.cameraY = Math.max(0, definition.floorY - VIEW_HEIGHT + 80);
+  state.jumpHeld = false;
+  state.projectiles = [];
+  state.enemyProjectiles = [];
+  state.airBubbles = [];
+}
+
+function stepPipeSecretRoom(
+  state: GameState,
+  room: PipeSecretRoom,
+  controls: GameControls,
+  deltaSeconds: number,
+) {
+  const delta = Number.isFinite(deltaSeconds)
+    ? Math.max(0, Math.min(deltaSeconds, 0.05))
+    : 0;
+  const player = state.player;
+  const pipeTop = room.floorY - room.entryPipeHeight;
+  const pipes: Platform[] = [room.entryPipeX, room.exitPipeX].map((x) => ({
+    x,
+    y: pipeTop,
+    width: room.entryPipeWidth,
+    height: room.entryPipeHeight,
+  }));
+
+  if (room.phase === "entering" || room.phase === "exiting") {
+    room.phaseSeconds += delta;
+    const progress = Math.min(
+      1,
+      room.phaseSeconds / SECRET_ROOM_TRANSITION_SECONDS,
+    );
+    const standingY = pipeTop - player.height;
+    const hiddenY = room.floorY - player.height + 16;
+    player.y =
+      room.phase === "entering"
+        ? hiddenY + (standingY - hiddenY) * progress
+        : (room.transitionStartY ?? standingY) +
+          (hiddenY - (room.transitionStartY ?? standingY)) * progress;
+    player.velocityX = 0;
+    player.velocityY = 0;
+    player.grounded = progress >= 1 && room.phase === "entering";
+    state.cameraX = 0;
+    state.cameraY = Math.max(0, room.floorY - VIEW_HEIGHT + 80);
+    if (progress >= 1 && room.phase === "entering") {
+      room.phase = "playing";
+      room.phaseSeconds = 0;
+    } else if (progress >= 1) {
+      player.x = room.returnX;
+      player.y = room.returnY;
+      player.velocityX = 0;
+      player.velocityY = 0;
+      player.grounded = true;
+      state.cameraX = room.returnCameraX;
+      state.cameraY = 0;
+      state.inSecretRoom = false;
+      state.pipeSecretRoom = null;
+    }
+    return;
+  }
+
+  if (!controls.crouch) room.exitArmed = true;
+  const direction = Number(controls.right) - Number(controls.left);
+  const canCrouch = controls.crouch && player.grounded;
+  player.crouched = canCrouch;
+  player.velocityX = direction * (canCrouch ? CROUCH_SPEED : MOVE_SPEED);
+  if (direction !== 0) player.facing = direction < 0 ? -1 : 1;
+  const jumpStarted = controls.jump && !state.jumpHeld;
+  if (jumpStarted && player.jumpsUsed < 2 && !player.crouched) {
+    player.velocityY = -JUMP_SPEED;
+    player.grounded = false;
+    player.jumpsUsed += 1;
+  }
+  state.jumpHeld = controls.jump;
+
+  const surfaces = [...room.platforms, ...pipes];
+  const oldX = player.x;
+  const nextX = Math.max(
+    0,
+    Math.min(
+      room.roomWidth - player.width,
+      player.x + player.velocityX * delta,
+    ),
+  );
+  player.x = nextX;
+  for (const surface of surfaces) {
+    const overlapsY =
+      player.y < surface.y + surface.height &&
+      player.y + player.height > surface.y;
+    const overlapsX =
+      player.x < surface.x + surface.width &&
+      player.x + player.width > surface.x;
+    if (!overlapsX || !overlapsY) continue;
+    if (nextX > oldX) player.x = surface.x - player.width;
+    else if (nextX < oldX) player.x = surface.x + surface.width;
+    player.velocityX = 0;
+    break;
+  }
+
+  const previousBottom = player.y + player.height;
+  player.velocityY += GRAVITY * delta;
+  player.y += player.velocityY * delta;
+  player.grounded = false;
+  if (player.velocityY >= 0) {
+    const currentBottom = player.y + player.height;
+    let landingY =
+      previousBottom <= room.floorY && currentBottom >= room.floorY
+        ? room.floorY
+        : null;
+    for (const surface of surfaces) {
+      const overlapsX =
+        player.x < surface.x + surface.width &&
+        player.x + player.width > surface.x;
+      const crossedTop =
+        previousBottom <= surface.y && currentBottom >= surface.y;
+      if (
+        overlapsX &&
+        crossedTop &&
+        (landingY === null || surface.y < landingY)
+      ) {
+        landingY = surface.y;
+      }
+    }
+    if (landingY !== null) {
+      player.y = landingY - player.height;
+      player.velocityY = 0;
+      player.grounded = true;
+      player.jumpsUsed = 0;
+    }
+  }
+
+  room.coins = room.coins.filter((coin) => {
+    const collected =
+      player.x + player.width > coin.x &&
+      player.x < coin.x + 20 &&
+      player.y + player.height > coin.y &&
+      player.y < coin.y + 24;
+    if (collected) state.score += SCORE_VALUES.coin;
+    return !collected;
+  });
+
+  const standingByPipe = pipes.find(
+    (candidate) =>
+      player.grounded &&
+      player.y < room.floorY &&
+      player.y + player.height >= candidate.y &&
+      player.x + player.width > candidate.x &&
+      player.x < candidate.x + candidate.width,
+  );
+  if (controls.crouch && room.exitArmed && standingByPipe) {
+    room.transitionStartY = player.y;
+    player.x = standingByPipe.x + (standingByPipe.width - player.width) / 2;
+    room.phase = "exiting";
+    room.phaseSeconds = 0;
+    player.grounded = false;
+  }
+
+  state.cameraX = Math.max(
+    0,
+    Math.min(player.x - VIEW_WIDTH * 0.36, room.roomWidth - VIEW_WIDTH),
+  );
+  state.cameraY = Math.max(0, room.floorY - VIEW_HEIGHT + 80);
+}
+
 export function stepGame(
   state: GameState,
   controls: GameControls,
@@ -778,7 +1048,11 @@ export function stepGame(
   speedScale = 1,
 ) {
   if (state.campaign.status !== "playing") return;
-  if (Number.isFinite(deltaSeconds) && deltaSeconds > 0)
+  if (
+    !state.pipeSecretRoom &&
+    Number.isFinite(deltaSeconds) &&
+    deltaSeconds > 0
+  )
     state.elapsedSeconds += deltaSeconds;
   if (state.timeBonusActive) {
     updateTimeBonus(state, deltaSeconds);
@@ -786,6 +1060,10 @@ export function stepGame(
   }
   if (state.ending !== "none") {
     stepEnding(state, deltaSeconds);
+    return;
+  }
+  if (state.pipeSecretRoom) {
+    stepPipeSecretRoom(state, state.pipeSecretRoom, controls, deltaSeconds);
     return;
   }
   const timerResult = advanceCampaignTime(state.campaign, deltaSeconds);
@@ -843,6 +1121,29 @@ export function stepGame(
   const canCrouch = controls.crouch && player.grounded;
   const submersion = getSubmersion(player, level);
   const isSwimming = submersion >= 0.6;
+  if (level.palette === "water" && isSwimming) {
+    for (const bubble of state.airBubbles) {
+      bubble.y -= 72 * delta;
+      bubble.remainingSeconds -= delta;
+    }
+    state.airBubbles = state.airBubbles.filter(
+      (bubble) =>
+        bubble.remainingSeconds > 0 && bubble.y > level.waterSurfaceY!,
+    );
+    state.airBubbleSpawnSeconds -= delta;
+    if (state.airBubbleSpawnSeconds <= 0) {
+      state.airBubbles.push({
+        x: player.x + player.width / 2,
+        y: player.y + 14,
+        size: 6,
+        remainingSeconds: 1.8,
+      });
+      state.airBubbleSpawnSeconds = 0.24;
+    }
+  } else {
+    state.airBubbles = [];
+    state.airBubbleSpawnSeconds = 0;
+  }
   const standingHeight =
     player.size === "small" ? PLAYER_SMALL_HEIGHT : PLAYER_LARGE_HEIGHT;
   const nextHeight = canCrouch ? PLAYER_CROUCHING_HEIGHT : standingHeight;
@@ -1007,7 +1308,6 @@ export function stepGame(
   for (const flower of level.fireFlowerPickups) {
     if (
       state.collectedFlowers.includes(flower.id) ||
-      player.size === "small" ||
       player.x + player.width <= flower.x ||
       player.x >= flower.x + 34 ||
       player.y + player.height <= flower.y ||
@@ -1015,7 +1315,14 @@ export function stepGame(
     )
       continue;
     state.collectedFlowers.push(flower.id);
-    player.size = "fire";
+    if (player.size === "small") {
+      const feet = player.y + player.height;
+      player.size = "large";
+      player.height = PLAYER_LARGE_HEIGHT;
+      player.y = feet - player.height;
+    } else {
+      player.size = "fire";
+    }
   }
 
   const collectedCoins = new Set<string>();
@@ -1034,33 +1341,33 @@ export function stepGame(
     (coin) => !collectedCoins.has(coin.id),
   );
 
-  const secretRoom = level.secretRoom;
-  if (
-    secretRoom &&
-    !state.inSecretRoom &&
-    player.y + player.height >= level.groundY + 28 &&
-    player.x + player.width > secretRoom.entryX &&
-    player.x < secretRoom.entryX + secretRoom.entryWidth
-  ) {
-    state.inSecretRoom = true;
-    state.score += secretRoom.points;
-  }
-
-  if (state.inSecretRoom && secretRoom && player.x >= secretRoom.exitX) {
-    state.inSecretRoom = false;
-    player.y = level.groundY - player.height;
-    player.velocityY = 0;
-    player.grounded = true;
-    player.jumpsUsed = 0;
-    state.brickRowHitY = null;
-  }
-
   if (!state.inSecretRoom && player.y > level.groundY + 115) {
     losePlayerLife(state);
     return;
   }
 
   if (updateEnemies(state, worldDelta, previousBottom)) return;
+
+  const secretPipe = state.secretPipeId
+    ? level.pipes.find((pipe) => pipe.id === state.secretPipeId)
+    : undefined;
+  const secretPipeFlower =
+    secretPipe?.kind === "flower"
+      ? state.enemies.find((enemy) => enemy.id === `${secretPipe.id}-flower`)
+      : undefined;
+  if (
+    controls.crouch &&
+    player.grounded &&
+    level.secretRoom &&
+    secretPipe &&
+    Math.abs(player.y + player.height - secretPipe.y) < 2 &&
+    player.x + player.width > secretPipe.x &&
+    player.x < secretPipe.x + secretPipe.width &&
+    (secretPipe.kind !== "flower" || !secretPipeFlower?.visible)
+  ) {
+    startSecretRoom(state, level.secretRoom);
+    return;
+  }
 
   state.enemyProjectiles = state.enemyProjectiles.filter((projectile) => {
     projectile.x += projectile.velocityX * worldDelta;
@@ -1106,6 +1413,7 @@ export function stepGame(
 
     const hitEnemy = state.enemies.find(
       (enemy) =>
+        enemy.visible &&
         projectile.x + PROJECTILE_HALF_WIDTH > enemy.x &&
         projectile.x - PROJECTILE_HALF_WIDTH < enemy.x + enemy.width &&
         projectile.y + PROJECTILE_HALF_HEIGHT > enemy.y &&
@@ -1163,10 +1471,7 @@ export function stepGame(
     Math.max(player.x - VIEW_WIDTH * 0.36, 0),
     level.worldWidth - VIEW_WIDTH,
   );
-  state.cameraY =
-    state.inSecretRoom && secretRoom
-      ? Math.max(0, secretRoom.floorY - VIEW_HEIGHT + 120)
-      : 0;
+  state.cameraY = 0;
 }
 
 export { LEVELS };
