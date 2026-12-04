@@ -7,7 +7,11 @@ import {
   LEVELS,
   levelGoalLayout,
 } from "../../client/games/ilsur-platformer/campaign.js";
-import { drawPlatformerScene } from "../../client/games/ilsur-platformer/scene.js";
+import {
+  canvasCameraY,
+  drawPlatformerScene,
+  mobileCanvasCameraY,
+} from "../../client/games/ilsur-platformer/scene.js";
 import type { Enemy } from "../../client/games/ilsur-platformer/game.js";
 
 function runtimeEnemy(
@@ -43,6 +47,25 @@ function makeContext() {
     restore: vi.fn(),
   } as unknown as CanvasRenderingContext2D;
 }
+
+test("keeps the full canvas width and anchors mobile play near the floor", () => {
+  expect(mobileCanvasCameraY(844, 308, 960, 540, 450)).toBeCloseTo(20, 0);
+  expect(mobileCanvasCameraY(844, 308, 960, 540, 450, 110, 166)).toBeCloseTo(
+    -56.4,
+    1,
+  );
+  expect(mobileCanvasCameraY(844, 308, 960, 540, 450, 480, 536)).toBeCloseTo(
+    106,
+    0,
+  );
+  expect(mobileCanvasCameraY(1280, 720, 960, 540, 450)).toBeUndefined();
+  expect(mobileCanvasCameraY(0, 308, 960, 540, 450)).toBeUndefined();
+  expect(
+    canvasCameraY(844, 308, 960, 540, 450, 394, 450, 9, false),
+  ).toBeCloseTo(20, 0);
+  expect(canvasCameraY(1280, 720, 960, 540, 450, 394, 450, 9, false)).toBe(0);
+  expect(canvasCameraY(844, 308, 960, 540, 450, 394, 450, 9, true)).toBe(9);
+});
 
 test("draws the world, platforms, player, and projectiles in the camera view", () => {
   const context = makeContext();
@@ -596,7 +619,40 @@ test("draws the optimized art atlases for the hero, actors, objects, and castles
     drawPlatformerScene(context, 960, 540, state);
   }
 
-  expect(context.drawImage).toHaveBeenCalled();
+  const atlasDraws = vi.mocked(context.drawImage).mock.calls;
+  expect(atlasDraws.length).toBeGreaterThan(0);
+  expect(
+    atlasDraws.some(
+      ([, sourceX, sourceY, sourceWidth, sourceHeight]) =>
+        sourceX === 514 &&
+        sourceY === 266 &&
+        sourceWidth === 193 &&
+        sourceHeight === 222,
+    ),
+  ).toBe(true);
+  expect(
+    atlasDraws.some(
+      ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
+        sourceX === 682 &&
+        sourceY === 46 &&
+        sourceWidth === 64 &&
+        sourceHeight === 67 &&
+        LEVELS.some((level) =>
+          level.pipes.some((pipe) => y === pipe.y && height === pipe.height),
+        ),
+    ),
+  ).toBe(true);
+  const walker = state.enemies.find(({ kind }) => kind === "walker")!;
+  expect(
+    atlasDraws.some(
+      ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
+        sourceX === 75 &&
+        sourceY === 49 &&
+        sourceWidth === 103 &&
+        sourceHeight === 94 &&
+        y + height === walker.y + walker.height,
+    ),
+  ).toBe(true);
   expect(context.rotate).toHaveBeenCalled();
   vi.unstubAllGlobals();
 });
