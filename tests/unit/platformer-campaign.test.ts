@@ -167,7 +167,10 @@ test("defines five themed campaign chapters with long normal routes", () => {
   expect(LEVELS.slice(0, 4).every((level) => level.secretRoom !== null)).toBe(
     true,
   );
-  expect(LEVELS[4]?.secretRoom).toBeNull();
+  expect(LEVELS.every((level) => level.secretRoom !== null)).toBe(true);
+  expect(LEVELS.every((level) => level.pipes.length > 0)).toBe(true);
+  expect(LEVELS[4]?.secretRoom?.coins).toHaveLength(64);
+  expect(LEVELS[4]?.secretRoom).not.toBe(LEVELS[3]?.secretRoom);
   for (const level of LEVELS.slice(0, 4)) {
     expect(level.pipes.length).toBeGreaterThanOrEqual(6);
     expect(new Set(level.pipes.map((pipe) => pipe.x)).size).toBe(

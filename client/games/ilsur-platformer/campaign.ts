@@ -178,6 +178,14 @@ export function createSecretRoomDefinition(layout: number): SecretRoom {
       { x: 1860, y: 400, width: 300, height: 22 },
       { x: 2300, y: 540, width: 300, height: 22 },
     ],
+    [
+      { x: 350, y: 520, width: 300, height: 22 },
+      { x: 760, y: 390, width: 250, height: 22 },
+      { x: 1120, y: 550, width: 280, height: 22 },
+      { x: 1510, y: 420, width: 300, height: 22 },
+      { x: 1950, y: 500, width: 280, height: 22 },
+      { x: 2380, y: 390, width: 300, height: 22 },
+    ],
   ];
   const groups: Array<Array<[number, number]>> = [
     [
@@ -221,6 +229,16 @@ export function createSecretRoomDefinition(layout: number): SecretRoom {
       [1770, 330],
       [2180, 430],
       [2640, 340],
+    ],
+    [
+      [205, 570],
+      [300, 450],
+      [640, 330],
+      [1000, 420],
+      [1380, 320],
+      [1770, 440],
+      [2180, 330],
+      [2640, 420],
     ],
   ];
   const coinGroups =
@@ -1100,7 +1118,7 @@ export const LEVELS: LevelDefinition[] = [
       { x: 13300, y: 300 },
     ],
     fireHazardXs: [1900, 2700, 5200, 7200, 10000, 12600],
-    secretRoom: null,
+    secretRoom: createSecretRoomDefinition(4),
     bossArena: true,
   }),
 ];
