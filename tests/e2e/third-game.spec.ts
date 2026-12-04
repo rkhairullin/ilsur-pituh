@@ -149,6 +149,9 @@ async function driveRouteUntil(
       if (
         enemyId?.includes("-flyer-") &&
         level !== "3" &&
+        (!pitX ||
+          Number(x) < Number(pitX) - 250 ||
+          Number(x) > Number(pitX) + Number(pitWidth) + 250) &&
         playerX >= Number(enemyX) - 180 &&
         playerX < Number(enemyX) + 42
       ) {
@@ -166,6 +169,9 @@ async function driveRouteUntil(
       if (
         enemyId?.includes("-burrower-") &&
         level !== "3" &&
+        (!pitX ||
+          Number(x) < Number(pitX) - 250 ||
+          Number(x) > Number(pitX) + Number(pitWidth) + 250) &&
         playerX >= Number(enemyX) - 600 &&
         playerX < Number(enemyX) + 42
       ) {
@@ -201,13 +207,32 @@ async function driveRouteUntil(
       const nextObstacle = Number(obstacleX);
       const obstacleKey = `${level}:${obstacleX}`;
       const widePit = nextPitWidth >= 430;
-      const pitLead = widePit ? 250 : 40;
+      const pitLead = widePit ? 250 : nextPitWidth >= 160 ? 180 : 40;
       if (grounded === "true") {
         airJumpStartedAt = null;
         usedSecondJump = false;
         pitJumpStartedAt = null;
       }
       if (
+        pitX &&
+        level !== "3" &&
+        nextPit !== skipPitX &&
+        !widePit &&
+        handledPit !== pitKey &&
+        grounded === "true" &&
+        playerX >= nextPit - pitLead &&
+        playerX < nextPit + nextPitWidth + 24
+      ) {
+        handledPit = pitKey;
+        routeActions.push(
+          `pit jump x=${playerX} pit=${nextPit} wide=${widePit}`,
+        );
+        await page.keyboard.down("Space");
+        await page.clock.runFor(80);
+        await page.keyboard.up("Space");
+        pitJumpStartedAt = now;
+        usedSecondJump = false;
+      } else if (
         Number(bossHealth) > 0 &&
         bossVulnerable === "true" &&
         bossX &&
@@ -245,10 +270,11 @@ async function driveRouteUntil(
         handledPit === pitKey &&
         grounded === "false" &&
         jumpsUsed === "1" &&
-        nextPitWidth >= 184 &&
+        nextPitWidth >= 160 &&
         !usedSecondJump &&
         pitJumpStartedAt !== null &&
-        now - pitJumpStartedAt >= 200 &&
+        now - pitJumpStartedAt >= 500 &&
+        playerX >= nextPit - 60 &&
         playerX < nextPit + nextPitWidth + 24
       ) {
         usedSecondJump = true;
@@ -331,7 +357,11 @@ async function driveRouteUntil(
         playerX >= nextObstacle - 160 &&
         playerX < nextObstacle + Number(obstacleWidth) &&
         (handledObstacle !== obstacleKey ||
-          (playerX >= nextObstacle - 45 && now - lastObstacleJumpAt > 350))
+          (playerX >= nextObstacle - 45 &&
+            now - lastObstacleJumpAt > 350 &&
+            (!pitX ||
+              playerX < nextPit - 280 ||
+              playerX > nextPit + nextPitWidth + 280)))
       ) {
         handledObstacle = obstacleKey;
         lastObstacleJumpAt = now;
