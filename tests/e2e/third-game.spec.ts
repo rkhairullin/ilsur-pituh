@@ -328,7 +328,10 @@ async function driveRouteUntil(
         playerX < Number(enemyX) + 50 &&
         grounded === "true" &&
         now - lastEnemyJumpAt > 150 &&
-        (!pitX || playerX < nextPit - 250 || playerX > nextPit + nextPitWidth)
+        (!pitX ||
+          playerX < nextPit - 250 ||
+          playerX > nextPit + nextPitWidth ||
+          Number(enemyX) > nextPit + nextPitWidth + 100)
       ) {
         lastEnemyJumpAt = now;
         jumpedEnemies.add(enemyId);
@@ -346,7 +349,10 @@ async function driveRouteUntil(
         grounded === "false" &&
         jumpsUsed === "1" &&
         now - lastEnemyJumpAt > 150 &&
-        (!pitX || playerX < nextPit - 250 || playerX > nextPit + nextPitWidth)
+        (!pitX ||
+          playerX < nextPit - 250 ||
+          playerX > nextPit + nextPitWidth ||
+          Number(enemyX) > nextPit + nextPitWidth + 100)
       ) {
         lastEnemyJumpAt = now;
         jumpedEnemies.add(enemyId);
