@@ -10,7 +10,105 @@ import {
   type PipeDefinition,
 } from "./campaign.js";
 
+type ArtAtlas = "player" | "player-walk" | "enemies" | "items" | "castles";
+
+const atlasUrls: Record<ArtAtlas, string> = {
+  player: new URL("./assets/art/player-atlas.webp", import.meta.url).href,
+  "player-walk": new URL("./assets/art/player-walk-atlas.webp", import.meta.url)
+    .href,
+  enemies: new URL("./assets/art/enemy-atlas.webp", import.meta.url).href,
+  items: new URL("./assets/art/item-atlas.webp", import.meta.url).href,
+  castles: new URL("./assets/art/castle-atlas.webp", import.meta.url).href,
+};
+const atlasCache = new Map<ArtAtlas, HTMLImageElement>();
+
+function getAtlas(name: ArtAtlas) {
+  if (typeof Image === "undefined") return undefined;
+  let atlas = atlasCache.get(name);
+  if (!atlas) {
+    atlas = new Image();
+    atlas.src = atlasUrls[name];
+    atlasCache.set(name, atlas);
+  }
+  return atlas.complete && atlas.naturalWidth > 0 ? atlas : undefined;
+}
+
+function drawAtlasRegion(
+  context: CanvasRenderingContext2D,
+  name: ArtAtlas,
+  sourceX: number,
+  sourceY: number,
+  sourceWidth: number,
+  sourceHeight: number,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+) {
+  const atlas = getAtlas(name);
+  if (!atlas || typeof context.drawImage !== "function") return false;
+  const wasSmoothingEnabled = context.imageSmoothingEnabled;
+  context.imageSmoothingEnabled = false;
+  context.drawImage(
+    atlas,
+    sourceX,
+    sourceY,
+    sourceWidth,
+    sourceHeight,
+    x,
+    y,
+    width,
+    height,
+  );
+  context.imageSmoothingEnabled = wasSmoothingEnabled;
+  return true;
+}
+
+function drawAtlasCell(
+  context: CanvasRenderingContext2D,
+  name: ArtAtlas,
+  column: number,
+  row: number,
+  columns: number,
+  rows: number,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+) {
+  const atlas = getAtlas(name);
+  if (!atlas) return false;
+  return drawAtlasRegion(
+    context,
+    name,
+    (atlas.naturalWidth / columns) * column,
+    (atlas.naturalHeight / rows) * row,
+    atlas.naturalWidth / columns,
+    atlas.naturalHeight / rows,
+    x,
+    y,
+    width,
+    height,
+  );
+}
+
 function drawPipe(context: CanvasRenderingContext2D, pipe: PipeDefinition) {
+  if (
+    drawAtlasRegion(
+      context,
+      "items",
+      672,
+      0,
+      96,
+      128,
+      pipe.x - 5,
+      pipe.y - 6,
+      pipe.width + 10,
+      pipe.height + 6,
+    )
+  ) {
+    return;
+  }
   const rimHeight = 14;
   context.fillStyle = "#14562f";
   context.fillRect(
@@ -41,6 +139,54 @@ function drawPlayer(
   showDefeatEyes = false,
 ) {
   const player = state.player;
+  const playerColumn =
+    player.size === "fire" ? 2 : player.size === "large" ? 1 : 0;
+  const playerRow = player.facing === 1 ? 1 : 0;
+  const walking =
+    !state.reducedMotion &&
+    player.grounded &&
+    !player.crouched &&
+    Math.abs(player.velocityX) > 10;
+  if (walking && getAtlas("player-walk")) {
+    const walkFrame = Math.floor((state.worldTime * 14) / Math.PI) % 2;
+    context.save();
+    if (player.facing === -1) {
+      context.translate(player.x * 2 + player.width, 0);
+      context.scale(-1, 1);
+    }
+    const drewWalkingPlayer = drawAtlasCell(
+      context,
+      "player-walk",
+      playerColumn,
+      walkFrame,
+      3,
+      2,
+      player.x - 9,
+      player.y - 12,
+      player.width + 18,
+      player.height + 12,
+    );
+    context.restore();
+    if (drewWalkingPlayer) return;
+  }
+  if (
+    drawAtlasCell(
+      context,
+      "player",
+      playerColumn,
+      playerRow,
+      3,
+      2,
+      player.x - 9,
+      player.y -
+        (player.crouched ? 2 : 12) +
+        (walking ? Math.sin(state.worldTime * 14) * 1.5 : 0),
+      player.width + 18,
+      player.height + (player.crouched ? 2 : 12),
+    )
+  ) {
+    return;
+  }
   const headHeight = player.crouched ? 20 : player.size === "small" ? 24 : 38;
   const bodyColor =
     player.size === "fire"
@@ -48,11 +194,6 @@ function drawPlayer(
       : player.size === "large"
         ? "#9be56f"
         : "#f4cb62";
-  const walking =
-    !state.reducedMotion &&
-    player.grounded &&
-    !player.crouched &&
-    Math.abs(player.velocityX) > 10;
   const stride = walking ? Math.sin(state.worldTime * 14) * 5 : 0;
   context.fillStyle = bodyColor;
   context.fillRect(
@@ -108,6 +249,7 @@ function drawCastle(
   groundY: number,
   left: number,
   width: number,
+  height: number,
   tiers: number,
   wall: string,
   shadow: string,
@@ -115,6 +257,29 @@ function drawCastle(
   window: string,
   palette: "meadow" | "dungeon" | "water" | "mountains" | "boss",
 ) {
+  const castleIndex = {
+    meadow: 0,
+    dungeon: 1,
+    mountains: 2,
+    water: 3,
+    boss: 4,
+  }[palette];
+  if (
+    drawAtlasCell(
+      context,
+      "castles",
+      castleIndex % 3,
+      Math.floor(castleIndex / 3),
+      3,
+      2,
+      left,
+      groundY - height,
+      width,
+      height,
+    )
+  ) {
+    return;
+  }
   const baseHeight = 72;
   const wallTop = groundY - baseHeight;
   context.fillStyle = shadow;
@@ -259,11 +424,11 @@ export function drawPlatformerScene(
     return;
   }
   const backgrounds: Record<typeof level.palette, string> = {
-    meadow: "#28485d",
-    dungeon: "#241b3d",
-    water: "#174c68",
-    mountains: "#51375d",
-    boss: "#421d45",
+    meadow: "#79c6e6",
+    dungeon: "#1d172c",
+    water: "#0b4961",
+    mountains: "#87b8dd",
+    boss: "#2d1730",
   };
   context.fillStyle = backgrounds[level.palette];
   context.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
@@ -274,11 +439,11 @@ export function drawPlatformerScene(
   );
 
   const scenery: Record<typeof level.palette, string> = {
-    meadow: "#397064",
-    dungeon: "#392e52",
+    meadow: "#7eb08a",
+    dungeon: "#3c2c4b",
     water: "#236783",
-    mountains: "#684e73",
-    boss: "#5a2b55",
+    mountains: "#5a7294",
+    boss: "#4e2448",
   };
   context.fillStyle = scenery[level.palette];
   for (let x = 120; x < level.worldWidth; x += 620) {
@@ -287,6 +452,10 @@ export function drawPlatformerScene(
       for (let row = 0; row < 7; row += 1) {
         context.fillRect(x + row * 18, peakY + row * 19, 250 - row * 36, 20);
       }
+      context.fillStyle = "#dcecf5";
+      context.fillRect(x + 78, peakY + 28, 32, 8);
+      context.fillRect(x + 96, peakY + 36, 44, 8);
+      context.fillStyle = scenery[level.palette];
     } else if (level.palette === "meadow") {
       const hillY = 374 + ((x / 620) % 2) * 24;
       context.fillRect(x, hillY + 24, 190, 70);
@@ -295,12 +464,30 @@ export function drawPlatformerScene(
       context.fillStyle = "#4b8a59";
       context.fillRect(x + 18, hillY + 18, 8, 8);
       context.fillRect(x + 152, hillY + 40, 8, 8);
+      context.fillRect(x + 72, hillY + 53, 7, 7);
+      context.fillRect(x + 126, hillY + 24, 6, 6);
+      context.fillStyle = "#745238";
+      context.fillRect(x + 224, 324, 18, 82);
+      context.fillStyle = "#396b4b";
+      context.fillRect(x + 196, 298, 74, 42);
+      context.fillRect(x + 208, 280, 52, 26);
+      context.fillStyle = "#57865a";
+      context.fillRect(x + 210, 306, 12, 8);
+      context.fillRect(x + 242, 290, 10, 7);
       context.fillStyle = scenery[level.palette];
     } else if (level.palette === "water") {
       const waveY = 210 + ((x / 620) % 3) * 38;
       context.fillRect(x, waveY, 190, 8);
       context.fillRect(x + 46, waveY + 20, 140, 6);
       context.fillRect(x + 8, waveY + 38, 92, 6);
+      context.fillStyle = "#3d9a85";
+      context.fillRect(x + 210, 350, 7, 52);
+      context.fillRect(x + 196, 338, 8, 44);
+      context.fillRect(x + 222, 328, 8, 48);
+      context.fillStyle = "#69b99a";
+      context.fillRect(x + 188, 332, 10, 8);
+      context.fillRect(x + 220, 320, 10, 8);
+      context.fillStyle = scenery[level.palette];
     } else if (level.palette === "dungeon") {
       context.fillRect(x + 16, 210, 26, 192);
       context.fillRect(x + 6, 198, 46, 14);
@@ -309,17 +496,28 @@ export function drawPlatformerScene(
       context.fillStyle = "#4c4165";
       context.fillRect(x + 18, 300, 22, 8);
       context.fillRect(x + 146, 332, 18, 8);
+      context.fillStyle = "#d79a58";
+      context.fillRect(x + 71, 282, 5, 20);
+      context.fillRect(x + 154, 310, 4, 14);
+      context.fillStyle = "#daa54e";
+      context.fillRect(x + 254, 360, 12, 24);
+      context.fillRect(x + 248, 368, 22, 16);
       context.fillStyle = scenery[level.palette];
     } else {
       context.fillRect(x + 8, 212, 46, 190);
       context.fillRect(x, 200, 62, 16);
       context.fillRect(x + 130, 256, 50, 146);
       context.fillRect(x + 122, 244, 66, 16);
+      context.fillStyle = "#3f6d59";
+      context.fillRect(x + 222, 330, 8, 72);
+      context.fillRect(x + 206, 344, 12, 8);
+      context.fillRect(x + 230, 358, 12, 8);
+      context.fillStyle = scenery[level.palette];
     }
   }
 
   if (level.palette !== "dungeon" && level.palette !== "water") {
-    const cloudColor = level.palette === "boss" ? "#76466e" : "#42627a";
+    const cloudColor = level.palette === "boss" ? "#76466e" : "#d8edf3";
     context.fillStyle = cloudColor;
     for (let x = 80; x < level.worldWidth; x += 740) {
       const cloudY = 54 + ((x / 740) % 3) * 18;
@@ -330,7 +528,7 @@ export function drawPlatformerScene(
   }
 
   if (level.waterSurfaceY !== null) {
-    context.fillStyle = "rgba(127, 224, 235, 0.14)";
+    context.fillStyle = "rgba(127, 224, 235, 0.08)";
     context.fillRect(0, 0, level.worldWidth, level.waterSurfaceY);
     context.fillStyle = "#8be8ed";
     for (let x = 0; x < level.worldWidth; x += 84) {
@@ -349,28 +547,76 @@ export function drawPlatformerScene(
     meadow: "#417c4e",
     dungeon: "#38284e",
     water: "#1b6179",
-    mountains: "#65436e",
+    mountains: "#59677b",
     boss: "#57234e",
   };
   const groundTopColors: Record<typeof level.palette, string> = {
     meadow: "#9be56f",
     dungeon: "#a884b7",
     water: "#62d9dc",
-    mountains: "#d79b6b",
-    boss: "#ed5c85",
+    mountains: "#b8c5d3",
+    boss: "#8f456a",
+  };
+  const platformTopColors: Record<typeof level.palette, string> = {
+    meadow: "#91d66c",
+    dungeon: "#987da9",
+    water: "#5ac5d4",
+    mountains: "#a7bacb",
+    boss: "#a44f70",
+  };
+  const platformColors: Record<typeof level.palette, string> = {
+    meadow: "#426e4c",
+    dungeon: "#453550",
+    water: "#226d82",
+    mountains: "#536276",
+    boss: "#4b2446",
   };
   for (const platform of level.platforms) {
-    context.fillStyle =
-      platform.y === level.groundY ? groundColors[level.palette] : "#62d9dc";
+    const isGround = platform.y === level.groundY;
+    context.fillStyle = isGround
+      ? groundColors[level.palette]
+      : platformColors[level.palette];
     context.fillRect(platform.x, platform.y, platform.width, platform.height);
-    context.fillStyle =
-      platform.y === level.groundY ? groundTopColors[level.palette] : "#f4cb62";
+    context.fillStyle = isGround
+      ? groundTopColors[level.palette]
+      : platformTopColors[level.palette];
     context.fillRect(platform.x, platform.y, platform.width, 8);
+    const firstTile = Math.max(
+      platform.x,
+      Math.floor((state.cameraX - platform.x) / 28) * 28 + platform.x,
+    );
+    const lastTile = Math.min(
+      platform.x + platform.width,
+      state.cameraX + VIEW_WIDTH + 28,
+    );
+    context.fillStyle = isGround
+      ? platformColors[level.palette]
+      : groundColors[level.palette];
+    for (let x = firstTile + 8; x < lastTile; x += 28) {
+      context.fillRect(x, platform.y + 20 + ((x / 28) % 2) * 12, 8, 5);
+      context.fillRect(x + 12, platform.y + 36, 5, 4);
+    }
   }
 
   for (const pipe of level.pipes) drawPipe(context, pipe);
 
   for (const boat of state.movingPlatforms) {
+    if (
+      drawAtlasCell(
+        context,
+        "items",
+        0,
+        0,
+        4,
+        4,
+        boat.x,
+        boat.y - 8,
+        boat.width,
+        32,
+      )
+    ) {
+      continue;
+    }
     context.fillStyle = "#9e6044";
     context.fillRect(boat.x, boat.y, boat.width, 14);
     context.fillStyle = "#e3a45e";
@@ -387,6 +633,27 @@ export function drawPlatformerScene(
       hazard.periodSeconds;
     const active = phase < hazard.activeSeconds;
     const angle = state.worldTime * 2.4 + hazard.phaseSeconds;
+    let drewHazard = false;
+    if (getAtlas("items")) {
+      context.save();
+      context.translate(hazard.x, hazard.y);
+      context.rotate(angle);
+      context.globalAlpha = active ? 1 : 0.48;
+      drewHazard = drawAtlasCell(
+        context,
+        "items",
+        1,
+        0,
+        4,
+        4,
+        -hazard.length,
+        -22,
+        hazard.length * 2,
+        44,
+      );
+      context.restore();
+    }
+    if (drewHazard) continue;
     const endX = hazard.x + Math.cos(angle) * hazard.length;
     const endY = hazard.y + Math.sin(angle) * hazard.length;
     context.fillStyle = active ? "#ff7b4c" : "#946f59";
@@ -407,15 +674,48 @@ export function drawPlatformerScene(
     if (state.brokenBricks.includes(brick.id) || brick.x >= goal.flagX) {
       continue;
     }
-    context.fillStyle = "#ba633f";
-    context.fillRect(brick.x, brick.y, brick.width, brick.height);
-    context.fillStyle = "#f0a15b";
-    context.fillRect(brick.x + 2, brick.y + 3, brick.width - 4, 4);
-    context.fillStyle = "#743853";
-    context.fillRect(brick.x, brick.y + brick.height - 5, brick.width, 5);
+    const cracked = brick.coins > 0;
+    if (
+      !drawAtlasRegion(
+        context,
+        "items",
+        cracked ? 480 : 384,
+        0,
+        96,
+        128,
+        brick.x,
+        brick.y,
+        brick.width,
+        brick.height,
+      )
+    ) {
+      context.fillStyle = "#ba633f";
+      context.fillRect(brick.x, brick.y, brick.width, brick.height);
+      context.fillStyle = "#f0a15b";
+      context.fillRect(brick.x + 2, brick.y + 3, brick.width - 4, 4);
+      context.fillStyle = "#743853";
+      context.fillRect(brick.x, brick.y + brick.height - 5, brick.width, 5);
+    }
   }
 
   for (const coin of state.coinPickups) {
+    const frame = Math.floor(state.worldTime * 8) % 3;
+    if (
+      drawAtlasRegion(
+        context,
+        "items",
+        384 + frame * 64,
+        128,
+        64,
+        128,
+        coin.x,
+        coin.y - 2,
+        20,
+        28,
+      )
+    ) {
+      continue;
+    }
     context.fillStyle = "#f4cb62";
     context.fillRect(coin.x + 4, coin.y, 12, 24);
     context.fillStyle = "#fff7fc";
@@ -424,6 +724,22 @@ export function drawPlatformerScene(
 
   for (const flower of level.fireFlowerPickups) {
     if (state.collectedFlowers.includes(flower.id)) continue;
+    if (
+      drawAtlasCell(
+        context,
+        "items",
+        1,
+        2,
+        4,
+        4,
+        flower.x - 3,
+        flower.y - 4,
+        44,
+        42,
+      )
+    ) {
+      continue;
+    }
     context.fillStyle = "#f4cb62";
     context.fillRect(flower.x + 12, flower.y + 12, 12, 20);
     context.fillStyle = "#ed5c64";
@@ -444,6 +760,76 @@ export function drawPlatformerScene(
         context.fillRect(enemy.x + 24, level.groundY - 12, 14, 12);
         context.fillStyle = "#f4cb62";
         context.fillRect(enemy.x + 18, level.groundY - 18, 5, 5);
+      }
+      continue;
+    }
+    const enemyCell = {
+      walker: 0,
+      thrower: 1,
+      flyer: 2,
+      burrower: 3,
+      armored: 4,
+      fish: 5,
+      jellyfish: 6,
+      "pipe-flower": 7,
+      boss: 8,
+    }[enemy.kind];
+    const enemyBob =
+      !state.reducedMotion &&
+      (enemy.kind === "flyer" || enemy.kind === "jellyfish")
+        ? Math.sin(enemy.age * (enemy.kind === "flyer" ? 14 : 8)) * 3
+        : 0;
+    const enemySpriteWidth =
+      enemy.kind === "boss" ? enemy.width + 28 : enemy.width + 12;
+    const enemySpriteHeight =
+      enemy.kind === "boss" ? enemy.height + 18 : enemy.height + 10;
+    let drewEnemy = false;
+    if (getAtlas("enemies")) {
+      const mirrorEnemy = enemy.direction === 1;
+      if (mirrorEnemy) {
+        context.save();
+        context.translate(enemy.x * 2 + enemy.width, 0);
+        context.scale(-1, 1);
+      }
+      drewEnemy =
+        enemy.kind === "pipe-flower"
+          ? drawAtlasRegion(
+              context,
+              "enemies",
+              256,
+              (512 / 3) * 2,
+              256,
+              115,
+              enemy.x - 3,
+              enemy.y - 5 + enemyBob,
+              enemy.width + 6,
+              enemy.height,
+            )
+          : drawAtlasCell(
+              context,
+              "enemies",
+              enemyCell % 3,
+              Math.floor(enemyCell / 3),
+              3,
+              3,
+              enemy.x + enemy.width / 2 - enemySpriteWidth / 2,
+              enemy.y + enemy.height - enemySpriteHeight + enemyBob,
+              enemySpriteWidth,
+              enemySpriteHeight,
+            );
+      if (mirrorEnemy) context.restore();
+    }
+    if (drewEnemy) {
+      if (enemy.health > 1) {
+        context.fillStyle = "#251137";
+        context.fillRect(enemy.x + 2, enemy.y - 8, enemy.width - 4, 4);
+        context.fillStyle = enemy.kind === "boss" ? "#e5b45f" : "#8db69a";
+        context.fillRect(
+          enemy.x + 3,
+          enemy.y - 7,
+          (enemy.width - 6) * (enemy.health / (enemy.kind === "boss" ? 6 : 3)),
+          2,
+        );
       }
       continue;
     }
@@ -588,6 +974,22 @@ export function drawPlatformerScene(
 
   for (const pickup of level.growthPickups) {
     if (state.collectedGrowth.includes(pickup.id)) continue;
+    if (
+      drawAtlasCell(
+        context,
+        "items",
+        0,
+        2,
+        4,
+        4,
+        pickup.x - 5,
+        pickup.y - 5,
+        42,
+        42,
+      )
+    ) {
+      continue;
+    }
     context.fillStyle = "#9be56f";
     context.fillRect(pickup.x, pickup.y + 10, 30, 24);
     context.fillStyle = "#f4cb62";
@@ -598,16 +1000,22 @@ export function drawPlatformerScene(
 
   for (const [index, checkpoint] of level.checkpoints.entries()) {
     if (index === 0) continue;
-    context.fillStyle =
-      index <= state.campaign.checkpointIndex ? "#f4cb62" : "#8c6698";
+    const checkpointActive = index <= state.campaign.checkpointIndex;
+    context.fillStyle = checkpointActive ? "#e7bc62" : "#85769a";
     context.fillRect(checkpoint.x, level.groundY - 74, 6, 74);
-    context.fillRect(checkpoint.x + 6, level.groundY - 74, 36, 20);
+    context.fillStyle = checkpointActive ? "#536f7b" : "#514d68";
+    context.fillRect(checkpoint.x + 6, level.groundY - 74, 38, 24);
+    context.fillStyle = "#e7bc62";
+    context.fillRect(checkpoint.x + 19, level.groundY - 68, 10, 10);
+    context.fillRect(checkpoint.x + 22, level.groundY - 71, 4, 16);
+    context.fillRect(checkpoint.x + 16, level.groundY - 65, 16, 4);
   }
   drawCastle(
     context,
     level.groundY,
     goal.castleLeft,
     goal.castle.width,
+    goal.castle.height,
     goal.castle.tiers,
     goal.castle.wall,
     goal.castle.shadow,
@@ -638,20 +1046,73 @@ export function drawPlatformerScene(
     state.ending === "flag" && !state.reducedMotion
       ? Math.sin(state.worldTime * 12) * 3
       : 0;
+  const rainbowFlag = level.palette === "boss";
+  const finalFlagColors = [
+    "#e9605b",
+    "#f5a447",
+    "#f4d96b",
+    "#72b968",
+    "#52b8ce",
+    "#7865ae",
+  ];
   for (let row = 0; row < 6; row += 1) {
-    context.fillStyle = goal.castle.flag;
+    context.fillStyle = rainbowFlag ? finalFlagColors[row]! : goal.castle.flag;
     context.fillRect(goal.flagX + 7 + wave, flagTop + row * 6, 52 - row * 7, 6);
   }
-  context.fillStyle = goal.castle.flagMark;
-  context.fillRect(goal.flagX + 20 + wave, flagTop + 13, 10, 10);
-  context.fillRect(goal.flagX + 22 + wave, flagTop + 10, 6, 16);
+  if (!rainbowFlag) {
+    context.fillStyle = goal.castle.flagMark;
+    context.fillRect(goal.flagX + 20 + wave, flagTop + 13, 10, 10);
+    context.fillRect(goal.flagX + 22 + wave, flagTop + 10, 6, 16);
+  }
 
   for (const projectile of showLevelActors ? state.projectiles : []) {
+    let drewProjectile = false;
+    if (getAtlas("items")) {
+      const mirrorProjectile = projectile.velocityX < 0;
+      if (mirrorProjectile) {
+        context.save();
+        context.translate(projectile.x * 2, 0);
+        context.scale(-1, 1);
+      }
+      drewProjectile = drawAtlasCell(
+        context,
+        "items",
+        2,
+        2,
+        4,
+        4,
+        projectile.x - 11,
+        projectile.y - 8,
+        22,
+        16,
+      );
+      if (mirrorProjectile) context.restore();
+    }
+    if (drewProjectile) continue;
     context.fillStyle = "#f4cb62";
     context.fillRect(projectile.x - 7, projectile.y - 4, 14, 8);
   }
 
   for (const projectile of showLevelActors ? state.enemyProjectiles : []) {
+    const projectileColumn =
+      projectile.kind === "paper" ? 3 : projectile.kind === "bubble" ? 0 : 1;
+    const projectileRow = projectile.kind === "paper" ? 2 : 3;
+    if (
+      drawAtlasCell(
+        context,
+        "items",
+        projectileColumn,
+        projectileRow,
+        4,
+        4,
+        projectile.x - 11,
+        projectile.y - 9,
+        22,
+        18,
+      )
+    ) {
+      continue;
+    }
     context.fillStyle =
       projectile.kind === "fire"
         ? "#ff7b4c"
@@ -664,6 +1125,22 @@ export function drawPlatformerScene(
   }
 
   for (const bubble of state.airBubbles) {
+    if (
+      drawAtlasCell(
+        context,
+        "items",
+        0,
+        3,
+        4,
+        4,
+        bubble.x - bubble.size / 2,
+        bubble.y,
+        bubble.size,
+        bubble.size,
+      )
+    ) {
+      continue;
+    }
     context.fillStyle = "rgba(139, 232, 237, 0.72)";
     context.fillRect(
       bubble.x - bubble.size / 2,

@@ -33,8 +33,12 @@ function makeContext() {
     save: vi.fn(),
     translate: vi.fn(),
     scale: vi.fn(),
+    rotate: vi.fn(),
     fillStyle: "",
+    globalAlpha: 1,
+    imageSmoothingEnabled: true,
     fillRect: vi.fn(),
+    drawImage: vi.fn(),
     fillText: vi.fn(),
     restore: vi.fn(),
   } as unknown as CanvasRenderingContext2D;
@@ -524,4 +528,75 @@ test("animates the waving flag and draws reduced-motion death feedback", () => {
   state.reducedMotion = true;
   drawPlatformerScene(context, 960, 540, state);
   expect(context.fillText).toHaveBeenCalledWith("ЖИЗНЬ ПОТЕРЯНА", 480, 108);
+});
+
+test("draws the optimized art atlases for the hero, actors, objects, and castles", () => {
+  const images: Array<{ complete: boolean }> = [];
+  vi.stubGlobal(
+    "Image",
+    class {
+      complete = false;
+      naturalWidth = 768;
+      naturalHeight = 512;
+      src = "";
+
+      constructor() {
+        images.push(this);
+      }
+    },
+  );
+  const context = makeContext();
+  const drawImage = context.drawImage;
+  const state = createGameState();
+  state.player.size = "fire";
+  state.player.velocityX = 100;
+  state.player.grounded = true;
+  state.worldTime = 0.4;
+  drawPlatformerScene(context, 960, 540, state);
+  expect(images.length).toBeGreaterThan(0);
+  images.forEach((image) => {
+    image.complete = true;
+  });
+  const enemiesByKind = new Map(
+    LEVELS.flatMap((level) => level.enemies).map((enemy) => [
+      enemy.kind,
+      enemy,
+    ]),
+  );
+  state.enemies = [...enemiesByKind.values()].map(runtimeEnemy);
+  state.enemies[0]!.direction = 1;
+  state.projectiles.push(
+    { x: 220, y: 420, velocityX: -560, velocityY: 160 },
+    { x: 250, y: 420, velocityX: 560, velocityY: 160 },
+  );
+  state.enemyProjectiles.push(
+    { x: 220, y: 420, velocityX: -100, velocityY: 0, kind: "paper" },
+    { x: 240, y: 420, velocityX: -100, velocityY: 0, kind: "bubble" },
+    { x: 260, y: 420, velocityX: -100, velocityY: 0, kind: "fire" },
+  );
+  state.airBubbles.push({
+    x: 280,
+    y: 410,
+    size: 8,
+    remainingSeconds: 1,
+  });
+  drawPlatformerScene(context, 960, 540, state);
+  state.player.facing = -1;
+  drawPlatformerScene(context, 960, 540, state);
+  state.player.velocityX = 0;
+  drawPlatformerScene(context, 960, 540, state);
+  state.player.facing = 1;
+  state.player.velocityX = 100;
+  context.drawImage =
+    undefined as unknown as CanvasRenderingContext2D["drawImage"];
+  drawPlatformerScene(context, 960, 540, state);
+  context.drawImage = drawImage;
+  for (let levelIndex = 0; levelIndex < LEVELS.length; levelIndex += 1) {
+    state.campaign.levelIndex = levelIndex;
+    drawPlatformerScene(context, 960, 540, state);
+  }
+
+  expect(context.drawImage).toHaveBeenCalled();
+  expect(context.rotate).toHaveBeenCalled();
+  vi.unstubAllGlobals();
 });
