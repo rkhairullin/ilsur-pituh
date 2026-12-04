@@ -151,7 +151,7 @@ async function driveRouteUntil(
         level !== "3" &&
         (!pitX ||
           Number(x) < Number(pitX) - 250 ||
-          Number(x) > Number(pitX) + Number(pitWidth) + 250) &&
+          Number(x) > Number(pitX) + Number(pitWidth)) &&
         playerX >= Number(enemyX) - 180 &&
         playerX < Number(enemyX) + 42
       ) {
@@ -171,7 +171,7 @@ async function driveRouteUntil(
         level !== "3" &&
         (!pitX ||
           Number(x) < Number(pitX) - 250 ||
-          Number(x) > Number(pitX) + Number(pitWidth) + 250) &&
+          Number(x) > Number(pitX) + Number(pitWidth)) &&
         playerX >= Number(enemyX) - 600 &&
         playerX < Number(enemyX) + 42
       ) {
@@ -218,7 +218,7 @@ async function driveRouteUntil(
           nextPit !== skipPitX &&
           !widePit &&
           playerX >= nextPit - pitLead &&
-          playerX < nextPit + nextPitWidth + 24
+          playerX < nextPit + nextPitWidth
         ) {
           handledPit = "";
         }
@@ -231,7 +231,7 @@ async function driveRouteUntil(
         handledPit !== pitKey &&
         grounded === "true" &&
         playerX >= nextPit - pitLead &&
-        playerX < nextPit + nextPitWidth + 24
+        playerX < nextPit + nextPitWidth
       ) {
         handledPit = pitKey;
         routeActions.push(
@@ -328,9 +328,7 @@ async function driveRouteUntil(
         playerX < Number(enemyX) + 50 &&
         grounded === "true" &&
         now - lastEnemyJumpAt > 150 &&
-        (!pitX ||
-          playerX < nextPit - 250 ||
-          playerX > nextPit + nextPitWidth + 250)
+        (!pitX || playerX < nextPit - 250 || playerX > nextPit + nextPitWidth)
       ) {
         lastEnemyJumpAt = now;
         jumpedEnemies.add(enemyId);
@@ -348,9 +346,7 @@ async function driveRouteUntil(
         grounded === "false" &&
         jumpsUsed === "1" &&
         now - lastEnemyJumpAt > 150 &&
-        (!pitX ||
-          playerX < nextPit - 250 ||
-          playerX > nextPit + nextPitWidth + 250)
+        (!pitX || playerX < nextPit - 250 || playerX > nextPit + nextPitWidth)
       ) {
         lastEnemyJumpAt = now;
         jumpedEnemies.add(enemyId);
