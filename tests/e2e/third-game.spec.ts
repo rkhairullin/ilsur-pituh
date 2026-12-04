@@ -33,7 +33,15 @@ async function driveRouteUntil(
   const firebarsReady = new Set<string>();
   let lastLevel = "";
   let lastLives = "";
+  let shootingPausedForJump = false;
   const routeActions: string[] = [];
+  const tapJump = async (duration: number) => {
+    await page.keyboard.up("KeyX");
+    shootingPausedForJump = true;
+    await page.keyboard.down("Space");
+    await page.clock.runFor(duration);
+    await page.keyboard.up("Space");
+  };
   await page.keyboard.down("ArrowRight");
   await page.keyboard.down("KeyX");
   try {
@@ -154,9 +162,7 @@ async function driveRouteUntil(
         routeActions.push(
           `projectile dodge x=${playerX} enemy=${enemyX}/${enemyId}`,
         );
-        await page.keyboard.down("Space");
-        await page.clock.runFor(50);
-        await page.keyboard.up("Space");
+        await tapJump(50);
         continue;
       }
       if (!verifiedBossWave && Number(bossHealth) > 0) {
@@ -216,9 +222,7 @@ async function driveRouteUntil(
           routeActions.push(
             `burrower jump x=${playerX} enemy=${enemyX}/${enemyId}`,
           );
-          await page.keyboard.down("Space");
-          await page.clock.runFor(50);
-          await page.keyboard.up("Space");
+          await tapJump(50);
           continue;
         }
         if (closeToBurrower && !burrowerVisible) {
@@ -255,6 +259,10 @@ async function driveRouteUntil(
       const widePit = nextPitWidth >= 430;
       const pitLead = widePit ? 250 : nextPitWidth >= 160 ? 180 : 40;
       if (grounded === "true") {
+        if (shootingPausedForJump) {
+          await page.keyboard.down("KeyX");
+          shootingPausedForJump = false;
+        }
         airJumpStartedAt = null;
         usedSecondJump = false;
         pitJumpStartedAt = null;
@@ -283,9 +291,7 @@ async function driveRouteUntil(
         routeActions.push(
           `pit jump x=${playerX} pit=${nextPit} wide=${widePit}`,
         );
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80);
         pitJumpStartedAt = now;
         usedSecondJump = false;
       } else if (
@@ -297,9 +303,7 @@ async function driveRouteUntil(
         now - lastBossJumpAt > 350
       ) {
         lastBossJumpAt = now;
-        await page.keyboard.down("Space");
-        await page.clock.runFor(50);
-        await page.keyboard.up("Space");
+        await tapJump(50);
       } else if (
         pitX &&
         level !== "3" &&
@@ -315,9 +319,7 @@ async function driveRouteUntil(
         handledPit = pitKey;
         usedSecondJump = true;
         routeActions.push(`pit midair jump x=${playerX} pit=${nextPit}`);
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80);
       } else if (
         pitX &&
         level !== "3" &&
@@ -334,9 +336,7 @@ async function driveRouteUntil(
       ) {
         usedSecondJump = true;
         routeActions.push(`pit second jump x=${playerX} pit=${nextPit}`);
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80);
         pitJumpStartedAt = now;
       } else if (
         level === "3" &&
@@ -382,9 +382,7 @@ async function driveRouteUntil(
         lastEnemyJumpAt = now;
         jumpedEnemies.add(enemyId);
         routeActions.push(`enemy jump x=${playerX} enemy=${enemyX}/${enemyId}`);
-        await page.keyboard.down("Space");
-        await page.clock.runFor(50);
-        await page.keyboard.up("Space");
+        await tapJump(50);
       } else if (
         enemyX &&
         enemyId &&
@@ -405,9 +403,7 @@ async function driveRouteUntil(
         routeActions.push(
           `enemy air jump x=${playerX} enemy=${enemyX}/${enemyId}`,
         );
-        await page.keyboard.down("Space");
-        await page.clock.runFor(50);
-        await page.keyboard.up("Space");
+        await tapJump(50);
       } else if (
         obstacleX &&
         grounded === "true" &&
@@ -425,9 +421,7 @@ async function driveRouteUntil(
         routeActions.push(
           `obstacle jump x=${playerX} obstacle=${nextObstacle}`,
         );
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80);
       } else if (
         firebarX &&
         playerX >= nextFirebar - 150 &&
@@ -441,9 +435,7 @@ async function driveRouteUntil(
         } else {
           handledFirebar = firebarKey;
           routeActions.push(`fire jump x=${playerX} fire=${nextFirebar}`);
-          await page.keyboard.down("Space");
-          await page.clock.runFor(70);
-          await page.keyboard.up("Space");
+          await tapJump(70);
         }
       } else if (
         widePit &&
@@ -456,9 +448,7 @@ async function driveRouteUntil(
       ) {
         handledPit = pitKey;
         routeActions.push(`boat approach jump x=${playerX} pit=${nextPit}`);
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80);
         airJumpStartedAt = now;
         usedSecondJump = false;
       } else if (
@@ -473,9 +463,7 @@ async function driveRouteUntil(
       ) {
         handledBoat = onBoatId;
         routeActions.push(`boat jump x=${playerX} boat=${onBoatId}`);
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80);
         airJumpStartedAt = now;
         usedSecondJump = false;
       } else if (
@@ -489,9 +477,7 @@ async function driveRouteUntil(
         now - airJumpStartedAt >= 200
       ) {
         usedSecondJump = true;
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80);
       } else if (
         pitX &&
         level !== "3" &&
@@ -506,9 +492,7 @@ async function driveRouteUntil(
         routeActions.push(
           `pit jump x=${playerX} pit=${nextPit} wide=${widePit}`,
         );
-        await page.keyboard.down("Space");
-        await page.clock.runFor(80);
-        await page.keyboard.up("Space");
+        await tapJump(80);
         if (widePit) {
           airJumpStartedAt = now;
           usedSecondJump = false;
