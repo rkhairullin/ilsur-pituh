@@ -175,7 +175,25 @@ async function driveRouteUntil(
         playerX >= Number(enemyX) - 600 &&
         playerX < Number(enemyX) + 42
       ) {
-        if (Number(enemyY) < 440) {
+        const burrowerVisible = Number(enemyY) < 440;
+        const closeToBurrower = playerX >= Number(enemyX) - 460;
+        if (
+          burrowerVisible &&
+          closeToBurrower &&
+          grounded === "true" &&
+          !jumpedEnemies.has(enemyId)
+        ) {
+          await page.keyboard.up("ArrowRight");
+          jumpedEnemies.add(enemyId);
+          routeActions.push(
+            `burrower jump x=${playerX} enemy=${enemyX}/${enemyId}`,
+          );
+          await page.keyboard.down("Space");
+          await page.clock.runFor(50);
+          await page.keyboard.up("Space");
+          continue;
+        }
+        if (closeToBurrower && !burrowerVisible) {
           await page.keyboard.up("ArrowRight");
         } else {
           await page.keyboard.down("ArrowRight");
