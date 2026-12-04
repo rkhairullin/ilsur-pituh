@@ -137,6 +137,7 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   expect(harness.requestAnimationFrame).toHaveBeenCalledOnce();
   harness.advance(0);
   expect(harness.output.dataset.playerX).toBe("80");
+  expect(harness.output.dataset.playerHeight).toBe("56");
   expect(harness.output.dataset.level).toBe("1");
   expect(harness.output.dataset.lives).toBe("3");
   expect(harness.output.dataset.nextEnemyX).toBe("900");

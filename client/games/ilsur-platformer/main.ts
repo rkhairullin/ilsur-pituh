@@ -276,6 +276,7 @@ function updateStatus() {
     game.flagBonusPoints,
   );
   statusOutput.dataset.playerSize = game.player.size;
+  statusOutput.dataset.playerHeight = String(game.player.height);
   statusOutput.dataset.inSecretRoom = String(game.inSecretRoom);
   statusOutput.dataset.brokenBricks = String(game.brokenBricks.length);
   statusOutput.dataset.coinPickups = String(game.coinPickups.length);
@@ -411,6 +412,21 @@ function renderFrame(now: number) {
   statusOutput.dataset.nextEnemyY = nextEnemy
     ? String(Math.round(nextEnemy.y))
     : "";
+  const nextPipeFlower = game.enemies
+    .filter(
+      (enemy) =>
+        enemy.kind === "pipe-flower" && enemy.x + enemy.width >= game.player.x,
+    )
+    .reduce<(typeof game.enemies)[number] | undefined>(
+      (nearest, enemy) => (!nearest || enemy.x < nearest.x ? enemy : nearest),
+      undefined,
+    );
+  statusOutput.dataset.nextPipeFlowerX = nextPipeFlower
+    ? String(Math.round(nextPipeFlower.x))
+    : "";
+  statusOutput.dataset.nextPipeFlowerVisible = String(
+    Boolean(nextPipeFlower?.visible),
+  );
   const currentBoat = game.movingPlatforms.find(
     (platform) =>
       game.player.grounded &&
