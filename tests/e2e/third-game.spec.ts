@@ -319,7 +319,7 @@ async function driveRouteUntil(
         grounded === "false" &&
         jumpsUsed === "1" &&
         !usedSecondJump &&
-        playerX >= nextPit - 50 &&
+        playerX >= nextPit - 100 &&
         playerX < nextPit + nextPitWidth + 24
       ) {
         handledPit = pitKey;
