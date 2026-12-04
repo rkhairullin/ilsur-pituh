@@ -1090,7 +1090,7 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
     page,
     state,
     async () =>
-      Number(await state.getAttribute("data-player-x")) >= pipeX - 120 &&
+      Number(await state.getAttribute("data-player-x")) >= pipeX - 220 &&
       (await state.getAttribute("data-grounded")) === "true",
   );
 
@@ -1109,6 +1109,7 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
   await page.keyboard.up("ArrowRight");
   await page.keyboard.up("Space");
   let standingOnPipe = false;
+  let lastLandingState = "not sampled";
   for (let frame = 0; frame < 100; frame += 1) {
     await page.clock.runFor(50);
     const [playerX, playerY, size, grounded] = await Promise.all([
@@ -1122,6 +1123,17 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
     const obstacleWidth = Number(
       await state.getAttribute("data-next-obstacle-width"),
     );
+    lastLandingState = JSON.stringify({
+      approachX,
+      targetPipeX,
+      pipeX,
+      playerX,
+      playerY,
+      playerHeight,
+      grounded,
+      obstacleY,
+      obstacleWidth,
+    });
     if (
       grounded === "true" &&
       Math.abs(playerY + playerHeight - obstacleY) < 2 &&
@@ -1132,7 +1144,10 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
       break;
     }
   }
-  expect(standingOnPipe).toBe(true);
+  expect(
+    standingOnPipe,
+    `Герой не приземлился на трубу: ${lastLandingState}`,
+  ).toBe(true);
 
   const returnX = Number(await state.getAttribute("data-player-x"));
   const score = Number(await state.getAttribute("data-score"));
