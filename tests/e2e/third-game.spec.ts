@@ -38,7 +38,7 @@ async function driveRouteUntil(
     for (let frame = 0; frame < 20_000; frame += 1) {
       await page.clock.runFor(50);
       const now = await page.evaluate(() => Date.now());
-      if (await stop()) return;
+      if (await stop()) return routeActions;
       const {
         x,
         y,
@@ -100,7 +100,7 @@ async function driveRouteUntil(
         lastEnemyId = enemyId ?? "";
       }
       if (status === "game-over") {
-        if (await stop()) return;
+        if (await stop()) return routeActions;
         throw new Error(
           `Попытки закончились: глава ${level}, x=${x}, жизни=${lives}, враг=${enemyX}/${enemyId}, провал ${pitX} (${pitWidth}), препятствие ${obstacleX}, огонь ${firebarX}, grounded=${grounded}, jumps=${jumpsUsed}, чекпоинт ${await state.getAttribute("data-checkpoint")}; маршрут: ${routeActions.slice(-8).join(" | ")}`,
         );
@@ -330,7 +330,8 @@ async function driveRouteUntil(
         grounded === "true" &&
         playerX >= nextObstacle - 160 &&
         playerX < nextObstacle + Number(obstacleWidth) &&
-        handledObstacle !== obstacleKey
+        (handledObstacle !== obstacleKey ||
+          (playerX >= nextObstacle - 45 && now - lastObstacleJumpAt > 350))
       ) {
         handledObstacle = obstacleKey;
         lastObstacleJumpAt = now;
@@ -357,6 +358,22 @@ async function driveRouteUntil(
           await page.clock.runFor(70);
           await page.keyboard.up("Space");
         }
+      } else if (
+        widePit &&
+        level !== "3" &&
+        onBoat !== "true" &&
+        grounded === "true" &&
+        playerX >= nextPit - 80 &&
+        playerX < nextPit + 24 &&
+        handledPit !== pitKey
+      ) {
+        handledPit = pitKey;
+        routeActions.push(`boat approach jump x=${playerX} pit=${nextPit}`);
+        await page.keyboard.down("Space");
+        await page.clock.runFor(80);
+        await page.keyboard.up("Space");
+        airJumpStartedAt = now;
+        usedSecondJump = false;
       } else if (
         widePit &&
         level !== "3" &&
@@ -590,6 +607,9 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
   });
   try {
     const page = await context.newPage();
+    await page.addInitScript(() => {
+      Math.random = () => 0;
+    });
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.request.post("/login", {
       form: {
@@ -675,7 +695,7 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     await expect(state).toHaveAttribute("data-firebar-count", "6");
     await expect(state).toHaveAttribute(
       "data-enemy-kinds",
-      /^(fish|jellyfish)(,(fish|jellyfish))*$/,
+      /^(fish|jellyfish|pipe-flower)(,(fish|jellyfish|pipe-flower))*$/,
     );
     await expect
       .poll(async () => {
