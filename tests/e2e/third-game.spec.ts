@@ -35,9 +35,11 @@ async function driveRouteUntil(
   let lastLives = "";
   let shootingPausedForJump = false;
   const routeActions: string[] = [];
-  const tapJump = async (duration: number) => {
-    await page.keyboard.up("KeyX");
-    shootingPausedForJump = true;
+  const tapJump = async (duration: number, pauseShooting = false) => {
+    if (pauseShooting) {
+      await page.keyboard.up("KeyX");
+      shootingPausedForJump = true;
+    }
     await page.keyboard.down("Space");
     await page.clock.runFor(duration);
     await page.keyboard.up("Space");
@@ -448,7 +450,7 @@ async function driveRouteUntil(
       ) {
         handledPit = pitKey;
         routeActions.push(`boat approach jump x=${playerX} pit=${nextPit}`);
-        await tapJump(80);
+        await tapJump(80, true);
         airJumpStartedAt = now;
         usedSecondJump = false;
       } else if (
@@ -463,7 +465,7 @@ async function driveRouteUntil(
       ) {
         handledBoat = onBoatId;
         routeActions.push(`boat jump x=${playerX} boat=${onBoatId}`);
-        await tapJump(80);
+        await tapJump(80, true);
         airJumpStartedAt = now;
         usedSecondJump = false;
       } else if (
@@ -477,7 +479,7 @@ async function driveRouteUntil(
         now - airJumpStartedAt >= 200
       ) {
         usedSecondJump = true;
-        await tapJump(80);
+        await tapJump(80, true);
       } else if (
         pitX &&
         level !== "3" &&
@@ -1104,7 +1106,7 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
     page,
     state,
     async () =>
-      Number(await state.getAttribute("data-player-x")) >= pipeX - 175 &&
+      Number(await state.getAttribute("data-player-x")) >= pipeX - 250 &&
       (await state.getAttribute("data-grounded")) === "true",
   );
 
