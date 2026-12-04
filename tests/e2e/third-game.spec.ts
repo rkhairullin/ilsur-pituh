@@ -1374,6 +1374,147 @@ test("supports two simultaneous touch actions and releases a cancelled pointer",
   }
 });
 
+test("slows touch movement again while keeping keyboard speed unchanged", async ({
+  page,
+  browser,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.clock.install();
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок клавиатурной скорости",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  const desktopState = page.locator("#game-state");
+  await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(16);
+  await expect(desktopState).toHaveAttribute("data-player-velocity-x", "260");
+  await page.keyboard.up("ArrowRight");
+
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+    baseURL: test.info().project.use.baseURL as string,
+  });
+  try {
+    const touchPage = await context.newPage();
+    await touchPage.clock.install();
+    await touchPage.request.post("/login", {
+      form: {
+        nickname: "Игрок сенсорной скорости",
+        password: "browser-test-password",
+      },
+    });
+    await touchPage.goto("/ilsur-platformer/");
+    await touchPage.evaluate(() => {
+      document
+        .querySelectorAll<HTMLButtonElement>("[data-action]")
+        .forEach((button) => {
+          button.setPointerCapture = () => {};
+        });
+    });
+    const right = touchPage.getByRole("button", { name: "Вправо" });
+    await right.dispatchEvent("pointerdown", {
+      pointerId: 41,
+      pointerType: "touch",
+      button: 0,
+      bubbles: true,
+      cancelable: true,
+    });
+    await touchPage.clock.runFor(16);
+    await expect(touchPage.locator("#game-state")).toHaveAttribute(
+      "data-player-velocity-x",
+      "146",
+    );
+    await right.dispatchEvent("pointerup", {
+      pointerId: 41,
+      pointerType: "touch",
+      button: 0,
+      bubbles: true,
+      cancelable: true,
+    });
+  } finally {
+    await context.close();
+  }
+});
+
+test("@visual shows the hero's walking cycle", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => {
+    let seed = 43;
+    Math.random = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  });
+  await page.clock.install();
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок анимации шага",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(350);
+  await page.keyboard.up("ArrowRight");
+  await page.clock.runFor(50);
+  await page.getByRole("button", { name: "Пауза" }).click();
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-status",
+    "paused",
+  );
+  await page.locator("#campaign-overlay").evaluate((overlay) => {
+    (overlay as HTMLElement).style.display = "none";
+  });
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-walking-cycle.png",
+    { maxDiffPixelRatio: 0.035 },
+  );
+});
+
+test("@visual shows a defeated enemy's knockback animation", async ({
+  page,
+}) => {
+  test.setTimeout(35_000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => {
+    let seed = 43;
+    Math.random = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  });
+  await page.clock.install();
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок анимации врага",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await driveRouteUntil(
+    page,
+    state,
+    async () => Number(await state.getAttribute("data-enemy-defeats")) > 0,
+  );
+  await page.clock.runFor(100);
+  await page.getByRole("button", { name: "Пауза" }).click();
+  await expect(state).toHaveAttribute("data-status", "paused");
+  await expect(state).toHaveAttribute("data-enemy-defeats", /^[1-9][0-9]*$/);
+  await page.locator("#campaign-overlay").evaluate((overlay) => {
+    (overlay as HTMLElement).style.display = "none";
+  });
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-enemy-knockback.png",
+    { maxDiffPixelRatio: 0.035 },
+  );
+});
+
 for (const viewport of [
   { width: 1280, height: 720 },
   { width: 844, height: 390 },

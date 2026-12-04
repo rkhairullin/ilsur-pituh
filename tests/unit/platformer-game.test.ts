@@ -769,6 +769,35 @@ test("a flower pipe accepts secret entry only while its flower is hidden", () =>
   }
 });
 
+test("applies the touch movement scale inside a secret room", () => {
+  const state = createGameState();
+  state.pipeSecretRoom = {
+    phase: "playing",
+    phaseSeconds: 0,
+    roomWidth: 1000,
+    floorY: 720,
+    entryPipeX: 220,
+    exitPipeX: 820,
+    entryPipeWidth: 84,
+    entryPipeHeight: 88,
+    platforms: [],
+    coins: [],
+    returnX: 80,
+    returnY: 394,
+    returnCameraX: 0,
+    exitArmed: false,
+  };
+  state.inSecretRoom = true;
+  state.player.x = 50;
+  state.player.y = 720 - state.player.height;
+  state.player.grounded = true;
+
+  stepGame(state, { ...neutral, right: true }, 0.05, 0.5625);
+
+  expect(state.player.velocityX).toBe(MOVE_SPEED * 0.5625);
+  expect(state.player.x).toBeCloseTo(50 + MOVE_SPEED * 0.5625 * 0.05);
+});
+
 test("down on a selected hidden pipe opens a playable room and returns through it", () => {
   const random = vi.spyOn(Math, "random").mockReturnValue(0);
   try {
@@ -1351,8 +1380,23 @@ test("stomping removes a walker and damages the boss without taking a hit", () =
   walkerState.player.velocityY = 100;
   stepGame(walkerState, neutral, 0.05);
   expect(walkerState.enemies).not.toContain(walker);
+  expect(walkerState.defeatedEnemies).toHaveLength(1);
+  expect(walkerState.defeatedEnemies[0]!.defeatTimeRemaining).toBe(0.48);
+  expect(walkerState.enemyDefeats).toBe(1);
+  expect(walkerState.score).toBe(SCORE_VALUES.enemy);
   expect(walkerState.campaign.lives).toBe(3);
   expect(walkerState.player.velocityY).toBeLessThan(0);
+  const knockedBack = walkerState.defeatedEnemies[0]!;
+  const defeatedStartX = knockedBack.x;
+  const defeatedStartY = knockedBack.y;
+  stepGame(walkerState, neutral, 0.05);
+  expect(knockedBack.x).not.toBe(defeatedStartX);
+  expect(knockedBack.y).toBeLessThan(defeatedStartY);
+  for (let frame = 0; frame < 10; frame += 1) {
+    stepGame(walkerState, neutral, 0.05);
+  }
+  expect(walkerState.defeatedEnemies).toHaveLength(0);
+  expect(walkerState.enemyDefeats).toBe(1);
 
   const bossState = createGameState();
   bossState.campaign.levelIndex = 4;
@@ -1366,6 +1410,26 @@ test("stomping removes a walker and damages the boss without taking a hit", () =
   stepGame(bossState, { ...neutral, right: true }, 0.05);
   expect(boss.health).toBe(5);
   expect(bossState.campaign.lives).toBe(3);
+});
+
+test("projectile knockback sends a defeated enemy away from the shot", () => {
+  const state = createGameState();
+  const walker = state.enemies[0]!;
+  walker.health = 1;
+  state.player.x = 700;
+  state.projectiles = [
+    {
+      x: walker.x + walker.width / 2,
+      y: walker.y + walker.height / 2,
+      velocityX: -560,
+      velocityY: 0,
+    },
+  ];
+
+  stepGame(state, neutral, 0);
+
+  expect(state.enemies).not.toContain(walker);
+  expect(state.defeatedEnemies[0]!.defeatVelocityX).toBe(-220);
 });
 
 test("ignores defeated bosses, blocks entry into a living boss, and ends after a fatal hit", () => {

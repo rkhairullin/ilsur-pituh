@@ -42,18 +42,51 @@ function drawPlayer(
 ) {
   const player = state.player;
   const headHeight = player.crouched ? 20 : player.size === "small" ? 24 : 38;
-  context.fillStyle =
+  const bodyColor =
     player.size === "fire"
       ? "#f27b48"
       : player.size === "large"
         ? "#9be56f"
         : "#f4cb62";
+  const walking =
+    !state.reducedMotion &&
+    player.grounded &&
+    !player.crouched &&
+    Math.abs(player.velocityX) > 10;
+  const stride = walking ? Math.sin(state.worldTime * 14) * 5 : 0;
+  context.fillStyle = bodyColor;
   context.fillRect(
-    player.x + 3,
-    player.y + headHeight,
-    player.width - 6,
-    player.height - headHeight,
+    player.x + 8,
+    player.y + headHeight + 7,
+    player.width - 16,
+    Math.max(8, player.height - headHeight - 21),
   );
+  if (!player.crouched) {
+    context.fillRect(
+      player.x + 2,
+      player.y + headHeight + 9 + stride * 0.45,
+      8,
+      16,
+    );
+    context.fillRect(
+      player.x + player.width - 10,
+      player.y + headHeight + 9 - stride * 0.45,
+      8,
+      16,
+    );
+    context.fillRect(
+      player.x + 7 + stride,
+      player.y + player.height - 18,
+      11,
+      18,
+    );
+    context.fillRect(
+      player.x + player.width - 18 - stride,
+      player.y + player.height - 18,
+      11,
+      18,
+    );
+  }
   context.fillStyle = "#f3ecf6";
   context.fillRect(player.x + 5, player.y, player.width - 10, headHeight);
   context.fillStyle = "#dc4c9b";
@@ -398,7 +431,9 @@ export function drawPlatformerScene(
   }
 
   const showLevelActors = state.ending !== "timeBonus";
-  for (const enemy of showLevelActors ? state.enemies : []) {
+  for (const enemy of showLevelActors
+    ? [...state.enemies, ...state.defeatedEnemies]
+    : []) {
     if (!enemy.visible) {
       if (enemy.kind === "burrower" && enemy.windupSeconds > 0) {
         context.fillStyle = "#d79a58";
@@ -428,12 +463,13 @@ export function drawPlatformerScene(
           ? "#ed5c85"
           : body;
     if (enemy.kind === "pipe-flower") {
+      const petalLift = state.reducedMotion ? 0 : Math.sin(enemy.age * 7) * 2;
       context.fillStyle = "#238443";
       context.fillRect(enemy.x + 16, enemy.y + 18, 10, 24);
       context.fillStyle = accent;
-      context.fillRect(enemy.x + 3, enemy.y + 10, 12, 11);
-      context.fillRect(enemy.x + 27, enemy.y + 10, 12, 11);
-      context.fillRect(enemy.x + 10, enemy.y + 3, 22, 20);
+      context.fillRect(enemy.x + 3, enemy.y + 10 + petalLift, 12, 11);
+      context.fillRect(enemy.x + 27, enemy.y + 10 - petalLift, 12, 11);
+      context.fillRect(enemy.x + 10, enemy.y + 3 + petalLift, 22, 20);
       context.fillStyle = "#f4cb62";
       context.fillRect(enemy.x + 17, enemy.y + 8, 8, 9);
       context.fillStyle = "#251137";
@@ -442,18 +478,30 @@ export function drawPlatformerScene(
       continue;
     }
     if (enemy.kind === "fish") {
+      const tailWag = state.reducedMotion ? 0 : Math.sin(enemy.age * 12) * 3;
       context.fillRect(enemy.x, enemy.y + 8, enemy.width, enemy.height - 16);
       context.fillRect(
         enemy.direction === 1 ? enemy.x - 10 : enemy.x + enemy.width,
-        enemy.y + 12,
+        enemy.y + 12 + tailWag,
         10,
         enemy.height - 24,
       );
     } else if (enemy.kind === "jellyfish") {
+      const tentacleWag = state.reducedMotion ? 0 : Math.sin(enemy.age * 8) * 3;
       context.fillRect(enemy.x + 2, enemy.y, enemy.width - 4, 24);
-      context.fillRect(enemy.x + 4, enemy.y + 20, 6, enemy.height - 20);
+      context.fillRect(
+        enemy.x + 4,
+        enemy.y + 20 + tentacleWag,
+        6,
+        enemy.height - 20,
+      );
       context.fillRect(enemy.x + 16, enemy.y + 20, 6, enemy.height - 20);
-      context.fillRect(enemy.x + 28, enemy.y + 20, 6, enemy.height - 20);
+      context.fillRect(
+        enemy.x + 28,
+        enemy.y + 20 - tentacleWag,
+        6,
+        enemy.height - 20,
+      );
     } else {
       context.fillRect(enemy.x, enemy.y + 10, enemy.width, enemy.height - 10);
     }
@@ -469,8 +517,14 @@ export function drawPlatformerScene(
       context.fillRect(enemy.x + 10, enemy.y + 11, 5, 5);
       context.fillRect(enemy.x + 26, enemy.y + 11, 5, 5);
     } else if (enemy.kind === "flyer") {
-      context.fillRect(enemy.x - 8, enemy.y + 12, 12, 9);
-      context.fillRect(enemy.x + enemy.width - 4, enemy.y + 12, 12, 9);
+      const wingLift = state.reducedMotion ? 0 : Math.sin(enemy.age * 14) * 5;
+      context.fillRect(enemy.x - 8, enemy.y + 12 + wingLift, 12, 9);
+      context.fillRect(
+        enemy.x + enemy.width - 4,
+        enemy.y + 12 - wingLift,
+        12,
+        9,
+      );
       context.fillRect(enemy.x + 4, enemy.y, enemy.width - 8, 22);
     } else if (enemy.kind !== "fish" && enemy.kind !== "jellyfish") {
       context.fillRect(enemy.x + 4, enemy.y, enemy.width - 8, 22);
@@ -505,6 +559,20 @@ export function drawPlatformerScene(
       context.fillRect(enemy.x + 68, enemy.y - 8, 12, 10);
       context.fillStyle = "#ed5c64";
       context.fillRect(enemy.x + 42, enemy.y + 30, 8, 28);
+    }
+    if (
+      !state.reducedMotion &&
+      ["walker", "thrower", "burrower", "armored", "boss"].includes(enemy.kind)
+    ) {
+      const step = Math.sin(enemy.age * 12) * 3;
+      context.fillStyle = "#251137";
+      context.fillRect(enemy.x + 7 + step, enemy.y + enemy.height - 5, 12, 5);
+      context.fillRect(
+        enemy.x + enemy.width - 19 - step,
+        enemy.y + enemy.height - 5,
+        12,
+        5,
+      );
     }
   }
 
