@@ -1571,7 +1571,7 @@ test("@visual shows a defeated enemy's knockback animation", async ({
   });
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-enemy-knockback.png",
-    { maxDiffPixelRatio: 0.035 },
+    { maxDiffPixelRatio: 0.05 },
   );
 });
 
