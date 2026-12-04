@@ -40,7 +40,7 @@ test("prevents accidental double-tap zoom across project pages", async ({
   }
 });
 
-test("suppresses text selection and touch callouts on the game surface", async ({
+test("suppresses zoom, text selection, and context menus on the game surface", async ({
   page,
 }) => {
   await page.request.post("/login", {
@@ -54,7 +54,10 @@ test("suppresses text selection and touch callouts on the game surface", async (
   for (const selector of [".prototype", "#scene", "[data-action='jump']"]) {
     await expect(page.locator(selector)).toHaveCSS("user-select", "none");
   }
-
+  await expect(page.locator("[data-action='jump']")).toHaveCSS(
+    "touch-action",
+    "none",
+  );
   const contextMenuWasPrevented = await page
     .locator(".prototype")
     .evaluate((surface) => {

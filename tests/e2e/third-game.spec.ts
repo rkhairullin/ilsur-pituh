@@ -930,6 +930,7 @@ test("a growth pickup enlarges the player without awarding score", async ({
     state,
     async () => (await state.getAttribute("data-player-size")) === "large",
   );
+  await expect(page.getByRole("button", { name: "Стрелять" })).toBeEnabled();
   expect(Number(await state.getAttribute("data-player-x"))).toBeLessThan(500);
   await expect(state).toHaveAttribute("data-score", "0");
   expect(Number(await state.getAttribute("data-coin-pickups"))).toBeGreaterThan(
@@ -1046,6 +1047,7 @@ test("mobile portrait asks the player to rotate the phone", async ({
     expect(scene!.y + scene!.height).toBeLessThanOrEqual(controls!.y);
     expect(crouch!.width).toBe(left!.width);
     await expect(crouchButton).toHaveText("▼");
+    await expect(page.getByRole("button", { name: "Стрелять" })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Стрелять" })).toHaveText(
       "■",
     );
@@ -1430,6 +1432,80 @@ test("supports two simultaneous touch actions and releases a cancelled pointer",
     await expect(shoot).toHaveAttribute("aria-pressed", "true");
     await shoot.dispatchEvent("pointerup", pointer(2));
     await expect(shoot).toHaveAttribute("aria-pressed", "false");
+  } finally {
+    await context.close();
+  }
+});
+
+test("the touch shoot control accelerates small and large heroes", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+    baseURL: test.info().project.use.baseURL as string,
+  });
+  try {
+    const page = await context.newPage();
+    await page.request.post("/login", {
+      form: {
+        nickname: "Игрок ускорения без огня",
+        password: "browser-test-password",
+      },
+    });
+    await page.clock.install();
+    pagesWithGameClock.add(page);
+    await page.goto("/ilsur-platformer/");
+    await page.evaluate(() => {
+      document
+        .querySelectorAll<HTMLButtonElement>("[data-action]")
+        .forEach((button) => {
+          button.setPointerCapture = () => {};
+        });
+    });
+
+    const state = page.locator("#game-state");
+    const right = page.getByRole("button", { name: "Вправо" });
+    const shoot = page.getByRole("button", { name: "Стрелять" });
+    const pointer = (pointerId: number) => ({
+      pointerId,
+      pointerType: "touch",
+      button: 0,
+      bubbles: true,
+      cancelable: true,
+    });
+    const checkSprint = async (firstPointerId: number, size: string) => {
+      await expect(state).toHaveAttribute("data-player-size", size);
+      await expect(shoot).toBeEnabled();
+      const shotsBefore = Number(await state.getAttribute("data-shots-fired"));
+      await right.dispatchEvent("pointerdown", pointer(firstPointerId));
+      await shoot.dispatchEvent("pointerdown", pointer(firstPointerId + 1));
+      await expect(right).toHaveAttribute("aria-pressed", "true");
+      await expect(shoot).toHaveAttribute("aria-pressed", "true");
+      await expect
+        .poll(async () => {
+          await page.clock.runFor(16);
+          return Number(await state.getAttribute("data-player-velocity-x"));
+        })
+        .toBe(197);
+      expect(Number(await state.getAttribute("data-shots-fired"))).toBe(
+        shotsBefore,
+      );
+      await right.dispatchEvent("pointerup", pointer(firstPointerId));
+      await shoot.dispatchEvent("pointerup", pointer(firstPointerId + 1));
+      await page.clock.runFor(16);
+      await expect(right).toHaveAttribute("aria-pressed", "false");
+      await expect(shoot).toHaveAttribute("aria-pressed", "false");
+    };
+
+    await checkSprint(20, "small");
+    await driveRouteUntil(
+      page,
+      state,
+      async () => (await state.getAttribute("data-player-size")) === "large",
+    );
+    await checkSprint(22, "large");
   } finally {
     await context.close();
   }

@@ -33,6 +33,7 @@ import {
 } from "../../client/games/ilsur-platformer/campaign.js";
 import type { Enemy } from "../../client/games/ilsur-platformer/game.js";
 import type { GameControls } from "../../client/games/ilsur-platformer/input.js";
+import { touchSpeedScale } from "../../client/games/ilsur-platformer/input.js";
 
 const neutral: GameControls = {
   left: false,
@@ -65,6 +66,25 @@ test("encore speeds up the world while preserving player movement and timer pace
   expect(NORMAL_LEVEL_SECONDS - normal.campaign.remainingSeconds).toBeCloseTo(
     NORMAL_LEVEL_SECONDS - 20 - encore.campaign.remainingSeconds,
   );
+});
+
+test("holding shoot while running speeds up every hero size", () => {
+  const touchSpeed = touchSpeedScale(true);
+
+  for (const size of ["small", "large", "fire"] as const) {
+    const state = createGameState();
+    state.player.size = size;
+
+    stepGame(state, { ...neutral, right: true }, 0.05, touchSpeed);
+    const walkingSpeed = state.player.velocityX;
+    stepGame(state, { ...neutral, right: true, shoot: true }, 0.05, touchSpeed);
+
+    expect(state.player.velocityX, size).toBeCloseTo(walkingSpeed * 1.35);
+    if (size !== "fire") expect(state.projectiles).toHaveLength(0);
+
+    stepGame(state, { ...neutral, left: true, shoot: true }, 0.05, touchSpeed);
+    expect(state.player.velocityX, size).toBeLessThan(0);
+  }
 });
 
 function finishDeathAnimation(state: ReturnType<typeof createGameState>) {
@@ -299,9 +319,20 @@ test("lands on a raised platform and falls past a platform without horizontal ov
 test("route pits require a jump but fit within the double-jump range", () => {
   const fallDistance = 115;
   const noInputFallDistance =
-    MOVE_SPEED * Math.sqrt((2 * fallDistance) / GRAVITY) + 42;
+    MOVE_SPEED *
+      touchSpeedScale(true) *
+      Math.sqrt((2 * fallDistance) / GRAVITY) +
+    42;
   const doubleJumpDistance =
     MOVE_SPEED * ((2 * JUMP_SPEED * 1.7) / GRAVITY) + 42;
+  const touchSingleJumpDistance =
+    MOVE_SPEED * touchSpeedScale(true) * ((2 * JUMP_SPEED) / GRAVITY) + 42;
+  const touchDoubleJumpDistance =
+    MOVE_SPEED *
+      touchSpeedScale(true) *
+      1.35 *
+      ((2 * JUMP_SPEED * 1.5) / GRAVITY) +
+    42;
 
   for (const level of LEVELS.slice(0, 4)) {
     expect(level.pits.length).toBeGreaterThanOrEqual(6);
@@ -313,15 +344,21 @@ test("route pits require a jump but fit within the double-jump range", () => {
             brick.x < pit.x + pit.width && brick.x + brick.width > pit.x,
         ),
       ).toBe(false);
-      expect(
-        !level.enemies.some(
-          (enemy) =>
-            enemy.x + enemy.width + enemy.patrolDistance / 2 > pit.x &&
-            enemy.x - enemy.patrolDistance / 2 < pit.x + pit.width,
-        ),
-      ).toBe(level.palette !== "water");
+      const enemyCrossesPit = level.enemies.some(
+        (enemy) =>
+          enemy.x + enemy.width + enemy.patrolDistance / 2 > pit.x &&
+          enemy.x - enemy.patrolDistance / 2 < pit.x + pit.width,
+      );
+      if (level.palette !== "water") expect(enemyCrossesPit).toBe(false);
       if (pit.width < 430) {
         expect(pit.width).toBeLessThan(doubleJumpDistance);
+        if (level.palette !== "water") {
+          expect(pit.width).toBeGreaterThan(touchSingleJumpDistance);
+          if (pit.width === 216) {
+            expect(pit.width).toBeGreaterThan(touchSingleJumpDistance * 1.45);
+            expect(pit.width).toBeLessThan(touchDoubleJumpDistance - 30);
+          }
+        }
       } else {
         expect(pit.width).toBeGreaterThan(doubleJumpDistance);
         if (level.palette === "water") {
@@ -335,6 +372,9 @@ test("route pits require a jump but fit within the double-jump range", () => {
         }
       }
     }
+    if (level.palette === "water") {
+      expect(level.enemies.some((enemy) => enemy.kind === "fish")).toBe(true);
+    }
   }
   for (const level of LEVELS) {
     for (const pit of level.pits) {
@@ -347,6 +387,41 @@ test("route pits require a jump but fit within the double-jump range", () => {
     }
   }
   expect(MAX_JUMP_HEIGHT).toBeGreaterThan(100);
+});
+
+test("a timed double jump clears every short pit at phone movement speed", () => {
+  for (const [levelIndex, level] of LEVELS.slice(0, 4).entries()) {
+    for (const pit of level.pits.filter(({ width }) => width < 430)) {
+      const state = createGameState();
+      state.campaign.levelIndex = levelIndex;
+      state.enemies = [];
+      state.brokenBricks = level.bricks.map(({ id }) => id);
+      state.player.x = pit.x - state.player.width - 10;
+      state.player.y = level.groundY - state.player.height;
+      state.player.grounded = true;
+      let secondJumpStarted = false;
+      let crossedPit = false;
+
+      for (let frame = 0; frame < 120; frame += 1) {
+        const jump = frame === 0 || (!secondJumpStarted && frame >= 20);
+        if (jump && frame > 0) secondJumpStarted = true;
+        stepGame(
+          state,
+          { ...neutral, right: true, jump, shoot: true },
+          1 / 60,
+          touchSpeedScale(true),
+        );
+
+        crossedPit =
+          state.player.x + state.player.width > pit.x + pit.width &&
+          (level.palette === "water" || state.player.grounded);
+        if (crossedPit) break;
+      }
+
+      expect(crossedPit, `${level.name}: pit at ${pit.x}`).toBe(true);
+      expect(state.campaign.status).toBe("playing");
+    }
+  }
 });
 
 test("solid vertical obstacles block both sides and support landing and head hits", () => {
@@ -476,6 +551,82 @@ test("losing a life resets size and powerups at the checkpoint", () => {
   expect(growthState.player.size).toBe("small");
   expect(growthState.player.height).toBe(56);
   expect(growthState.collectedGrowth).toEqual([]);
+});
+
+test("respawning in the boss level restores the full-health boss", () => {
+  const level = LEVELS[4]!;
+  const bossDefinition = level.enemies.find((enemy) => enemy.kind === "boss")!;
+  const state = createGameState();
+  state.campaign.levelIndex = 4;
+  state.enemies = level.enemies.map(runtimeEnemy);
+  const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
+  boss.health -= 2;
+  boss.x += 300;
+
+  state.player.x = level.pits[0]!.x;
+  state.player.y = level.groundY + 116;
+  state.player.grounded = false;
+  stepGame(state, neutral, 0.016);
+  expect(state.ending).toBe("death");
+  finishDeathAnimation(state);
+
+  const respawnedBoss = state.enemies.find((enemy) => enemy.kind === "boss");
+  expect(respawnedBoss).toBeDefined();
+  expect(respawnedBoss!.health).toBe(bossDefinition.health);
+  expect(respawnedBoss!.x).toBe(bossDefinition.x);
+  expect(respawnedBoss!.visible).toBe(true);
+});
+
+test("dying to a boss attack respawns the boss with all lives", () => {
+  const level = LEVELS[4]!;
+  const bossDefinition = level.enemies.find((enemy) => enemy.kind === "boss")!;
+  const state = createGameState();
+  state.campaign.levelIndex = 4;
+  state.enemies = level.enemies.map(runtimeEnemy);
+  const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
+  boss.health -= 1;
+  state.player.size = "small";
+  state.enemyProjectiles = [
+    {
+      x: state.player.x + 10,
+      y: state.player.y + 20,
+      velocityX: 0,
+      velocityY: 0,
+      kind: "fire",
+    },
+  ];
+
+  stepGame(state, neutral, 0.016);
+  expect(state.ending).toBe("death");
+  finishDeathAnimation(state);
+
+  const respawnedBoss = state.enemies.find((enemy) => enemy.kind === "boss");
+  expect(respawnedBoss).toBeDefined();
+  expect(respawnedBoss!.health).toBe(bossDefinition.health);
+});
+
+test("a boss defeated before the player respawns is restored with full health", () => {
+  const level = LEVELS[4]!;
+  const bossDefinition = level.enemies.find((enemy) => enemy.kind === "boss")!;
+  const state = createGameState();
+  state.campaign.levelIndex = 4;
+  state.enemies = level.enemies.map(runtimeEnemy);
+  const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
+  boss.health = 1;
+  boss.vulnerableSeconds = 1;
+  state.player.x = boss.x - state.player.width - 5;
+  state.player.y = boss.y - state.player.height - 1;
+  state.player.grounded = false;
+  state.player.velocityY = 100;
+
+  stepGame(state, { ...neutral, right: true }, 0.05);
+  expect(state.enemies.some((enemy) => enemy.kind === "boss")).toBe(false);
+  losePlayerLife(state);
+  finishDeathAnimation(state);
+
+  const respawnedBoss = state.enemies.find((enemy) => enemy.kind === "boss");
+  expect(respawnedBoss).toBeDefined();
+  expect(respawnedBoss!.health).toBe(bossDefinition.health);
 });
 
 test("all four world levels have large secret rooms with many coins", () => {
@@ -1837,7 +1988,7 @@ test("scales player and projectile speed and stretches the fire interval", () =>
   state.player.size = "fire";
   state.player.height = 88;
   stepGame(state, { ...neutral, right: true, shoot: true }, 0.01, 0.75);
-  expect(state.player.velocityX).toBe(MOVE_SPEED * 0.75);
+  expect(state.player.velocityX).toBe(MOVE_SPEED * 1.35 * 0.75);
   expect(state.projectiles[0]?.velocityX).toBe(560 * 0.75);
   expect(state.fireCooldown).toBeCloseTo(FIRE_INTERVAL / 0.75);
 });
