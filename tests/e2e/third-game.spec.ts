@@ -25,6 +25,8 @@ async function driveRouteUntil(
   let verifiedBossWave = false;
   let lastSwimStrokeAt = 0;
   let lastEnemyJumpAt = 0;
+  let lastEnemyProjectileCount = 0;
+  let pendingEnemyProjectileDodge = false;
   let lastEnemyId = "";
   const jumpedEnemies = new Set<string>();
   const firebarsSeenActive = new Set<string>();
@@ -60,6 +62,7 @@ async function driveRouteUntil(
         onBoatWidth,
         grounded,
         jumpsUsed,
+        enemyProjectileCount,
         firebarX,
         firebarActive,
         obstacleX,
@@ -88,6 +91,7 @@ async function driveRouteUntil(
           onBoatWidth: dataset.onBoatWidth,
           grounded: dataset.grounded,
           jumpsUsed: dataset.jumpsUsed,
+          enemyProjectileCount: dataset.enemyProjectileCount,
           firebarX: dataset.nextFirebarX,
           firebarActive: dataset.nextFirebarActive,
           obstacleX: dataset.nextObstacleX,
@@ -99,6 +103,11 @@ async function driveRouteUntil(
         lastEnemyJumpAt = 0;
         lastEnemyId = enemyId ?? "";
       }
+      const projectileCount = Number(enemyProjectileCount ?? 0);
+      if (projectileCount > lastEnemyProjectileCount) {
+        pendingEnemyProjectileDodge = true;
+      }
+      lastEnemyProjectileCount = projectileCount;
       if (status === "game-over") {
         if (await stop()) return routeActions;
         throw new Error(
@@ -118,6 +127,8 @@ async function driveRouteUntil(
         usedSecondJump = false;
         lastObstacleJumpAt = 0;
         lastEnemyJumpAt = 0;
+        lastEnemyProjectileCount = projectileCount;
+        pendingEnemyProjectileDodge = false;
         jumpedEnemies.clear();
         lastSwimStrokeAt = 0;
         lastLevel = level ?? "";
@@ -131,6 +142,23 @@ async function driveRouteUntil(
       await page.keyboard.down("ArrowRight");
       const playerX = Number(x);
       const playerY = Number(y);
+      if (
+        pendingEnemyProjectileDodge &&
+        level !== "3" &&
+        enemyId?.includes("-thrower-") &&
+        playerX >= Number(enemyX) - 500 &&
+        playerX < Number(enemyX) + 42 &&
+        (grounded === "true" || jumpsUsed === "1")
+      ) {
+        pendingEnemyProjectileDodge = false;
+        routeActions.push(
+          `projectile dodge x=${playerX} enemy=${enemyX}/${enemyId}`,
+        );
+        await page.keyboard.down("Space");
+        await page.clock.runFor(50);
+        await page.keyboard.up("Space");
+        continue;
+      }
       if (!verifiedBossWave && Number(bossHealth) > 0) {
         await expect(state).toHaveAttribute("data-boss-x", /\d+/);
         await expect(state).toHaveAttribute(
@@ -1090,7 +1118,7 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
     page,
     state,
     async () =>
-      Number(await state.getAttribute("data-player-x")) >= pipeX - 220 &&
+      Number(await state.getAttribute("data-player-x")) >= pipeX - 175 &&
       (await state.getAttribute("data-grounded")) === "true",
   );
 
@@ -1535,8 +1563,7 @@ test("@visual shows a defeated enemy's knockback animation", async ({
     state,
     async () => Number(await state.getAttribute("data-enemy-defeats")) > 0,
   );
-  await page.clock.runFor(100);
-  await page.getByRole("button", { name: "Пауза" }).click();
+  await page.keyboard.press("Escape");
   await expect(state).toHaveAttribute("data-status", "paused");
   await expect(state).toHaveAttribute("data-enemy-defeats", /^[1-9][0-9]*$/);
   await page.locator("#campaign-overlay").evaluate((overlay) => {
