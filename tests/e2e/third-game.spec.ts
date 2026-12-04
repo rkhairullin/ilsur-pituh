@@ -686,7 +686,11 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
   try {
     const page = await context.newPage();
     await page.addInitScript(() => {
-      Math.random = () => 0;
+      let seed = 43;
+      Math.random = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
     });
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.request.post("/login", {
