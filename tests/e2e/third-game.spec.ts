@@ -158,6 +158,9 @@ async function driveRouteUntil(
         enemyId?.includes("-thrower-") &&
         playerX >= Number(enemyX) - 500 &&
         playerX < Number(enemyX) + 42 &&
+        (!pitX ||
+          playerX < Number(pitX) - 250 ||
+          playerX > Number(pitX) + Number(pitWidth)) &&
         (grounded === "true" || jumpsUsed === "1")
       ) {
         pendingEnemyProjectileDodge = false;
