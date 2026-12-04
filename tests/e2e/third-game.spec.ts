@@ -7,6 +7,7 @@ async function driveRouteUntil(
   state: import("@playwright/test").Locator,
   stop: () => Promise<boolean>,
   skipPitX?: number,
+  skipObstacleX?: number,
 ) {
   if (!pagesWithGameClock.has(page)) {
     await page.clock.install();
@@ -411,6 +412,7 @@ async function driveRouteUntil(
         await tapJump(50);
       } else if (
         obstacleX &&
+        nextObstacle !== skipObstacleX &&
         grounded === "true" &&
         playerX >= nextObstacle - 160 &&
         playerX < nextObstacle + Number(obstacleWidth) &&
@@ -1109,8 +1111,10 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
     page,
     state,
     async () =>
-      Number(await state.getAttribute("data-player-x")) >= pipeX - 250 &&
+      Number(await state.getAttribute("data-player-x")) >= pipeX - 132 &&
       (await state.getAttribute("data-grounded")) === "true",
+    undefined,
+    pipeX,
   );
 
   await page.keyboard.up("Space");
