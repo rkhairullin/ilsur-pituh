@@ -49,7 +49,7 @@ async function driveRouteUntil(
   await page.keyboard.down("KeyX");
   try {
     for (let frame = 0; frame < 20_000; frame += 1) {
-      await page.clock.runFor(50);
+      await page.clock.runFor(32);
       const now = await page.evaluate(() => Date.now());
       if (await stop()) return routeActions;
       const {
