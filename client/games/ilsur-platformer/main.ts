@@ -17,7 +17,7 @@ import {
   updateKeyboardInput,
   touchSpeedScale as getTouchSpeedScale,
 } from "./input.js";
-import { drawPlatformerScene } from "./scene.js";
+import { canvasCameraY, drawPlatformerScene } from "./scene.js";
 import { currentLevel, encoreSpeedMultiplier } from "./campaign.js";
 import {
   addCampaignResults,
@@ -325,6 +325,18 @@ function renderFrame(now: number) {
   const touchActive = touchPointers.size > 0;
   const speedScale = getTouchSpeedScale(touchActive);
   stepGame(game, readControls(input), elapsedSeconds, speedScale);
+  const sceneBounds = gameCanvas.parentElement!.getBoundingClientRect();
+  game.cameraY = canvasCameraY(
+    sceneBounds.width,
+    sceneBounds.height,
+    gameCanvas.width,
+    gameCanvas.height,
+    currentLevel(game.campaign).groundY,
+    game.player.y,
+    game.player.y + game.player.height,
+    game.cameraY,
+    game.inSecretRoom,
+  );
   const finished =
     game.campaign.status === "complete" || game.campaign.status === "game-over";
   const wasFinished =

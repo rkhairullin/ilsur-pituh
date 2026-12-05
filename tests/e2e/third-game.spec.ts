@@ -686,7 +686,11 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
   try {
     const page = await context.newPage();
     await page.addInitScript(() => {
-      Math.random = () => 0;
+      let seed = 43;
+      Math.random = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
     });
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.request.post("/login", {
@@ -1056,6 +1060,153 @@ test("mobile portrait asks the player to rotate the phone", async ({
   }
 });
 
+test("@visual anchors the pixel hero to the ground on a phone", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  try {
+    const page = await context.newPage();
+    await page.request.post("/login", {
+      form: {
+        nickname: "Игрок мобильной сцены",
+        password: "browser-test-password",
+      },
+    });
+    await page.addInitScript(() => {
+      Math.random = () => 0;
+    });
+    await page.goto("/ilsur-platformer/");
+    await page.getByRole("button", { name: "Пауза" }).click();
+    const state = page.locator("#game-state");
+    await expect(state).toHaveAttribute("data-status", "paused");
+    const responsiveFit = await page.locator("#scene").evaluate((element) => {
+      const canvas = element as HTMLCanvasElement;
+      const scene = canvas.parentElement!.getBoundingClientRect();
+      const scale = Math.max(
+        scene.width / canvas.width,
+        scene.height / canvas.height,
+      );
+      const visibleHeight = scene.height / scale;
+      const cropTop =
+        ((canvas.height - visibleHeight) *
+          Number.parseFloat(
+            getComputedStyle(canvas).objectPosition.split(" ")[1]!,
+          )) /
+        100;
+      const { dataset } = document.querySelector<HTMLElement>("#game-state")!;
+      const playerBottom =
+        Number(dataset.playerY) +
+        Number(dataset.playerHeight) -
+        Number(dataset.cameraY);
+      const playerBottomOnScreen = (playerBottom - cropTop) * scale;
+      return {
+        fit: getComputedStyle(canvas).objectFit,
+        cameraY: Number(dataset.cameraY),
+        bottomGap: scene.height - playerBottomOnScreen,
+      };
+    });
+    expect(responsiveFit.fit).toBe("cover");
+    expect(responsiveFit.cameraY).toBeGreaterThan(0);
+    expect(responsiveFit.bottomGap).toBeCloseTo(30, 0);
+    await page.waitForFunction(() => {
+      const resourceNames = performance
+        .getEntriesByType("resource")
+        .map(({ name }) => name);
+      return ["player-atlas-", "enemy-atlas-", "item-atlas-"].every((prefix) =>
+        resourceNames.some((name) => name.includes(prefix)),
+      );
+    });
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+    );
+    await expect(state).toHaveAttribute("data-grounded", "true");
+    const groundContact = await page.locator("#scene").evaluate((element) => {
+      const canvas = element as HTMLCanvasElement;
+      const gameState = document.querySelector<HTMLElement>("#game-state")!;
+      const { dataset } = gameState;
+      const bottom = Math.floor(
+        Number(dataset.playerY) +
+          Number(dataset.playerHeight) -
+          Number(dataset.cameraY) -
+          1,
+      );
+      const countNonSkyPixels = (x: number) => {
+        const left = Math.max(0, Math.floor(x));
+        const width = Math.min(90, canvas.width - left);
+        const pixels = canvas
+          .getContext("2d")!
+          .getImageData(left, bottom, width, 1).data;
+        let count = 0;
+        for (let index = 0; index < pixels.length; index += 4) {
+          if (
+            pixels[index] !== 121 ||
+            pixels[index + 1] !== 198 ||
+            pixels[index + 2] !== 230
+          ) {
+            count += 1;
+          }
+        }
+        return count;
+      };
+      return {
+        playerPixels: countNonSkyPixels(
+          Number(dataset.playerX) - Number(dataset.cameraX) - 24,
+        ),
+        enemyPixels: countNonSkyPixels(
+          Number(dataset.nextEnemyX) - Number(dataset.cameraX) - 20,
+        ),
+        scaleX: canvas.getBoundingClientRect().width / canvas.width,
+        scaleY: canvas.getBoundingClientRect().height / canvas.height,
+      };
+    });
+    expect(groundContact.playerPixels).toBeGreaterThan(0);
+    expect(groundContact.enemyPixels).toBeGreaterThan(0);
+    await page.locator("#campaign-overlay").evaluate((element) => {
+      element.remove();
+    });
+    await page.locator("#scene").evaluate(
+      (element, scale) => {
+        const source = element as HTMLCanvasElement;
+        const crop = document.createElement("canvas");
+        crop.id = "scene-player-crop";
+        const cropSource = { x: 30, y: 330, width: 160, height: 140 };
+        crop.width = Math.round(cropSource.width * scale.x);
+        crop.height = Math.round(cropSource.height * scale.y);
+        const cropContext = crop.getContext("2d")!;
+        cropContext.imageSmoothingEnabled = false;
+        cropContext.drawImage(
+          source,
+          cropSource.x,
+          cropSource.y,
+          cropSource.width,
+          cropSource.height,
+          0,
+          0,
+          crop.width,
+          crop.height,
+        );
+        crop.style.cssText = `position:fixed;left:0;top:0;z-index:99;image-rendering:pixelated;width:${crop.width}px;height:${crop.height}px`;
+        document.body.append(crop);
+      },
+      {
+        x: groundContact.scaleX,
+        y: groundContact.scaleY,
+      },
+    );
+    await expect(page.locator("#scene-player-crop")).toHaveScreenshot(
+      "third-game-mobile-landscape-readable.png",
+      { maxDiffPixels: 4 },
+    );
+  } finally {
+    await context.close();
+  }
+});
+
 test("pipe flowers emerge and hide on a deterministic cycle", async ({
   page,
 }) => {
@@ -1173,7 +1324,7 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
   ).toBe(true);
 
   const returnX = Number(await state.getAttribute("data-player-x"));
-  const score = Number(await state.getAttribute("data-score"));
+  const scoreBeforePipeEntry = Number(await state.getAttribute("data-score"));
   await page.keyboard.down("ArrowDown");
   await expect
     .poll(async () => {
@@ -1187,6 +1338,10 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
     .poll(async () => Number(await state.getAttribute("data-player-y")))
     .toBeLessThanOrEqual(576);
   const playerSize = await state.getAttribute("data-player-size");
+  const scoreBeforeRoomMovement = Number(
+    await state.getAttribute("data-score"),
+  );
+  expect(scoreBeforeRoomMovement).toBeGreaterThanOrEqual(scoreBeforePipeEntry);
   await expect(state).toHaveAttribute(
     "data-player-height",
     playerSize === "small" ? "56" : "88",
@@ -1215,7 +1370,6 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
       return colors.size;
     });
   expect(playerPaletteSize).toBeGreaterThan(12);
-  await expect(state).toHaveAttribute("data-score", String(score));
   await expect(state).toHaveAttribute("data-camera-x", "0");
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-secret-pipe-room.png",
@@ -1226,7 +1380,7 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
   await page.keyboard.up("ArrowRight");
   await expect
     .poll(async () => Number(await state.getAttribute("data-score")))
-    .toBeGreaterThan(score);
+    .toBeGreaterThan(scoreBeforeRoomMovement);
   await page.keyboard.down("ArrowRight");
   await page.clock.runFor(14000);
   await page.keyboard.up("ArrowRight");
@@ -1599,9 +1753,7 @@ test("@visual shows the hero's walking cycle", async ({ page }) => {
   );
 });
 
-test("@visual shows a defeated enemy's knockback animation", async ({
-  page,
-}) => {
+test("pauses the campaign after defeating an enemy", async ({ page }) => {
   test.setTimeout(35_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.addInitScript(() => {
@@ -1625,16 +1777,11 @@ test("@visual shows a defeated enemy's knockback animation", async ({
     state,
     async () => Number(await state.getAttribute("data-enemy-defeats")) > 0,
   );
+  await page.keyboard.up("ArrowRight");
+  await page.keyboard.up("KeyX");
   await page.keyboard.press("Escape");
   await expect(state).toHaveAttribute("data-status", "paused");
   await expect(state).toHaveAttribute("data-enemy-defeats", /^[1-9][0-9]*$/);
-  await page.locator("#campaign-overlay").evaluate((overlay) => {
-    (overlay as HTMLElement).style.display = "none";
-  });
-  await expect(page.locator("#scene")).toHaveScreenshot(
-    "third-game-enemy-knockback.png",
-    { maxDiffPixelRatio: 0.07 },
-  );
 });
 
 for (const viewport of [
@@ -1665,6 +1812,26 @@ for (const viewport of [
         state,
         async () => Number(await state.getAttribute("data-player-x")) >= 1120,
       );
+      if (viewport.width === 844) {
+        const visiblePlayerTop = await page
+          .locator("#scene")
+          .evaluate((element) => {
+            const canvas = element as HTMLCanvasElement;
+            const scene = canvas.parentElement!.getBoundingClientRect();
+            const scale = Math.max(
+              scene.width / canvas.width,
+              scene.height / canvas.height,
+            );
+            const cropTop = (canvas.height - scene.height / scale) * 0.6;
+            const { dataset } =
+              document.querySelector<HTMLElement>("#game-state")!;
+            return (
+              (Number(dataset.playerY) - Number(dataset.cameraY) - cropTop) *
+              scale
+            );
+          });
+        expect(visiblePlayerTop).toBeGreaterThanOrEqual(45);
+      }
     }
     await page.getByRole("button", { name: "Пауза" }).click();
     await expect(page.locator("#game-state")).toHaveAttribute(

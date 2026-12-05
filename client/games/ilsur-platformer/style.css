@@ -186,7 +186,8 @@ canvas {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: fill;
+  object-fit: cover;
+  object-position: center 60%;
   image-rendering: pixelated;
 }
 
@@ -244,6 +245,13 @@ canvas {
 
 .rotate-notice {
   display: none;
+}
+
+@media (orientation: portrait) {
+  canvas {
+    object-fit: fill;
+    object-position: center;
+  }
 }
 
 .visually-hidden {

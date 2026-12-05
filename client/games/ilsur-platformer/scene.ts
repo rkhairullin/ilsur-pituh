@@ -21,6 +21,113 @@ const atlasUrls: Record<ArtAtlas, string> = {
   castles: new URL("./assets/art/castle-atlas.webp", import.meta.url).href,
 };
 const atlasCache = new Map<ArtAtlas, HTMLImageElement>();
+export const MOBILE_CANVAS_OBJECT_POSITION_Y = 0.6;
+
+export function mobileCanvasCameraY(
+  sceneWidth: number,
+  sceneHeight: number,
+  canvasWidth: number,
+  canvasHeight: number,
+  floorY: number,
+  playerTop?: number,
+  playerBottom?: number,
+  floorMarginPixels = 30,
+): number | undefined {
+  if (
+    sceneWidth <= 0 ||
+    sceneHeight <= 0 ||
+    canvasWidth <= 0 ||
+    canvasHeight <= 0
+  ) {
+    return undefined;
+  }
+  const scale = Math.max(sceneWidth / canvasWidth, sceneHeight / canvasHeight);
+  const visibleHeight = sceneHeight / scale;
+  const verticalOverflow = canvasHeight - visibleHeight;
+  if (verticalOverflow <= 0) return undefined;
+  const cropTop = verticalOverflow * MOBILE_CANVAS_OBJECT_POSITION_Y;
+  const floorMargin = Math.min(floorMarginPixels, sceneHeight * 0.1) / scale;
+  const floorCameraY = floorY - cropTop - (visibleHeight - floorMargin);
+  if (playerTop !== undefined && playerBottom !== undefined) {
+    const topMargin = Math.min(48, sceneHeight * 0.15) / scale;
+    const playerScreenTop = playerTop - floorCameraY - cropTop;
+    if (playerScreenTop < topMargin) {
+      return playerTop - cropTop - topMargin;
+    }
+    const playerScreenBottom = playerBottom - floorCameraY - cropTop;
+    if (playerScreenBottom > visibleHeight - floorMargin) {
+      return playerBottom - cropTop - (visibleHeight - floorMargin);
+    }
+  }
+  return floorCameraY;
+}
+
+export function canvasCameraY(
+  sceneWidth: number,
+  sceneHeight: number,
+  canvasWidth: number,
+  canvasHeight: number,
+  floorY: number,
+  playerTop: number,
+  playerBottom: number,
+  currentCameraY: number,
+  inSecretRoom: boolean,
+): number {
+  if (inSecretRoom) return currentCameraY;
+  return (
+    mobileCanvasCameraY(
+      sceneWidth,
+      sceneHeight,
+      canvasWidth,
+      canvasHeight,
+      floorY,
+      playerTop,
+      playerBottom,
+    ) ?? 0
+  );
+}
+
+const atlasContent = {
+  player: {
+    cellWidth: 256,
+    cellHeight: 256,
+    bounds: [
+      [77, 50, 110, 184],
+      [22, 20, 234, 215],
+      [0, 20, 177, 215],
+      [69, 43, 117, 187],
+      [16, 12, 162, 218],
+      [15, 13, 199, 218],
+    ],
+  },
+  "player-walk": {
+    cellWidth: 256,
+    cellHeight: 256,
+    bounds: [
+      [62, 49, 121, 187],
+      [9, 14, 158, 222],
+      [0, 14, 197, 222],
+      [60, 42, 122, 189],
+      [7, 8, 162, 223],
+      [2, 10, 193, 222],
+    ],
+  },
+  enemies: {
+    cellWidth: 256,
+    cellHeight: 512 / 3,
+    bounds: [
+      [75, 49, 103, 94],
+      [42, 43, 154, 103],
+      [22, 40, 167, 88],
+      [58, 13, 155, 157],
+      [40, 15, 144, 155],
+      [19, 14, 156, 156],
+      [67, 0, 128, 138],
+      [17, 0, 239, 143],
+      [0, 0, 215, 141],
+    ],
+  },
+} as const;
 
 function getAtlas(name: ArtAtlas) {
   if (typeof Image === "undefined") return undefined;
@@ -78,13 +185,40 @@ function drawAtlasCell(
 ) {
   const atlas = getAtlas(name);
   if (!atlas) return false;
+  const content =
+    name === "player" || name === "player-walk" || name === "enemies"
+      ? atlasContent[name]
+      : undefined;
+  const bounds = content?.bounds[row * columns + column];
+  const cellWidth = atlas.naturalWidth / columns;
+  const cellHeight = atlas.naturalHeight / rows;
+  if (content && bounds) {
+    const [left, top, sourceWidth, sourceHeight] = bounds;
+    const trimScaleX = cellWidth / content.cellWidth;
+    const trimScaleY = cellHeight / content.cellHeight;
+    const trimmedWidth = sourceWidth * trimScaleX;
+    const trimmedHeight = sourceHeight * trimScaleY;
+    const fittedWidth = (trimmedWidth / trimmedHeight) * height;
+    return drawAtlasRegion(
+      context,
+      name,
+      cellWidth * column + left * trimScaleX,
+      cellHeight * row + top * trimScaleY,
+      trimmedWidth,
+      trimmedHeight,
+      x + (width - fittedWidth) / 2,
+      y,
+      fittedWidth,
+      height,
+    );
+  }
   return drawAtlasRegion(
     context,
     name,
-    (atlas.naturalWidth / columns) * column,
-    (atlas.naturalHeight / rows) * row,
-    atlas.naturalWidth / columns,
-    atlas.naturalHeight / rows,
+    cellWidth * column,
+    cellHeight * row,
+    cellWidth,
+    cellHeight,
     x,
     y,
     width,
@@ -97,14 +231,14 @@ function drawPipe(context: CanvasRenderingContext2D, pipe: PipeDefinition) {
     drawAtlasRegion(
       context,
       "items",
-      672,
-      0,
-      96,
-      128,
+      682,
+      46,
+      64,
+      67,
       pipe.x - 5,
-      pipe.y - 6,
+      pipe.y,
       pipe.width + 10,
-      pipe.height + 6,
+      pipe.height,
     )
   ) {
     return;
@@ -791,32 +925,18 @@ export function drawPlatformerScene(
         context.translate(enemy.x * 2 + enemy.width, 0);
         context.scale(-1, 1);
       }
-      drewEnemy =
-        enemy.kind === "pipe-flower"
-          ? drawAtlasRegion(
-              context,
-              "enemies",
-              256,
-              (512 / 3) * 2,
-              256,
-              115,
-              enemy.x - 3,
-              enemy.y - 5 + enemyBob,
-              enemy.width + 6,
-              enemy.height,
-            )
-          : drawAtlasCell(
-              context,
-              "enemies",
-              enemyCell % 3,
-              Math.floor(enemyCell / 3),
-              3,
-              3,
-              enemy.x + enemy.width / 2 - enemySpriteWidth / 2,
-              enemy.y + enemy.height - enemySpriteHeight + enemyBob,
-              enemySpriteWidth,
-              enemySpriteHeight,
-            );
+      drewEnemy = drawAtlasCell(
+        context,
+        "enemies",
+        enemyCell % 3,
+        Math.floor(enemyCell / 3),
+        3,
+        3,
+        enemy.x + enemy.width / 2 - enemySpriteWidth / 2,
+        enemy.y + enemy.height - enemySpriteHeight + enemyBob,
+        enemySpriteWidth,
+        enemySpriteHeight,
+      );
       if (mirrorEnemy) context.restore();
     }
     if (drewEnemy) {

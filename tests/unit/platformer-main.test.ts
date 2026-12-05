@@ -21,6 +21,9 @@ class Element extends EventTarget {
 class Canvas extends Element {
   width = 960;
   height = 540;
+  parentElement = {
+    getBoundingClientRect: () => ({ width: 960, height: 540 }),
+  };
   context = {
     clearRect: vi.fn(),
     save: vi.fn(),
