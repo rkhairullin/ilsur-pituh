@@ -424,6 +424,77 @@ test("a timed double jump clears every short pit at phone movement speed", () =>
   }
 });
 
+test("crosses a shortened large pit at phone movement speed using its boats", () => {
+  const state = createGameState();
+  const level = LEVELS[0]!;
+  const pit = level.pits.find(({ width }) => width >= 500)!;
+  const startingLives = state.campaign.lives;
+  state.enemies = [];
+  state.campaign.remainingSeconds = 999;
+  state.player.x = pit.x - state.player.width - 16;
+  state.player.y = level.groundY - state.player.height;
+  state.player.grounded = true;
+  let approachJumpStarted = false;
+  let jumpStartedAt = -1;
+  let usedSecondJump = false;
+
+  for (let frame = 0; frame < 1200; frame += 1) {
+    const player = state.player;
+    const boat = state.movingPlatforms.find(
+      (platform) =>
+        player.grounded &&
+        player.x + player.width > platform.x &&
+        player.x < platform.x + platform.width &&
+        Math.abs(player.y + player.height - platform.y) < 2,
+    );
+    let jump = false;
+    if (
+      player.grounded &&
+      !boat &&
+      !approachJumpStarted &&
+      player.x >= pit.x - 80
+    ) {
+      approachJumpStarted = true;
+      jumpStartedAt = frame;
+      jump = true;
+    } else if (boat && player.x + player.width >= boat.x + boat.width - 20) {
+      jumpStartedAt = frame;
+      usedSecondJump = false;
+      jump = true;
+    } else if (
+      !player.grounded &&
+      player.jumpsUsed === 1 &&
+      !usedSecondJump &&
+      frame - jumpStartedAt >= 12
+    ) {
+      usedSecondJump = true;
+      jump = true;
+    } else if (player.grounded) {
+      usedSecondJump = false;
+    }
+
+    stepGame(
+      state,
+      { ...neutral, right: true, jump },
+      1 / 60,
+      touchSpeedScale(true),
+    );
+    if (
+      state.player.x >= pit.x + pit.width + 42 &&
+      state.player.grounded &&
+      state.campaign.status === "playing"
+    ) {
+      break;
+    }
+  }
+
+  expect(pit.width).toBe(600);
+  expect(state.player.x).toBeGreaterThanOrEqual(pit.x + pit.width + 42);
+  expect(state.player.grounded).toBe(true);
+  expect(state.campaign.lives).toBe(startingLives);
+  expect(state.campaign.status).toBe("playing");
+});
+
 test("solid vertical obstacles block both sides and support landing and head hits", () => {
   const obstacle = LEVELS[0]!.solidObstacles[0]!;
   const rightState = createGameState();
@@ -761,7 +832,7 @@ test("removes the inaccessible boss mushroom and leaves a small-player route aro
       expect.objectContaining({ x: 4480, y: 286 }),
     ]),
   );
-  expect(waterLevel.bricks.some((brick) => brick.x === 4550)).toBe(false);
+  expect(waterLevel.bricks.some((brick) => brick.x === 4550)).toBe(true);
   expect(waterLevel.bricks.find((brick) => brick.x === 4850)!.y).toBe(
     waterLevel.groundY - 136,
   );

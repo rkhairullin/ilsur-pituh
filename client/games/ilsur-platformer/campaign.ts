@@ -425,7 +425,7 @@ export function createLevel(options: {
     let spawnX = index === 0 ? 80 : x;
     for (const pit of pits) {
       if (spawnX + 42 > pit[0] && spawnX < pit[0] + pit[1]) {
-        spawnX = pit[0] + pit[1] + 80;
+        spawnX = pit[0] + pit[1] + 200;
       }
     }
     return Math.min(spawnX, worldWidth - 80);
@@ -454,7 +454,7 @@ export function createLevel(options: {
           if (width < 430) return [];
           const count = Math.max(2, Math.floor(width / 420));
           const segmentWidth = width / count;
-          const boatWidth = Math.min(250, segmentWidth - 92);
+          const boatWidth = Math.min(250, segmentWidth - 102);
           const travelDistance = Math.max(0, segmentWidth - boatWidth - 92);
           return Array.from({ length: count }, (_, boatIndex) => {
             const fromX = x + segmentWidth * boatIndex;
@@ -771,7 +771,7 @@ export const LEVELS: LevelDefinition[] = [
       [5800, 216],
       [7900, 160],
       [8700, 176],
-      [10100, 800],
+      [10100, 600],
       [11900, 152],
     ],
     solidObstacles: [
@@ -842,7 +842,7 @@ export const LEVELS: LevelDefinition[] = [
       [2200, 168],
       [3450, 208],
       [5520, 152],
-      [7550, 800],
+      [7550, 600],
       [8950, 184],
       [9800, 176],
       [11700, 200],
@@ -911,7 +911,7 @@ export const LEVELS: LevelDefinition[] = [
     durationSeconds: 300,
     pits: [
       [1850, 160],
-      [3900, 800],
+      [3900, 600],
       [6000, 232],
       [8250, 152],
       [10300, 200],
@@ -993,7 +993,7 @@ export const LEVELS: LevelDefinition[] = [
       [1600, 184],
       [2500, 168],
       [3750, 152],
-      [5850, 820],
+      [5850, 615],
       [8050, 168],
       [9200, 184],
       [10250, 232],
@@ -1064,11 +1064,11 @@ export const LEVELS: LevelDefinition[] = [
     pits: [
       [1250, 176],
       [2050, 176],
-      [3450, 820],
-      [6300, 760],
+      [3450, 615],
+      [6300, 570],
       [7850, 184],
-      [8800, 820],
-      [10600, 800],
+      [8800, 615],
+      [10600, 600],
     ],
     solidObstacles: [
       { x: 1800, y: 370, width: 60, height: 80 },

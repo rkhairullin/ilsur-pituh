@@ -47,7 +47,7 @@ test("defines five themed campaign chapters with long normal routes", () => {
   expect(LEVELS[4]?.bossArena).toBe(true);
   expect(LEVELS[4]?.durationSeconds).toBe(BOSS_ARENA_SECONDS);
   expect(LEVELS.every((level) => level.checkpoints.length >= 2)).toBe(true);
-  expect(LEVELS[4]?.checkpoints[2]?.spawnX).toBe(9700);
+  expect(LEVELS[4]?.checkpoints[2]?.spawnX).toBe(9615);
   for (const level of LEVELS) {
     for (const checkpoint of level.checkpoints) {
       expect(
@@ -187,6 +187,19 @@ test("defines five themed campaign chapters with long normal routes", () => {
       ).toBe(true);
     }
   }
+});
+
+test("reduces only very wide pits by exactly one quarter", () => {
+  expect(
+    LEVELS.flatMap((level) => level.pits.map(({ width }) => width)).filter(
+      (width) => width >= 500,
+    ),
+  ).toEqual([600, 600, 600, 615, 615, 570, 615, 600]);
+  expect(
+    LEVELS[0]!.pits
+      .filter(({ width }) => width < 430)
+      .map(({ width }) => width),
+  ).toEqual([152, 176, 184, 216, 160, 176, 152]);
 });
 
 test("lifts brick clusters while preserving clearance above the meadow pit", () => {
