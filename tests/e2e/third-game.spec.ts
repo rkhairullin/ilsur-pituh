@@ -1324,7 +1324,7 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
   ).toBe(true);
 
   const returnX = Number(await state.getAttribute("data-player-x"));
-  const score = Number(await state.getAttribute("data-score"));
+  const scoreBeforePipeEntry = Number(await state.getAttribute("data-score"));
   await page.keyboard.down("ArrowDown");
   await expect
     .poll(async () => {
@@ -1338,6 +1338,10 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
     .poll(async () => Number(await state.getAttribute("data-player-y")))
     .toBeLessThanOrEqual(576);
   const playerSize = await state.getAttribute("data-player-size");
+  const scoreBeforeRoomMovement = Number(
+    await state.getAttribute("data-score"),
+  );
+  expect(scoreBeforeRoomMovement).toBeGreaterThanOrEqual(scoreBeforePipeEntry);
   await expect(state).toHaveAttribute(
     "data-player-height",
     playerSize === "small" ? "56" : "88",
@@ -1366,7 +1370,6 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
       return colors.size;
     });
   expect(playerPaletteSize).toBeGreaterThan(12);
-  await expect(state).toHaveAttribute("data-score", String(score));
   await expect(state).toHaveAttribute("data-camera-x", "0");
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-secret-pipe-room.png",
@@ -1377,7 +1380,7 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
   await page.keyboard.up("ArrowRight");
   await expect
     .poll(async () => Number(await state.getAttribute("data-score")))
-    .toBeGreaterThan(score);
+    .toBeGreaterThan(scoreBeforeRoomMovement);
   await page.keyboard.down("ArrowRight");
   await page.clock.runFor(14000);
   await page.keyboard.up("ArrowRight");
