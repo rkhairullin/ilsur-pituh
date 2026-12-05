@@ -282,6 +282,21 @@ async function driveRouteUntil(
       const obstacleKey = `${level}:${obstacleX}`;
       const widePit = nextPitWidth >= 430;
       const pitLead = widePit ? 250 : 100;
+      if (
+        pitX &&
+        level !== "3" &&
+        nextPit !== skipPitX &&
+        !widePit &&
+        handledPit !== pitKey &&
+        grounded === "false" &&
+        pitJumpStartedAt === null &&
+        playerX >= nextPit - 240 &&
+        playerX < nextPit
+      ) {
+        await page.keyboard.up("ArrowRight");
+        await page.clock.runFor(32);
+        continue;
+      }
       if (grounded === "true") {
         if (shootingPausedForJump) {
           await page.keyboard.down("KeyX");
