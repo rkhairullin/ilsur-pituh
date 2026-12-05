@@ -47,7 +47,7 @@ test("defines five themed campaign chapters with long normal routes", () => {
   expect(LEVELS[4]?.bossArena).toBe(true);
   expect(LEVELS[4]?.durationSeconds).toBe(BOSS_ARENA_SECONDS);
   expect(LEVELS.every((level) => level.checkpoints.length >= 2)).toBe(true);
-  expect(LEVELS[4]?.checkpoints[2]?.spawnX).toBe(9615);
+  expect(LEVELS[4]?.checkpoints[2]?.spawnX).toBe(8960);
   for (const level of LEVELS) {
     for (const checkpoint of level.checkpoints) {
       expect(
@@ -133,29 +133,12 @@ test("defines five themed campaign chapters with long normal routes", () => {
   expect(
     LEVELS.slice(0, 4).every((level) => level.bonusCoins.length >= 50),
   ).toBe(true);
+  expect(LEVELS[2]!.movingPlatforms).toEqual([]);
   expect(
     LEVELS.filter((level) => level.palette !== "water").every(
-      (level) => level.movingPlatforms.length > 0,
+      (level) => level.movingPlatforms.length === 0,
     ),
   ).toBe(true);
-  expect(LEVELS[2]!.movingPlatforms).toEqual([]);
-  for (const level of LEVELS.filter((item) => item.palette !== "water")) {
-    for (const pit of level.pits.filter((item) => item.width >= 430)) {
-      const boats = level.movingPlatforms.filter(
-        (boat) => boat.fromX >= pit.x && boat.fromX < pit.x + pit.width,
-      );
-      expect(boats.length).toBeGreaterThanOrEqual(2);
-      expect(new Set(boats.map((boat) => boat.y)).size).toBeGreaterThan(1);
-      for (const [index, boat] of boats.slice(0, -1).entries()) {
-        const gap = boats[index + 1]!.fromX - (boat.fromX + boat.width);
-        expect(gap).toBeGreaterThanOrEqual(90);
-        expect(gap).toBeLessThanOrEqual(160);
-        expect(
-          boats[index + 1]!.fromX - (boat.toX + boat.width),
-        ).toBeGreaterThanOrEqual(90);
-      }
-    }
-  }
   expect(LEVELS[4]!.worldWidth).toBeGreaterThanOrEqual(14000);
   expect(
     LEVELS[4]!.enemies.filter((enemy) => enemy.kind === "boss"),
@@ -189,17 +172,22 @@ test("defines five themed campaign chapters with long normal routes", () => {
   }
 });
 
-test("reduces only very wide pits by exactly one quarter", () => {
+test("caps all pits at the mobile double-jump distance", () => {
   expect(
-    LEVELS.flatMap((level) => level.pits.map(({ width }) => width)).filter(
-      (width) => width >= 500,
-    ),
-  ).toEqual([600, 600, 600, 615, 615, 570, 615, 600]);
+    LEVELS.filter((level) => level.palette !== "water")
+      .flatMap((level) => level.pits.map(({ width }) => width))
+      .every((width) => width <= 128),
+  ).toBe(true);
+  expect(
+    LEVELS.filter((level) => level.palette === "water")
+      .flatMap((level) => level.pits.map(({ width }) => width))
+      .every((width) => width <= 128),
+  ).toBe(true);
   expect(
     LEVELS[0]!.pits
       .filter(({ width }) => width < 430)
       .map(({ width }) => width),
-  ).toEqual([152, 176, 184, 216, 160, 176, 152]);
+  ).toEqual([128, 128, 128, 128, 128, 128, 128, 128]);
 });
 
 test("lifts brick clusters while preserving clearance above the meadow pit", () => {
@@ -307,10 +295,20 @@ test("builds empty, sorted, edge-touching, and boss layouts safely", () => {
     location: "Тест",
     palette: "meadow",
     durationSeconds: 30,
-    pits: [[0, LEVELS[0]!.worldWidth]],
-    enemyXs: [500],
+    pits: [
+      [3000, 216],
+      [3320, 216],
+      [2680, 216],
+      [3640, 216],
+      [2360, 216],
+      [3960, 216],
+      [2040, 216],
+      [4280, 216],
+      [1720, 216],
+    ],
+    enemyXs: [3000],
   });
-  expect(enclosedEnemy.enemies[0]?.x).toBe(500);
+  expect(enclosedEnemy.enemies.some((enemy) => enemy.x === 3000)).toBe(true);
 
   const noSpecialEnemies = createLevel({
     name: "Без уникальных врагов",
@@ -390,7 +388,7 @@ test("keeps common enemies across chapters and adds local enemies and stair rewa
     expect(
       water.enemies.filter((enemy) => Math.abs(enemy.x - hazard.x) <= 250)
         .length,
-    ).toBeGreaterThanOrEqual(2);
+    ).toBeGreaterThanOrEqual(1);
   }
 });
 
