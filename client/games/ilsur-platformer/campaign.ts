@@ -409,11 +409,7 @@ export function createLevel(options: {
   const pits = [...(options.pits ?? [])]
     .sort(([left], [right]) => left - right)
     .map(
-      ([x, width]) =>
-        [x, width >= 430 ? width : Math.min(width, maxJumpPitWidth)] as [
-          number,
-          number,
-        ],
+      ([x, width]) => [x, Math.min(width, maxJumpPitWidth)] as [number, number],
     );
   const checkpointXs = [
     0,
@@ -447,29 +443,7 @@ export function createLevel(options: {
             brick.x < pitX + width && brick.x + brick.width > pitX,
         ),
     );
-  const movingPlatforms: MovingPlatformDefinition[] =
-    options.palette === "water"
-      ? []
-      : pits.flatMap(([x, width], pitIndex) => {
-          if (width < 430) return [];
-          const count = Math.max(2, Math.floor(width / 420));
-          const segmentWidth = width / count;
-          const boatWidth = Math.min(250, segmentWidth - 102);
-          const travelDistance = Math.max(0, segmentWidth - boatWidth - 92);
-          return Array.from({ length: count }, (_, boatIndex) => {
-            const fromX = x + segmentWidth * boatIndex;
-            const toX = Math.min(x + width - boatWidth, fromX + travelDistance);
-            return {
-              id: `${options.palette}-boat-${pitIndex + 1}-${boatIndex + 1}`,
-              x: fromX,
-              fromX,
-              toX,
-              y: groundY - 22 + (boatIndex % 2) * 72,
-              width: boatWidth,
-              speed: 76 + boatIndex * 8,
-            };
-          });
-        });
+  const movingPlatforms: MovingPlatformDefinition[] = [];
   const obstacles = options.solidObstacles ?? [];
   const flowerPipeIndexes = new Set(options.flowerPipeIndexes ?? []);
   const firebarPipeIndexes = new Set(options.firebarPipeIndexes ?? []);

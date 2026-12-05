@@ -262,7 +262,7 @@ export function createGameState(encoreLevel = 0): GameState {
     inSecretRoom: false,
     secretPipeId: chooseSecretPipe(level.pipes),
     pipeSecretRoom: null,
-    movingPlatforms: createMovingPlatforms(level.movingPlatforms),
+    movingPlatforms: [],
     enemies: createEnemies(level.enemies),
     defeatedEnemies: [],
     particles: [],
@@ -284,13 +284,6 @@ export function getSubmersion(player: Player, level = LEVELS[0]!) {
       (player.y + player.height - level.waterSurfaceY) / player.height,
     ),
   );
-}
-
-function createMovingPlatforms(definitions: MovingPlatformDefinition[]) {
-  return definitions.map((platform) => ({
-    ...platform,
-    direction: 1 as const,
-  }));
 }
 
 function createEnemies(definitions: EnemySpawn[]) {
@@ -403,7 +396,7 @@ function resetForNextLevel(state: GameState) {
   state.inSecretRoom = false;
   state.secretPipeId = chooseSecretPipe(level.pipes);
   state.pipeSecretRoom = null;
-  state.movingPlatforms = createMovingPlatforms(level.movingPlatforms);
+  state.movingPlatforms = [];
   state.enemies = createEnemies(level.enemies);
   state.defeatedEnemies = [];
   state.particles = [];

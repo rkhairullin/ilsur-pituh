@@ -487,10 +487,18 @@ test("restarts a completed campaign as a harder encore", async () => {
   completedGame.campaign.status = "complete";
   completedGame.player.x =
     LEVELS.at(-1)!.worldWidth - completedGame.player.width;
-  completedGame.movingPlatforms = completedGame.movingPlatforms.slice(0, 1);
-  completedGame.movingPlatforms[0]!.x = completedGame.player.x - 10;
-  completedGame.movingPlatforms[0]!.y =
-    completedGame.player.y + completedGame.player.height;
+  completedGame.movingPlatforms = [
+    {
+      id: "test-boat",
+      x: completedGame.player.x - 10,
+      fromX: completedGame.player.x - 10,
+      toX: completedGame.player.x - 10,
+      y: completedGame.player.y + completedGame.player.height,
+      width: 80,
+      speed: 0,
+      direction: 1,
+    },
+  ];
   completedGame.enemies = LEVELS.at(-1)!.enemies.map((enemy) => ({
     ...enemy,
     direction: -1,
