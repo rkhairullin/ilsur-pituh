@@ -43,6 +43,33 @@ const neutral: GameControls = {
   shoot: false,
 };
 
+test("creates moving platforms from level definitions", () => {
+  const level = LEVELS[0]!;
+  const originalPlatforms = [...level.movingPlatforms];
+  level.movingPlatforms.push({
+    id: "test-boat",
+    x: 300,
+    fromX: 300,
+    toX: 380,
+    y: 428,
+    width: 90,
+    speed: 76,
+  });
+
+  try {
+    const state = createGameState();
+    expect(state.movingPlatforms).toEqual([
+      { ...level.movingPlatforms.at(-1)!, direction: 1 },
+    ]);
+  } finally {
+    level.movingPlatforms.splice(
+      0,
+      level.movingPlatforms.length,
+      ...originalPlatforms,
+    );
+  }
+});
+
 test("encore speeds up the world while preserving player movement and timer pace", () => {
   const normal = createGameState(0);
   const encore = createGameState(1);

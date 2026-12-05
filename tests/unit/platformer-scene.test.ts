@@ -603,6 +603,18 @@ test("draws the optimized art atlases for the hero, actors, objects, and castles
     size: 8,
     remainingSeconds: 1,
   });
+  state.movingPlatforms = [
+    {
+      id: "test-boat",
+      x: 300,
+      fromX: 300,
+      toX: 380,
+      y: 428,
+      width: 90,
+      speed: 76,
+      direction: 1,
+    },
+  ];
   drawPlatformerScene(context, 960, 540, state);
   state.player.facing = -1;
   drawPlatformerScene(context, 960, 540, state);
