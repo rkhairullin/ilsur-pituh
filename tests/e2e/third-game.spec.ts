@@ -153,6 +153,10 @@ async function driveRouteUntil(
       await page.keyboard.down("ArrowRight");
       const playerX = Number(x);
       const playerY = Number(y);
+      const nearbyObstacleEnemy =
+        obstacleX &&
+        enemyX &&
+        Math.abs(Number(obstacleX) - Number(enemyX)) <= 80;
       if (
         pendingEnemyProjectileDodge &&
         level !== "3" &&
@@ -263,7 +267,7 @@ async function driveRouteUntil(
       const nextObstacle = Number(obstacleX);
       const obstacleKey = `${level}:${obstacleX}`;
       const widePit = nextPitWidth >= 430;
-      const pitLead = widePit ? 250 : nextPitWidth >= 160 ? 180 : 40;
+      const pitLead = widePit ? 250 : 100;
       if (grounded === "true") {
         if (shootingPausedForJump) {
           await page.keyboard.down("KeyX");
@@ -319,31 +323,15 @@ async function driveRouteUntil(
         grounded === "false" &&
         jumpsUsed === "1" &&
         !usedSecondJump &&
-        playerX >= nextPit - 100 &&
+        pitJumpStartedAt !== null &&
+        now - pitJumpStartedAt >= 150 &&
+        playerX >= nextPit - 220 &&
         playerX < nextPit + nextPitWidth + 24
       ) {
         handledPit = pitKey;
         usedSecondJump = true;
         routeActions.push(`pit midair jump x=${playerX} pit=${nextPit}`);
         await tapJump(80);
-      } else if (
-        pitX &&
-        level !== "3" &&
-        nextPit !== skipPitX &&
-        !widePit &&
-        handledPit === pitKey &&
-        grounded === "false" &&
-        jumpsUsed === "1" &&
-        nextPitWidth >= 160 &&
-        !usedSecondJump &&
-        pitJumpStartedAt !== null &&
-        playerX >= nextPit - (nextPitWidth >= 200 ? 10 : 60) &&
-        playerX < nextPit + nextPitWidth + 24
-      ) {
-        usedSecondJump = true;
-        routeActions.push(`pit second jump x=${playerX} pit=${nextPit}`);
-        await tapJump(80);
-        pitJumpStartedAt = now;
       } else if (
         level === "3" &&
         enemyX &&
@@ -375,6 +363,7 @@ async function driveRouteUntil(
         enemyX &&
         enemyId &&
         level !== "3" &&
+        !nearbyObstacleEnemy &&
         !jumpedEnemies.has(enemyId) &&
         playerX >= Number(enemyX) - (enemyId.includes("-flyer-") ? 140 : 240) &&
         playerX < Number(enemyX) + 50 &&
@@ -393,6 +382,7 @@ async function driveRouteUntil(
         enemyX &&
         enemyId &&
         level !== "3" &&
+        !nearbyObstacleEnemy &&
         !jumpedEnemies.has(enemyId) &&
         playerX >= Number(enemyX) - (enemyId.includes("-flyer-") ? 100 : 180) &&
         playerX < Number(enemyX) + 50 &&
@@ -414,7 +404,7 @@ async function driveRouteUntil(
         obstacleX &&
         nextObstacle !== skipObstacleX &&
         grounded === "true" &&
-        playerX >= nextObstacle - 160 &&
+        playerX >= nextObstacle - (nearbyObstacleEnemy ? 260 : 160) &&
         playerX < nextObstacle + Number(obstacleWidth) &&
         (handledObstacle !== obstacleKey ||
           (playerX >= nextObstacle - 45 &&
@@ -429,6 +419,14 @@ async function driveRouteUntil(
           `obstacle jump x=${playerX} obstacle=${nextObstacle}`,
         );
         await tapJump(80);
+        if (nearbyObstacleEnemy) {
+          await page.clock.runFor(180);
+          routeActions.push(
+            `obstacle double jump x=${playerX} obstacle=${nextObstacle}`,
+          );
+          await tapJump(80);
+          if (enemyId) jumpedEnemies.add(enemyId);
+        }
       } else if (
         firebarX &&
         playerX >= nextFirebar - 150 &&
@@ -505,6 +503,10 @@ async function driveRouteUntil(
           usedSecondJump = false;
         } else {
           pitJumpStartedAt = now;
+          await page.clock.runFor(180);
+          usedSecondJump = true;
+          routeActions.push(`pit midair jump x=${playerX} pit=${nextPit}`);
+          await tapJump(80);
         }
       } else {
         if (level === "3") {

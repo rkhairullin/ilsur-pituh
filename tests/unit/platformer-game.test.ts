@@ -43,6 +43,33 @@ const neutral: GameControls = {
   shoot: false,
 };
 
+test("creates moving platforms from level definitions", () => {
+  const level = LEVELS[0]!;
+  const originalPlatforms = [...level.movingPlatforms];
+  level.movingPlatforms.push({
+    id: "test-boat",
+    x: 300,
+    fromX: 300,
+    toX: 380,
+    y: 428,
+    width: 90,
+    speed: 76,
+  });
+
+  try {
+    const state = createGameState();
+    expect(state.movingPlatforms).toEqual([
+      { ...level.movingPlatforms.at(-1)!, direction: 1 },
+    ]);
+  } finally {
+    level.movingPlatforms.splice(
+      0,
+      level.movingPlatforms.length,
+      ...originalPlatforms,
+    );
+  }
+});
+
 test("encore speeds up the world while preserving player movement and timer pace", () => {
   const normal = createGameState(0);
   const encore = createGameState(1);
@@ -325,8 +352,6 @@ test("route pits require a jump but fit within the double-jump range", () => {
     42;
   const doubleJumpDistance =
     MOVE_SPEED * ((2 * JUMP_SPEED * 1.7) / GRAVITY) + 42;
-  const touchSingleJumpDistance =
-    MOVE_SPEED * touchSpeedScale(true) * ((2 * JUMP_SPEED) / GRAVITY) + 42;
   const touchDoubleJumpDistance =
     MOVE_SPEED *
       touchSpeedScale(true) *
@@ -334,7 +359,7 @@ test("route pits require a jump but fit within the double-jump range", () => {
       ((2 * JUMP_SPEED * 1.5) / GRAVITY) +
     42;
 
-  for (const level of LEVELS.slice(0, 4)) {
+  for (const level of LEVELS) {
     expect(level.pits.length).toBeGreaterThanOrEqual(6);
     for (const pit of level.pits) {
       expect(pit.width).toBeGreaterThan(noInputFallDistance);
@@ -350,26 +375,12 @@ test("route pits require a jump but fit within the double-jump range", () => {
           enemy.x - enemy.patrolDistance / 2 < pit.x + pit.width,
       );
       if (level.palette !== "water") expect(enemyCrossesPit).toBe(false);
-      if (pit.width < 430) {
-        expect(pit.width).toBeLessThan(doubleJumpDistance);
-        if (level.palette !== "water") {
-          expect(pit.width).toBeGreaterThan(touchSingleJumpDistance);
-          if (pit.width === 216) {
-            expect(pit.width).toBeGreaterThan(touchSingleJumpDistance * 1.45);
-            expect(pit.width).toBeLessThan(touchDoubleJumpDistance - 30);
-          }
-        }
+      expect(pit.width).toBeLessThan(doubleJumpDistance);
+      if (level.palette === "water") {
+        expect(pit.width).toBeLessThanOrEqual(128);
       } else {
-        expect(pit.width).toBeGreaterThan(doubleJumpDistance);
-        if (level.palette === "water") {
-          expect(
-            level.movingPlatforms.some((boat) => boat.fromX === pit.x),
-          ).toBe(false);
-        } else {
-          expect(
-            level.movingPlatforms.some((boat) => boat.fromX === pit.x),
-          ).toBe(true);
-        }
+        expect(pit.width).toBeLessThanOrEqual(128);
+        expect(pit.width).toBeLessThan(touchDoubleJumpDistance - 30);
       }
     }
     if (level.palette === "water") {
@@ -389,9 +400,10 @@ test("route pits require a jump but fit within the double-jump range", () => {
   expect(MAX_JUMP_HEIGHT).toBeGreaterThan(100);
 });
 
-test("a timed double jump clears every short pit at phone movement speed", () => {
-  for (const [levelIndex, level] of LEVELS.slice(0, 4).entries()) {
-    for (const pit of level.pits.filter(({ width }) => width < 430)) {
+test("a timed double jump clears every pit at phone movement speed", () => {
+  for (const [levelIndex, level] of LEVELS.entries()) {
+    if (level.palette === "water") continue;
+    for (const pit of level.pits) {
       const state = createGameState();
       state.campaign.levelIndex = levelIndex;
       state.enemies = [];
@@ -414,7 +426,7 @@ test("a timed double jump clears every short pit at phone movement speed", () =>
 
         crossedPit =
           state.player.x + state.player.width > pit.x + pit.width &&
-          (level.palette === "water" || state.player.grounded);
+          state.player.grounded;
         if (crossedPit) break;
       }
 
@@ -422,77 +434,6 @@ test("a timed double jump clears every short pit at phone movement speed", () =>
       expect(state.campaign.status).toBe("playing");
     }
   }
-});
-
-test("crosses a shortened large pit at phone movement speed using its boats", () => {
-  const state = createGameState();
-  const level = LEVELS[0]!;
-  const pit = level.pits.find(({ width }) => width >= 500)!;
-  const startingLives = state.campaign.lives;
-  state.enemies = [];
-  state.campaign.remainingSeconds = 999;
-  state.player.x = pit.x - state.player.width - 16;
-  state.player.y = level.groundY - state.player.height;
-  state.player.grounded = true;
-  let approachJumpStarted = false;
-  let jumpStartedAt = -1;
-  let usedSecondJump = false;
-
-  for (let frame = 0; frame < 1200; frame += 1) {
-    const player = state.player;
-    const boat = state.movingPlatforms.find(
-      (platform) =>
-        player.grounded &&
-        player.x + player.width > platform.x &&
-        player.x < platform.x + platform.width &&
-        Math.abs(player.y + player.height - platform.y) < 2,
-    );
-    let jump = false;
-    if (
-      player.grounded &&
-      !boat &&
-      !approachJumpStarted &&
-      player.x >= pit.x - 80
-    ) {
-      approachJumpStarted = true;
-      jumpStartedAt = frame;
-      jump = true;
-    } else if (boat && player.x + player.width >= boat.x + boat.width - 20) {
-      jumpStartedAt = frame;
-      usedSecondJump = false;
-      jump = true;
-    } else if (
-      !player.grounded &&
-      player.jumpsUsed === 1 &&
-      !usedSecondJump &&
-      frame - jumpStartedAt >= 12
-    ) {
-      usedSecondJump = true;
-      jump = true;
-    } else if (player.grounded) {
-      usedSecondJump = false;
-    }
-
-    stepGame(
-      state,
-      { ...neutral, right: true, jump },
-      1 / 60,
-      touchSpeedScale(true),
-    );
-    if (
-      state.player.x >= pit.x + pit.width + 42 &&
-      state.player.grounded &&
-      state.campaign.status === "playing"
-    ) {
-      break;
-    }
-  }
-
-  expect(pit.width).toBe(600);
-  expect(state.player.x).toBeGreaterThanOrEqual(pit.x + pit.width + 42);
-  expect(state.player.grounded).toBe(true);
-  expect(state.campaign.lives).toBe(startingLives);
-  expect(state.campaign.status).toBe("playing");
 });
 
 test("solid vertical obstacles block both sides and support landing and head hits", () => {
@@ -1909,6 +1850,18 @@ test("a timer reaching zero outside the finish tally does not advance the campai
 
 test("moving boats travel back and forth and carry a player standing on them", () => {
   const state = createGameState();
+  state.movingPlatforms = [
+    {
+      id: "test-boat",
+      x: 100,
+      fromX: 100,
+      toX: 110,
+      y: 400,
+      width: 120,
+      speed: 80,
+      direction: 1,
+    },
+  ];
   const boat = state.movingPlatforms[0]!;
   state.player.x = boat.x + 20;
   state.player.y = boat.y - state.player.height;
@@ -1919,6 +1872,17 @@ test("moving boats travel back and forth and carry a player standing on them", (
 
   expect(boat.x).toBeGreaterThan(boat.fromX);
   expect(state.player.x).toBeGreaterThan(startX);
+
+  for (let frame = 0; frame < 10 && boat.direction === 1; frame += 1) {
+    stepGame(state, neutral, 0.05);
+  }
+  expect(boat.x).toBe(boat.toX);
+  expect(boat.direction).toBe(-1);
+  for (let frame = 0; frame < 10 && boat.direction === -1; frame += 1) {
+    stepGame(state, neutral, 0.05);
+  }
+  expect(boat.x).toBe(boat.fromX);
+  expect(boat.direction).toBe(1);
 });
 
 test("player form survives chapter transitions while chapter pickups reset", () => {
