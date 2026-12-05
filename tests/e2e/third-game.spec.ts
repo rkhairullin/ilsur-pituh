@@ -1776,6 +1776,8 @@ test("@visual shows a defeated enemy's knockback animation", async ({
     state,
     async () => Number(await state.getAttribute("data-enemy-defeats")) > 0,
   );
+  await page.keyboard.up("ArrowRight");
+  await page.keyboard.up("KeyX");
   await page.keyboard.press("Escape");
   await expect(state).toHaveAttribute("data-status", "paused");
   await expect(state).toHaveAttribute("data-enemy-defeats", /^[1-9][0-9]*$/);
