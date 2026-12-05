@@ -768,11 +768,17 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       (element as HTMLElement).remove(),
     );
     await page.getByRole("button", { name: "Вернуться на подиум" }).click();
+    const freezeTimeBonusPulse = await page.addStyleTag({
+      content: "#time-bonus { animation: none !important; }",
+    });
     await expect(timeBonus).toHaveScreenshot(
       "third-game-time-bonus-label.png",
       {
         maxDiffPixels: 10,
       },
+    );
+    await freezeTimeBonusPulse.evaluate((element) =>
+      (element as HTMLElement).remove(),
     );
     const scoreBeforeBonusTick = Number(await state.getAttribute("data-score"));
     const secondsBeforeBonusTick = Number(
