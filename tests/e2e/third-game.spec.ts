@@ -1800,7 +1800,7 @@ test("@visual keeps nearby objects readable after a defeat", async ({
     return {
       x: Math.floor(Math.max(bounds.x, bounds.x + playerX * scaleX - 180)),
       y: Math.floor(Math.max(bounds.y, bounds.y + playerY * scaleY - 120)),
-      width: 420,
+      width: 419,
       height: 260,
     };
   });
