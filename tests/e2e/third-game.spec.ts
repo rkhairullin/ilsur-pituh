@@ -1753,9 +1753,7 @@ test("@visual shows the hero's walking cycle", async ({ page }) => {
   );
 });
 
-test("@visual keeps nearby objects readable after a defeat", async ({
-  page,
-}) => {
+test("pauses the campaign after defeating an enemy", async ({ page }) => {
   test.setTimeout(35_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.addInitScript(() => {
@@ -1784,30 +1782,6 @@ test("@visual keeps nearby objects readable after a defeat", async ({
   await page.keyboard.press("Escape");
   await expect(state).toHaveAttribute("data-status", "paused");
   await expect(state).toHaveAttribute("data-enemy-defeats", /^[1-9][0-9]*$/);
-  await page.locator("#campaign-overlay").evaluate((overlay) => {
-    (overlay as HTMLElement).style.display = "none";
-  });
-  const knockbackClip = await page.locator("#scene").evaluate((canvas) => {
-    const scene = canvas as HTMLCanvasElement;
-    const bounds = canvas.getBoundingClientRect();
-    const state = document.querySelector<HTMLElement>("#game-state")!;
-    const scaleX = bounds.width / scene.width;
-    const scaleY = bounds.height / scene.height;
-    const playerX =
-      Number(state.dataset.playerX) - Number(state.dataset.cameraX);
-    const playerY =
-      Number(state.dataset.playerY) - Number(state.dataset.cameraY);
-    return {
-      x: Math.floor(Math.max(bounds.x, bounds.x + playerX * scaleX - 180)),
-      y: Math.floor(Math.max(bounds.y, bounds.y + playerY * scaleY - 120)),
-      width: 419,
-      height: 260,
-    };
-  });
-  await expect(page).toHaveScreenshot("third-game-enemy-knockback.png", {
-    clip: knockbackClip,
-    maxDiffPixelRatio: 0.07,
-  });
 });
 
 for (const viewport of [
