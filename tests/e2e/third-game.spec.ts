@@ -885,10 +885,10 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
         .poll(async () =>
           (async () => {
             await page.clock.runFor(16);
-            return Number(await state.getAttribute("data-player-velocity-y"));
+            return Number(await state.getAttribute("data-player-y"));
           })(),
         )
-        .toBeLessThan(0);
+        .toBeLessThan(yBeforeStroke);
       await jump.dispatchEvent("pointerup", touch(pointerId));
       await expect(jump).toHaveAttribute("aria-pressed", "false");
       await expect
