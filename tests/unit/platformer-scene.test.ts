@@ -603,6 +603,18 @@ test("draws the optimized art atlases for the hero, actors, objects, and castles
     size: 8,
     remainingSeconds: 1,
   });
+  state.movingPlatforms = [
+    {
+      id: "test-boat",
+      x: 300,
+      fromX: 300,
+      toX: 380,
+      y: 428,
+      width: 90,
+      speed: 76,
+      direction: 1,
+    },
+  ];
   drawPlatformerScene(context, 960, 540, state);
   state.player.facing = -1;
   drawPlatformerScene(context, 960, 540, state);
@@ -610,6 +622,8 @@ test("draws the optimized art atlases for the hero, actors, objects, and castles
   drawPlatformerScene(context, 960, 540, state);
   state.player.facing = 1;
   state.player.velocityX = 100;
+  context.drawImage = drawImage;
+  drawPlatformerScene(context, 960, 540, state);
   context.drawImage =
     undefined as unknown as CanvasRenderingContext2D["drawImage"];
   drawPlatformerScene(context, 960, 540, state);
@@ -621,6 +635,18 @@ test("draws the optimized art atlases for the hero, actors, objects, and castles
 
   const atlasDraws = vi.mocked(context.drawImage).mock.calls;
   expect(atlasDraws.length).toBeGreaterThan(0);
+  expect(
+    atlasDraws.some(
+      ([, sourceX, sourceY, , , , , width, height]) =>
+        sourceX === 0 && sourceY === 256 && width === 58 && height === 58,
+    ),
+  ).toBe(true);
+  expect(
+    atlasDraws.some(
+      ([, sourceX, sourceY, , , , , width, height]) =>
+        sourceX === 192 && sourceY === 256 && width === 58 && height === 58,
+    ),
+  ).toBe(true);
   expect(
     atlasDraws.some(
       ([, sourceX, sourceY, sourceWidth, sourceHeight]) =>
