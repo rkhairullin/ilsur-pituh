@@ -405,7 +405,7 @@ export function createLevel(options: {
   bossArena?: boolean;
 }): LevelDefinition {
   const worldWidth = options.bossArena ? bossWorldWidth : standardWorldWidth;
-  const maxJumpPitWidth = options.palette === "water" ? 128 : 216;
+  const maxJumpPitWidth = 128;
   const pits = [...(options.pits ?? [])]
     .sort(([left], [right]) => left - right)
     .map(

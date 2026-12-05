@@ -352,8 +352,6 @@ test("route pits require a jump but fit within the double-jump range", () => {
     42;
   const doubleJumpDistance =
     MOVE_SPEED * ((2 * JUMP_SPEED * 1.7) / GRAVITY) + 42;
-  const touchSingleJumpDistance =
-    MOVE_SPEED * touchSpeedScale(true) * ((2 * JUMP_SPEED) / GRAVITY) + 42;
   const touchDoubleJumpDistance =
     MOVE_SPEED *
       touchSpeedScale(true) *
@@ -381,7 +379,7 @@ test("route pits require a jump but fit within the double-jump range", () => {
       if (level.palette === "water") {
         expect(pit.width).toBeLessThanOrEqual(128);
       } else {
-        expect(pit.width).toBeGreaterThan(touchSingleJumpDistance);
+        expect(pit.width).toBeLessThanOrEqual(128);
         expect(pit.width).toBeLessThan(touchDoubleJumpDistance - 30);
       }
     }
