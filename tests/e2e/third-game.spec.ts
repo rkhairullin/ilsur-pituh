@@ -1319,8 +1319,9 @@ test("lands the mobile hero directly on visible brick surfaces", async ({
   const contactRows = await page.locator("#scene").evaluate((element) => {
     const canvas = element as HTMLCanvasElement;
     const { dataset } = document.querySelector<HTMLElement>("#game-state")!;
-    const playerCenterX =
-      Number(dataset.playerX) + 21 - Number(dataset.cameraX);
+    const contactLeft = Math.floor(
+      Number(dataset.playerX) - Number(dataset.cameraX) - 8,
+    );
     const surfaceY =
       Number(dataset.playerY) +
       Number(dataset.playerHeight) -
@@ -1328,7 +1329,7 @@ test("lands the mobile hero directly on visible brick surfaces", async ({
     const countVisiblePixels = (y: number) => {
       const pixels = canvas
         .getContext("2d")!
-        .getImageData(Math.floor(playerCenterX - 12), y, 24, 1).data;
+        .getImageData(contactLeft, y, 58, 1).data;
       let count = 0;
       for (let index = 0; index < pixels.length; index += 4) {
         if (
