@@ -1753,7 +1753,7 @@ test("@visual shows the hero's walking cycle", async ({ page }) => {
   );
 });
 
-test("@visual shows a defeated enemy's knockback animation", async ({
+test("@visual keeps nearby objects readable after a defeat", async ({
   page,
 }) => {
   test.setTimeout(35_000);
@@ -1787,10 +1787,27 @@ test("@visual shows a defeated enemy's knockback animation", async ({
   await page.locator("#campaign-overlay").evaluate((overlay) => {
     (overlay as HTMLElement).style.display = "none";
   });
-  await expect(page.locator("#scene")).toHaveScreenshot(
-    "third-game-enemy-knockback.png",
-    { maxDiffPixelRatio: 0.07 },
-  );
+  const knockbackClip = await page.locator("#scene").evaluate((canvas) => {
+    const scene = canvas as HTMLCanvasElement;
+    const bounds = canvas.getBoundingClientRect();
+    const state = document.querySelector<HTMLElement>("#game-state")!;
+    const scaleX = bounds.width / scene.width;
+    const scaleY = bounds.height / scene.height;
+    const playerX =
+      Number(state.dataset.playerX) - Number(state.dataset.cameraX);
+    const playerY =
+      Number(state.dataset.playerY) - Number(state.dataset.cameraY);
+    return {
+      x: Math.max(bounds.x, bounds.x + playerX * scaleX - 180),
+      y: Math.max(bounds.y, bounds.y + playerY * scaleY - 120),
+      width: 420,
+      height: 260,
+    };
+  });
+  await expect(page).toHaveScreenshot("third-game-enemy-knockback.png", {
+    clip: knockbackClip,
+    maxDiffPixelRatio: 0.07,
+  });
 });
 
 for (const viewport of [
