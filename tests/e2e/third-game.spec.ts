@@ -74,6 +74,7 @@ async function driveRouteUntil(
         grounded,
         jumpsUsed,
         enemyProjectileCount,
+        pipeFlowerVisible,
         firebarX,
         firebarActive,
         obstacleX,
@@ -103,6 +104,7 @@ async function driveRouteUntil(
           grounded: dataset.grounded,
           jumpsUsed: dataset.jumpsUsed,
           enemyProjectileCount: dataset.enemyProjectileCount,
+          pipeFlowerVisible: dataset.nextPipeFlowerVisible,
           firebarX: dataset.nextFirebarX,
           firebarActive: dataset.nextFirebarActive,
           obstacleX: dataset.nextObstacleX,
@@ -157,6 +159,18 @@ async function driveRouteUntil(
         obstacleX &&
         enemyX &&
         Math.abs(Number(obstacleX) - Number(enemyX)) <= 80;
+      if (
+        enemyId?.endsWith("-flower") &&
+        level !== "3" &&
+        pipeFlowerVisible === "true" &&
+        grounded === "true" &&
+        playerX >= Number(enemyX) - 260 &&
+        playerX < Number(enemyX)
+      ) {
+        await page.keyboard.up("ArrowRight");
+        await page.clock.runFor(32);
+        continue;
+      }
       if (
         pendingEnemyProjectileDodge &&
         level !== "3" &&
