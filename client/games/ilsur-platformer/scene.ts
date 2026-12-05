@@ -120,10 +120,10 @@ const atlasContent = {
       [42, 43, 154, 103],
       [22, 40, 167, 88],
       [58, 13, 155, 157],
-      [40, 15, 144, 155],
+      [40, 13, 144, 96],
       [19, 14, 156, 156],
       [67, 0, 128, 138],
-      [17, 0, 239, 143],
+      [0, 0, 256, 161],
       [0, 0, 215, 141],
     ],
   },
@@ -809,14 +809,15 @@ export function drawPlatformerScene(
       continue;
     }
     const cracked = brick.coins > 0;
+    const brickSourceX = cracked ? 486 : 405;
     if (
       !drawAtlasRegion(
         context,
         "items",
-        cracked ? 480 : 384,
-        0,
-        96,
-        128,
+        brickSourceX,
+        47,
+        69,
+        66,
         brick.x,
         brick.y,
         brick.width,
