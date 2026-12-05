@@ -1262,6 +1262,107 @@ test("pipe flowers emerge and hide on a deterministic cycle", async ({
   await expect(state).toHaveAttribute("data-next-pipe-flower-visible", "true");
 });
 
+test("lands the mobile hero directly on visible brick surfaces", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.clock.install();
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок на кирпичах",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await expect(state).toHaveAttribute("data-grounded", "true");
+
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.down("Space");
+  await expect(page.getByRole("button", { name: "Вправо" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByRole("button", { name: "Прыжок" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.clock.runFor(100);
+  await page.keyboard.up("Space");
+  await page.clock.runFor(50);
+  await page.keyboard.down("Space");
+  await page.clock.runFor(500);
+  await page.keyboard.up("ArrowRight");
+  await page.keyboard.up("Space");
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(50);
+      return state.getAttribute("data-grounded");
+    })
+    .toBe("true");
+  await expect
+    .poll(async () => {
+      const { playerY, playerHeight } = await state.evaluate((element) => {
+        const { dataset } = element as HTMLElement;
+        return {
+          playerY: Number(dataset.playerY),
+          playerHeight: Number(dataset.playerHeight),
+        };
+      });
+      return playerY + playerHeight;
+    })
+    .toBe(314);
+
+  const contactRows = await page.locator("#scene").evaluate((element) => {
+    const canvas = element as HTMLCanvasElement;
+    const { dataset } = document.querySelector<HTMLElement>("#game-state")!;
+    const playerCenterX =
+      Number(dataset.playerX) + 21 - Number(dataset.cameraX);
+    const surfaceY =
+      Number(dataset.playerY) +
+      Number(dataset.playerHeight) -
+      Number(dataset.cameraY);
+    const countVisiblePixels = (y: number) => {
+      const pixels = canvas
+        .getContext("2d")!
+        .getImageData(Math.floor(playerCenterX - 12), y, 24, 1).data;
+      let count = 0;
+      for (let index = 0; index < pixels.length; index += 4) {
+        if (
+          pixels[index] !== 121 ||
+          pixels[index + 1] !== 198 ||
+          pixels[index + 2] !== 230
+        ) {
+          count += 1;
+        }
+      }
+      return count;
+    };
+    return {
+      hero: countVisiblePixels(Math.floor(surfaceY) - 1),
+      brick: countVisiblePixels(Math.floor(surfaceY)),
+      heroSolePixel: Array.from(
+        canvas
+          .getContext("2d")!
+          .getImageData(
+            Math.floor(Number(dataset.playerX) + 12 - Number(dataset.cameraX)),
+            Math.floor(surfaceY) - 1,
+            1,
+            1,
+          ).data,
+      ),
+    };
+  });
+  expect(contactRows.hero).toBeGreaterThan(0);
+  expect(contactRows.brick).toBeGreaterThan(0);
+  expect(contactRows.heroSolePixel[0]).toBeLessThan(32);
+  expect(contactRows.heroSolePixel[1]).toBeLessThan(32);
+  expect(contactRows.heroSolePixel[2]).toBeLessThan(32);
+});
+
 test("down on the unmarked secret pipe opens its coin room and returns in place", async ({
   page,
 }) => {

@@ -658,6 +658,69 @@ test("draws the optimized art atlases for the hero, actors, objects, and castles
   ).toBe(true);
   expect(
     atlasDraws.some(
+      ([, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height]) =>
+        sourceX === 405 &&
+        sourceY === 47 &&
+        sourceWidth === 69 &&
+        sourceHeight === 66 &&
+        LEVELS[0]!.bricks.some(
+          (brick) =>
+            brick.coins === 0 &&
+            x === brick.x &&
+            y === brick.y &&
+            width === brick.width &&
+            height === brick.height,
+        ),
+    ),
+  ).toBe(true);
+  expect(
+    atlasDraws.some(
+      ([, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height]) =>
+        sourceX === 486 &&
+        sourceY === 47 &&
+        sourceWidth === 69 &&
+        sourceHeight === 66 &&
+        LEVELS[0]!.bricks.some(
+          (brick) =>
+            brick.coins > 0 &&
+            x === brick.x &&
+            y === brick.y &&
+            width === brick.width &&
+            height === brick.height,
+        ),
+    ),
+  ).toBe(true);
+  expect(
+    atlasDraws.some(
+      ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
+        sourceX === 296 &&
+        sourceY === 512 / 3 + 13 &&
+        sourceWidth === 144 &&
+        sourceHeight === 96 &&
+        state.enemies.some(
+          (enemy) =>
+            enemy.kind === "armored" &&
+            enemy.health === 3 &&
+            y + height === enemy.y + enemy.height,
+        ),
+    ),
+  ).toBe(true);
+  expect(
+    atlasDraws.some(
+      ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
+        sourceX === 256 &&
+        sourceY === (512 / 3) * 2 &&
+        sourceWidth === 256 &&
+        sourceHeight === 161 &&
+        state.enemies.some(
+          (enemy) =>
+            enemy.kind === "pipe-flower" &&
+            y + height === enemy.y + enemy.height,
+        ),
+    ),
+  ).toBe(true);
+  expect(
+    atlasDraws.some(
       ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
         sourceX === 682 &&
         sourceY === 46 &&
