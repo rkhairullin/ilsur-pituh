@@ -866,21 +866,21 @@ export function drawPlatformerScene(
         2,
         4,
         4,
-        flower.x - 3,
-        flower.y - 4,
-        44,
-        42,
+        flower.x - 12,
+        flower.y - 21,
+        58,
+        58,
       )
     ) {
       continue;
     }
     context.fillStyle = "#f4cb62";
-    context.fillRect(flower.x + 12, flower.y + 12, 12, 20);
+    context.fillRect(flower.x + 11, flower.y + 17, 12, 20);
     context.fillStyle = "#ed5c64";
-    context.fillRect(flower.x + 2, flower.y + 4, 12, 12);
-    context.fillRect(flower.x + 22, flower.y + 4, 12, 12);
+    context.fillRect(flower.x - 4, flower.y + 1, 18, 18);
+    context.fillRect(flower.x + 20, flower.y + 1, 18, 18);
     context.fillStyle = "#fff7fc";
-    context.fillRect(flower.x + 12, flower.y, 12, 12);
+    context.fillRect(flower.x + 8, flower.y - 7, 18, 18);
   }
 
   const showLevelActors = state.ending !== "timeBonus";
@@ -1102,20 +1102,20 @@ export function drawPlatformerScene(
         2,
         4,
         4,
-        pickup.x - 5,
-        pickup.y - 5,
-        42,
-        42,
+        pickup.x - 12,
+        pickup.y - 21,
+        58,
+        58,
       )
     ) {
       continue;
     }
     context.fillStyle = "#9be56f";
-    context.fillRect(pickup.x, pickup.y + 10, 30, 24);
+    context.fillRect(pickup.x - 6, pickup.y + 7, 46, 30);
     context.fillStyle = "#f4cb62";
-    context.fillRect(pickup.x + 6, pickup.y, 18, 16);
+    context.fillRect(pickup.x + 1, pickup.y - 10, 32, 23);
     context.fillStyle = "#fff7fc";
-    context.fillRect(pickup.x + 12, pickup.y + 5, 4, 5);
+    context.fillRect(pickup.x + 13, pickup.y - 3, 6, 7);
   }
 
   for (const [index, checkpoint] of level.checkpoints.entries()) {

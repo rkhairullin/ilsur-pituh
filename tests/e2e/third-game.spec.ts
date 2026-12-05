@@ -1171,6 +1171,25 @@ test("@visual anchors the pixel hero to the ground on a phone", async ({
     await page.locator("#campaign-overlay").evaluate((element) => {
       element.remove();
     });
+    await page.locator(".game-hud").evaluate((element) => {
+      element.remove();
+    });
+    await page.locator("#scene").evaluate((element) => {
+      const source = element as HTMLCanvasElement;
+      const crop = document.createElement("canvas");
+      crop.id = "scene-pickups-crop";
+      crop.width = 360;
+      crop.height = 100;
+      crop.style.cssText =
+        "position:fixed;inset:auto;left:0;top:0;width:360px;height:100px;z-index:99;image-rendering:pixelated";
+      const context = crop.getContext("2d")!;
+      context.imageSmoothingEnabled = false;
+      context.drawImage(source, 360, 360, 360, 100, 0, 0, 360, 100);
+      document.body.append(crop);
+    });
+    await expect(page.locator("#scene-pickups-crop")).toHaveScreenshot(
+      "third-game-mobile-pickups-landscape.png",
+    );
     await page.locator("#scene").evaluate(
       (element, scale) => {
         const source = element as HTMLCanvasElement;
