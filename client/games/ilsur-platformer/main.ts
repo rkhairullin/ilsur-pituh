@@ -5,6 +5,7 @@ import {
   resumeGame,
   startHarderEncore,
   stepGame,
+  VIEW_WIDTH,
 } from "./game.js";
 import { renderCampaignStatus } from "./campaign-ui.js";
 import {
@@ -17,7 +18,11 @@ import {
   updateKeyboardInput,
   touchSpeedScale as getTouchSpeedScale,
 } from "./input.js";
-import { canvasCameraY, drawPlatformerScene } from "./scene.js";
+import {
+  canvasCameraY,
+  drawPlatformerScene,
+  preloadSceneArtwork,
+} from "./scene.js";
 import { currentLevel, encoreSpeedMultiplier, LEVELS } from "./campaign.js";
 import { BOSS_DESIGNS } from "./bosses.js";
 import {
@@ -30,7 +35,10 @@ import {
 declare global {
   interface Window {
     __ilsurE2E?: {
-      startAtBossCheckpoint(levelIndex: number, paused?: boolean): void;
+      startAtBossCheckpoint(
+        levelIndex: number,
+        paused?: boolean,
+      ): Promise<void>;
     };
   }
 }
@@ -140,12 +148,22 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
         levelIndex,
         checkpointIndex: level.checkpoints.length - 1,
       });
+      const boss = game.enemies.find((enemy) => enemy.kind === "boss")!;
+      game.player.x = Math.max(0, boss.homeX - VIEW_WIDTH * 0.52);
+      game.cameraX = Math.max(
+        0,
+        Math.min(
+          game.player.x - VIEW_WIDTH * 0.36,
+          level.worldWidth - VIEW_WIDTH,
+        ),
+      );
       if (paused) {
         game.campaign.status = "paused";
         game.bossIntroSeconds = 1.9;
         game.bossIntroText = BOSS_DESIGNS[level.bossType].taunt;
       }
       previousFrameTime = null;
+      return preloadSceneArtwork();
     },
   };
 }

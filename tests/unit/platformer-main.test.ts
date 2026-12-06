@@ -211,26 +211,49 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
 });
 
 test("exposes boss checkpoint startup only in the E2E build", async () => {
+  vi.stubGlobal("Image", undefined);
   const harness = await mount({ e2eTest: true });
   const e2eWindow = harness.window as EventTarget & {
     __ilsurE2E?: {
-      startAtBossCheckpoint(levelIndex: number, paused?: boolean): void;
+      startAtBossCheckpoint(
+        levelIndex: number,
+        paused?: boolean,
+      ): Promise<void>;
     };
   };
   expect(e2eWindow.__ilsurE2E).toBeDefined();
   expect(() => e2eWindow.__ilsurE2E!.startAtBossCheckpoint(99)).toThrow(
     "Для уровня нет босса",
   );
-  e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1);
+  await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1);
   harness.advance(0);
   expect(harness.output.dataset.level).toBe("2");
   expect(harness.output.dataset.bossType).toBe("dungeon");
   expect(harness.output.dataset.bossHealth).toBe("6");
   expect(harness.output.dataset.checkpoint).toBe("3");
+  expect(Number(harness.output.dataset.playerX)).toBeGreaterThan(10000);
   expect(harness.output.dataset.status).toBe("playing");
-  e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
+  await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
   harness.advance(0);
   expect(harness.output.dataset.status).toBe("paused");
+
+  let decodedImages = 0;
+  class TestImage {
+    src = "";
+
+    decode() {
+      decodedImages += 1;
+      return decodedImages === 1
+        ? Promise.reject(new Error("invalid test image"))
+        : Promise.resolve();
+    }
+  }
+  vi.stubGlobal("Image", TestImage);
+  await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
+  expect(decodedImages).toBeGreaterThan(10);
+  const loadedImageCount = decodedImages;
+  await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
+  expect(decodedImages).toBe(loadedImageCount * 2);
 });
 
 test("shows the introduced boss name, health, attack, and vulnerability in the HUD", async () => {

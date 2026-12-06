@@ -181,6 +181,35 @@ const pipePartUrls: Record<PipePart, string> = {
 const pipePartCache = new Map<PipePart, HTMLImageElement>();
 export const MOBILE_CANVAS_OBJECT_POSITION_Y = 0.6;
 
+async function preloadArtworkGroup<Name extends string>(
+  cache: Map<Name, HTMLImageElement>,
+  urls: Record<Name, string>,
+) {
+  await Promise.all(
+    Object.keys(urls).map(async (name) => {
+      const key = name as Name;
+      const src = urls[key];
+      let image = cache.get(key);
+      if (!image) {
+        image = new Image();
+        image.src = src;
+        cache.set(key, image);
+      }
+      await image.decode().catch(() => undefined);
+    }),
+  );
+}
+
+export async function preloadSceneArtwork() {
+  if (typeof Image === "undefined") return;
+  await Promise.all([
+    preloadArtworkGroup(atlasCache, atlasUrls),
+    preloadArtworkGroup(standaloneSpriteCache, standaloneSpriteUrls),
+    preloadArtworkGroup(meadowSpriteCache, meadowSpriteUrls),
+    preloadArtworkGroup(pipePartCache, pipePartUrls),
+  ]);
+}
+
 export function mobileCanvasCameraY(
   sceneWidth: number,
   sceneHeight: number,
