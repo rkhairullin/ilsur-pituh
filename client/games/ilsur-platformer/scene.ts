@@ -2030,7 +2030,7 @@ function drawStyledBoss(
   context: CanvasRenderingContext2D,
   enemy: Enemy,
   reducedMotion: boolean,
-) {
+): number {
   const type: BossType = enemy.bossType ?? "final";
   const bossSprites: Record<BossType, StandaloneSprite> = {
     meadow: "boss-meadow",
@@ -2110,6 +2110,7 @@ function drawStyledBoss(
   }
   if (mirror) context.scale(-1, 1);
   context.restore();
+  return visualY;
 }
 
 function drawBossAttackTelegraph(
@@ -2487,14 +2488,14 @@ export function drawPlatformerScene(
           "bottom",
         );
       }
-      drawStyledBoss(context, enemy, state.reducedMotion);
+      const bossVisualY = drawStyledBoss(context, enemy, state.reducedMotion);
       if (enemy.health > 0 && !("defeatTimeRemaining" in enemy)) {
         context.fillStyle = "#251137";
-        context.fillRect(enemy.x + 3, enemy.y - 12, enemy.width - 6, 6);
+        context.fillRect(enemy.x + 3, bossVisualY - 10, enemy.width - 6, 6);
         context.fillStyle = "#e5b45f";
         context.fillRect(
           enemy.x + 4,
-          enemy.y - 11,
+          bossVisualY - 9,
           (enemy.width - 8) * (enemy.health / enemy.maxHealth),
           4,
         );

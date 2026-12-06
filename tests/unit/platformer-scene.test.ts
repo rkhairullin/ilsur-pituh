@@ -1068,6 +1068,38 @@ test("draws every boss wind-up telegraph and the fallen animation", () => {
   expect(legacyContext.scale).toHaveBeenCalledWith(-1, 1);
 });
 
+test("keeps the boss health bar above each enlarged boss sprite", () => {
+  for (const level of LEVELS.filter((candidate) => candidate.bossType)) {
+    const context = makeContext();
+    const state = createGameState();
+    state.reducedMotion = true;
+    const boss = runtimeEnemy(
+      level.enemies.find((enemy) => enemy.kind === "boss")!,
+    );
+    boss.health = boss.maxHealth - 1;
+    state.enemies = [boss];
+    const visualY =
+      boss.y +
+      boss.height -
+      boss.height * (boss.bossType === "water" ? 0.86 : 1);
+
+    drawPlatformerScene(context, 960, 540, state);
+
+    expect(context.fillRect).toHaveBeenCalledWith(
+      boss.x + 3,
+      visualY - 10,
+      boss.width - 6,
+      6,
+    );
+    expect(context.fillRect).toHaveBeenCalledWith(
+      boss.x + 4,
+      visualY - 9,
+      (boss.width - 8) * (boss.health / boss.maxHealth),
+      4,
+    );
+  }
+});
+
 test("animates fish tails and jellyfish tentacles unless reduced motion is enabled", () => {
   const context = makeContext();
   const state = createGameState();
