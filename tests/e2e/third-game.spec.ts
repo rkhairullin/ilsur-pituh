@@ -21,16 +21,20 @@ async function driveRouteUntil(
   let pitJumpStartedAt: number | null = null;
   let usedSecondJump = false;
   let lastBossJumpAt = 0;
+  let bossFacingDirection: "left" | "right" | null = null;
   let lastObstacleJumpAt = 0;
-  let waitedAtBoss = false;
   let verifiedBossWave = false;
   let lastSwimStrokeAt = 0;
   let lastEnemyJumpAt = 0;
   let lastEnemyProjectileCount = 0;
   let pendingEnemyProjectileDodge = false;
+  let bossFightFrames = 0;
+  let bossApproachFrames = 0;
+  let routeClockStep = 64;
+  let stationaryFrames = 0;
+  let lastObservedX = "";
   let lastEnemyId = "";
   const jumpedEnemies = new Set<string>();
-  const firebarsSeenActive = new Set<string>();
   const firebarsReady = new Set<string>();
   let lastLevel = "";
   let lastLives = "";
@@ -49,7 +53,7 @@ async function driveRouteUntil(
   await page.keyboard.down("KeyX");
   try {
     for (let frame = 0; frame < 20_000; frame += 1) {
-      await page.clock.runFor(32);
+      await page.clock.runFor(routeClockStep);
       const now = await page.evaluate(() => Date.now());
       if (await stop()) return routeActions;
       const {
@@ -64,7 +68,10 @@ async function driveRouteUntil(
         lives,
         bossHealth,
         bossX,
+        bossHomeX,
         bossVulnerable,
+        bossAttack,
+        bossIntroSeconds,
         status,
         ending,
         onBoat,
@@ -94,7 +101,10 @@ async function driveRouteUntil(
           lives: dataset.lives,
           bossHealth: dataset.bossHealth,
           bossX: dataset.bossX,
+          bossHomeX: dataset.bossHomeX,
           bossVulnerable: dataset.bossVulnerable,
+          bossAttack: dataset.bossAttack,
+          bossIntroSeconds: dataset.bossIntroSeconds,
           status: dataset.status,
           ending: dataset.ending,
           onBoat: dataset.onBoat,
@@ -124,10 +134,12 @@ async function driveRouteUntil(
       if (status === "game-over") {
         if (await stop()) return routeActions;
         throw new Error(
-          `Попытки закончились: глава ${level}, x=${x}, жизни=${lives}, враг=${enemyX}/${enemyId}, провал ${pitX} (${pitWidth}), препятствие ${obstacleX}, огонь ${firebarX}, grounded=${grounded}, jumps=${jumpsUsed}, чекпоинт ${await state.getAttribute("data-checkpoint")}; маршрут: ${routeActions.slice(-8).join(" | ")}`,
+          `Попытки закончились: глава ${level}, x=${x}, жизни=${lives}, босс=${bossX}/${bossHealth}/${bossAttack}/${bossVulnerable}, враг=${enemyX}/${enemyId}, провал ${pitX} (${pitWidth}), препятствие ${obstacleX}, огонь ${firebarX}, grounded=${grounded}, jumps=${jumpsUsed}, чекпоинт ${await state.getAttribute("data-checkpoint")}; маршрут: ${routeActions.slice(-8).join(" | ")}`,
         );
       }
       if (level !== lastLevel || lives !== lastLives) {
+        bossFacingDirection = null;
+        bossFightFrames = 0;
         if (lastLives && lives !== lastLives) {
           routeActions.push(`life ${lastLives}->${lives} at x=${x}`);
         }
@@ -146,15 +158,135 @@ async function driveRouteUntil(
         lastSwimStrokeAt = 0;
         lastLevel = level ?? "";
         lastLives = lives ?? "";
+        stationaryFrames = 0;
       }
       if (ending === "death" || ending === "defeat") {
         await page.keyboard.up("ArrowRight");
         await page.keyboard.up("Space");
         continue;
       }
+      await page.keyboard.up("ArrowLeft");
       await page.keyboard.down("ArrowRight");
       const playerX = Number(x);
       const playerY = Number(y);
+      stationaryFrames =
+        Math.abs(playerX - Number(lastObservedX || playerX)) < 1
+          ? stationaryFrames + 1
+          : 0;
+      lastObservedX = x ?? "";
+      if (stationaryFrames > 1000 && ending === "none") {
+        throw new Error(
+          `Маршрут остановился: уровень ${level}, игрок x=${playerX}, y=${playerY}, grounded=${grounded}, босс=${bossX}/${bossHealth}/${bossAttack}, враг=${enemyId}/${enemyX}, яма=${pitX}/${pitWidth}, препятствие=${obstacleX}/${obstacleWidth}/${obstacleY}, огонь=${firebarX}/${firebarActive}, маршрут=${routeActions.slice(-6).join(" | ")}`,
+        );
+      }
+      const upcomingHazards = [pitX, enemyX, obstacleX, firebarX, bossX]
+        .filter((position) => position && Number(position) >= playerX)
+        .map((position) => Number(position) - playerX);
+      routeClockStep = upcomingHazards.some((distance) => distance <= 700)
+        ? 32
+        : 64;
+      if (
+        Number(bossHealth) > 0 &&
+        bossX &&
+        ["charge", "dive"].includes(bossAttack ?? "") &&
+        bossVulnerable !== "true" &&
+        Math.abs(playerX - Number(bossX)) < 700 &&
+        (!pitX ||
+          playerX < Number(pitX) - 300 ||
+          playerX > Number(pitX) + Number(pitWidth) + 300)
+      ) {
+        await page.keyboard.up("ArrowRight");
+        await page.keyboard.down("ArrowLeft");
+        bossFacingDirection = null;
+        await page.clock.runFor(64);
+        continue;
+      }
+      bossApproachFrames =
+        Number(bossHealth) > 0 &&
+        bossHomeX &&
+        playerX >= Number(bossHomeX) - 120
+          ? bossApproachFrames + 1
+          : 0;
+      if (bossApproachFrames > 3000) {
+        throw new Error(
+          `Застрял перед боссом: уровень ${level}, игрок x=${playerX}, y=${playerY}, grounded=${grounded}, шаг=${routeClockStep}, босс=${bossX}/${bossHealth}, атака=${bossAttack}, уязвим=${bossVulnerable}, жизни=${lives}, враг=${enemyId}/${enemyX}, яма=${pitX}/${pitWidth}, препятствие=${obstacleX}/${obstacleWidth}/${obstacleY}, огонь=${firebarX}/${firebarActive}, маршрут=${routeActions.slice(-6).join(" | ")}`,
+        );
+      }
+      const bossAttackRequiresDodge = [
+        "charge",
+        "dive",
+        "fire",
+        "snow",
+        "electric",
+        "lightning",
+      ].includes(bossAttack ?? "");
+      if (
+        Number(bossHealth) > 0 &&
+        bossX &&
+        bossAttackRequiresDodge &&
+        Math.abs(playerX - Number(bossX)) < 700 &&
+        grounded === "true" &&
+        now - lastBossJumpAt > 450
+      ) {
+        lastBossJumpAt = now;
+        await tapJump(50);
+        continue;
+      }
+      if (
+        Number(bossHealth) > 0 &&
+        bossX &&
+        bossHomeX &&
+        playerX >= Number(bossHomeX) - 120
+      ) {
+        const currentBossX = Number(bossX);
+        bossFightFrames =
+          Math.abs(playerX - currentBossX) <= 340 ? bossFightFrames + 1 : 0;
+        if (bossFightFrames > 900) {
+          throw new Error(
+            `Босс не получает урон: уровень ${level}, игрок x=${playerX}, босс x=${currentBossX}, здоровье=${bossHealth}, атака=${bossAttack}, уязвим=${bossVulnerable}, y=${playerY}, grounded=${grounded}`,
+          );
+        }
+        if (playerX < currentBossX - 260) {
+          await page.keyboard.up("ArrowLeft");
+          await page.keyboard.down("ArrowRight");
+          bossFacingDirection = "right";
+          await page.clock.runFor(32);
+          continue;
+        }
+        if (playerX > currentBossX + 80) {
+          await page.keyboard.up("ArrowRight");
+          await page.keyboard.down("ArrowLeft");
+          bossFacingDirection = "left";
+          await page.clock.runFor(32);
+          continue;
+        }
+        const desiredBossFacingDirection =
+          playerX < currentBossX ? "right" : "left";
+        if (bossFacingDirection !== desiredBossFacingDirection) {
+          const facingKey =
+            desiredBossFacingDirection === "right" ? "ArrowRight" : "ArrowLeft";
+          await page.keyboard.up("ArrowRight");
+          await page.keyboard.up("ArrowLeft");
+          await page.keyboard.down(facingKey);
+          await page.clock.runFor(32);
+          await page.keyboard.up(facingKey);
+          bossFacingDirection = desiredBossFacingDirection;
+          continue;
+        }
+        await page.keyboard.up("ArrowRight");
+        await page.keyboard.up("ArrowLeft");
+        if (
+          bossVulnerable === "true" &&
+          grounded === "true" &&
+          now - lastBossJumpAt > 450
+        ) {
+          lastBossJumpAt = now;
+          await tapJump(50);
+        } else {
+          await page.clock.runFor(32);
+        }
+        continue;
+      }
       const nearbyObstacleEnemy =
         obstacleX &&
         enemyX &&
@@ -196,13 +328,6 @@ async function driveRouteUntil(
           /^(2[0-9]|[3-9][0-9])$/,
         );
         verifiedBossWave = true;
-      }
-      if (Number(bossHealth) > 0 && playerX >= 10800 && !waitedAtBoss) {
-        waitedAtBoss = true;
-        await page.keyboard.up("ArrowRight");
-        await page.clock.runFor(2200);
-        await page.keyboard.down("ArrowRight");
-        continue;
       }
       if (
         enemyId?.includes("-flyer-") &&
@@ -271,8 +396,9 @@ async function driveRouteUntil(
       ) {
         await page.keyboard.up("ArrowRight");
         if (firebarActive === "true") {
-          firebarsSeenActive.add(firebarKey);
-        } else if (firebarsSeenActive.has(firebarKey)) {
+          await page.clock.runFor(50);
+          continue;
+        } else {
           firebarsReady.add(firebarKey);
         }
         await page.clock.runFor(50);
@@ -337,7 +463,7 @@ async function driveRouteUntil(
         Number(bossHealth) > 0 &&
         bossVulnerable === "true" &&
         bossX &&
-        playerX >= Number(bossX) - 180 &&
+        playerX >= Number(bossX) - 55 &&
         grounded === "true" &&
         now - lastBossJumpAt > 350
       ) {
@@ -436,11 +562,11 @@ async function driveRouteUntil(
         playerX >= nextObstacle - (nearbyObstacleEnemy ? 260 : 160) &&
         playerX < nextObstacle + Number(obstacleWidth) &&
         (handledObstacle !== obstacleKey ||
-          (playerX >= nextObstacle - 45 &&
+          (playerX >= nextObstacle - 160 &&
             now - lastObstacleJumpAt > 350 &&
             (!pitX ||
-              playerX < nextPit - 280 ||
-              playerX > nextPit + nextPitWidth + 280)))
+              playerX < nextPit - 200 ||
+              playerX > nextPit + nextPitWidth + 200)))
       ) {
         handledObstacle = obstacleKey;
         lastObstacleJumpAt = now;
@@ -633,6 +759,39 @@ test("direct private link requires login, catalog opens instructions", async ({
   await expect(page).toHaveURL("/ilsur-platformer/");
 });
 
+test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок боссов",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  const bosses = ["meadow", "dungeon", "water", "mountains", "final"];
+  for (const [index, bossType] of bosses.entries()) {
+    await page.evaluate(
+      (levelIndex) =>
+        window.__ilsurE2E?.startAtBossCheckpoint(levelIndex, true),
+      index,
+    );
+    await expect(state).toHaveAttribute("data-status", "paused");
+    await expect(state).toHaveAttribute("data-boss-type", bossType);
+    await expect(state).toHaveAttribute(
+      "data-boss-health",
+      index === 4 ? "9" : "6",
+    );
+    await expect(page.locator("#scene")).toHaveScreenshot(
+      `third-game-boss-${bossType}.png`,
+    );
+  }
+});
+
 test("pause and resume stop and restart the level timer", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.request.post("/login", {
@@ -719,7 +878,7 @@ test("the pause menu returns to the game catalog", async ({ page }) => {
 test("activates checkpoints, enters the water chapter, and swims with touch", async ({
   browser,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const context = await browser.newContext({
     viewport: { width: 1280, height: 720 },
     isMobile: true,
@@ -810,24 +969,27 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       state,
       async () => (await state.getAttribute("data-level")) === "2",
     );
-    await expect(page.locator("#level-time")).toHaveText("04:00");
+    await expect(page.locator("#level-time")).toHaveText(/04:5\d/);
     await expect(page.locator("#lives")).toHaveText(/^[3-6]$/);
     await expect(state).toHaveAttribute("data-checkpoint", "0");
     await expect(page.locator("#level-name")).toHaveText("Подземелье");
+    await page.evaluate(() => window.__ilsurE2E?.startAtBossCheckpoint(1));
+    await expect(state).toHaveAttribute("data-boss-type", "dungeon");
+    await expect(state).toHaveAttribute("data-boss-health", "6");
     await driveRouteUntil(
       page,
       state,
       async () => (await state.getAttribute("data-level")) === "3",
     );
     await expect(page.locator("#level-name")).toHaveText("Вода");
-    await expect(page.locator("#level-time")).toHaveText("05:00");
+    await expect(page.locator("#level-time")).toHaveText(/05:5\d/);
     await expect(state).toHaveAttribute("data-underwater", "true");
     await expect(state).toHaveAttribute("data-moving-platform-count", "0");
     await expect(state).toHaveAttribute("data-solid-obstacle-count", "7");
     await expect(state).toHaveAttribute("data-firebar-count", "6");
     await expect(state).toHaveAttribute(
       "data-enemy-kinds",
-      /^(fish|jellyfish|pipe-flower)(,(fish|jellyfish|pipe-flower))*$/,
+      /^(fish|jellyfish|pipe-flower|boss)(,(fish|jellyfish|pipe-flower|boss))*$/,
     );
     await expect
       .poll(async () => {
@@ -1067,7 +1229,7 @@ test("the retry button starts a fresh run after three pit falls", async ({
 
   await expect(state).toHaveAttribute("data-status", "playing");
   await expect(state).toHaveAttribute("data-lives", "3");
-  await expect(state).toHaveAttribute("data-time", "240");
+  await expect(state).toHaveAttribute("data-time", "300");
   await expect(state).toHaveAttribute("data-player-size", "small");
 });
 

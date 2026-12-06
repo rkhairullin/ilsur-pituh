@@ -76,6 +76,29 @@ body {
   touch-action: manipulation;
 }
 
+#boss-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(34vw, 320px);
+  padding: 4px 8px;
+  border: 1px solid #f4cb62;
+  border-radius: 999px;
+  background: #321744e8;
+}
+
+#boss-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#boss-health-meter {
+  width: clamp(44px, 7vw, 86px);
+  height: 10px;
+  accent-color: #ed5c85;
+}
+
 .time-bonus {
   position: absolute;
   top: 50%;

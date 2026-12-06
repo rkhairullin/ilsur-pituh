@@ -97,7 +97,7 @@ test("renders game-over and completed campaign messages", () => {
   expect(elements.restart.textContent).toBe("На бис: сложнее!");
   expect(elements.catalog.hidden).toBe(false);
 
-  campaign.encoreLevel = 18;
+  campaign.encoreLevel = 21;
   renderCampaignStatus(campaign, elements, new TextElement());
   expect(elements.restart.hidden).toBe(true);
   expect(elements.message.textContent).toBe(

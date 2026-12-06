@@ -21,6 +21,9 @@ jobs:
       - run: npm run format:check
       - run: npm run build
       - run: npm test
+      - run: npm run build
+        env:
+          VITE_E2E_TEST: "1"
       - run: npm run test:e2e
         env:
           PLAYWRIGHT_SKIP_BUILD: "1"

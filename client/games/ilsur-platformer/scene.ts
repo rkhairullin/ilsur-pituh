@@ -9,6 +9,9 @@ import {
   levelGoalLayout,
   type PipeDefinition,
 } from "./campaign.js";
+import { BOSS_DESIGNS } from "./bosses.js";
+import type { BossType } from "./campaign.js";
+import type { Enemy } from "./game.js";
 
 type ArtAtlas = "player" | "player-walk" | "enemies" | "items" | "castles";
 type MeadowSprite = "tree-a" | "tree-b" | "cloud-a" | "cloud-b";
@@ -177,6 +180,35 @@ const pipePartUrls: Record<PipePart, string> = {
 };
 const pipePartCache = new Map<PipePart, HTMLImageElement>();
 export const MOBILE_CANVAS_OBJECT_POSITION_Y = 0.6;
+
+async function preloadArtworkGroup<Name extends string>(
+  cache: Map<Name, HTMLImageElement>,
+  urls: Record<Name, string>,
+) {
+  await Promise.all(
+    Object.keys(urls).map(async (name) => {
+      const key = name as Name;
+      const src = urls[key];
+      let image = cache.get(key);
+      if (!image) {
+        image = new Image();
+        image.src = src;
+        cache.set(key, image);
+      }
+      await image.decode().catch(() => undefined);
+    }),
+  );
+}
+
+export async function preloadSceneArtwork() {
+  if (typeof Image === "undefined") return;
+  await Promise.all([
+    preloadArtworkGroup(atlasCache, atlasUrls),
+    preloadArtworkGroup(standaloneSpriteCache, standaloneSpriteUrls),
+    preloadArtworkGroup(meadowSpriteCache, meadowSpriteUrls),
+    preloadArtworkGroup(pipePartCache, pipePartUrls),
+  ]);
+}
 
 export function mobileCanvasCameraY(
   sceneWidth: number,
@@ -1822,6 +1854,137 @@ function drawGroundDecorations(
   }
 }
 
+function drawStyledBoss(
+  context: CanvasRenderingContext2D,
+  enemy: Enemy,
+  reducedMotion: boolean,
+) {
+  const type: BossType = enemy.bossType ?? "final";
+  const design = BOSS_DESIGNS[type];
+  const defeated = "defeatTimeRemaining" in enemy;
+  const defeatedTime = defeated ? Number(enemy.defeatTimeRemaining) : 0.48;
+  const bob = reducedMotion ? 0 : Math.sin(enemy.age * 4) * 2;
+  context.save();
+  if (enemy.flashSeconds > 0) context.filter = "brightness(2.4)";
+  if (defeated) {
+    context.globalAlpha = Math.max(0.12, defeatedTime / 0.48);
+    context.translate(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2);
+    context.rotate(-Math.min(0.9, (0.48 - defeatedTime) * 1.6));
+    context.translate(
+      -(enemy.x + enemy.width / 2),
+      -(enemy.y + enemy.height / 2),
+    );
+  }
+  context.translate(enemy.x + enemy.width / 2, enemy.y + enemy.height + bob);
+  const scaleX = enemy.width / 100;
+  context.scale(enemy.direction === 1 ? -scaleX : scaleX, enemy.height / 108);
+  context.translate(-50, -108);
+  const color = enemy.flashSeconds > 0 ? "#fff7fc" : design.body;
+  context.fillStyle = color;
+  if (type === "meadow") {
+    context.fillRect(12, 28, 74, 62);
+    context.fillRect(2, 30, 34, 42);
+    context.fillRect(11, 80, 16, 24);
+    context.fillRect(66, 80, 16, 24);
+    context.fillStyle = design.accent;
+    context.fillRect(18, 16, 56, 24);
+    context.fillStyle = design.highlight;
+    context.fillRect(-10, 34, 22, 8);
+    context.fillRect(3, 21, 9, 21);
+    context.fillStyle = "#f4cb62";
+    context.fillRect(22, 8, 8, 8);
+    context.fillRect(45, 2, 9, 9);
+    context.fillRect(63, 10, 8, 8);
+  } else if (type === "dungeon") {
+    context.fillRect(20, 35, 60, 56);
+    context.fillRect(4, 40, 28, 30);
+    context.fillRect(73, 39, 22, 16);
+    context.fillRect(25, 78, 15, 26);
+    context.fillRect(60, 78, 15, 26);
+    context.fillStyle = design.accent;
+    context.fillRect(15, 18, 58, 26);
+    context.fillRect(37, 5, 18, 20);
+    context.fillRect(75, 32, 18, 8);
+    context.fillStyle = design.highlight;
+    context.fillRect(6, 48, 8, 6);
+    context.fillRect(0, 38, 26, 10);
+  } else if (type === "water") {
+    context.beginPath();
+    context.moveTo(8, 55);
+    context.lineTo(40, 24);
+    context.lineTo(82, 42);
+    context.lineTo(92, 56);
+    context.lineTo(82, 72);
+    context.lineTo(40, 90);
+    context.closePath();
+    context.fill();
+    context.fillRect(84, 52, 38, 7);
+    context.fillStyle = design.accent;
+    context.fillRect(21, 52, 38, 7);
+    context.fillRect(44, 38, 9, 9);
+  } else {
+    context.fillRect(17, 20, 62, 72);
+    context.fillRect(2, 39, 27, 20);
+    context.fillRect(72, 39, 24, 18);
+    context.fillRect(25, 80, 16, 24);
+    context.fillRect(58, 80, 16, 24);
+    context.fillStyle = design.highlight;
+    context.fillRect(26, 8, 46, 20);
+    context.fillStyle = design.accent;
+    context.fillRect(47, 37, 10, 8);
+    if (type === "mountains") {
+      context.fillStyle = "#eaf8ff";
+      context.fillRect(6, 35, 16, 8);
+      context.fillRect(78, 36, 16, 8);
+    }
+  }
+  context.fillStyle = "#251137";
+  context.fillRect(30, 38, 5, 6);
+  context.fillRect(57, 38, 5, 6);
+  context.fillRect(27, 57, 42, 5);
+  context.restore();
+}
+
+function drawBossAttackTelegraph(
+  context: CanvasRenderingContext2D,
+  enemy: Enemy,
+  groundY: number,
+) {
+  if (enemy.kind !== "boss" || enemy.windupSeconds <= 0) return;
+  const targetX = enemy.attackTargetX;
+  if (enemy.bossAttackMode === "lightning") {
+    context.fillStyle = "rgba(244,203,98,0.22)";
+    context.fillRect(targetX - 34, 0, 68, groundY - 8);
+    context.fillStyle = "#f4cb62";
+    context.fillRect(targetX - 42, groundY - 12, 84, 8);
+    context.fillStyle = "#fff7fc";
+    context.fillRect(targetX - 3, 0, 6, groundY - 16);
+  } else if (enemy.bossAttackMode === "electric") {
+    context.strokeStyle = "#f4cb62";
+    context.lineWidth = 9;
+    context.beginPath();
+    context.moveTo(enemy.x + enemy.width / 2, enemy.attackTargetY);
+    context.lineTo(targetX, enemy.attackTargetY);
+    context.stroke();
+    context.strokeStyle = "#fff7fc";
+    context.lineWidth = 3;
+    context.stroke();
+  } else {
+    const start =
+      enemy.bossAttackMode === "charge" ? enemy.x + enemy.width / 2 : targetX;
+    const left = Math.min(start, targetX) - 34;
+    const width = Math.max(68, Math.abs(targetX - start) + 68);
+    context.fillStyle = enemy.bossAttackMode === "snow" ? "#d9f3ff" : "#f4cb62";
+    context.fillRect(left, groundY - 11, width, 7);
+    context.fillStyle = "#fff7fc";
+    context.fillRect(targetX - 4, groundY - 16, 8, 15);
+    if (enemy.bossAttackMode === "dive") {
+      context.fillRect(targetX - 22, 132, 44, 5);
+      context.fillRect(targetX - 3, 132, 6, groundY - 148);
+    }
+  }
+}
+
 export function drawPlatformerScene(
   context: CanvasRenderingContext2D,
   width: number,
@@ -2126,6 +2289,35 @@ export function drawPlatformerScene(
       }
       continue;
     }
+    if (enemy.kind === "boss") {
+      drawBossAttackTelegraph(context, enemy, level.groundY);
+      if (
+        enemy.bossAttackMode === "lightning" &&
+        enemy.specialAttackSeconds > 0
+      ) {
+        context.fillStyle = "#62d9dc";
+        context.fillRect(enemy.attackTargetX - 18, 0, 36, level.groundY - 6);
+        context.fillStyle = "#fff7fc";
+        context.fillRect(enemy.attackTargetX - 6, 0, 12, level.groundY - 12);
+        context.fillStyle = "#f4cb62";
+        context.fillRect(enemy.attackTargetX - 43, level.groundY - 18, 86, 12);
+      }
+      if (enemy.bossType !== "final") {
+        drawStyledBoss(context, enemy, state.reducedMotion);
+        if (enemy.health > 0 && !("defeatTimeRemaining" in enemy)) {
+          context.fillStyle = "#251137";
+          context.fillRect(enemy.x + 3, enemy.y - 12, enemy.width - 6, 6);
+          context.fillStyle = "#e5b45f";
+          context.fillRect(
+            enemy.x + 4,
+            enemy.y - 11,
+            (enemy.width - 8) * (enemy.health / enemy.maxHealth),
+            4,
+          );
+        }
+        continue;
+      }
+    }
     const enemyCell = {
       walker: 0,
       thrower: 1,
@@ -2206,7 +2398,8 @@ export function drawPlatformerScene(
         context.fillRect(
           enemy.x + 3,
           enemy.y - 7,
-          (enemy.width - 6) * (enemy.health / (enemy.kind === "boss" ? 6 : 3)),
+          (enemy.width - 6) *
+            (enemy.health / (enemy.kind === "boss" ? enemy.maxHealth : 3)),
           2,
         );
       }
@@ -2316,7 +2509,8 @@ export function drawPlatformerScene(
       context.fillRect(
         enemy.x + 3,
         enemy.y - 7,
-        (enemy.width - 6) * (enemy.health / (enemy.kind === "boss" ? 6 : 3)),
+        (enemy.width - 6) *
+          (enemy.health / (enemy.kind === "boss" ? enemy.maxHealth : 3)),
         2,
       );
     }
@@ -2342,6 +2536,27 @@ export function drawPlatformerScene(
         5,
       );
     }
+  }
+
+  if (state.bossIntroSeconds > 0 && state.bossIntroText) {
+    const left = state.cameraX + 44;
+    context.fillStyle = "rgba(37,17,54,0.94)";
+    context.fillRect(left, 66, VIEW_WIDTH - 88, 76);
+    context.strokeStyle = "#f4cb62";
+    context.lineWidth = 3;
+    context.strokeRect(left, 66, VIEW_WIDTH - 88, 76);
+    context.fillStyle = "#fff7fc";
+    context.font = "bold 20px system-ui";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(
+      state.bossIntroText,
+      state.cameraX + VIEW_WIDTH / 2,
+      104,
+      VIEW_WIDTH - 116,
+    );
+    context.textAlign = "start";
+    context.textBaseline = "alphabetic";
   }
 
   for (const particle of state.particles) {
@@ -2500,6 +2715,29 @@ export function drawPlatformerScene(
   }
 
   for (const projectile of showLevelActors ? state.enemyProjectiles : []) {
+    if (projectile.kind === "snow") {
+      context.fillStyle = "#8ccce8";
+      context.fillRect(projectile.x - 11, projectile.y - 8, 22, 16);
+      context.fillStyle = "#e9f9ff";
+      context.fillRect(projectile.x - 8, projectile.y - 11, 16, 18);
+      context.fillRect(projectile.x - 12, projectile.y - 3, 24, 8);
+      context.fillStyle = "#ffffff";
+      context.fillRect(projectile.x - 5, projectile.y - 7, 5, 4);
+      context.fillRect(projectile.x + 3, projectile.y + 4, 4, 3);
+      continue;
+    }
+    if (projectile.kind === "electric") {
+      context.fillStyle = "#57e8ed";
+      context.fillRect(projectile.x - 5, projectile.y - 12, 10, 8);
+      context.fillRect(projectile.x, projectile.y - 5, 8, 8);
+      context.fillRect(projectile.x - 5, projectile.y + 2, 10, 8);
+      context.fillRect(projectile.x - 10, projectile.y + 9, 10, 8);
+      context.fillStyle = "#fff7fc";
+      context.fillRect(projectile.x - 2, projectile.y - 9, 4, 7);
+      context.fillRect(projectile.x + 1, projectile.y - 2, 4, 7);
+      context.fillRect(projectile.x - 3, projectile.y + 5, 4, 7);
+      continue;
+    }
     const projectileColumn =
       projectile.kind === "paper" ? 3 : projectile.kind === "bubble" ? 0 : 1;
     const projectileRow = projectile.kind === "paper" ? 2 : 3;
