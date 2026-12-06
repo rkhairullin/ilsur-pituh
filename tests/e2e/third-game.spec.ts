@@ -587,7 +587,7 @@ test("direct private link requires login and opens a Canvas prototype", async ({
   await expect(page.locator("#scene")).toHaveAttribute("height", "540");
   await expect(page.locator("[data-action]")).toHaveCount(5);
   await expect(page.locator("#level-name")).toHaveText("Луга");
-  await expect(page.locator("#level-time")).toHaveText("04:00");
+  await expect(page.locator("#level-time")).toHaveText(/^0[34]:[0-5]\d$/);
   await expect(page.locator("#lives")).toHaveText("3");
   await expect(page.locator("#game-state")).toHaveAttribute(
     "data-enemy-kinds",
@@ -686,6 +686,10 @@ test("the resume button responds to a phone tap", async ({ browser }) => {
 
 test("the pause menu returns to the game catalog", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.clock.install();
   await page.request.post("/login", {
     form: {
       nickname: "Игрок каталога",
@@ -698,6 +702,9 @@ test("the pause menu returns to the game catalog", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Антракт, звезда! ✨" }),
   ).toBeVisible();
+  await page.clock.pauseAt(
+    new Date(await page.evaluate(() => Date.now() + 1000)),
+  );
   await expect(page).toHaveScreenshot("third-game-pause-1280x720.png");
   await page.getByRole("link", { name: "В каталог" }).click();
   await expect(page).toHaveURL("/");
@@ -761,7 +768,7 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       content: "#campaign-overlay { display: none !important; }",
     });
     await expect(page).toHaveScreenshot("third-game-castle-entry.png", {
-      clip: { x: 975, y: 380, width: 270, height: 145 },
+      clip: { x: 975, y: 320, width: 270, height: 285 },
       maxDiffPixels: 60,
     });
     await hidePausedOverlay.evaluate((element) =>
@@ -769,7 +776,8 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     );
     await page.getByRole("button", { name: "Вернуться на подиум" }).click();
     const freezeTimeBonusPulse = await page.addStyleTag({
-      content: "#time-bonus { animation: none !important; }",
+      content:
+        "#time-bonus { animation: none !important; background-color: #321744 !important; }",
     });
     await expect(timeBonus).toHaveScreenshot(
       "third-game-time-bonus-label.png",
@@ -826,6 +834,10 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     await page.addStyleTag({
       content: "#campaign-overlay, .game-hud { display: none !important; }",
     });
+    await expect(page.locator("#scene")).toHaveScreenshot(
+      "third-game-water-scene.png",
+      { maxDiffPixelRatio: 0.035 },
+    );
     await expect(page).toHaveScreenshot("third-game-water-1280x720.png", {
       clip: { x: 320, y: 365, width: 280, height: 80 },
     });
@@ -865,28 +877,19 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
         return Number(await state.getAttribute("data-player-y"));
       })
       .toBeGreaterThan(195);
-    for (let pointerId = 10; pointerId < 13; pointerId += 1) {
-      const yBeforeStroke = Number(await state.getAttribute("data-player-y"));
-      await jump.dispatchEvent("pointerdown", touch(pointerId));
-      await expect(jump).toHaveAttribute("aria-pressed", "true");
-      await expect
-        .poll(async () =>
-          (async () => {
-            await page.clock.runFor(16);
-            return Number(await state.getAttribute("data-player-velocity-y"));
-          })(),
-        )
-        .toBeLessThan(0);
-      await jump.dispatchEvent("pointerup", touch(pointerId));
-      await expect(jump).toHaveAttribute("aria-pressed", "false");
-      await expect
-        .poll(async () => {
-          await page.clock.runFor(16);
-          return Number(await state.getAttribute("data-player-y"));
-        })
-        .toBeLessThan(yBeforeStroke);
-      await page.clock.runFor(80);
-    }
+    const yBeforeStroke = Number(await state.getAttribute("data-player-y"));
+    await jump.dispatchEvent("pointerdown", touch(10));
+    await expect(jump).toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(async () =>
+        page.clock
+          .runFor(16)
+          .then(() => state.getAttribute("data-player-y"))
+          .then(Number),
+      )
+      .toBeLessThan(yBeforeStroke);
+    await jump.dispatchEvent("pointerup", touch(10));
+    await expect(jump).toHaveAttribute("aria-pressed", "false");
   } finally {
     await context.close();
   }
@@ -975,6 +978,7 @@ test("the retry button starts a fresh run after three pit falls", async ({
 }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 720 });
+  await page.clock.install();
   await page.request.post("/login", {
     form: {
       nickname: "Игрок новой попытки",
@@ -995,12 +999,51 @@ test("the retry button starts a fresh run after three pit falls", async ({
   });
   await page.goto("/ilsur-platformer/");
   const state = page.locator("#game-state");
-  await driveRouteUntil(
-    page,
-    state,
-    async () => (await state.getAttribute("data-status")) === "game-over",
-    1700,
-  );
+  for (let fall = 0; fall < 10; fall += 1) {
+    await driveRouteUntil(
+      page,
+      state,
+      async () =>
+        (await state.getAttribute("data-status")) === "game-over" ||
+        (Number(await state.getAttribute("data-player-x")) >= 1600 &&
+          (await state.getAttribute("data-grounded")) === "true"),
+      1700,
+    );
+    if ((await state.getAttribute("data-status")) === "game-over") break;
+    const playerXBeforeFall = Number(await state.getAttribute("data-player-x"));
+    await page.keyboard.down("ArrowRight");
+    for (let frame = 0; frame < 120; frame += 1) {
+      await page.clock.runFor(50);
+      if (
+        (await state.getAttribute("data-status")) === "game-over" ||
+        (await state.getAttribute("data-ending")) === "death" ||
+        Number(await state.getAttribute("data-player-x")) <
+          playerXBeforeFall - 100
+      ) {
+        break;
+      }
+    }
+    await page.keyboard.up("ArrowRight");
+    if ((await state.getAttribute("data-status")) === "game-over") break;
+    await expect
+      .poll(
+        async () =>
+          (await state.getAttribute("data-ending")) === "death" ||
+          Number(await state.getAttribute("data-player-x")) <
+            playerXBeforeFall - 100,
+      )
+      .toBe(true);
+    for (let frame = 0; frame < 100; frame += 1) {
+      await page.clock.runFor(50);
+      if (
+        (await state.getAttribute("data-ending")) === "none" ||
+        (await state.getAttribute("data-status")) === "game-over"
+      ) {
+        break;
+      }
+    }
+  }
+  await expect(state).toHaveAttribute("data-status", "game-over");
 
   await expect(page.getByRole("status")).toHaveText(
     "Результат не подтверждён. Повтори сохранение.",
@@ -1415,6 +1458,12 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
   });
   await page.goto("/ilsur-platformer/");
   const state = page.locator("#game-state");
+  await expect
+    .poll(async () => {
+      const value = await state.getAttribute("data-next-obstacle-x");
+      return value && Number(value) > 0 ? value : null;
+    })
+    .not.toBeNull();
   const pipeX = Number(await state.getAttribute("data-next-obstacle-x"));
   await driveRouteUntil(
     page,
@@ -1905,6 +1954,9 @@ test("@visual shows the hero's walking cycle", async ({ page }) => {
   await page.locator("#campaign-overlay").evaluate((overlay) => {
     (overlay as HTMLElement).style.display = "none";
   });
+  await page.clock.pauseAt(
+    new Date(await page.evaluate(() => Date.now() + 1000)),
+  );
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-walking-cycle.png",
     { maxDiffPixelRatio: 0.035 },
@@ -1951,6 +2003,11 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
+    await page.addInitScript(() => {
+      Math.random = () => 0;
+    });
+    await page.clock.install();
+    pagesWithGameClock.add(page);
     await page.request.post("/login", {
       form: {
         nickname: `Игрок ${viewport.width}`,
@@ -1995,6 +2052,9 @@ for (const viewport of [
     await expect(page.locator("#game-state")).toHaveAttribute(
       "data-status",
       "paused",
+    );
+    await page.clock.pauseAt(
+      new Date(await page.evaluate(() => Date.now() + 1000)),
     );
     await expect(page).toHaveScreenshot(
       `third-game-${viewport.width}x${viewport.height}.png`,

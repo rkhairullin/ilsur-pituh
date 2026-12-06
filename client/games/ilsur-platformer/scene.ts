@@ -11,6 +11,7 @@ import {
 } from "./campaign.js";
 
 type ArtAtlas = "player" | "player-walk" | "enemies" | "items" | "castles";
+type MeadowSprite = "tree-a" | "tree-b" | "cloud-a" | "cloud-b";
 
 const atlasUrls: Record<ArtAtlas, string> = {
   player: new URL("./assets/art/player-atlas.webp", import.meta.url).href,
@@ -21,6 +22,25 @@ const atlasUrls: Record<ArtAtlas, string> = {
   castles: new URL("./assets/art/castle-atlas.webp", import.meta.url).href,
 };
 const atlasCache = new Map<ArtAtlas, HTMLImageElement>();
+const meadowSpriteUrls: Record<MeadowSprite, string> = {
+  "tree-a": new URL(
+    "./assets/art/environment/meadow-tree-a.webp",
+    import.meta.url,
+  ).href,
+  "tree-b": new URL(
+    "./assets/art/environment/meadow-tree-b.webp",
+    import.meta.url,
+  ).href,
+  "cloud-a": new URL(
+    "./assets/art/environment/meadow-cloud-a.webp",
+    import.meta.url,
+  ).href,
+  "cloud-b": new URL(
+    "./assets/art/environment/meadow-cloud-b.webp",
+    import.meta.url,
+  ).href,
+};
+const meadowSpriteCache = new Map<MeadowSprite, HTMLImageElement>();
 export const MOBILE_CANVAS_OBJECT_POSITION_Y = 0.6;
 
 export function mobileCanvasCameraY(
@@ -120,11 +140,45 @@ const atlasContent = {
       [42, 43, 154, 103],
       [22, 40, 167, 88],
       [58, 13, 155, 157],
-      [40, 13, 144, 96],
+      [40, 15, 144, 155],
       [19, 14, 156, 156],
       [67, 0, 128, 138],
-      [0, 0, 256, 161],
+      [17, 0, 239, 143],
       [0, 0, 215, 141],
+    ],
+  },
+  items: {
+    cellWidth: 192,
+    cellHeight: 128,
+    bounds: [
+      [36, 63, 129, 43],
+      [37, 16, 116, 107],
+      [21, 47, 150, 66],
+      [15, 46, 155, 67],
+      [25, 35, 146, 67],
+      [26, 25, 147, 88],
+      [18, 38, 157, 55],
+      [52, 23, 89, 87],
+      [47, 20, 98, 86],
+      [48, 15, 95, 95],
+      [32, 35, 115, 55],
+      [52, 24, 88, 79],
+      [58, 25, 77, 76],
+      [32, 32, 111, 64],
+      [25, 30, 136, 54],
+      [18, 19, 153, 89],
+    ],
+  },
+  castles: {
+    cellWidth: 256,
+    cellHeight: 256,
+    bounds: [
+      [31, 30, 198, 202],
+      [14, 54, 227, 178],
+      [40, 7, 177, 226],
+      [24, 19, 209, 216],
+      [13, 12, 231, 221],
+      undefined,
     ],
   },
 } as const;
@@ -138,6 +192,33 @@ function getAtlas(name: ArtAtlas) {
     atlasCache.set(name, atlas);
   }
   return atlas.complete && atlas.naturalWidth > 0 ? atlas : undefined;
+}
+
+function getMeadowSprite(name: MeadowSprite) {
+  if (typeof Image === "undefined") return undefined;
+  let sprite = meadowSpriteCache.get(name);
+  if (!sprite) {
+    sprite = new Image();
+    sprite.src = meadowSpriteUrls[name];
+    meadowSpriteCache.set(name, sprite);
+  }
+  return sprite.complete && sprite.naturalWidth > 0 ? sprite : undefined;
+}
+
+function drawMeadowSprite(
+  context: CanvasRenderingContext2D,
+  sprite: HTMLImageElement,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): boolean {
+  if (typeof context.drawImage !== "function") return false;
+  const wasSmoothingEnabled = context.imageSmoothingEnabled;
+  context.imageSmoothingEnabled = false;
+  context.drawImage(sprite, x, y, width, height);
+  context.imageSmoothingEnabled = wasSmoothingEnabled;
+  return true;
 }
 
 function drawAtlasRegion(
@@ -171,7 +252,7 @@ function drawAtlasRegion(
   return true;
 }
 
-function drawAtlasCell(
+export function drawAtlasCell(
   context: CanvasRenderingContext2D,
   name: ArtAtlas,
   column: number,
@@ -185,20 +266,18 @@ function drawAtlasCell(
 ) {
   const atlas = getAtlas(name);
   if (!atlas) return false;
-  const content =
-    name === "player" || name === "player-walk" || name === "enemies"
-      ? atlasContent[name]
-      : undefined;
-  const bounds = content?.bounds[row * columns + column];
+  const content = atlasContent[name];
+  const bounds = content.bounds[row * columns + column];
   const cellWidth = atlas.naturalWidth / columns;
   const cellHeight = atlas.naturalHeight / rows;
-  if (content && bounds) {
+  if (bounds) {
     const [left, top, sourceWidth, sourceHeight] = bounds;
     const trimScaleX = cellWidth / content.cellWidth;
     const trimScaleY = cellHeight / content.cellHeight;
     const trimmedWidth = sourceWidth * trimScaleX;
     const trimmedHeight = sourceHeight * trimScaleY;
-    const fittedWidth = (trimmedWidth / trimmedHeight) * height;
+    const fittedWidth =
+      name === "castles" ? width : (trimmedWidth / trimmedHeight) * height;
     return drawAtlasRegion(
       context,
       name,
@@ -486,6 +565,994 @@ function drawCastle(
   context.fillRect(doorX + 25, groundY - 28, 4, 4);
 }
 
+type LevelPalette = ReturnType<typeof currentLevel>["palette"];
+
+const environmentPalette: Record<
+  LevelPalette,
+  {
+    sky: string;
+    far: string;
+    middle: string;
+    ground: string[];
+    groundShadow: string;
+    groundHighlight: string;
+    surface: string;
+    surfaceLight: string;
+    surfaceShadow: string;
+    accent: string;
+  }
+> = {
+  meadow: {
+    sky: "#79c6e6",
+    far: "#91c4a4",
+    middle: "#6b9b77",
+    ground: ["#526f4d", "#637f55", "#748a5d"],
+    groundShadow: "#344e3e",
+    groundHighlight: "#91a769",
+    surface: "#81c94f",
+    surfaceLight: "#b3e86b",
+    surfaceShadow: "#477a48",
+    accent: "#3e8c51",
+  },
+  dungeon: {
+    sky: "#20182e",
+    far: "#382942",
+    middle: "#302238",
+    ground: ["#493653", "#594364", "#694e70"],
+    groundShadow: "#2c2038",
+    groundHighlight: "#91729b",
+    surface: "#72577f",
+    surfaceLight: "#ad8bb4",
+    surfaceShadow: "#3d2c4c",
+    accent: "#f2aa55",
+  },
+  water: {
+    sky: "#0b4961",
+    far: "#246987",
+    middle: "#165c76",
+    ground: ["#286b7c", "#337e8b", "#438d94"],
+    groundShadow: "#16495b",
+    groundHighlight: "#67aaa5",
+    surface: "#3fa2a7",
+    surfaceLight: "#9ce8d7",
+    surfaceShadow: "#1c5a70",
+    accent: "#54c6ad",
+  },
+  mountains: {
+    sky: "#8bbadd",
+    far: "#9abbd8",
+    middle: "#718daa",
+    ground: ["#626d82", "#748095", "#8792a2"],
+    groundShadow: "#424e63",
+    groundHighlight: "#a8b7c4",
+    surface: "#cfdeea",
+    surfaceLight: "#f6fbff",
+    surfaceShadow: "#8495a9",
+    accent: "#5a7896",
+  },
+  boss: {
+    sky: "#261b36",
+    far: "#4b294b",
+    middle: "#392342",
+    ground: ["#452b49", "#57304f", "#673653"],
+    groundShadow: "#25192e",
+    groundHighlight: "#8b4865",
+    surface: "#813e5c",
+    surfaceLight: "#c65a67",
+    surfaceShadow: "#3b203f",
+    accent: "#f09a48",
+  },
+};
+
+function pixel(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  color: string,
+) {
+  context.fillStyle = color;
+  context.fillRect(
+    Math.round(x),
+    Math.round(y),
+    Math.max(1, Math.round(width)),
+    Math.max(1, Math.round(height)),
+  );
+}
+
+export function polygon(
+  context: CanvasRenderingContext2D,
+  points: Array<[number, number]>,
+  color: string,
+) {
+  const [first, ...rest] = points;
+  if (!first || rest.length < 2) return;
+  context.beginPath();
+  context.moveTo(Math.round(first[0]), Math.round(first[1]));
+  for (const [x, y] of rest) context.lineTo(Math.round(x), Math.round(y));
+  context.closePath();
+  context.fillStyle = color;
+  context.fill();
+}
+
+function ellipse(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radiusX: number,
+  radiusY: number,
+  color: string,
+) {
+  context.beginPath();
+  context.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
+  context.fillStyle = color;
+  context.fill();
+}
+
+function drawPixelCloud(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+) {
+  const unit = 8 * scale;
+  pixel(context, x + unit, y + unit * 3, unit * 11, unit * 2, "#9ec9df");
+  pixel(context, x + unit * 2, y + unit * 2, unit * 9, unit * 3, "#b7d7e9");
+  pixel(context, x + unit * 4, y + unit, unit * 5, unit * 4, "#c7e2ef");
+  pixel(context, x + unit * 6, y, unit * 3, unit * 4, "#d8edf5");
+  pixel(context, x + unit * 2, y + unit * 2, unit * 8, unit * 2, "#f8fbff");
+  pixel(context, x + unit * 5, y + unit, unit * 5, unit * 3, "#ffffff");
+  pixel(context, x + unit * 2, y + unit * 2, unit * 3, unit, "#ffffff");
+  pixel(context, x + unit * 8, y + unit * 2, unit * 2, unit, "#eaf5fb");
+}
+
+function drawMeadowCloud(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  variant = 0,
+) {
+  const name: MeadowSprite = variant % 2 === 0 ? "cloud-a" : "cloud-b";
+  const width = 140 * scale;
+  const sprite = getMeadowSprite(name);
+  if (sprite) {
+    const height = width * (sprite.naturalHeight / sprite.naturalWidth);
+    if (drawMeadowSprite(context, sprite, x, y, width, height)) return;
+  }
+  drawPixelCloud(context, x, y, scale);
+}
+
+function drawMeadowTree(
+  context: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  scale = 1,
+  variant: "a" | "b" = "a",
+) {
+  const spriteName: MeadowSprite = variant === "a" ? "tree-a" : "tree-b";
+  const sprite = getMeadowSprite(spriteName);
+  if (sprite) {
+    const height = 170 * scale;
+    const width = height * (sprite.naturalWidth / sprite.naturalHeight);
+    if (drawMeadowSprite(context, sprite, x, baseY - height, width, height))
+      return;
+  }
+  const u = 8 * scale;
+  polygon(
+    context,
+    [
+      [x + u * 5, baseY],
+      [x + u * 5, baseY - u * 8],
+      [x + u, baseY - u * 10],
+      [x + u * 2, baseY - u * 14],
+      [x + u * 6, baseY - u * 18],
+      [x + u * 11, baseY - u * 16],
+      [x + u * 14, baseY - u * 12],
+      [x + u * 12, baseY - u * 8],
+      [x + u * 12, baseY],
+    ],
+    "#67462f",
+  );
+  polygon(
+    context,
+    [
+      [x + u * 6, baseY],
+      [x + u * 6, baseY - u * 9],
+      [x + u * 4, baseY - u * 12],
+      [x + u * 7, baseY - u * 15],
+      [x + u * 10, baseY - u * 12],
+      [x + u * 9, baseY],
+    ],
+    "#95603b",
+  );
+  const clusters: Array<[number, number, number, number]> = [
+    [x + u * 1, baseY - u * 13, u * 5, u * 5],
+    [x + u * 4, baseY - u * 17, u * 6, u * 6],
+    [x + u * 8, baseY - u * 16, u * 6, u * 6],
+    [x + u * 10, baseY - u * 12, u * 5, u * 5],
+    [x + u * 3, baseY - u * 10, u * 7, u * 5],
+    [x + u * 7, baseY - u * 10, u * 6, u * 5],
+  ];
+  for (const [clusterX, clusterY, radiusX, radiusY] of clusters) {
+    ellipse(context, clusterX, clusterY, radiusX, radiusY, "#245841");
+    ellipse(
+      context,
+      clusterX - u * 0.2,
+      clusterY - u * 0.35,
+      radiusX - u * 0.6,
+      radiusY - u * 0.7,
+      "#56a74f",
+    );
+    ellipse(
+      context,
+      clusterX - u * 1.1,
+      clusterY - u * 1.2,
+      radiusX * 0.38,
+      radiusY * 0.28,
+      "#a6d952",
+    );
+  }
+}
+
+function drawPineTree(
+  context: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  scale = 1,
+) {
+  const u = 8 * scale;
+  pixel(context, x + u * 4, baseY - u * 4, u * 2, u * 4, "#684f48");
+  for (let tier = 0; tier < 4; tier += 1) {
+    const tierY = baseY - (tier + 2) * u * 2;
+    const tierWidth = (8 - tier * 1.5) * u;
+    const left = x + (6 * u - tierWidth / 2);
+    pixel(context, left, tierY + u, tierWidth, u * 2, "#174f58");
+    pixel(context, left + u, tierY, tierWidth - u * 2, u * 2, "#247b68");
+    pixel(context, left + u * 2, tierY + u, tierWidth - u * 4, u, "#32906e");
+    pixel(context, left + u, tierY, tierWidth - u * 2, u / 2, "#eff8ff");
+    pixel(
+      context,
+      left + u * 2,
+      tierY + u / 2,
+      tierWidth - u * 4,
+      u / 2,
+      "#c9e2f2",
+    );
+  }
+}
+
+function drawPixelLantern(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+) {
+  const u = 4 * scale;
+  pixel(context, x + u * 4, y, u, u * 4, "#5a3f52");
+  pixel(context, x + u * 2, y + u * 4, u * 5, u, "#34233e");
+  pixel(context, x + u, y + u * 5, u * 7, u * 7, "#38233f");
+  pixel(context, x + u * 2, y + u * 6, u * 5, u * 5, "#d77c45");
+  pixel(context, x + u * 3, y + u * 7, u * 3, u * 3, "#ffd06b");
+  pixel(context, x, y + u * 12, u * 9, u, "#5a3f52");
+  pixel(context, x + u * 2, y + u * 13, u * 5, u, "#30213a");
+}
+
+function drawPixelCrystal(
+  context: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  color: string,
+  scale = 1,
+) {
+  const u = 6 * scale;
+  for (let row = 0; row < 5; row += 1) {
+    const width = (row < 2 ? row + 1 : 5 - row) * u;
+    pixel(context, x - width / 2, baseY - (5 - row) * u, width, u, color);
+  }
+  pixel(context, x - u / 2, baseY - u * 4, u, u * 3, "#ffe08b");
+  pixel(context, x - u * 1.5, baseY - u * 2, u, u, "#fff2c3");
+}
+
+function drawPixelMushrooms(
+  context: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  scale = 1,
+) {
+  const u = 6 * scale;
+  for (const [offset, size] of [
+    [0, 4],
+    [u * 4, 3],
+  ]) {
+    const mushroomX = x + offset!;
+    const width = size! * u;
+    pixel(
+      context,
+      mushroomX + width / 2 - u,
+      baseY - u * 3,
+      u * 2,
+      u * 3,
+      "#eee2cf",
+    );
+    pixel(context, mushroomX, baseY - u * 4, width, u * 2, "#cf5962");
+    pixel(context, mushroomX + u, baseY - u * 5, width - u * 2, u, "#ed8171");
+    pixel(context, mushroomX + u, baseY - u * 3, u, u, "#fff3df");
+    pixel(context, mushroomX + width - u * 2, baseY - u * 4, u, u, "#fff3df");
+  }
+}
+
+function drawSeaweed(
+  context: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  height: number,
+  variant: number,
+) {
+  const color = variant % 2 === 0 ? "#35a777" : "#4abc87";
+  const shadow = "#176c72";
+  for (let stem = 0; stem < 3; stem += 1) {
+    const stemX = x + stem * 12;
+    const stemHeight = height - stem * 9;
+    const topY = baseY - stemHeight;
+    polygon(
+      context,
+      [
+        [stemX, baseY],
+        [stemX + 6, baseY],
+        [stemX + 3, topY + stemHeight * 0.55],
+        [stemX + 10, topY + stemHeight * 0.32],
+        [stemX + 8, topY + stemHeight * 0.15],
+        [stemX + 4, topY + stemHeight * 0.41],
+        [stemX + 6, topY],
+        [stemX + 2, topY + stemHeight * 0.25],
+      ],
+      shadow,
+    );
+    polygon(
+      context,
+      [
+        [stemX + 2, baseY],
+        [stemX + 5, baseY],
+        [stemX + 4, topY + stemHeight * 0.48],
+        [stemX + 7, topY + stemHeight * 0.26],
+        [stemX + 5, topY + stemHeight * 0.16],
+        [stemX + 3, topY + stemHeight * 0.37],
+      ],
+      color,
+    );
+    for (let leaf = 0; leaf < 3; leaf += 1) {
+      const leafY = topY + 16 + leaf * 16;
+      const direction = (leaf + stem + variant) % 2 === 0 ? -1 : 1;
+      const rootX = stemX + (direction < 0 ? 3 : 6);
+      const tipX = rootX + direction * 18;
+      polygon(
+        context,
+        [
+          [rootX, leafY + 4],
+          [rootX + direction * 8, leafY],
+          [tipX, leafY - 7],
+          [tipX - direction * 2, leafY + 3],
+          [rootX + direction * 5, leafY + 7],
+        ],
+        shadow,
+      );
+      polygon(
+        context,
+        [
+          [rootX + direction * 2, leafY + 3],
+          [rootX + direction * 8, leafY + 1],
+          [tipX - direction * 3, leafY - 4],
+          [rootX + direction * 6, leafY + 5],
+        ],
+        color,
+      );
+    }
+  }
+}
+
+function drawMeadowFlowers(
+  context: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+) {
+  for (const [offset, height] of [
+    [8, 12],
+    [30, 18],
+    [56, 10],
+  ]) {
+    const flowerX = x + offset!;
+    pixel(context, flowerX + 5, baseY - height!, 3, height!, "#43894f");
+    pixel(context, flowerX, baseY - height! - 4, 6, 6, "#fff5da");
+    pixel(context, flowerX + 8, baseY - height! - 4, 6, 6, "#fff5da");
+    pixel(context, flowerX + 4, baseY - height! - 8, 6, 6, "#fff5da");
+    pixel(context, flowerX + 5, baseY - height! - 3, 4, 4, "#f4ca58");
+  }
+}
+
+function drawSteppedMountain(
+  context: CanvasRenderingContext2D,
+  x: number,
+  peakY: number,
+  width: number,
+  height: number,
+  body: string,
+  snow = false,
+) {
+  const peakX = x + width * 0.48;
+  polygon(
+    context,
+    [
+      [x, peakY + height],
+      [x + width * 0.1, peakY + height * 0.58],
+      [peakX - width * 0.09, peakY + height * 0.12],
+      [peakX, peakY],
+      [peakX + width * 0.1, peakY + height * 0.22],
+      [x + width * 0.78, peakY + height * 0.56],
+      [x + width, peakY + height],
+    ],
+    body,
+  );
+  polygon(
+    context,
+    [
+      [peakX, peakY],
+      [peakX + width * 0.1, peakY + height * 0.22],
+      [x + width * 0.78, peakY + height * 0.56],
+      [x + width, peakY + height],
+      [peakX + width * 0.22, peakY + height],
+    ],
+    snow ? "#597b9b" : "#164f70",
+  );
+  if (snow) {
+    polygon(
+      context,
+      [
+        [peakX, peakY],
+        [peakX + width * 0.1, peakY + height * 0.22],
+        [peakX + width * 0.04, peakY + height * 0.19],
+        [peakX, peakY + height * 0.34],
+        [peakX - width * 0.07, peakY + height * 0.21],
+        [peakX - width * 0.15, peakY + height * 0.37],
+        [peakX - width * 0.1, peakY + height * 0.16],
+      ],
+      "#ffffff",
+    );
+    polygon(
+      context,
+      [
+        [peakX - width * 0.1, peakY + height * 0.29],
+        [peakX - width * 0.31, peakY + height * 0.58],
+        [peakX - width * 0.22, peakY + height * 0.53],
+        [peakX - width * 0.16, peakY + height * 0.66],
+        [peakX - width * 0.04, peakY + height * 0.43],
+      ],
+      "#dcecf5",
+    );
+  }
+}
+
+function drawRollingHill(
+  context: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  width: number,
+  height: number,
+  color: string,
+  highlight: string,
+) {
+  ellipse(context, x + width / 2, baseY, width / 2, height, color);
+  ellipse(
+    context,
+    x + width * 0.39,
+    baseY - height * 0.44,
+    width * 0.23,
+    height * 0.29,
+    highlight,
+  );
+  ellipse(
+    context,
+    x + width * 0.66,
+    baseY - height * 0.27,
+    width * 0.17,
+    height * 0.18,
+    color,
+  );
+}
+
+function drawBossPillar(
+  context: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+) {
+  polygon(
+    context,
+    [
+      [x - 8, baseY],
+      [x + 70, baseY],
+      [x + 62, baseY - 16],
+      [x + 55, baseY - 20],
+      [x + 55, baseY - 184],
+      [x + 68, baseY - 200],
+      [x - 4, baseY - 200],
+      [x + 10, baseY - 184],
+      [x + 10, baseY - 20],
+      [x + 2, baseY - 16],
+    ],
+    "#241a32",
+  );
+  polygon(
+    context,
+    [
+      [x + 17, baseY - 20],
+      [x + 48, baseY - 20],
+      [x + 48, baseY - 183],
+      [x + 56, baseY - 194],
+      [x + 7, baseY - 194],
+      [x + 17, baseY - 183],
+    ],
+    "#482747",
+  );
+  polygon(
+    context,
+    [
+      [x + 20, baseY - 28],
+      [x + 25, baseY - 28],
+      [x + 25, baseY - 177],
+      [x + 31, baseY - 188],
+      [x + 17, baseY - 188],
+      [x + 20, baseY - 177],
+    ],
+    "#71405a",
+  );
+  pixel(context, x - 8, baseY - 208, 78, 16, "#9c4763");
+  pixel(context, x - 2, baseY - 212, 66, 5, "#c65a67");
+  pixel(context, x - 10, baseY - 16, 82, 12, "#63334f");
+  pixel(context, x - 4, baseY - 4, 70, 4, "#a6465d");
+  pixel(context, x + 34, baseY - 148, 5, 28, "#f09a48");
+  pixel(context, x + 35, baseY - 140, 3, 9, "#ffd06b");
+}
+
+function drawPixelBackground(
+  context: CanvasRenderingContext2D,
+  level: ReturnType<typeof currentLevel>,
+  state: GameState,
+) {
+  const colors = environmentPalette[level.palette];
+  const firstSegment = Math.floor(state.cameraX / 620) * 620 - 620;
+  const lastSegment = state.cameraX + VIEW_WIDTH + 620;
+
+  for (let x = firstSegment; x < lastSegment; x += 620) {
+    const variant = Math.abs(Math.floor(x / 620));
+    if (level.palette === "meadow") {
+      drawRollingHill(context, x - 90, 408, 510, 190, colors.far, "#abd1a2");
+      drawRollingHill(
+        context,
+        x + 188,
+        424,
+        390,
+        150,
+        colors.middle,
+        "#84b98a",
+      );
+      drawMeadowCloud(context, x + 58, 60 + (variant % 2) * 26, 1.05, variant);
+      if (variant % 2 === 0)
+        drawMeadowCloud(context, x + 420, 94, 0.75, variant + 1);
+      drawMeadowTree(
+        context,
+        x + 50,
+        level.groundY,
+        variant % 3 === 0 ? 1.2 : 0.82,
+        variant % 2 === 0 ? "a" : "b",
+      );
+      if (variant % 2 === 1)
+        drawMeadowTree(context, x + 416, level.groundY, 0.62, "b");
+      drawMeadowFlowers(context, x + 300, level.groundY);
+    } else if (level.palette === "dungeon") {
+      pixel(context, x + 30, 114, 430, 292, colors.far);
+      for (let arch = 0; arch < 3; arch += 1) {
+        const archX = x + 52 + arch * 190;
+        ellipse(context, archX + 72, 244, 77, 112, "#50395d");
+        pixel(context, archX - 5, 244, 154, 164, "#50395d");
+        ellipse(context, archX + 72, 244, 43, 78, "#251a31");
+        pixel(context, archX + 29, 244, 86, 164, "#251a31");
+        pixel(context, archX - 3, 242, 10, 164, "#694d73");
+        pixel(context, archX + 137, 242, 10, 164, "#38263f");
+      }
+      for (let spike = 0; spike < 6; spike += 1) {
+        const spikeX = x + 14 + spike * 104;
+        const spikeHeight = 22 + ((spike + variant) % 4) * 12;
+        const spikeWidth = 18 + ((spike + variant) % 3) * 6;
+        pixel(context, spikeX, 0, spikeWidth, spikeHeight, "#674a70");
+        pixel(context, spikeX + 3, spikeHeight, spikeWidth - 6, 12, "#674a70");
+        pixel(
+          context,
+          spikeX + 7,
+          spikeHeight + 12,
+          spikeWidth - 12,
+          9,
+          "#543b63",
+        );
+        pixel(
+          context,
+          spikeX + 3,
+          3,
+          4,
+          Math.max(4, spikeHeight - 5),
+          "#806086",
+        );
+      }
+      drawPixelLantern(context, x + 104, 68);
+      drawPixelLantern(context, x + 438, 92, 0.8);
+      drawPixelCrystal(context, x + 42, 420, "#e7a64d", 0.9);
+      drawPixelCrystal(context, x + 378, 421, "#f2b347", 0.75);
+      drawPixelMushrooms(context, x + 228, 425, 1.1);
+    } else if (level.palette === "mountains") {
+      drawSteppedMountain(
+        context,
+        x,
+        72 + (variant % 2) * 15,
+        330,
+        276,
+        "#668bad",
+        true,
+      );
+      drawSteppedMountain(
+        context,
+        x + 250,
+        104 + ((variant + 1) % 2) * 12,
+        330,
+        238,
+        "#7899b8",
+        true,
+      );
+      drawMeadowCloud(context, x + 76, 62, 0.72, variant);
+      drawMeadowCloud(context, x + 444, 105, 0.6, variant + 1);
+      drawPineTree(context, x + 76, 425, 1.05);
+      drawPineTree(context, x + 424, 420, 0.72);
+      drawPineTree(context, x + 336, 420, 0.5);
+    } else if (level.palette === "water") {
+      drawSteppedMountain(context, x + 8, 94, 255, 136, "#1a5e7c");
+      drawSteppedMountain(context, x + 324, 70, 300, 160, "#1c6682");
+      drawMeadowCloud(context, x + 88, 60, 0.62, variant);
+      pixel(context, x, level.waterSurfaceY! + 16, 620, 200, "#0c5771");
+      for (let current = 0; current < 3; current += 1) {
+        const y = level.waterSurfaceY! + 62 + current * 56;
+        pixel(context, x + 24 + (variant % 2) * 28, y, 188, 6, "#267c91");
+        pixel(context, x + 270, y + 18, 118, 5, "#1c6e86");
+        pixel(context, x + 430, y - 11, 146, 7, "#237b8e");
+      }
+      drawSeaweed(context, x + 74, level.groundY + 8, 82, variant);
+      drawSeaweed(context, x + 490, level.groundY + 12, 64, variant + 1);
+    } else {
+      polygon(
+        context,
+        [
+          [x, 406],
+          [x, 146],
+          [x + 62, 132],
+          [x + 116, 145],
+          [x + 188, 112],
+          [x + 260, 132],
+          [x + 338, 98],
+          [x + 410, 130],
+          [x + 504, 116],
+          [x + 620, 144],
+          [x + 620, 406],
+        ],
+        colors.far,
+      );
+      polygon(
+        context,
+        [
+          [x + 98, 152],
+          [x + 152, 132],
+          [x + 208, 151],
+          [x + 275, 125],
+          [x + 354, 152],
+          [x + 426, 128],
+          [x + 530, 155],
+          [x + 530, 190],
+          [x + 98, 190],
+        ],
+        "#592d50",
+      );
+      for (let seam = 0; seam < 4; seam += 1) {
+        const seamX = x + 104 + seam * 142;
+        polygon(
+          context,
+          [
+            [seamX, 154],
+            [seamX + 13, 165],
+            [seamX + 5, 182],
+            [seamX + 19, 198],
+            [seamX + 9, 224],
+            [seamX - 1, 203],
+            [seamX + 4, 184],
+          ],
+          seam % 2 === 0 ? "#74384f" : "#66324b",
+        );
+        pixel(context, seamX + 4, 179, 4, 12, "#f09a48");
+      }
+      for (let column = 0; column < 4; column += 1) {
+        drawBossPillar(context, x + 34 + column * 170, 406);
+      }
+      drawPixelCrystal(context, x + 112, 410, "#e85e55", 1.1);
+      drawPixelCrystal(context, x + 502, 414, "#f2a448", 0.9);
+      for (let ember = 0; ember < 6; ember += 1) {
+        const emberX = x + 56 + ((ember * 79 + variant * 23) % 500);
+        const emberY = 110 + ((ember * 47 + variant * 19) % 250);
+        pixel(
+          context,
+          emberX,
+          emberY,
+          5,
+          5,
+          ember % 2 === 0 ? "#f2a448" : "#c4525e",
+        );
+      }
+    }
+  }
+
+  if (level.palette === "water") {
+    const surfaceY = level.waterSurfaceY!;
+    pixel(context, 0, surfaceY - 14, level.worldWidth, 7, "#164e70");
+    pixel(context, 0, surfaceY - 7, level.worldWidth, 4, "#2f8ca0");
+    for (
+      let x = Math.floor(state.cameraX / 112) * 112 - 112;
+      x < lastSegment;
+      x += 112
+    ) {
+      const wave = Math.round(Math.sin((x + state.worldTime * 22) / 44) * 4);
+      pixel(context, x, surfaceY + wave, 66, 5, "#c6f4e9");
+      pixel(context, x + 42, surfaceY + wave - 4, 28, 4, "#78d9d7");
+    }
+  }
+}
+
+export function drawTerrainTile(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  palette: LevelPalette,
+  variant: number,
+) {
+  const colors = environmentPalette[palette];
+  const body = colors.ground[variant % colors.ground.length]!;
+  if (height > 4 && width > 6) {
+    polygon(
+      context,
+      [
+        [x + 3, y],
+        [x + width - 6, y + 1],
+        [x + width, y + 6],
+        [x + width - 1, y + height - 5],
+        [x + width - 6, y + height],
+        [x + 4, y + height - 1],
+        [x, y + height - 6],
+        [x + 1, y + 5],
+      ],
+      colors.groundShadow,
+    );
+    polygon(
+      context,
+      [
+        [x + 5, y + 2],
+        [x + width - 8, y + 3],
+        [x + width - 3, y + 7],
+        [x + width - 4, y + height - 7],
+        [x + width - 8, y + height - 3],
+        [x + 6, y + height - 4],
+        [x + 3, y + height - 8],
+        [x + 4, y + 6],
+      ],
+      body,
+    );
+    polygon(
+      context,
+      [
+        [x + 5, y + 3],
+        [x + width * 0.62, y + 3],
+        [x + width * 0.46, y + height * 0.42],
+        [x + 4, y + height * 0.58],
+      ],
+      colors.groundHighlight,
+    );
+    polygon(
+      context,
+      [
+        [x + width * 0.57, y + height * 0.48],
+        [x + width - 4, y + height * 0.3],
+        [x + width - 5, y + height - 7],
+        [x + width * 0.62, y + height - 5],
+      ],
+      colors.groundShadow,
+    );
+    if (palette === "meadow" && variant % 3 === 0) {
+      pixel(context, x + width * 0.52, y + 8, 3, 3, colors.accent);
+      pixel(context, x + width * 0.57, y + 8, 6, 2, colors.surfaceLight);
+    } else if (palette === "dungeon" && variant % 2 === 0) {
+      pixel(context, x + width * 0.48, y + 7, 3, 5, colors.accent);
+    } else if (palette === "water" && variant % 2 === 0) {
+      pixel(context, x + width * 0.52, y + 7, 4, 5, colors.accent);
+    } else if (palette === "mountains" && variant % 2 === 1) {
+      pixel(context, x + width * 0.55, y + 8, 4, 4, "#dcecf5");
+    } else if (palette === "boss" && variant % 2 === 0) {
+      pixel(context, x + width * 0.5, y + height - 7, 6, 2, colors.accent);
+    }
+  }
+}
+
+function drawTerrainPlatform(
+  context: CanvasRenderingContext2D,
+  platform: { x: number; y: number; width: number; height: number },
+  palette: LevelPalette,
+  isGround: boolean,
+  cameraX: number,
+) {
+  const colors = environmentPalette[palette];
+  const tileWidth = 40;
+  const tileHeight = 24;
+  pixel(
+    context,
+    platform.x,
+    platform.y,
+    platform.width,
+    platform.height,
+    colors.groundShadow,
+  );
+  const firstTile = Math.max(
+    platform.x,
+    Math.floor((cameraX - platform.x) / tileWidth) * tileWidth + platform.x,
+  );
+  const lastTile = Math.min(
+    platform.x + platform.width,
+    cameraX + VIEW_WIDTH + tileWidth,
+  );
+  for (let tileX = firstTile; tileX < lastTile; tileX += tileWidth) {
+    const width = Math.min(tileWidth, platform.x + platform.width - tileX);
+    pixel(
+      context,
+      tileX + 1,
+      platform.y + 9,
+      width - 2,
+      Math.max(0, platform.height - 9),
+      colors.ground[1]!,
+    );
+    const rowOffset =
+      Math.floor((platform.y + tileX / tileWidth) / tileHeight) % 2 === 0
+        ? 0
+        : tileWidth / 2;
+    for (
+      let rowY = platform.y + 10;
+      rowY < platform.y + platform.height;
+      rowY += tileHeight
+    ) {
+      const tileXOffset = tileX + rowOffset;
+      if (tileXOffset >= platform.x + platform.width) continue;
+      drawTerrainTile(
+        context,
+        tileXOffset,
+        rowY,
+        Math.min(tileWidth - 2, platform.x + platform.width - tileXOffset),
+        Math.min(tileHeight, platform.y + platform.height - rowY),
+        palette,
+        Math.abs(
+          Math.floor(tileXOffset / tileWidth) + Math.floor(rowY / tileHeight),
+        ),
+      );
+    }
+    pixel(
+      context,
+      tileX,
+      platform.y,
+      width,
+      isGround ? 11 : 8,
+      colors.surfaceShadow,
+    );
+    pixel(
+      context,
+      tileX + 1,
+      platform.y,
+      Math.max(1, width - 2),
+      6,
+      colors.surface,
+    );
+    pixel(
+      context,
+      tileX + 4,
+      platform.y + 1,
+      Math.max(2, width * 0.44),
+      3,
+      colors.surfaceLight,
+    );
+    if (palette === "meadow") {
+      pixel(
+        context,
+        tileX + 2,
+        platform.y + 6,
+        Math.max(2, width - 4),
+        4,
+        colors.surface,
+      );
+      if (isGround && Math.floor(tileX / tileWidth) % 2 === 0) {
+        pixel(context, tileX + 10, platform.y + 8, 8, 4, colors.accent);
+        pixel(context, tileX + 18, platform.y + 9, 9, 3, colors.surface);
+      }
+    } else if (palette === "mountains") {
+      pixel(
+        context,
+        tileX + width * 0.55,
+        platform.y + 1,
+        Math.max(3, width * 0.28),
+        3,
+        "#ffffff",
+      );
+      pixel(
+        context,
+        tileX + width * 0.7,
+        platform.y + 5,
+        Math.max(3, width * 0.2),
+        3,
+        "#dcecf5",
+      );
+    } else if (palette === "water") {
+      pixel(
+        context,
+        tileX + 6,
+        platform.y + 7,
+        Math.max(3, width * 0.22),
+        2,
+        "#b0ece0",
+      );
+    } else if (
+      palette === "boss" &&
+      isGround &&
+      Math.floor(tileX / tileWidth) % 3 === 0
+    ) {
+      pixel(context, tileX + 8, platform.y + 9, 13, 3, colors.accent);
+      pixel(context, tileX + 13, platform.y + 12, 7, 2, "#d95753");
+    }
+  }
+}
+
+function drawGroundDecorations(
+  context: CanvasRenderingContext2D,
+  level: ReturnType<typeof currentLevel>,
+  cameraX: number,
+) {
+  const start = Math.floor(cameraX / 700) * 700 - 700;
+  for (let x = start; x < cameraX + VIEW_WIDTH + 700; x += 700) {
+    if (level.palette === "meadow")
+      drawMeadowFlowers(context, x + 275, level.groundY);
+    if (level.palette === "dungeon") {
+      if (Math.floor(x / 700) % 2 === 0)
+        drawPixelMushrooms(context, x + 310, level.groundY, 0.6);
+      drawPixelCrystal(context, x + 64, level.groundY, "#e8a345", 0.68);
+    }
+    if (level.palette === "water") {
+      drawSeaweed(context, x + 220, level.groundY, 54, Math.floor(x / 700));
+      if (Math.floor(x / 700) % 2 === 0) {
+        pixel(context, x + 426, level.groundY - 12, 22, 12, "#cfbda0");
+        pixel(context, x + 430, level.groundY - 16, 15, 6, "#e5d4b4");
+        pixel(context, x + 434, level.groundY - 10, 7, 8, "#8f806d");
+      }
+    }
+    if (level.palette === "mountains" && Math.floor(x / 700) % 2 === 0) {
+      pixel(context, x + 380, level.groundY - 24, 36, 15, "#f2f8fc");
+      pixel(context, x + 388, level.groundY - 30, 22, 7, "#ffffff");
+      pixel(context, x + 396, level.groundY - 10, 16, 10, "#8292a4");
+    }
+    if (level.palette === "boss" && Math.floor(x / 700) % 2 === 0) {
+      pixel(context, x + 388, level.groundY - 5, 25, 5, "#f09a48");
+      pixel(context, x + 394, level.groundY - 10, 15, 5, "#c95355");
+    }
+  }
+}
+
 export function drawPlatformerScene(
   context: CanvasRenderingContext2D,
   width: number,
@@ -557,180 +1624,27 @@ export function drawPlatformerScene(
     context.restore();
     return;
   }
-  const backgrounds: Record<typeof level.palette, string> = {
-    meadow: "#79c6e6",
-    dungeon: "#1d172c",
-    water: "#0b4961",
-    mountains: "#87b8dd",
-    boss: "#2d1730",
-  };
-  context.fillStyle = backgrounds[level.palette];
+  const colors = environmentPalette[level.palette];
+  context.fillStyle = colors.sky;
   context.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
   context.save();
   context.translate(
     state.cameraX ? -state.cameraX : 0,
     state.cameraY ? -state.cameraY : 0,
   );
+  drawPixelBackground(context, level, state);
 
-  const scenery: Record<typeof level.palette, string> = {
-    meadow: "#7eb08a",
-    dungeon: "#3c2c4b",
-    water: "#236783",
-    mountains: "#5a7294",
-    boss: "#4e2448",
-  };
-  context.fillStyle = scenery[level.palette];
-  for (let x = 120; x < level.worldWidth; x += 620) {
-    if (level.palette === "mountains") {
-      const peakY = 82 + ((x / 620) % 3) * 24;
-      for (let row = 0; row < 7; row += 1) {
-        context.fillRect(x + row * 18, peakY + row * 19, 250 - row * 36, 20);
-      }
-      context.fillStyle = "#dcecf5";
-      context.fillRect(x + 78, peakY + 28, 32, 8);
-      context.fillRect(x + 96, peakY + 36, 44, 8);
-      context.fillStyle = scenery[level.palette];
-    } else if (level.palette === "meadow") {
-      const hillY = 374 + ((x / 620) % 2) * 24;
-      context.fillRect(x, hillY + 24, 190, 70);
-      context.fillRect(x + 22, hillY, 142, 94);
-      context.fillRect(x + 44, hillY - 14, 96, 108);
-      context.fillStyle = "#4b8a59";
-      context.fillRect(x + 18, hillY + 18, 8, 8);
-      context.fillRect(x + 152, hillY + 40, 8, 8);
-      context.fillRect(x + 72, hillY + 53, 7, 7);
-      context.fillRect(x + 126, hillY + 24, 6, 6);
-      context.fillStyle = "#745238";
-      context.fillRect(x + 224, 324, 18, 82);
-      context.fillStyle = "#396b4b";
-      context.fillRect(x + 196, 298, 74, 42);
-      context.fillRect(x + 208, 280, 52, 26);
-      context.fillStyle = "#57865a";
-      context.fillRect(x + 210, 306, 12, 8);
-      context.fillRect(x + 242, 290, 10, 7);
-      context.fillStyle = scenery[level.palette];
-    } else if (level.palette === "water") {
-      const waveY = 210 + ((x / 620) % 3) * 38;
-      context.fillRect(x, waveY, 190, 8);
-      context.fillRect(x + 46, waveY + 20, 140, 6);
-      context.fillRect(x + 8, waveY + 38, 92, 6);
-      context.fillStyle = "#3d9a85";
-      context.fillRect(x + 210, 350, 7, 52);
-      context.fillRect(x + 196, 338, 8, 44);
-      context.fillRect(x + 222, 328, 8, 48);
-      context.fillStyle = "#69b99a";
-      context.fillRect(x + 188, 332, 10, 8);
-      context.fillRect(x + 220, 320, 10, 8);
-      context.fillStyle = scenery[level.palette];
-    } else if (level.palette === "dungeon") {
-      context.fillRect(x + 16, 210, 26, 192);
-      context.fillRect(x + 6, 198, 46, 14);
-      context.fillRect(x + 144, 244, 22, 158);
-      context.fillRect(x + 136, 232, 38, 12);
-      context.fillStyle = "#4c4165";
-      context.fillRect(x + 18, 300, 22, 8);
-      context.fillRect(x + 146, 332, 18, 8);
-      context.fillStyle = "#d79a58";
-      context.fillRect(x + 71, 282, 5, 20);
-      context.fillRect(x + 154, 310, 4, 14);
-      context.fillStyle = "#daa54e";
-      context.fillRect(x + 254, 360, 12, 24);
-      context.fillRect(x + 248, 368, 22, 16);
-      context.fillStyle = scenery[level.palette];
-    } else {
-      context.fillRect(x + 8, 212, 46, 190);
-      context.fillRect(x, 200, 62, 16);
-      context.fillRect(x + 130, 256, 50, 146);
-      context.fillRect(x + 122, 244, 66, 16);
-      context.fillStyle = "#3f6d59";
-      context.fillRect(x + 222, 330, 8, 72);
-      context.fillRect(x + 206, 344, 12, 8);
-      context.fillRect(x + 230, 358, 12, 8);
-      context.fillStyle = scenery[level.palette];
-    }
-  }
-
-  if (level.palette !== "dungeon" && level.palette !== "water") {
-    const cloudColor = level.palette === "boss" ? "#76466e" : "#d8edf3";
-    context.fillStyle = cloudColor;
-    for (let x = 80; x < level.worldWidth; x += 740) {
-      const cloudY = 54 + ((x / 740) % 3) * 18;
-      context.fillRect(x, cloudY + 12, 104, 16);
-      context.fillRect(x + 18, cloudY, 68, 30);
-      context.fillRect(x + 34, cloudY - 8, 34, 10);
-    }
-  }
-
-  if (level.waterSurfaceY !== null) {
-    context.fillStyle = "rgba(127, 224, 235, 0.08)";
-    context.fillRect(0, 0, level.worldWidth, level.waterSurfaceY);
-    context.fillStyle = "#8be8ed";
-    for (let x = 0; x < level.worldWidth; x += 84) {
-      const y =
-        level.waterSurfaceY + Math.sin((x + state.worldTime * 24) / 55) * 4;
-      context.fillRect(x, y, 58, 5);
-    }
-    context.fillStyle = "rgba(139, 232, 237, 0.28)";
-    for (let x = 160; x < level.worldWidth; x += 620) {
-      context.fillRect(x, level.waterSurfaceY + 58, 74, 5);
-      context.fillRect(x + 120, level.waterSurfaceY + 106, 44, 4);
-    }
-  }
-
-  const groundColors: Record<typeof level.palette, string> = {
-    meadow: "#417c4e",
-    dungeon: "#38284e",
-    water: "#1b6179",
-    mountains: "#59677b",
-    boss: "#57234e",
-  };
-  const groundTopColors: Record<typeof level.palette, string> = {
-    meadow: "#9be56f",
-    dungeon: "#a884b7",
-    water: "#62d9dc",
-    mountains: "#b8c5d3",
-    boss: "#8f456a",
-  };
-  const platformTopColors: Record<typeof level.palette, string> = {
-    meadow: "#91d66c",
-    dungeon: "#987da9",
-    water: "#5ac5d4",
-    mountains: "#a7bacb",
-    boss: "#a44f70",
-  };
-  const platformColors: Record<typeof level.palette, string> = {
-    meadow: "#426e4c",
-    dungeon: "#453550",
-    water: "#226d82",
-    mountains: "#536276",
-    boss: "#4b2446",
-  };
   for (const platform of level.platforms) {
     const isGround = platform.y === level.groundY;
-    context.fillStyle = isGround
-      ? groundColors[level.palette]
-      : platformColors[level.palette];
-    context.fillRect(platform.x, platform.y, platform.width, platform.height);
-    context.fillStyle = isGround
-      ? groundTopColors[level.palette]
-      : platformTopColors[level.palette];
-    context.fillRect(platform.x, platform.y, platform.width, 8);
-    const firstTile = Math.max(
-      platform.x,
-      Math.floor((state.cameraX - platform.x) / 28) * 28 + platform.x,
+    drawTerrainPlatform(
+      context,
+      platform,
+      level.palette,
+      isGround,
+      state.cameraX,
     );
-    const lastTile = Math.min(
-      platform.x + platform.width,
-      state.cameraX + VIEW_WIDTH + 28,
-    );
-    context.fillStyle = isGround
-      ? platformColors[level.palette]
-      : groundColors[level.palette];
-    for (let x = firstTile + 8; x < lastTile; x += 28) {
-      context.fillRect(x, platform.y + 20 + ((x / 28) % 2) * 12, 8, 5);
-      context.fillRect(x + 12, platform.y + 36, 5, 4);
-    }
   }
+  drawGroundDecorations(context, level, state.cameraX);
 
   for (const pipe of level.pipes) drawPipe(context, pipe);
 
@@ -783,7 +1697,7 @@ export function drawPlatformerScene(
         -hazard.length,
         -22,
         hazard.length * 2,
-        44,
+        136,
       );
       context.restore();
     }
@@ -867,10 +1781,10 @@ export function drawPlatformerScene(
         2,
         4,
         4,
-        flower.x - 12,
-        flower.y - 21,
-        58,
-        58,
+        flower.x - 4,
+        level.groundY - 42,
+        42,
+        42,
       )
     ) {
       continue;
@@ -918,6 +1832,14 @@ export function drawPlatformerScene(
       enemy.kind === "boss" ? enemy.width + 28 : enemy.width + 12;
     const enemySpriteHeight =
       enemy.kind === "boss" ? enemy.height + 18 : enemy.height + 10;
+    const enemySpriteLeft = enemy.x + enemy.width / 2 - enemySpriteWidth / 2;
+    if (
+      ["fish", "jellyfish", "pipe-flower"].includes(enemy.kind) &&
+      (enemySpriteLeft < state.cameraX ||
+        enemySpriteLeft + enemySpriteWidth > state.cameraX + VIEW_WIDTH)
+    ) {
+      continue;
+    }
     let drewEnemy = false;
     if (getAtlas("enemies")) {
       const mirrorEnemy = enemy.direction === 1;
@@ -1103,10 +2025,10 @@ export function drawPlatformerScene(
         2,
         4,
         4,
-        pickup.x - 12,
-        pickup.y - 21,
+        pickup.x - 14,
+        pickup.y - 3,
         58,
-        58,
+        48,
       )
     ) {
       continue;

@@ -10,7 +10,10 @@ import {
 import {
   canvasCameraY,
   drawPlatformerScene,
+  drawAtlasCell,
+  drawTerrainTile,
   mobileCanvasCameraY,
+  polygon,
 } from "../../client/games/ilsur-platformer/scene.js";
 import type { Enemy } from "../../client/games/ilsur-platformer/game.js";
 
@@ -38,6 +41,12 @@ function makeContext() {
     translate: vi.fn(),
     scale: vi.fn(),
     rotate: vi.fn(),
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    closePath: vi.fn(),
+    fill: vi.fn(),
+    ellipse: vi.fn(),
     fillStyle: "",
     globalAlpha: 1,
     imageSmoothingEnabled: true,
@@ -88,6 +97,297 @@ test("draws the world, platforms, player, and projectiles in the camera view", (
   expect(context.fillRect).toHaveBeenCalledWith(213, 416, 14, 8);
   expect(context.fillRect).toHaveBeenCalledWith(217, 420, 6, 6);
   expect(context.restore).toHaveBeenCalledTimes(2);
+});
+
+test("uses the full cell for an atlas sprite without trim bounds", () => {
+  class FakeImage {
+    complete = true;
+    naturalWidth = 768;
+    naturalHeight = 512;
+    set src(_value: string) {}
+  }
+  vi.stubGlobal("Image", FakeImage);
+
+  try {
+    const context = makeContext();
+    expect(drawAtlasCell(context, "castles", 2, 1, 3, 2, 10, 20, 30, 40)).toBe(
+      true,
+    );
+    expect(context.drawImage).toHaveBeenCalledWith(
+      expect.any(FakeImage),
+      512,
+      256,
+      256,
+      256,
+      10,
+      20,
+      30,
+      40,
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("ignores polygons that cannot enclose an area", () => {
+  const context = makeContext();
+
+  polygon(context, [], "#fff");
+  polygon(
+    context,
+    [
+      [0, 0],
+      [1, 1],
+    ],
+    "#fff",
+  );
+
+  expect(context.beginPath).not.toHaveBeenCalled();
+  expect(context.fill).not.toHaveBeenCalled();
+});
+
+test("skips terrain facets on narrow leftover tiles", () => {
+  const context = makeContext();
+
+  drawTerrainTile(context, 0, 0, 5, 4, "meadow", 0);
+
+  expect(context.beginPath).not.toHaveBeenCalled();
+  expect(context.fill).not.toHaveBeenCalled();
+});
+
+test("uses procedural scenery until image assets finish loading", async () => {
+  vi.resetModules();
+  class PendingImage {
+    complete = false;
+    naturalWidth = 0;
+    naturalHeight = 0;
+    set src(_value: string) {}
+  }
+  vi.stubGlobal("Image", PendingImage);
+
+  try {
+    const { drawPlatformerScene: drawPendingScene } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    const context = makeContext();
+    const state = createGameState();
+    const pipeFlower = runtimeEnemy(
+      LEVELS[0]!.enemies.find((enemy) => enemy.kind === "pipe-flower")!,
+    );
+    pipeFlower.x = 400;
+    state.enemies = [pipeFlower];
+    state.reducedMotion = true;
+
+    drawPendingScene(context, 960, 540, state);
+    expect(context.drawImage).not.toHaveBeenCalled();
+    expect(context.ellipse).toHaveBeenCalled();
+
+    state.reducedMotion = false;
+    context.drawImage =
+      undefined as unknown as CanvasRenderingContext2D["drawImage"];
+    expect(() => drawPendingScene(context, 960, 540, state)).not.toThrow();
+
+    vi.resetModules();
+    class LoadedImage {
+      complete = true;
+      naturalWidth = 128;
+      naturalHeight = 128;
+      set src(_value: string) {}
+    }
+    vi.stubGlobal("Image", LoadedImage);
+    const { drawPlatformerScene: drawWithoutCanvasImages } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    expect(() =>
+      drawWithoutCanvasImages(context, 960, 540, state),
+    ).not.toThrow();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("keeps art atlas crops complete and grounds pickups and castles", () => {
+  class FakeImage {
+    complete = true;
+    naturalWidth = 768;
+    naturalHeight = 512;
+    set src(_value: string) {}
+  }
+  vi.stubGlobal("Image", FakeImage);
+
+  try {
+    const context = makeContext();
+    const state = createGameState();
+    state.reducedMotion = true;
+    const pipeFlower = runtimeEnemy(
+      LEVELS[0]!.enemies.find((enemy) => enemy.kind === "pipe-flower")!,
+    );
+    pipeFlower.x = 400;
+    state.enemies = [pipeFlower];
+    drawPlatformerScene(context, 960, 540, state);
+
+    const drawCalls = vi.mocked(context.drawImage).mock.calls;
+    const hasSource = (
+      sourceX: number,
+      sourceY: number,
+      sourceWidth: number,
+      sourceHeight: number,
+    ) =>
+      drawCalls.some(
+        ([, x, y, width, height]) =>
+          x === sourceX &&
+          y === sourceY &&
+          width === sourceWidth &&
+          height === sourceHeight,
+      );
+
+    expect(hasSource(273, (512 / 3) * 2, 239, 143)).toBe(true);
+    expect(hasSource(229, 16, 116, 107)).toBe(true);
+    expect(hasSource(47, 256 + 20, 98, 86)).toBe(true);
+    expect(hasSource(192 + 48, 256 + 15, 95, 95)).toBe(true);
+    const pipeFlowerDraw = drawCalls.find(
+      ([, sourceX, sourceY, sourceWidth, sourceHeight]) =>
+        sourceX === 273 &&
+        sourceY === (512 / 3) * 2 &&
+        sourceWidth === 239 &&
+        sourceHeight === 143,
+    );
+    expect(Number(pipeFlowerDraw?.[6]) + Number(pipeFlowerDraw?.[8])).toBe(
+      pipeFlower.y + pipeFlower.height,
+    );
+
+    const goal = levelGoalLayout(LEVELS[0]!, 0);
+    expect(
+      drawCalls.some(
+        ([
+          ,
+          sourceX,
+          sourceY,
+          sourceWidth,
+          sourceHeight,
+          x,
+          y,
+          width,
+          height,
+        ]) =>
+          sourceX === 31 &&
+          sourceY === 30 &&
+          sourceWidth === 198 &&
+          sourceHeight === 202 &&
+          x === goal.castleLeft &&
+          y === LEVELS[0]!.groundY - goal.castle.height &&
+          width === goal.castle.width &&
+          height === goal.castle.height,
+      ),
+    ).toBe(true);
+
+    for (const [levelIndex, level] of LEVELS.entries()) {
+      state.campaign.levelIndex = levelIndex;
+      context.drawImage = vi.fn();
+      drawPlatformerScene(context, 960, 540, state);
+      const castle = levelGoalLayout(level, levelIndex);
+      const castleCell = [0, 1, 3, 2, 4][levelIndex]!;
+      const castleBounds = [
+        [31, 30, 198, 202],
+        [14, 54, 227, 178],
+        [40, 7, 177, 226],
+        [24, 19, 209, 216],
+        [13, 12, 231, 221],
+      ][castleCell]!;
+      expect(
+        vi
+          .mocked(context.drawImage)
+          .mock.calls.some(
+            ([
+              ,
+              sourceX,
+              sourceY,
+              sourceWidth,
+              sourceHeight,
+              x,
+              y,
+              width,
+              height,
+            ]) =>
+              sourceX === (castleCell % 3) * 256 + castleBounds[0]! &&
+              sourceY === Math.floor(castleCell / 3) * 256 + castleBounds[1]! &&
+              sourceWidth === castleBounds[2] &&
+              sourceHeight === castleBounds[3] &&
+              x === castle.castleLeft &&
+              y === level.groundY - castle.castle.height &&
+              width === castle.castle.width &&
+              height === castle.castle.height,
+          ),
+        `castle for level ${levelIndex + 1} should touch its ground line`,
+      ).toBe(true);
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("hides actors that would be clipped at the game viewport edges", () => {
+  class FakeImage {
+    complete = true;
+    naturalWidth = 768;
+    naturalHeight = 512;
+    set src(_value: string) {}
+  }
+  vi.stubGlobal("Image", FakeImage);
+
+  try {
+    const context = makeContext();
+    const state = createGameState();
+    state.campaign.levelIndex = 2;
+    const fish = runtimeEnemy(
+      LEVELS[2]!.enemies.find((enemy) => enemy.kind === "fish")!,
+    );
+    state.enemies = [fish];
+    fish.x = state.cameraX + 960 - fish.width / 2;
+    drawPlatformerScene(context, 960, 540, state);
+    expect(context.drawImage).not.toHaveBeenCalledWith(
+      expect.anything(),
+      512 + 19,
+      512 / 3 + 14,
+      156,
+      156,
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+    );
+
+    fish.x = 400;
+    const jellyfish = runtimeEnemy(
+      LEVELS[2]!.enemies.find((enemy) => enemy.kind === "jellyfish")!,
+    );
+    jellyfish.x = 500;
+    state.enemies = [fish, jellyfish];
+    context.drawImage = vi.fn();
+    drawPlatformerScene(context, 960, 540, state);
+    expect(context.drawImage).toHaveBeenCalledWith(
+      expect.anything(),
+      512 + 19,
+      512 / 3 + 14,
+      156,
+      156,
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+    );
+    expect(context.drawImage).toHaveBeenCalledWith(
+      expect.anything(),
+      67,
+      (512 / 3) * 2,
+      128,
+      138,
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 test("alternates the hero's arms and legs during walking", () => {
@@ -400,8 +700,7 @@ test("renders distinct terrain palettes and moving scenery at every location", (
   expect(context.fillRect).toHaveBeenCalledWith(0, 0, 960, 540);
 });
 
-test("keeps clouds out of the dungeon and water while retaining outdoor skies", () => {
-  const cloudY = 54 + ((80 / 740) % 3) * 18;
+test("draws clouds above the meadow, mountain, and water environments", () => {
   for (const [index] of LEVELS.entries()) {
     const context = makeContext();
     const state = createGameState();
@@ -413,9 +712,55 @@ test("keeps clouds out of the dungeon and water while retaining outdoor skies", 
       .mocked(context.fillRect)
       .mock.calls.some(
         ([x, y, width, height]) =>
-          x === 80 && y === cloudY + 12 && width === 104 && height === 16,
+          (index === 0 &&
+            x === 66 &&
+            y === 85 &&
+            width === 92 &&
+            height === 17) ||
+          (index === 2 &&
+            x === 93 &&
+            y === 75 &&
+            width === 55 &&
+            height === 10) ||
+          (index === 3 &&
+            x === 82 &&
+            y === 79 &&
+            width === 63 &&
+            height === 12),
       );
-    expect(hasCloud).toBe(index !== 1 && index !== 2);
+    expect(hasCloud).toBe(index === 0 || index === 2 || index === 3);
+  }
+});
+
+test("anchors meadow flower stems to the ground surface", () => {
+  const context = makeContext();
+  drawPlatformerScene(context, 960, 540, createGameState());
+
+  expect(context.fillRect).toHaveBeenCalledWith(313, 438, 3, 12);
+  expect(context.fillRect).toHaveBeenCalledWith(335, 432, 3, 18);
+  expect(context.fillRect).toHaveBeenCalledWith(361, 440, 3, 10);
+});
+
+test("keeps visible meadow tree canopies fully inside the first screen", () => {
+  const context = makeContext();
+  const state = createGameState();
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  const visibleCanopies = vi
+    .mocked(context.ellipse)
+    .mock.calls.filter(
+      ([x, y, radiusX, radiusY]) =>
+        y < 400 &&
+        radiusX < 60 &&
+        radiusY < 60 &&
+        x + radiusX > 0 &&
+        x - radiusX < 960,
+    );
+  expect(visibleCanopies.length).toBeGreaterThan(0);
+  for (const [x, , radiusX] of visibleCanopies) {
+    expect(x - radiusX).toBeGreaterThanOrEqual(0);
+    expect(x + radiusX).toBeLessThanOrEqual(960);
   }
 });
 
@@ -459,6 +804,7 @@ test("highlights a damaged thrower, a recovering boss, and a right-facing fish",
     LEVELS[2]!.enemies.find((enemy) => enemy.kind === "fish")!,
   );
   fish.direction = 1;
+  fish.x = 300;
   state.enemies = [thrower, boss, fish];
 
   drawPlatformerScene(context, 960, 540, state);
@@ -486,6 +832,8 @@ test("animates fish tails and jellyfish tentacles unless reduced motion is enabl
   const jellyfish = runtimeEnemy(
     LEVELS[2]!.enemies.find((enemy) => enemy.kind === "jellyfish")!,
   );
+  fish.x = 300;
+  jellyfish.x = 500;
   state.enemies = [fish, jellyfish];
 
   const positionsAt = (age: number) => {
@@ -587,6 +935,10 @@ test("draws the optimized art atlases for the hero, actors, objects, and castles
     ]),
   );
   state.enemies = [...enemiesByKind.values()].map(runtimeEnemy);
+  state.enemies.forEach((enemy, index) => {
+    enemy.x = 80 + index * 90;
+    enemy.y = 350;
+  });
   state.enemies[0]!.direction = 1;
   state.projectiles.push(
     { x: 220, y: 420, velocityX: -560, velocityY: 160 },
@@ -597,6 +949,7 @@ test("draws the optimized art atlases for the hero, actors, objects, and castles
     { x: 240, y: 420, velocityX: -100, velocityY: 0, kind: "bubble" },
     { x: 260, y: 420, velocityX: -100, velocityY: 0, kind: "fire" },
   );
+  state.coinPickups = [{ id: "atlas-coin", x: 500, y: 300 }];
   state.airBubbles.push({
     x: 280,
     y: 410,
@@ -635,16 +988,65 @@ test("draws the optimized art atlases for the hero, actors, objects, and castles
 
   const atlasDraws = vi.mocked(context.drawImage).mock.calls;
   expect(atlasDraws.length).toBeGreaterThan(0);
+  const hasAtlasSource = (
+    sourceX: number,
+    sourceY: number,
+    sourceWidth: number,
+    sourceHeight: number,
+  ) =>
+    atlasDraws.some(
+      ([, x, y, width, height]) =>
+        x === sourceX &&
+        y === sourceY &&
+        width === sourceWidth &&
+        height === sourceHeight,
+    );
+  for (const [sourceX, sourceY, sourceWidth, sourceHeight] of [
+    [75, 49, 103, 94],
+    [298, 43, 154, 103],
+    [534, 40, 167, 88],
+    [58, 512 / 3 + 13, 155, 157],
+    [296, 512 / 3 + 15, 144, 155],
+    [531, 512 / 3 + 14, 156, 156],
+    [67, (512 / 3) * 2, 128, 138],
+    [273, (512 / 3) * 2, 239, 143],
+    [512, (512 / 3) * 2, 215, 141],
+  ]) {
+    expect(
+      hasAtlasSource(sourceX!, sourceY!, sourceWidth!, sourceHeight!),
+    ).toBe(true);
+  }
+  for (const [sourceX, sourceY, sourceWidth, sourceHeight] of [
+    [36, 63, 129, 43],
+    [416, 291, 115, 55],
+    [628, 280, 88, 79],
+    [58, 409, 77, 76],
+    [224, 416, 111, 64],
+  ]) {
+    expect(
+      hasAtlasSource(sourceX!, sourceY!, sourceWidth!, sourceHeight!),
+    ).toBe(true);
+  }
   expect(
     atlasDraws.some(
-      ([, sourceX, sourceY, , , , , width, height]) =>
-        sourceX === 0 && sourceY === 256 && width === 58 && height === 58,
+      ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
+        sourceX === 47 &&
+        sourceY === 276 &&
+        sourceWidth === 98 &&
+        sourceHeight === 86 &&
+        y === LEVELS[0]!.groundY - 48 &&
+        height === 48,
     ),
   ).toBe(true);
   expect(
     atlasDraws.some(
-      ([, sourceX, sourceY, , , , , width, height]) =>
-        sourceX === 192 && sourceY === 256 && width === 58 && height === 58,
+      ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
+        sourceX === 240 &&
+        sourceY === 271 &&
+        sourceWidth === 95 &&
+        sourceHeight === 95 &&
+        y === LEVELS[0]!.groundY - 42 &&
+        height === 42,
     ),
   ).toBe(true);
   expect(
@@ -694,9 +1096,9 @@ test("draws the optimized art atlases for the hero, actors, objects, and castles
     atlasDraws.some(
       ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
         sourceX === 296 &&
-        sourceY === 512 / 3 + 13 &&
+        sourceY === 512 / 3 + 15 &&
         sourceWidth === 144 &&
-        sourceHeight === 96 &&
+        sourceHeight === 155 &&
         state.enemies.some(
           (enemy) =>
             enemy.kind === "armored" &&
@@ -708,15 +1110,28 @@ test("draws the optimized art atlases for the hero, actors, objects, and castles
   expect(
     atlasDraws.some(
       ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
-        sourceX === 256 &&
+        sourceX === 273 &&
         sourceY === (512 / 3) * 2 &&
-        sourceWidth === 256 &&
-        sourceHeight === 161 &&
+        sourceWidth === 239 &&
+        sourceHeight === 143 &&
         state.enemies.some(
           (enemy) =>
             enemy.kind === "pipe-flower" &&
             y + height === enemy.y + enemy.height,
         ),
+    ),
+  ).toBe(true);
+  expect(
+    atlasDraws.some(
+      ([, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height]) =>
+        sourceX === 384 &&
+        sourceY === 128 &&
+        sourceWidth === 64 &&
+        sourceHeight === 128 &&
+        x === 500 &&
+        y === 298 &&
+        width === 20 &&
+        height === 28,
     ),
   ).toBe(true);
   expect(
