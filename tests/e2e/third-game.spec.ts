@@ -827,6 +827,14 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
     });
   }
   const state = page.locator("#game-state");
+  const screenshotFailures: string[] = [];
+  const captureBossScreenshot = async (name: string) => {
+    try {
+      await expect(page.locator("#scene")).toHaveScreenshot(name);
+    } catch {
+      screenshotFailures.push(name);
+    }
+  };
   await page.addStyleTag({
     content: "#campaign-overlay { display: none !important; }",
   });
@@ -843,9 +851,7 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
       "data-boss-health",
       index === 4 ? "9" : "6",
     );
-    await expect(page.locator("#scene")).toHaveScreenshot(
-      `third-game-boss-${bossType}.png`,
-    );
+    await captureBossScreenshot(`third-game-boss-${bossType}.png`);
     const screenshotBossPose = async (
       pose: "attack" | "dive" | "fire" | "hurt" | "defeated",
       poseName = pose,
@@ -855,7 +861,7 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
           window.__ilsurE2E?.showBossPose(index, nextPose),
         { index, nextPose: pose },
       );
-      await expect(page.locator("#scene")).toHaveScreenshot(
+      await captureBossScreenshot(
         `third-game-boss-${bossType}-${poseName}.png`,
       );
     };
@@ -865,6 +871,10 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
     await screenshotBossPose("hurt");
     await screenshotBossPose("defeated");
   }
+  expect(
+    screenshotFailures,
+    "Review every boss screenshot failure before updating the Linux baselines",
+  ).toEqual([]);
 });
 
 test("pause and resume stop and restart the level timer", async ({ page }) => {
