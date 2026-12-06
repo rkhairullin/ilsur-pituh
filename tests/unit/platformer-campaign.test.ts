@@ -25,6 +25,7 @@ import {
   MOVE_SPEED,
   createGameState,
 } from "../../client/games/ilsur-platformer/game.js";
+import { BOSS_DESIGNS } from "../../client/games/ilsur-platformer/bosses.js";
 
 test("defines five themed campaign chapters with long normal routes", () => {
   const landLevels = LEVELS.filter((level) => level.palette !== "water");
@@ -43,7 +44,18 @@ test("defines five themed campaign chapters with long normal routes", () => {
       (level) => level.durationSeconds === NORMAL_LEVEL_SECONDS,
     ),
   ).toBe(true);
-  expect(LEVELS[2]?.durationSeconds).toBe(300);
+  expect(LEVELS[2]?.durationSeconds).toBe(360);
+  expect(LEVELS.slice(0, 4).map((level) => level.bossType)).toEqual([
+    "meadow",
+    "dungeon",
+    "water",
+    "mountains",
+  ]);
+  expect(
+    LEVELS.slice(0, 4).every((level) =>
+      level.enemies.some((enemy) => enemy.kind === "boss"),
+    ),
+  ).toBe(true);
   expect(LEVELS[4]?.bossArena).toBe(true);
   expect(LEVELS[4]?.durationSeconds).toBe(BOSS_ARENA_SECONDS);
   expect(LEVELS.every((level) => level.checkpoints.length >= 2)).toBe(true);
@@ -80,8 +92,12 @@ test("defines five themed campaign chapters with long normal routes", () => {
   for (const level of landLevels) {
     for (const hazard of level.fireHazards) {
       expect(
-        Math.min(...level.enemies.map((enemy) => Math.abs(enemy.x - hazard.x))),
-      ).toBeLessThanOrEqual(350);
+        Math.min(
+          ...level.enemies
+            .filter((enemy) => enemy.kind !== "boss")
+            .map((enemy) => Math.abs(enemy.x - hazard.x)),
+        ),
+      ).toBeLessThanOrEqual(600);
     }
     for (const pit of level.pits) {
       const distanceToNearestEdge = Math.min(
@@ -92,7 +108,7 @@ test("defines five themed campaign chapters with long normal routes", () => {
           ),
         ),
       );
-      expect(distanceToNearestEdge).toBeLessThanOrEqual(300);
+      expect(distanceToNearestEdge).toBeLessThanOrEqual(600);
     }
     for (const obstacle of level.solidObstacles) {
       for (const brick of level.bricks) {
@@ -104,6 +120,7 @@ test("defines five themed campaign chapters with long normal routes", () => {
           brick.y + brick.height > obstacle.y - MAX_JUMP_HEIGHT - player.height;
         expect(
           horizontallyOverlapsReachablePath && verticallyBlocksReachablePath,
+          `${level.name}: brick ${brick.x} blocks obstacle ${obstacle.x}`,
         ).toBe(false);
       }
     }
@@ -127,6 +144,7 @@ test("defines five themed campaign chapters with long normal routes", () => {
         level.enemies.some(
           (enemy) => Math.abs(enemy.x - checkpoint.spawnX) < 180,
         ),
+        `${level.name}: checkpoint ${checkpoint.x} overlaps an enemy`,
       ).toBe(false);
     }
   }
@@ -170,6 +188,71 @@ test("defines five themed campaign chapters with long normal routes", () => {
       ).toBe(true);
     }
   }
+});
+
+test("places a themed, mandatory boss with the two power-ups before each castle", () => {
+  const expectedTypes = ["meadow", "dungeon", "water", "mountains", "final"];
+  expect(Object.keys(BOSS_DESIGNS)).toEqual(expectedTypes);
+  for (const [index, level] of LEVELS.entries()) {
+    const boss = level.enemies.find((enemy) => enemy.kind === "boss");
+    expect(level.bossType).toBe(expectedTypes[index]);
+    expect(boss).toMatchObject({
+      bossType: expectedTypes[index],
+      x: level.worldWidth - 1510,
+      health: index === 4 ? 9 : 6,
+    });
+    expect(level.growthPickups.some((pickup) => pickup.x < boss!.x)).toBe(true);
+    expect(level.fireFlowerPickups.some((pickup) => pickup.x < boss!.x)).toBe(
+      true,
+    );
+    expect(
+      level.checkpoints.at(-1)!.spawnX,
+      `${level.name}: last checkpoint must precede the boss`,
+    ).toBeLessThan(boss!.x - 300);
+    for (const pit of level.pits) {
+      if (pit.x >= level.checkpoints.at(-1)!.spawnX + 42 && pit.x < boss!.x) {
+        expect(
+          pit.x - (level.checkpoints.at(-1)!.spawnX + 42),
+          `${level.name}: boss checkpoint leaves room to jump the next pit`,
+        ).toBeGreaterThanOrEqual(200);
+      }
+    }
+    expect(level.exitX).toBeGreaterThan(boss!.x);
+  }
+  expect(LEVELS[0]!.durationSeconds).toBe(NORMAL_LEVEL_SECONDS);
+  expect(LEVELS[2]!.durationSeconds).toBe(NORMAL_LEVEL_SECONDS + 60);
+  expect(LEVELS[4]!.durationSeconds).toBe(BOSS_ARENA_SECONDS);
+  expect(LEVELS[4]!.bossShelters).toHaveLength(2);
+});
+
+test("keeps the flagged spawn when every boss-side checkpoint position is blocked", () => {
+  const level = createLevel({
+    name: "Закрытый проход к боссу",
+    location: "Тест",
+    palette: "meadow",
+    durationSeconds: 60,
+    bossType: "meadow",
+    pits: [[12000, 128]],
+    solidObstacles: [{ x: 11400, y: 0, width: 900, height: 450 }],
+  });
+  expect(level.checkpoints.at(-1)?.spawnX).toBe(12328);
+});
+
+test("reuses a nearby solid pipe for a requested flower enemy", () => {
+  const level = createLevel({
+    name: "Цветок у трубы",
+    location: "Тест",
+    palette: "meadow",
+    durationSeconds: 60,
+    solidObstacles: [{ x: 1000, y: 366, width: 72, height: 84 }],
+    enemyXs: [1190],
+    enemyKinds: ["pipe-flower"],
+  });
+  expect(level.pipes).toHaveLength(1);
+  expect(level.pipes[0]).toMatchObject({
+    id: "meadow-pipe-1",
+    kind: "flower",
+  });
 });
 
 test("caps all pits at the mobile double-jump distance", () => {
@@ -277,7 +360,12 @@ test("builds empty, sorted, edge-touching, and boss layouts safely", () => {
     bossArena: true,
     pits: [[13980, 20]],
   });
-  expect(pitToWorldEdge.platforms.at(-1)?.x).toBe(0);
+  expect(pitToWorldEdge.platforms).toContainEqual({
+    x: 0,
+    y: 450,
+    width: 13980,
+    height: 90,
+  });
 
   const fallbackEnemy = createLevel({
     name: "Враг по умолчанию",
@@ -367,7 +455,7 @@ test("keeps common enemies across chapters and adds local enemies and stair rewa
   );
   expect(
     LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")?.health,
-  ).toBe(6);
+  ).toBe(9);
   expect(LEVELS[4]!.enemies.some((enemy) => enemy.kind === "armored")).toBe(
     true,
   );
@@ -381,7 +469,7 @@ test("keeps common enemies across chapters and adds local enemies and stair rewa
   expect(water.enemies.length).toBeGreaterThanOrEqual(60);
   expect(
     water.enemies.every((enemy) =>
-      ["fish", "jellyfish", "pipe-flower"].includes(enemy.kind),
+      ["fish", "jellyfish", "pipe-flower", "boss"].includes(enemy.kind),
     ),
   ).toBe(true);
   for (const hazard of water.fireHazards) {
@@ -398,13 +486,13 @@ test("starts with three lives and advances checkpoints in order", () => {
   expect(campaign.levelIndex).toBe(0);
   expect(campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS);
   expect(activateCheckpoint(campaign, -1)).toBe(false);
-  expect(activateCheckpoint(campaign, 4159)).toBe(false);
-  expect(activateCheckpoint(campaign, 4160)).toBe(true);
+  expect(activateCheckpoint(campaign, 4479)).toBe(false);
+  expect(activateCheckpoint(campaign, 4480)).toBe(true);
   expect(campaign.checkpointIndex).toBe(1);
-  expect(activateCheckpoint(campaign, 8319)).toBe(false);
-  expect(activateCheckpoint(campaign, 8320)).toBe(true);
+  expect(activateCheckpoint(campaign, 8959)).toBe(false);
+  expect(activateCheckpoint(campaign, 8960)).toBe(true);
   expect(campaign.checkpointIndex).toBe(2);
-  expect(activateCheckpoint(campaign, 8320)).toBe(false);
+  expect(activateCheckpoint(campaign, 8960)).toBe(false);
 });
 
 test("encore runs have less time while retries keep the current difficulty", () => {

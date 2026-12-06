@@ -1,8 +1,8 @@
 import type { Platform } from "./game.js";
 
 export const INITIAL_LIVES = 3;
-export const NORMAL_LEVEL_SECONDS = 240;
-export const BOSS_ARENA_SECONDS = 420;
+export const NORMAL_LEVEL_SECONDS = 300;
+export const BOSS_ARENA_SECONDS = 480;
 export const ENCORE_TIME_PENALTY_SECONDS = 20;
 export const ENCORE_SPEED_INCREMENT = 0.1;
 export const ENCORE_SPEED_CAP = 2;
@@ -85,7 +85,10 @@ export interface EnemySpawn {
   patrolDistance: number;
   speed: number;
   health: number;
+  bossType?: BossType;
 }
+
+export type BossType = "meadow" | "dungeon" | "water" | "mountains" | "final";
 
 export interface Pit {
   x: number;
@@ -124,11 +127,13 @@ export interface LevelDefinition {
   fireHazards: RotatingFireHazard[];
   movingPlatforms: MovingPlatformDefinition[];
   enemies: EnemySpawn[];
+  bossShelters: Platform[];
   secretRoom: SecretRoom | null;
   checkpoints: Checkpoint[];
   exitX: number;
   durationSeconds: number;
   bossArena: boolean;
+  bossType?: BossType;
 }
 
 export interface CampaignState {
@@ -403,8 +408,19 @@ export function createLevel(options: {
   firebarPipeIndexes?: number[];
   secretRoom?: SecretRoom | null;
   bossArena?: boolean;
+  bossType?: BossType;
 }): LevelDefinition {
-  const worldWidth = options.bossArena ? bossWorldWidth : standardWorldWidth;
+  const bossType =
+    options.bossType ?? (options.bossArena ? "final" : undefined);
+  const hasBoss = bossType !== undefined;
+  const worldWidth = hasBoss ? bossWorldWidth : standardWorldWidth;
+  const bossShelters: Platform[] =
+    bossType === "final"
+      ? [
+          { x: worldWidth - 1680, y: 318, width: 116, height: 20 },
+          { x: worldWidth - 1430, y: 318, width: 116, height: 20 },
+        ]
+      : [];
   const maxJumpPitWidth = 128;
   const pits = [...(options.pits ?? [])]
     .sort(([left], [right]) => left - right)
@@ -426,6 +442,38 @@ export function createLevel(options: {
     }
     return Math.min(spawnX, worldWidth - 80);
   });
+  const bossX = bossType ? worldWidth - 1510 : null;
+  const lastCheckpointIndex = checkpointSpawnXs.length - 1;
+  if (
+    bossX !== null &&
+    checkpointSpawnXs[lastCheckpointIndex]! >= bossX - 300
+  ) {
+    const beforeBossCheckpoint = [
+      360, 380, 400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640,
+      660, 700, 750, 800, 850, 900, 950, 1000,
+    ]
+      .map((distance) => bossX - distance)
+      .find(
+        (candidate) =>
+          candidate >= checkpointSpawnXs[lastCheckpointIndex - 1]! + 400 &&
+          candidate + 42 < bossX - 300 &&
+          !pits.some(
+            ([pitX, width]) =>
+              candidate + 42 > pitX && candidate < pitX + width,
+          ) &&
+          !pits.some(
+            ([pitX]) => pitX >= candidate + 42 && pitX - (candidate + 42) < 200,
+          ) &&
+          !options.solidObstacles?.some(
+            (obstacle) =>
+              candidate + 42 > obstacle.x &&
+              candidate < obstacle.x + obstacle.width,
+          ),
+      );
+    if (beforeBossCheckpoint !== undefined) {
+      checkpointSpawnXs[lastCheckpointIndex] = beforeBossCheckpoint;
+    }
+  }
   const bricks = (options.bricks ?? [])
     .map(({ x, y, coins = 0 }, index) => ({
       id: `${options.palette}-brick-${index + 1}`,
@@ -450,6 +498,7 @@ export function createLevel(options: {
   const requestedEnemyXs = options.enemyXs ?? [];
   const specialEnemyXs = requestedEnemyXs.map((x, index) => {
     const patrolDistance = 100 + (index % 3) * 28;
+    const isPipeFlower = options.enemyKinds?.[index] === "pipe-flower";
     const isSafe = (candidate: number) =>
       candidate >= 100 &&
       candidate < worldWidth - 100 &&
@@ -457,6 +506,18 @@ export function createLevel(options: {
       checkpointSpawnXs.every(
         (spawnX) => Math.abs(spawnX - candidate) >= 400,
       ) &&
+      (!isPipeFlower ||
+        !obstacles.some(
+          (obstacle) =>
+            candidate + 42 + patrolDistance / 2 > obstacle.x &&
+            candidate - patrolDistance / 2 < obstacle.x + obstacle.width,
+        )) &&
+      (!isPipeFlower ||
+        !bricks.some(
+          (brick) =>
+            candidate + 42 + patrolDistance / 2 > brick.x &&
+            candidate - patrolDistance / 2 < brick.x + brick.width,
+        )) &&
       (options.palette === "water" ||
         requestedEnemyXs.every(
           (otherX, otherIndex) =>
@@ -530,6 +591,7 @@ export function createLevel(options: {
     .filter(
       (x) =>
         x < worldWidth - 450 &&
+        (!hasBoss || x < worldWidth - 1700) &&
         (!options.bossArena || x >= 1400) &&
         (options.palette === "water" ||
           !pits.some(
@@ -537,7 +599,7 @@ export function createLevel(options: {
           )) &&
         !checkpointSpawnXs.some(
           (spawnX) =>
-            Math.abs(spawnX - x) < (options.palette === "water" ? 160 : 400),
+            Math.abs(spawnX - x) < (options.palette === "water" ? 200 : 400),
         ) &&
         (options.palette === "water" ||
           !specialEnemyXs.some((specialX) => Math.abs(specialX - x) < 180)) &&
@@ -624,18 +686,19 @@ export function createLevel(options: {
         speed: 0,
         health: 1,
       })),
-    ...(options.bossArena
+    ...(bossType
       ? [
           {
-            id: "final-boss",
+            id: `${bossType}-boss`,
             kind: "boss" as const,
-            x: 11600,
+            bossType,
+            x: bossX!,
             y: groundY - 104,
-            width: 92,
-            height: 104,
-            patrolDistance: 220,
-            speed: 80,
-            health: 6,
+            width: 112,
+            height: 112,
+            patrolDistance: 180,
+            speed: bossType === "final" ? 94 : 82,
+            health: bossType === "final" ? 9 : 6,
           },
         ]
       : []),
@@ -679,25 +742,51 @@ export function createLevel(options: {
     worldWidth,
     groundY,
     waterSurfaceY: options.palette === "water" ? 210 : null,
-    platforms: [...buildGround(worldWidth, pits), ...(options.platforms ?? [])],
+    platforms: [
+      ...buildGround(worldWidth, pits),
+      ...(options.platforms ?? []),
+      ...bossShelters,
+    ],
     pipes,
     solidObstacles: pipes.map(
       ({ id: _id, kind: _kind, ...obstacle }) => obstacle,
     ),
     pits: pits.map(([x, width]) => ({ x, width })),
     bricks,
-    growthPickups: [...new Set([options.pickupX, ...(options.pickupXs ?? [])])]
-      .filter((x): x is number => x !== undefined)
-      .map((x, index) => ({
-        id: `${options.palette}-mushroom-${index + 1}`,
+    growthPickups: [
+      ...[...new Set([options.pickupX, ...(options.pickupXs ?? [])])]
+        .filter((x): x is number => x !== undefined)
+        .map((x, index) => ({
+          id: `${options.palette}-mushroom-${index + 1}`,
+          x,
+          y: groundY - 45,
+        })),
+      ...(bossType
+        ? [
+            {
+              id: `${bossType}-boss-mushroom`,
+              x: worldWidth - (bossType === "final" ? 1950 : 1760),
+              y: groundY - 45,
+            },
+          ]
+        : []),
+    ],
+    fireFlowerPickups: [
+      ...(options.fireFlowerXs ?? []).map((x, index) => ({
+        id: `${options.palette}-flower-${index + 1}`,
         x,
-        y: groundY - 45,
+        y: groundY - 48,
       })),
-    fireFlowerPickups: (options.fireFlowerXs ?? []).map((x, index) => ({
-      id: `${options.palette}-flower-${index + 1}`,
-      x,
-      y: groundY - 48,
-    })),
+      ...(bossType
+        ? [
+            {
+              id: `${bossType}-boss-flower`,
+              x: worldWidth - (bossType === "final" ? 1750 : 1700),
+              y: groundY - 48,
+            },
+          ]
+        : []),
+    ],
     bonusCoins: [
       ...(options.stairRewards ?? []).flatMap(({ x, y }, rewardIndex) =>
         Array.from({ length: 4 }, (_, coinIndex) => ({
@@ -721,14 +810,21 @@ export function createLevel(options: {
     fireHazards,
     movingPlatforms,
     enemies: enemySpawns,
+    bossShelters,
     secretRoom: options.secretRoom ?? null,
-    checkpoints: checkpointXs.map((x, index) => ({
-      x,
-      spawnX: checkpointSpawnXs[index]!,
-    })),
+    checkpoints: checkpointXs.map((x, index) => {
+      const isBossCheckpoint =
+        bossType !== undefined && index === lastCheckpointIndex;
+      const spawnX = checkpointSpawnXs[index]!;
+      return {
+        x: isBossCheckpoint ? spawnX : x,
+        spawnX,
+      };
+    }),
     exitX: worldWidth - 42,
     durationSeconds: options.durationSeconds,
     bossArena: options.bossArena ?? false,
+    bossType,
   };
 }
 
@@ -737,6 +833,7 @@ export const LEVELS: LevelDefinition[] = [
     name: "Луга",
     location: "Луга",
     palette: "meadow",
+    bossType: "meadow",
     durationSeconds: NORMAL_LEVEL_SECONDS,
     pits: [
       [1700, 152],
@@ -810,6 +907,7 @@ export const LEVELS: LevelDefinition[] = [
     name: "Подземелье",
     location: "Подземелье",
     palette: "dungeon",
+    bossType: "dungeon",
     durationSeconds: NORMAL_LEVEL_SECONDS,
     pits: [
       [1500, 160],
@@ -882,7 +980,8 @@ export const LEVELS: LevelDefinition[] = [
     name: "Вода",
     location: "Вода",
     palette: "water",
-    durationSeconds: 300,
+    bossType: "water",
+    durationSeconds: 360,
     pits: [
       [1850, 160],
       [3900, 600],
@@ -913,7 +1012,7 @@ export const LEVELS: LevelDefinition[] = [
       { x: 10050, y: 238, width: 58, height: 212 },
       { x: 11400, y: 292, width: 68, height: 158 },
     ],
-    flowerPipeIndexes: [2, 4],
+    flowerPipeIndexes: [4, 5],
     firebarPipeIndexes: [6],
     bricks: brickClusters([
       250, 650, 1100, 1800, 2450, 3150, 4550, 4850, 5700, 6900, 7800, 8750,
@@ -962,6 +1061,7 @@ export const LEVELS: LevelDefinition[] = [
     name: "Горы",
     location: "Горы",
     palette: "mountains",
+    bossType: "mountains",
     durationSeconds: NORMAL_LEVEL_SECONDS,
     pits: [
       [1600, 184],
@@ -999,7 +1099,7 @@ export const LEVELS: LevelDefinition[] = [
     pickupX: 500,
     pickupXs: [4900, 9250],
     fireFlowerXs: [650, 900, 3450, 9350],
-    enemyXs: [1350, 2900, 3600, 4500, 7600, 10100, 11400],
+    enemyXs: [1350, 2900, 3600, 4500, 7600, 10100, 11500],
     enemyKinds: [
       "walker",
       "flyer",
@@ -1034,6 +1134,7 @@ export const LEVELS: LevelDefinition[] = [
     name: "Логово босса",
     location: "Логово босса",
     palette: "boss",
+    bossType: "final",
     durationSeconds: BOSS_ARENA_SECONDS,
     pits: [
       [1250, 176],

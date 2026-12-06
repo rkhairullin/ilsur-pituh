@@ -19,7 +19,9 @@ import {
   type MovingPlatformDefinition,
   type PipeDefinition,
   type SecretRoom,
+  type BossType,
 } from "./campaign.js";
+import { BOSS_DESIGNS } from "./bosses.js";
 
 export const VIEW_WIDTH = 960;
 export const VIEW_HEIGHT = 540;
@@ -90,6 +92,16 @@ export interface Enemy extends EnemySpawn {
   vulnerableSeconds: number;
   flashSeconds: number;
   visible: boolean;
+  maxHealth: number;
+  bossAttackCount: number;
+  bossAttackMode:
+    "none" | "charge" | "dive" | "lightning" | "fire" | "snow" | "electric";
+  attackTargetX: number;
+  attackTargetY: number;
+  attackStartX: number;
+  specialAttackSeconds: number;
+  attackHit: boolean;
+  introPlayed: boolean;
 }
 
 export interface DefeatedEnemy extends Enemy {
@@ -103,7 +115,7 @@ export interface EnemyProjectile {
   y: number;
   velocityX: number;
   velocityY: number;
-  kind: "paper" | "bubble" | "fire";
+  kind: "paper" | "bubble" | "fire" | "snow" | "electric";
 }
 
 export interface BrickParticle {
@@ -169,6 +181,8 @@ export interface GameState {
   hurtCooldown: number;
   knockbackSeconds: number;
   stompProtectionSeconds: number;
+  bossIntroSeconds: number;
+  bossIntroText: string;
 }
 
 export interface PipeSecretRoom {
@@ -214,13 +228,26 @@ export function flagBonusForHeight(height: number) {
   return 100;
 }
 
-export function createGameState(encoreLevel = 0): GameState {
+export function createGameState(
+  encoreLevel = 0,
+  startAt?: { levelIndex: number; checkpointIndex: number },
+): GameState {
   const campaign = createCampaignState(encoreLevel);
+  if (startAt) {
+    campaign.levelIndex = startAt.levelIndex;
+    campaign.checkpointIndex = startAt.checkpointIndex;
+  }
   const level = currentLevel(campaign);
+  if (startAt) {
+    campaign.remainingSeconds = levelDurationSeconds(
+      level,
+      campaign.encoreLevel,
+    );
+  }
   return {
     campaign,
     player: {
-      x: 80,
+      x: level.checkpoints[campaign.checkpointIndex]!.spawnX,
       y: level.groundY - PLAYER_SMALL_HEIGHT,
       width: PLAYER_WIDTH,
       height: PLAYER_SMALL_HEIGHT,
@@ -232,7 +259,10 @@ export function createGameState(encoreLevel = 0): GameState {
       jumpsUsed: 0,
       size: "small",
     },
-    cameraX: 0,
+    cameraX: Math.max(
+      0,
+      level.checkpoints[campaign.checkpointIndex]!.spawnX - VIEW_WIDTH * 0.36,
+    ),
     projectiles: [],
     enemyProjectiles: [],
     worldTime: 0,
@@ -272,6 +302,8 @@ export function createGameState(encoreLevel = 0): GameState {
     hurtCooldown: 0,
     knockbackSeconds: 0,
     stompProtectionSeconds: 0,
+    bossIntroSeconds: 0,
+    bossIntroText: "",
   };
 }
 
@@ -305,7 +337,48 @@ function createEnemies(definitions: EnemySpawn[]) {
     vulnerableSeconds: 0,
     flashSeconds: 0,
     visible: true,
+    maxHealth: enemy.health,
+    bossAttackCount: 0,
+    bossAttackMode: "none" as const,
+    attackTargetX: enemy.x,
+    attackTargetY: enemy.y,
+    attackStartX: enemy.x,
+    specialAttackSeconds: 0,
+    attackHit: false,
+    introPlayed: false,
   }));
+}
+
+function scheduleBossAttack(enemy: Enemy, player: Player) {
+  const type = enemy.bossType ?? "final";
+  const attackIndex = enemy.bossAttackCount;
+  enemy.bossAttackCount += 1;
+  enemy.attackTargetX = player.x + player.width / 2;
+  enemy.attackTargetY = player.y + player.height / 2;
+  enemy.attackHit = false;
+  if (type === "meadow") enemy.bossAttackMode = "charge";
+  else if (type === "dungeon")
+    enemy.bossAttackMode = attackIndex % 2 === 0 ? "fire" : "dive";
+  else if (type === "water") enemy.bossAttackMode = "electric";
+  else if (type === "mountains")
+    enemy.bossAttackMode = attackIndex % 2 === 0 ? "snow" : "charge";
+  else enemy.bossAttackMode = attackIndex % 3 === 2 ? "lightning" : "fire";
+  enemy.windupSeconds = enemy.bossAttackMode === "lightning" ? 1.1 : 0.8;
+}
+
+function isUnderLightningShelter(state: GameState, targetX: number) {
+  const level = currentLevel(state.campaign);
+  const playerCenter = state.player.x + state.player.width / 2;
+  return (
+    level.bossShelters.some(
+      (shelter) =>
+        targetX >= shelter.x &&
+        targetX <= shelter.x + shelter.width &&
+        playerCenter >= shelter.x + 8 &&
+        playerCenter <= shelter.x + shelter.width - 8 &&
+        state.player.y >= shelter.y + shelter.height,
+    ) && state.player.y + state.player.height <= level.groundY
+  );
 }
 
 export function chooseSecretPipe(pipes: PipeDefinition[]) {
@@ -410,6 +483,8 @@ function resetForNextLevel(state: GameState) {
   state.hurtCooldown = 0;
   state.knockbackSeconds = 0;
   state.stompProtectionSeconds = 0;
+  state.bossIntroSeconds = 0;
+  state.bossIntroText = "";
 }
 
 function breakBrick(state: GameState, brick: Brick) {
@@ -589,13 +664,85 @@ function updateEnemies(
     if (enemy.kind === "pipe-flower") updatePipeFlower(enemy);
     const stationary =
       enemy.kind === "pipe-flower" || enemy.kind === "jellyfish";
-    if (!stationary) enemy.x += enemy.speed * enemy.direction * delta;
-    const leftBound = enemy.homeX - enemy.patrolDistance / 2;
-    const rightBound = enemy.homeX + enemy.patrolDistance / 2;
-    if (enemy.x < leftBound) enemy.direction = 1;
-    if (enemy.x > rightBound) enemy.direction = -1;
-    if (enemy.x < leftBound) enemy.x = leftBound;
-    if (enemy.x > rightBound) enemy.x = rightBound;
+    if (enemy.kind === "boss") {
+      if (enemy.bossAttackMode === "charge" && enemy.specialAttackSeconds > 0) {
+        enemy.x += enemy.direction * enemy.speed * 5 * delta;
+        enemy.specialAttackSeconds = Math.max(
+          0,
+          enemy.specialAttackSeconds - delta,
+        );
+        if (enemy.specialAttackSeconds === 0) {
+          const leftBound = enemy.homeX - enemy.patrolDistance / 2;
+          const rightBound = enemy.homeX + enemy.patrolDistance / 2;
+          enemy.x = Math.max(leftBound, Math.min(rightBound, enemy.x));
+          enemy.bossAttackMode = "none";
+          enemy.vulnerableSeconds = 0.9;
+          enemy.attackCooldown = 1.8;
+        }
+      } else if (
+        enemy.bossAttackMode === "dive" &&
+        enemy.specialAttackSeconds > 0
+      ) {
+        const duration = 0.95;
+        const progress = 1 - enemy.specialAttackSeconds / duration;
+        enemy.x =
+          enemy.attackStartX +
+          (enemy.attackTargetX - enemy.attackStartX) * progress;
+        enemy.y = enemy.homeY - Math.sin(progress * Math.PI) * 132;
+        enemy.specialAttackSeconds = Math.max(
+          0,
+          enemy.specialAttackSeconds - delta,
+        );
+        if (enemy.specialAttackSeconds === 0) {
+          enemy.x = enemy.attackTargetX;
+          enemy.y = enemy.homeY;
+          enemy.bossAttackMode = "none";
+          enemy.vulnerableSeconds = 0.9;
+          enemy.attackCooldown = 1.8;
+        }
+      } else if (
+        enemy.bossAttackMode === "lightning" &&
+        enemy.specialAttackSeconds > 0
+      ) {
+        if (!enemy.attackHit) {
+          enemy.attackHit = true;
+          const playerCenter = player.x + player.width / 2;
+          if (
+            Math.abs(playerCenter - enemy.attackTargetX) < 70 &&
+            !isUnderLightningShelter(state, enemy.attackTargetX)
+          ) {
+            damagePlayer(state, enemy.attackTargetX);
+            if (state.ending === "death") return true;
+          }
+          enemy.vulnerableSeconds = 0.9;
+        }
+        enemy.specialAttackSeconds = Math.max(
+          0,
+          enemy.specialAttackSeconds - delta,
+        );
+        if (enemy.specialAttackSeconds === 0) {
+          enemy.bossAttackMode = "none";
+          enemy.attackCooldown = 1.9;
+        }
+      } else {
+        enemy.direction =
+          player.x + player.width / 2 < enemy.x + enemy.width / 2 ? -1 : 1;
+        if (enemy.windupSeconds <= 0) {
+          enemy.x += enemy.speed * enemy.direction * delta;
+        }
+        const leftBound = enemy.homeX - enemy.patrolDistance / 2;
+        const rightBound = enemy.homeX + enemy.patrolDistance / 2;
+        enemy.x = Math.max(leftBound, Math.min(rightBound, enemy.x));
+      }
+    } else {
+      if (!stationary) enemy.x += enemy.speed * enemy.direction * delta;
+      const leftBound = enemy.homeX - enemy.patrolDistance / 2;
+      const rightBound = enemy.homeX + enemy.patrolDistance / 2;
+      if (enemy.x < leftBound) enemy.direction = 1;
+      if (enemy.x > rightBound) enemy.direction = -1;
+      if (enemy.x < leftBound) enemy.x = leftBound;
+      if (enemy.x > rightBound) enemy.x = rightBound;
+    }
     if (enemy.kind === "flyer") {
       enemy.y = enemy.homeY + Math.sin(enemy.age * 2.2) * 36;
     } else if (enemy.kind === "fish") {
@@ -610,35 +757,83 @@ function updateEnemies(
       enemy.kind === "thrower" ||
       enemy.kind === "jellyfish" ||
       enemy.kind === "boss";
+    if (
+      enemy.kind === "boss" &&
+      Math.abs(enemy.x + enemy.width / 2 - (player.x + player.width / 2)) >
+        VIEW_WIDTH * 0.85
+    ) {
+      enemy.windupSeconds = 0;
+      enemy.specialAttackSeconds = 0;
+      enemy.bossAttackMode = "none";
+      enemy.attackCooldown = 0.35;
+      continue;
+    }
     if (ranged && enemy.visible) {
       if (enemy.windupSeconds > 0) {
         enemy.windupSeconds = Math.max(0, enemy.windupSeconds - delta);
         if (enemy.windupSeconds === 0) {
           const directionToPlayer = player.x < enemy.x ? -1 : 1;
           const bossShot = enemy.kind === "boss";
-          state.enemyProjectiles.push({
-            x: enemy.x + enemy.width / 2,
-            y: enemy.y + enemy.height * 0.45,
-            velocityX:
-              enemy.kind === "jellyfish"
-                ? 0
-                : directionToPlayer * (bossShot ? 250 : 190),
-            velocityY:
-              enemy.kind === "jellyfish" ? 110 : bossShot ? -250 : -190,
-            kind:
-              enemy.kind === "jellyfish"
+          if (bossShot && enemy.bossAttackMode === "charge") {
+            enemy.direction = directionToPlayer;
+            enemy.specialAttackSeconds = 0.62;
+            enemy.attackCooldown = 1.8;
+          } else if (bossShot && enemy.bossAttackMode === "dive") {
+            enemy.attackStartX = enemy.x;
+            enemy.specialAttackSeconds = 0.95;
+            enemy.attackCooldown = 1.8;
+          } else if (bossShot && enemy.bossAttackMode === "lightning") {
+            enemy.specialAttackSeconds = 0.24;
+            enemy.attackCooldown = 1.8;
+          } else {
+            const projectileKind = bossShot
+              ? enemy.bossAttackMode === "snow"
+                ? "snow"
+                : enemy.bossAttackMode === "electric"
+                  ? "electric"
+                  : "fire"
+              : enemy.kind === "jellyfish"
                 ? "bubble"
-                : bossShot
-                  ? "fire"
-                  : "paper",
-          });
-          if (bossShot) enemy.vulnerableSeconds = 0.85;
-          enemy.attackCooldown = bossShot ? 1.45 : 2.8;
+                : "paper";
+            state.enemyProjectiles.push({
+              x: enemy.x + enemy.width / 2,
+              y:
+                bossShot && projectileKind === "electric"
+                  ? enemy.attackTargetY
+                  : enemy.y + enemy.height * 0.45,
+              velocityX:
+                enemy.kind === "jellyfish"
+                  ? 0
+                  : directionToPlayer *
+                    (projectileKind === "electric"
+                      ? 440
+                      : bossShot
+                        ? 250
+                        : 190),
+              velocityY:
+                enemy.kind === "jellyfish"
+                  ? 110
+                  : projectileKind === "electric"
+                    ? 0
+                    : projectileKind === "snow"
+                      ? -220
+                      : bossShot
+                        ? -250
+                        : -190,
+              kind: projectileKind,
+            });
+            if (bossShot) {
+              enemy.bossAttackMode = "none";
+              enemy.vulnerableSeconds = 0.85;
+            }
+            enemy.attackCooldown = bossShot ? 1.8 : 2.8;
+          }
         }
-      } else {
+      } else if (enemy.kind !== "boss" || enemy.bossAttackMode === "none") {
         enemy.attackCooldown -= delta;
         if (enemy.attackCooldown <= 0) {
-          enemy.windupSeconds = enemy.kind === "boss" ? 0.55 : 0.42;
+          if (enemy.kind === "boss") scheduleBossAttack(enemy, player);
+          else enemy.windupSeconds = 0.42;
         }
       }
     }
@@ -1094,6 +1289,22 @@ export function stepGame(
   speedScale = 1,
 ) {
   if (state.campaign.status !== "playing") return;
+  if (state.bossIntroSeconds > 0) {
+    state.bossIntroSeconds = Math.max(0, state.bossIntroSeconds - deltaSeconds);
+    return;
+  }
+  const approachingBoss = state.enemies.find(
+    (enemy) => enemy.kind === "boss" && !enemy.introPlayed,
+  );
+  if (
+    approachingBoss?.bossType &&
+    state.player.x + state.player.width >= approachingBoss.homeX - 400
+  ) {
+    approachingBoss.introPlayed = true;
+    state.bossIntroText = BOSS_DESIGNS[approachingBoss.bossType].taunt;
+    state.bossIntroSeconds = 1.9;
+    return;
+  }
   if (
     !state.pipeSecretRoom &&
     Number.isFinite(deltaSeconds) &&
@@ -1430,8 +1641,11 @@ export function stepGame(
   state.enemyProjectiles = state.enemyProjectiles.filter((projectile) => {
     projectile.x += projectile.velocityX * worldDelta;
     projectile.velocityY +=
-      (projectile.kind === "bubble" ? -40 : PROJECTILE_GRAVITY * 0.55) *
-      worldDelta;
+      (projectile.kind === "bubble"
+        ? -40
+        : projectile.kind === "electric"
+          ? 0
+          : PROJECTILE_GRAVITY * 0.55) * worldDelta;
     projectile.y += projectile.velocityY * worldDelta;
     const hitPlayer =
       projectile.x + PROJECTILE_HALF_WIDTH > player.x &&

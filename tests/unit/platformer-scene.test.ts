@@ -15,7 +15,10 @@ import {
   mobileCanvasCameraY,
   polygon,
 } from "../../client/games/ilsur-platformer/scene.js";
-import type { Enemy } from "../../client/games/ilsur-platformer/game.js";
+import type {
+  DefeatedEnemy,
+  Enemy,
+} from "../../client/games/ilsur-platformer/game.js";
 
 function runtimeEnemy(
   enemy: (typeof LEVELS)[number]["enemies"][number],
@@ -31,6 +34,15 @@ function runtimeEnemy(
     vulnerableSeconds: 0,
     flashSeconds: 0,
     visible: true,
+    maxHealth: enemy.health,
+    bossAttackCount: 0,
+    bossAttackMode: "none",
+    attackTargetX: enemy.x,
+    attackTargetY: enemy.y,
+    attackStartX: enemy.x,
+    specialAttackSeconds: 0,
+    attackHit: false,
+    introPlayed: true,
   };
 }
 
@@ -45,12 +57,14 @@ function makeContext() {
     moveTo: vi.fn(),
     lineTo: vi.fn(),
     closePath: vi.fn(),
+    stroke: vi.fn(),
     fill: vi.fn(),
     ellipse: vi.fn(),
     fillStyle: "",
     globalAlpha: 1,
     imageSmoothingEnabled: true,
     fillRect: vi.fn(),
+    strokeRect: vi.fn(),
     drawImage: vi.fn(),
     fillText: vi.fn(),
     restore: vi.fn(),
@@ -592,8 +606,8 @@ test("draws activated and pending checkpoints with a visible level exit", () => 
   state.campaign.checkpointIndex = 1;
   drawPlatformerScene(context, 960, 540, state);
 
-  expect(context.fillRect).toHaveBeenCalledWith(4160, 376, 6, 74);
-  expect(context.fillRect).toHaveBeenCalledWith(8320, 376, 6, 74);
+  expect(context.fillRect).toHaveBeenCalledWith(4480, 376, 6, 74);
+  expect(context.fillRect).toHaveBeenCalledWith(8960, 376, 6, 74);
   const goal = levelGoalLayout(LEVELS[0]!, 0);
   expect(context.fillRect).toHaveBeenCalledWith(
     goal.flagX,
@@ -877,6 +891,107 @@ test("highlights a damaged thrower, a recovering boss, and a right-facing fish",
     10,
     fish.height - 24,
   );
+});
+
+test("draws clipped pixel snowballs and electric bolts as boss projectiles", () => {
+  const context = makeContext();
+  const state = createGameState();
+  state.enemies = [];
+  state.enemyProjectiles = [
+    { x: 300, y: 250, velocityX: -250, velocityY: -220, kind: "snow" },
+    { x: 360, y: 250, velocityX: -440, velocityY: 0, kind: "electric" },
+  ];
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillRect).toHaveBeenCalledWith(289, 242, 22, 16);
+  expect(context.fillRect).toHaveBeenCalledWith(355, 238, 10, 8);
+  expect(context.fillRect).toHaveBeenCalledWith(350, 259, 10, 8);
+});
+
+test("shows the boss taunt and the active lightning strike lane", () => {
+  const context = makeContext();
+  const state = createGameState();
+  const boss = runtimeEnemy(
+    LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!,
+  );
+  boss.bossAttackMode = "lightning";
+  boss.specialAttackSeconds = 0.2;
+  boss.attackTargetX = 420;
+  state.enemies = [boss];
+  state.bossIntroSeconds = 1.2;
+  state.bossIntroText = "Ильсур, берегись!";
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillRect).toHaveBeenCalledWith(377, 432, 86, 12);
+  expect(context.strokeRect).toHaveBeenCalledWith(44, 66, 872, 76);
+  expect(context.fillText).toHaveBeenCalledWith(
+    "Ильсур, берегись!",
+    480,
+    104,
+    844,
+  );
+});
+
+test("draws every boss wind-up telegraph and the fallen animation", () => {
+  const cases = [
+    [0, "meadow", "charge"],
+    [1, "dungeon", "dive"],
+    [2, "water", "electric"],
+    [3, "mountains", "snow"],
+    [4, "final", "lightning"],
+  ] as const;
+  for (const [levelIndex, type, mode] of cases) {
+    const context = makeContext();
+    const state = createGameState();
+    state.campaign.levelIndex = levelIndex;
+    const boss = runtimeEnemy(
+      LEVELS[levelIndex]!.enemies.find((enemy) => enemy.kind === "boss")!,
+    );
+    boss.bossType = type;
+    boss.direction = 1;
+    boss.flashSeconds = 0.1;
+    boss.bossAttackMode = mode;
+    boss.attackTargetX = 420;
+    boss.attackTargetY = 220;
+    boss.windupSeconds = 0.5;
+    state.enemies = [boss];
+    drawPlatformerScene(context, 960, 540, state);
+    expect(context.fillRect).toHaveBeenCalled();
+    if (mode === "electric") expect(context.stroke).toHaveBeenCalled();
+    if (mode === "dive") {
+      expect(context.fillRect).toHaveBeenCalledWith(398, 132, 44, 5);
+      expect(context.fillRect).toHaveBeenCalledWith(417, 132, 6, 302);
+    }
+  }
+
+  const context = makeContext();
+  const state = createGameState();
+  const fallenBoss = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "boss")!,
+  );
+  state.enemies = [];
+  state.defeatedEnemies = [
+    {
+      ...fallenBoss,
+      defeatTimeRemaining: 0.24,
+      defeatVelocityX: 0,
+      defeatVelocityY: 0,
+    } as DefeatedEnemy,
+  ];
+  drawPlatformerScene(context, 960, 540, state);
+  expect(context.rotate).toHaveBeenCalled();
+
+  const legacyContext = makeContext();
+  const legacyState = createGameState();
+  const legacyBoss = runtimeEnemy(
+    LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!,
+  );
+  legacyBoss.bossType = undefined;
+  legacyState.enemies = [legacyBoss];
+  drawPlatformerScene(legacyContext, 960, 540, legacyState);
+  expect(legacyContext.scale).toHaveBeenCalledWith(1.12, 112 / 108);
 });
 
 test("animates fish tails and jellyfish tentacles unless reduced motion is enabled", () => {

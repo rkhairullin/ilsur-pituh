@@ -18,13 +18,22 @@ import {
   touchSpeedScale as getTouchSpeedScale,
 } from "./input.js";
 import { canvasCameraY, drawPlatformerScene } from "./scene.js";
-import { currentLevel, encoreSpeedMultiplier } from "./campaign.js";
+import { currentLevel, encoreSpeedMultiplier, LEVELS } from "./campaign.js";
+import { BOSS_DESIGNS } from "./bosses.js";
 import {
   addCampaignResults,
   createCampaignResultSaver,
   EMPTY_CAMPAIGN_RESULT,
   sendCampaignRound,
 } from "./results.js";
+
+declare global {
+  interface Window {
+    __ilsurE2E?: {
+      startAtBossCheckpoint(levelIndex: number, paused?: boolean): void;
+    };
+  }
+}
 
 const canvas = document.querySelector<HTMLCanvasElement>("#scene");
 const context = canvas?.getContext("2d");
@@ -39,7 +48,10 @@ const timeBonusOutput = document.querySelector<HTMLElement>("#time-bonus");
 const checkpointOutput =
   document.querySelector<HTMLElement>("#checkpoint-name");
 const bossStatus = document.querySelector<HTMLElement>("#boss-status");
+const bossName = document.querySelector<HTMLElement>("#boss-name");
 const bossHealth = document.querySelector<HTMLElement>("#boss-health");
+const bossHealthMeter =
+  document.querySelector<HTMLProgressElement>("#boss-health-meter");
 const pauseButton = document.querySelector<HTMLButtonElement>("#pause");
 const campaignOverlay =
   document.querySelector<HTMLElement>("#campaign-overlay");
@@ -65,7 +77,9 @@ if (
   !timeBonusOutput ||
   !checkpointOutput ||
   !bossStatus ||
+  !bossName ||
   !bossHealth ||
+  !bossHealthMeter ||
   !pauseButton ||
   !campaignOverlay ||
   !overlayTitle ||
@@ -90,6 +104,7 @@ const scoreLabel = scoreOutput;
 const timeBonusLabel = timeBonusOutput;
 const checkpointLabel = checkpointOutput;
 const bossStatusLabel = bossStatus;
+const bossNameLabel = bossName;
 const bossHealthLabel = bossHealth;
 const pauseControl = pauseButton;
 const overlay = campaignOverlay;
@@ -116,6 +131,24 @@ const statusElements = {
 const input = createInputState();
 const touchPointers = new Set<number>();
 let game = createGameState();
+if (import.meta.env.VITE_E2E_TEST === "1") {
+  window.__ilsurE2E = {
+    startAtBossCheckpoint(levelIndex, paused = false) {
+      const level = LEVELS[levelIndex];
+      if (!level?.bossType) throw new Error("Для уровня нет босса");
+      game = createGameState(0, {
+        levelIndex,
+        checkpointIndex: level.checkpoints.length - 1,
+      });
+      if (paused) {
+        game.campaign.status = "paused";
+        game.bossIntroSeconds = 1.9;
+        game.bossIntroText = BOSS_DESIGNS[level.bossType].taunt;
+      }
+      previousFrameTime = null;
+    },
+  };
+}
 const resultSaver = createCampaignResultSaver(sendCampaignRound);
 let savedCampaignResult = false;
 let currentRunAdded = false;
@@ -285,10 +318,22 @@ function updateStatus() {
   statusOutput.dataset.visibleEnemyCount = String(
     game.enemies.filter((enemy) => enemy.visible).length,
   );
-  bossStatusLabel.hidden = !boss;
+  bossStatusLabel.hidden = !boss || !boss.introPlayed;
+  bossNameLabel.textContent = boss
+    ? BOSS_DESIGNS[boss.bossType ?? "final"].name
+    : "";
   bossHealthLabel.textContent = String(boss?.health ?? 0);
+  bossHealthMeter!.max = boss?.maxHealth ?? 1;
+  bossHealthMeter!.value = boss?.health ?? 0;
+  statusOutput.dataset.bossName = boss
+    ? BOSS_DESIGNS[boss.bossType ?? "final"].name
+    : "";
+  statusOutput.dataset.bossType = boss?.bossType ?? "";
+  statusOutput.dataset.bossAttack = boss?.bossAttackMode ?? "";
+  statusOutput.dataset.bossIntroSeconds = String(game.bossIntroSeconds);
   statusOutput.dataset.bossHealth = String(boss?.health ?? 0);
   statusOutput.dataset.bossX = boss ? String(Math.round(boss.x)) : "";
+  statusOutput.dataset.bossHomeX = boss ? String(boss.homeX) : "";
   statusOutput.dataset.bossVulnerable = String(
     Boolean(boss && boss.vulnerableSeconds > 0),
   );

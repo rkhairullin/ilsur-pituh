@@ -35,6 +35,7 @@ class Canvas extends Element {
     closePath: vi.fn(),
     fill: vi.fn(),
     ellipse: vi.fn(),
+    strokeRect: vi.fn(),
     fillStyle: "",
     fillRect: vi.fn(),
     fillText: vi.fn(),
@@ -68,6 +69,7 @@ async function mount(
     output?: Element | null;
     prototype?: Element | null;
     buttons?: Button[];
+    e2eTest?: boolean;
   } = {},
 ) {
   const canvas = options.canvas === undefined ? new Canvas() : options.canvas;
@@ -82,7 +84,9 @@ async function mount(
     ["#time-bonus", new Element()],
     ["#checkpoint-name", new Element()],
     ["#boss-status", new Element()],
+    ["#boss-name", new Element()],
     ["#boss-health", new Element()],
+    ["#boss-health-meter", new Element()],
     ["#pause", new Button("pause")],
     ["#campaign-overlay", new Element()],
     ["#overlay-title", new Element()],
@@ -116,6 +120,7 @@ async function mount(
   vi.stubGlobal("document", document);
   vi.stubGlobal("window", window);
   vi.stubGlobal("requestAnimationFrame", requestAnimationFrame);
+  if (options.e2eTest) vi.stubEnv("VITE_E2E_TEST", "1");
   const app = await import("../../client/games/ilsur-platformer/main.js");
   return {
     canvas: canvas as Canvas,
@@ -136,6 +141,7 @@ afterEach(() => {
   vi.doUnmock("../../client/games/ilsur-platformer/game.js");
   vi.doUnmock("../../client/games/ilsur-platformer/results.js");
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.resetModules();
 });
 
@@ -157,11 +163,11 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   expect(Number(harness.output.dataset.visibleEnemyCount)).toBeLessThanOrEqual(
     Number(harness.output.dataset.enemyCount),
   );
-  expect(harness.output.dataset.bossHealth).toBe("0");
-  expect(harness.output.dataset.bossX).toBe("");
+  expect(harness.output.dataset.bossHealth).toBe("6");
+  expect(harness.output.dataset.bossX).not.toBe("");
   expect(harness.output.dataset.score).toBe("0");
   expect(harness.output.dataset.flagBonus).toBe("0");
-  expect(harness.elements.get("#level-time")?.textContent).toBe("04:00");
+  expect(harness.elements.get("#level-time")?.textContent).toBe("05:00");
   expect(harness.canvas?.context.fillRect).toHaveBeenCalled();
   expect(harness.requestAnimationFrame).toHaveBeenCalledTimes(2);
   fire(harness.elements.get("#resume")!, "click");
@@ -202,6 +208,121 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   expect(harness.buttons[1]?.getAttribute("aria-pressed")).toBe("false");
   harness.advance(1000);
   expect(harness.requestAnimationFrame).toHaveBeenCalledTimes(6);
+});
+
+test("exposes boss checkpoint startup only in the E2E build", async () => {
+  const harness = await mount({ e2eTest: true });
+  const e2eWindow = harness.window as EventTarget & {
+    __ilsurE2E?: {
+      startAtBossCheckpoint(levelIndex: number, paused?: boolean): void;
+    };
+  };
+  expect(e2eWindow.__ilsurE2E).toBeDefined();
+  expect(() => e2eWindow.__ilsurE2E!.startAtBossCheckpoint(99)).toThrow(
+    "Для уровня нет босса",
+  );
+  e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1);
+  harness.advance(0);
+  expect(harness.output.dataset.level).toBe("2");
+  expect(harness.output.dataset.bossType).toBe("dungeon");
+  expect(harness.output.dataset.bossHealth).toBe("6");
+  expect(harness.output.dataset.checkpoint).toBe("3");
+  expect(harness.output.dataset.status).toBe("playing");
+  e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
+  harness.advance(0);
+  expect(harness.output.dataset.status).toBe("paused");
+});
+
+test("shows the introduced boss name, health, attack, and vulnerability in the HUD", async () => {
+  const gameModulePath = "../../client/games/ilsur-platformer/game.js";
+  const gameModule = await import(gameModulePath);
+  const bossGame = gameModule.createGameState();
+  const boss = bossGame.enemies.find(
+    (enemy: { kind: string }) => enemy.kind === "boss",
+  )!;
+  boss.health = 4;
+  boss.introPlayed = true;
+  boss.bossAttackMode = "lightning";
+  boss.vulnerableSeconds = 0.7;
+  bossGame.bossIntroSeconds = 0.8;
+  vi.doMock(gameModulePath, async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../client/games/ilsur-platformer/game.js")
+      >();
+    return { ...actual, createGameState: () => bossGame };
+  });
+
+  const harness = await mount();
+  harness.advance(0);
+
+  expect(harness.elements.get("#boss-status")?.hidden).toBe(false);
+  expect(harness.elements.get("#boss-name")?.textContent).toBe("Травокруш");
+  expect(harness.elements.get("#boss-health")?.textContent).toBe("4");
+  expect(harness.elements.get("#boss-health-meter")).toMatchObject({
+    max: 6,
+    value: 4,
+  });
+  expect(harness.output.dataset.bossType).toBe("meadow");
+  expect(harness.output.dataset.bossHomeX).toBe(String(boss.homeX));
+  expect(harness.output.dataset.bossAttack).toBe("lightning");
+  expect(harness.output.dataset.bossIntroSeconds).toBe("0.8");
+  expect(harness.output.dataset.bossVulnerable).toBe("true");
+});
+
+test("hides boss HUD fields when a chapter has no living boss", async () => {
+  const gameModulePath = "../../client/games/ilsur-platformer/game.js";
+  const gameModule = await import(gameModulePath);
+  const bosslessGame = gameModule.createGameState();
+  bosslessGame.enemies = [];
+  vi.doMock(gameModulePath, async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../client/games/ilsur-platformer/game.js")
+      >();
+    return { ...actual, createGameState: () => bosslessGame };
+  });
+
+  const harness = await mount();
+  harness.advance(0);
+
+  expect(harness.elements.get("#boss-status")?.hidden).toBe(true);
+  expect(harness.elements.get("#boss-name")?.textContent).toBe("");
+  expect(harness.elements.get("#boss-health")?.textContent).toBe("0");
+  expect(harness.elements.get("#boss-health-meter")).toMatchObject({
+    max: 1,
+    value: 0,
+  });
+  expect(harness.output.dataset.bossType).toBe("");
+  expect(harness.output.dataset.bossAttack).toBe("");
+  expect(harness.output.dataset.bossVulnerable).toBe("false");
+});
+
+test("uses the established final-boss name when a boss has no themed type", async () => {
+  const gameModulePath = "../../client/games/ilsur-platformer/game.js";
+  const gameModule = await import(gameModulePath);
+  const legacyGame = gameModule.createGameState();
+  const boss = legacyGame.enemies.find(
+    (enemy: { kind: string }) => enemy.kind === "boss",
+  )!;
+  boss.bossType = undefined;
+  boss.introPlayed = true;
+  vi.doMock(gameModulePath, async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../client/games/ilsur-platformer/game.js")
+      >();
+    return { ...actual, createGameState: () => legacyGame };
+  });
+
+  const harness = await mount();
+  harness.advance(0);
+
+  expect(harness.elements.get("#boss-name")?.textContent).toBe(
+    "Директор скуки",
+  );
+  expect(harness.output.dataset.bossName).toBe("Директор скуки");
+  expect(harness.output.dataset.bossType).toBe("");
 });
 
 test("formats the flag score and the regular time tally labels", async () => {
@@ -381,7 +502,7 @@ test("pauses the timer with Escape or the pause control and resumes explicitly",
   const harness = await mount();
   harness.advance(0);
   harness.advance(1000);
-  expect(harness.output.dataset.time).toBe("239");
+  expect(harness.output.dataset.time).toBe("299");
 
   fire(harness.window, "keydown", { code: "Escape" });
   expect(harness.output.dataset.status).toBe("paused");
@@ -390,13 +511,13 @@ test("pauses the timer with Escape or the pause control and resumes explicitly",
   );
   expect(harness.elements.get("#catalog")?.hidden).toBe(false);
   harness.advance(5000);
-  expect(harness.output.dataset.time).toBe("239");
+  expect(harness.output.dataset.time).toBe("299");
 
   fire(harness.elements.get("#resume")!, "click");
   expect(harness.output.dataset.status).toBe("playing");
   harness.advance(5000);
   harness.advance(6000);
-  expect(harness.output.dataset.time).toBe("238");
+  expect(harness.output.dataset.time).toBe("298");
 
   fire(harness.elements.get("#pause")!, "click");
   expect(harness.output.dataset.status).toBe("paused");
@@ -537,13 +658,13 @@ test("restarts a completed campaign as a harder encore", async () => {
 
   expect(harness.output.dataset.status).toBe("playing");
   expect(harness.output.dataset.encore).toBe("1");
-  expect(harness.output.dataset.time).toBe("220");
+  expect(harness.output.dataset.time).toBe("280");
 });
 
 test("does not restart an encore after its timer reaches the minimum", async () => {
   const gameModulePath = "../../client/games/ilsur-platformer/game.js";
   const gameModule = await import(gameModulePath);
-  const completedGame = gameModule.createGameState(20);
+  const completedGame = gameModule.createGameState(21);
   completedGame.campaign.levelIndex = LEVELS.length - 1;
   completedGame.campaign.status = "complete";
   vi.doMock(gameModulePath, async (importOriginal) => {
@@ -559,7 +680,7 @@ test("does not restart an encore after its timer reaches the minimum", async () 
   fire(harness.elements.get("#restart")!, "click");
 
   expect(harness.output.dataset.status).toBe("complete");
-  expect(harness.output.dataset.encore).toBe("20");
+  expect(harness.output.dataset.encore).toBe("21");
 });
 
 test("handles pointer controls, cancellation, blur, and hidden documents", async () => {

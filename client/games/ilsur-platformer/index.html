@@ -17,13 +17,20 @@
       <section class="scene" aria-label="Игровой мир">
         <div class="game-hud" aria-label="Состояние игры">
           <span id="level-name">Уровень 1</span>
-          <span>Время <strong id="level-time">01:30</strong></span>
+          <span>Время <strong id="level-time">05:00</strong></span>
           <span>Жизни <strong id="lives">3</strong></span>
           <span>Очки <strong id="score">0</strong></span>
           <span id="checkpoint-name">Старт</span>
-          <span id="boss-status" hidden
-            >Босс <strong id="boss-health">0</strong></span
-          >
+          <span id="boss-status" hidden>
+            <span id="boss-name"></span>
+            <span>❤ <strong id="boss-health">0</strong></span>
+            <progress
+              id="boss-health-meter"
+              max="6"
+              value="6"
+              aria-label="Здоровье босса"
+            ></progress>
+          </span>
           <button id="pause" type="button" aria-label="Пауза">Ⅱ</button>
         </div>
         <div id="time-bonus" class="time-bonus" hidden>
