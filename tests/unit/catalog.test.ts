@@ -14,7 +14,7 @@ test("renders all three games in order with an escaped player name", () => {
   );
   expect(page).toContain('href="/ilsur-lovit-chleny/instructions"');
   expect(page).toContain('href="/packman/instructions"');
-  expect(page).toContain('href="/ilsur-platformer/"');
+  expect(page).toContain('href="/ilsur-platformer/instructions"');
   expect(page).toContain('src="/catalog/game-preview.webp"');
   expect(page).toContain('src="/catalog/packman-preview.webp"');
   expect(page).toContain('src="/catalog/platformer-preview.png"');

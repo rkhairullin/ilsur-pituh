@@ -13,6 +13,8 @@ export default defineConfig({
         "packman/index.html",
         "packman/instructions.html",
         "ilsur-platformer/index.html",
+        "ilsur-platformer/instructions.html",
+        "ilsur-platformer/story.html",
       ].map((page) =>
         fileURLToPath(new URL(`./client/games/${page}`, import.meta.url)),
       ),
