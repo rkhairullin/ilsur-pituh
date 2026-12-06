@@ -564,7 +564,7 @@ async function driveRouteUntil(
   }
 }
 
-test("direct private link requires login and opens a Canvas prototype", async ({
+test("direct private link requires login, catalog opens instructions", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -619,11 +619,16 @@ test("direct private link requires login and opens a Canvas prototype", async ({
   );
   await expect(
     page.locator(".game-card").nth(2).locator(".game-card__preview"),
-  ).toHaveAttribute("href", "/ilsur-platformer/");
+  ).toHaveAttribute("href", "/ilsur-platformer/instructions");
   await page
     .locator(".game-card")
     .nth(2)
     .getByRole("link", { name: "К игре" })
+    .click();
+  await expect(page).toHaveURL("/ilsur-platformer/instructions");
+  await page
+    .getByRole("navigation", { name: "Начало приключения" })
+    .getByRole("link", { name: "Начать петушить" })
     .click();
   await expect(page).toHaveURL("/ilsur-platformer/");
 });

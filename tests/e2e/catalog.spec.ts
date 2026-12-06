@@ -68,9 +68,11 @@ test("catalog opens platformer instructions before play or story", async ({
   ).toBeVisible();
   await page.getByRole("link", { name: "Посмотреть предысторию" }).click();
   await expect(page).toHaveURL(/\/ilsur-platformer\/story$/);
-  await page.getByRole("radio", { name: "3 · Гроза" }).check();
-  await expect(page.getByRole("heading", { name: "Удар грома" })).toBeVisible();
-  await page.getByRole("radio", { name: "4 · Обещание" }).check();
+  await page.getByRole("radio", { name: "3 · Похищение" }).check();
+  await expect(
+    page.getByRole("heading", { name: "Громослав наносит удар" }),
+  ).toBeVisible();
+  await page.getByRole("radio", { name: "4 · Спасение" }).check();
   await page.getByRole("link", { name: "Начать спасение" }).click();
   await expect(page).toHaveURL(/\/ilsur-platformer\/$/);
   await expect(page.getByRole("button", { name: "Пауза" })).toBeVisible();
