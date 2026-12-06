@@ -472,14 +472,51 @@ test("draws simple fallback figures while sprite images are still loading", asyn
     image.complete = false;
     image.naturalWidth = 0;
   });
-  const state = h.api.createBossPreviewState("final");
-  h.api.drawBossPreview(
-    h.canvas.ctx as unknown as CanvasRenderingContext2D,
-    state,
-    960,
-    540,
-  );
+  const context = h.canvas.ctx as unknown as CanvasRenderingContext2D;
+  for (const id of [
+    "meadow",
+    "dungeon",
+    "water",
+    "mountains",
+    "final",
+  ] as const) {
+    for (const phase of ["idle", "hurt", "defeated"] as const) {
+      const state = h.api.createBossPreviewState(id);
+      state.phase = phase;
+      state.phaseTime = 0.5;
+      h.api.drawBossPreview(context, state, 960, 540);
+    }
+    const flashing = h.api.createBossPreviewState(id);
+    flashing.phase = "warning";
+    flashing.boss.flash = 0.2;
+    h.api.drawBossPreview(context, flashing, 960, 540);
+  }
+
+  for (const id of ["water", "final"] as const) {
+    const state = h.api.createBossPreviewState(id);
+    state.phase = "warning";
+    h.api.drawBossPreview(context, state, 960, 540);
+  }
+
+  for (const id of ["meadow", "water", "final"] as const) {
+    const state = h.api.createBossPreviewState(id);
+    state.phase = "attack";
+    h.api.drawBossPreview(context, state, 960, 540);
+  }
+
+  const state = h.api.createBossPreviewState("mountains");
+  state.projectiles = [
+    { x: 120, y: 160, vx: 0, vy: 0, kind: "snow" },
+    { x: 220, y: 260, vx: 0, vy: 0, kind: "electric" },
+    { x: 320, y: 360, vx: 0, vy: 0, kind: "fire" },
+  ];
+  h.api.drawBossPreview(context, state, 960, 540);
+
   expect(h.canvas.ctx.fillRect).toHaveBeenCalled();
+  expect(h.canvas.ctx.beginPath).toHaveBeenCalled();
+  expect(h.canvas.ctx.arc).toHaveBeenCalled();
+  expect(h.canvas.ctx.ellipse).toHaveBeenCalled();
+  expect(h.canvas.ctx.stroke).toHaveBeenCalled();
   expect(h.canvas.ctx.drawImage).not.toHaveBeenCalled();
 });
 

@@ -212,9 +212,23 @@ test("uses procedural scenery until image assets finish loading", async () => {
     vi.stubGlobal("Image", LoadedImage);
     const { drawPlatformerScene: drawWithoutCanvasImages } =
       await import("../../client/games/ilsur-platformer/scene.js");
+    const loadedContext = makeContext();
+    const loadedState = createGameState();
+    loadedState.enemyProjectiles.push({
+      x: 180,
+      y: 300,
+      velocityX: 0,
+      velocityY: 0,
+      kind: "snow",
+    });
+    loadedState.enemyProjectiles.push(
+      { x: 280, y: 260, velocityX: 440, velocityY: 0, kind: "electric" },
+      { x: 380, y: 260, velocityX: -440, velocityY: 0, kind: "electric" },
+    );
     expect(() =>
-      drawWithoutCanvasImages(context, 960, 540, state),
+      drawWithoutCanvasImages(loadedContext, 960, 540, loadedState),
     ).not.toThrow();
+    expect(loadedContext.drawImage).toHaveBeenCalled();
   } finally {
     vi.unstubAllGlobals();
   }
@@ -1016,6 +1030,7 @@ test("draws every boss wind-up telegraph and the fallen animation", () => {
     boss.attackTargetX = 420;
     boss.attackTargetY = 220;
     boss.windupSeconds = 0.5;
+    boss.specialAttackSeconds = mode === "charge" ? 0.5 : 0;
     state.enemies = [boss];
     drawPlatformerScene(context, 960, 540, state);
     expect(context.fillRect).toHaveBeenCalled();

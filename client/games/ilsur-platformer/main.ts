@@ -227,9 +227,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
                       ? "lightning"
                       : "fire";
       }
-      if (canvas && context) {
-        drawPlatformerScene(context, canvas.width, canvas.height, game);
-      }
+      drawPlatformerScene(context, canvas.width, canvas.height, game);
     },
   };
 }
