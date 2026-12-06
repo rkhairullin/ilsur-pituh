@@ -96,7 +96,9 @@ test("draws the world, platforms, player, and projectiles in the camera view", (
   expect(context.fillRect).toHaveBeenCalledWith(0, 450, 1700, 90);
   expect(context.fillRect).toHaveBeenCalledWith(213, 416, 14, 8);
   expect(context.fillRect).toHaveBeenCalledWith(217, 420, 6, 6);
-  expect(context.restore).toHaveBeenCalledTimes(2);
+  expect(context.restore).toHaveBeenCalledTimes(
+    vi.mocked(context.save).mock.calls.length,
+  );
 });
 
 test("uses the full cell for an atlas sprite without trim bounds", () => {
@@ -204,136 +206,200 @@ test("uses procedural scenery until image assets finish loading", async () => {
   }
 });
 
-test("keeps art atlas crops complete and grounds pickups and castles", () => {
-  class FakeImage {
-    complete = true;
-    naturalWidth = 768;
-    naturalHeight = 512;
-    set src(_value: string) {}
-  }
-  vi.stubGlobal("Image", FakeImage);
+test("draws approved standalone sprites at their natural aspect ratio", async () => {
+  vi.resetModules();
+  const images: Array<{
+    complete: boolean;
+    naturalWidth: number;
+    naturalHeight: number;
+    src: string;
+  }> = [];
+  const imageSizes: Record<string, [number, number]> = {
+    "pipe-flower.webp": [776, 1212],
+    "castle-meadow.webp": [196, 205],
+  };
+  vi.stubGlobal(
+    "Image",
+    class {
+      complete = true;
+      naturalWidth = 128;
+      naturalHeight = 128;
+      private source = "";
+
+      get src() {
+        return this.source;
+      }
+
+      set src(value: string) {
+        this.source = value;
+        const fileName = value.split("/").at(-1) ?? "";
+        [this.naturalWidth, this.naturalHeight] = imageSizes[fileName] ?? [
+          128, 128,
+        ];
+      }
+
+      constructor() {
+        images.push(this);
+      }
+    },
+  );
 
   try {
+    const { drawPlatformerScene: drawScene } =
+      await import("../../client/games/ilsur-platformer/scene.js");
     const context = makeContext();
     const state = createGameState();
     state.reducedMotion = true;
-    const pipeFlower = runtimeEnemy(
-      LEVELS[0]!.enemies.find((enemy) => enemy.kind === "pipe-flower")!,
+    state.enemies = [
+      ...new Map(
+        LEVELS.flatMap((level) => level.enemies).map((enemy) => [
+          enemy.kind,
+          enemy,
+        ]),
+      ).values(),
+    ].map((enemy, index) => {
+      const result = runtimeEnemy(enemy);
+      result.x = 80 + index * 75;
+      result.y = 350;
+      return result;
+    });
+    state.projectiles.push({ x: 200, y: 300, velocityX: 80, velocityY: 0 });
+    state.enemyProjectiles.push(
+      { x: 220, y: 300, velocityX: 0, velocityY: 0, kind: "fire" },
+      { x: 240, y: 300, velocityX: 0, velocityY: 0, kind: "bubble" },
     );
-    pipeFlower.x = 400;
-    state.enemies = [pipeFlower];
-    drawPlatformerScene(context, 960, 540, state);
+    state.coinPickups = [{ id: "asset-coin", x: 500, y: 300 }];
+    state.airBubbles.push({
+      x: 280,
+      y: 300,
+      size: 12,
+      remainingSeconds: 1,
+    });
+    state.movingPlatforms = [
+      {
+        id: "asset-boat",
+        x: 300,
+        fromX: 300,
+        toX: 380,
+        y: 428,
+        width: 90,
+        speed: 76,
+        direction: 1,
+      },
+    ];
+    state.particles.push({
+      x: 360,
+      y: 300,
+      velocityX: 1,
+      velocityY: -1,
+      remainingSeconds: 1,
+    });
 
-    const drawCalls = vi.mocked(context.drawImage).mock.calls;
-    const hasSource = (
-      sourceX: number,
-      sourceY: number,
-      sourceWidth: number,
-      sourceHeight: number,
-    ) =>
-      drawCalls.some(
-        ([, x, y, width, height]) =>
-          x === sourceX &&
-          y === sourceY &&
-          width === sourceWidth &&
-          height === sourceHeight,
-      );
+    for (let frame = 0; frame < 4; frame += 1) {
+      state.worldTime = frame / 8;
+      drawScene(context, 960, 540, state);
+    }
+    for (const [levelIndex] of LEVELS.entries()) {
+      state.campaign.levelIndex = levelIndex;
+      drawScene(context, 960, 540, state);
+    }
 
-    expect(hasSource(273, (512 / 3) * 2, 239, 143)).toBe(true);
-    expect(hasSource(229, 16, 116, 107)).toBe(true);
-    expect(hasSource(47, 256 + 20, 98, 86)).toBe(true);
-    expect(hasSource(192 + 48, 256 + 15, 95, 95)).toBe(true);
-    const pipeFlowerDraw = drawCalls.find(
-      ([, sourceX, sourceY, sourceWidth, sourceHeight]) =>
-        sourceX === 273 &&
-        sourceY === (512 / 3) * 2 &&
-        sourceWidth === 239 &&
-        sourceHeight === 143,
-    );
-    expect(Number(pipeFlowerDraw?.[6]) + Number(pipeFlowerDraw?.[8])).toBe(
-      pipeFlower.y + pipeFlower.height,
-    );
+    const urls = images.map(({ src }) => src);
+    for (const asset of [
+      "round-stomper.webp",
+      "thrower.webp",
+      "flyer.webp",
+      "burrower.webp",
+      "armored-beetle.webp",
+      "fish.webp",
+      "jellyfish.webp",
+      "pipe-flower.webp",
+      "final-boss.webp",
+      "boat.webp",
+      "brick.webp",
+      "bubble.webp",
+      "coin.webp",
+      "coin-front.webp",
+      "coin-front-alt.webp",
+      "coin-side.webp",
+      "cracked-brick.webp",
+      "fire-flower.webp",
+      "fireball.webp",
+      "firebar.webp",
+      "mushroom.webp",
+      "star-medallion.webp",
+      "stone.webp",
+      "cavern.webp",
+      "fortress.webp",
+      "ice.webp",
+      "meadow.webp",
+      "water.webp",
+      "meadow-tree-a.webp",
+      "meadow-tree-b.webp",
+    ]) {
+      expect(
+        urls.some((url) => url.endsWith(asset)),
+        `${asset} missing from ${urls.join(", ")}`,
+      ).toBe(true);
+    }
 
-    const goal = levelGoalLayout(LEVELS[0]!, 0);
+    const pipeParts = images.filter(({ src }) => src.includes("pipe-parts/"));
+    expect(pipeParts).toHaveLength(9);
+    const pipeDraws = vi
+      .mocked(context.drawImage)
+      .mock.calls.filter(([source]) => pipeParts.includes(source as never));
+    expect(pipeDraws.length).toBeGreaterThan(0);
     expect(
-      drawCalls.some(
-        ([
-          ,
-          sourceX,
-          sourceY,
-          sourceWidth,
-          sourceHeight,
-          x,
-          y,
-          width,
-          height,
-        ]) =>
-          sourceX === 31 &&
-          sourceY === 30 &&
-          sourceWidth === 198 &&
-          sourceHeight === 202 &&
-          x === goal.castleLeft &&
-          y === LEVELS[0]!.groundY - goal.castle.height &&
-          width === goal.castle.width &&
-          height === goal.castle.height,
+      pipeDraws.every(
+        ([, sourceX, sourceY, sourceWidth, sourceHeight, , , width, height]) =>
+          sourceX === 0 &&
+          sourceY === 0 &&
+          sourceWidth === width &&
+          sourceHeight === height,
       ),
     ).toBe(true);
 
-    for (const [levelIndex, level] of LEVELS.entries()) {
-      state.campaign.levelIndex = levelIndex;
-      context.drawImage = vi.fn();
-      drawPlatformerScene(context, 960, 540, state);
-      const castle = levelGoalLayout(level, levelIndex);
-      const castleCell = [0, 1, 3, 2, 4][levelIndex]!;
-      const castleBounds = [
-        [31, 30, 198, 202],
-        [14, 54, 227, 178],
-        [40, 7, 177, 226],
-        [24, 19, 209, 216],
-        [13, 12, 231, 221],
-      ][castleCell]!;
-      expect(
-        vi
-          .mocked(context.drawImage)
-          .mock.calls.some(
-            ([
-              ,
-              sourceX,
-              sourceY,
-              sourceWidth,
-              sourceHeight,
-              x,
-              y,
-              width,
-              height,
-            ]) =>
-              sourceX === (castleCell % 3) * 256 + castleBounds[0]! &&
-              sourceY === Math.floor(castleCell / 3) * 256 + castleBounds[1]! &&
-              sourceWidth === castleBounds[2] &&
-              sourceHeight === castleBounds[3] &&
-              x === castle.castleLeft &&
-              y === level.groundY - castle.castle.height &&
-              width === castle.castle.width &&
-              height === castle.castle.height,
-          ),
-        `castle for level ${levelIndex + 1} should touch its ground line`,
-      ).toBe(true);
-    }
+    const pipeFlower = images.find(({ src }) =>
+      src.endsWith("pipe-flower.webp"),
+    )!;
+    const pipeFlowerDraw = vi
+      .mocked(context.drawImage)
+      .mock.calls.find(([source]) => source === pipeFlower);
+    expect(pipeFlowerDraw).toHaveLength(5);
+    expect(
+      Number(pipeFlowerDraw?.[3]) / Number(pipeFlowerDraw?.[4]),
+    ).toBeCloseTo(pipeFlower.naturalWidth / pipeFlower.naturalHeight, 5);
   } finally {
     vi.unstubAllGlobals();
   }
 });
 
-test("hides actors that would be clipped at the game viewport edges", () => {
+test("hides aquatic sprites clipped at the game viewport edges", async () => {
+  vi.resetModules();
+  const images: Array<{ src: string }> = [];
   class FakeImage {
     complete = true;
     naturalWidth = 768;
     naturalHeight = 512;
-    set src(_value: string) {}
+    private source = "";
+
+    get src() {
+      return this.source;
+    }
+
+    set src(value: string) {
+      this.source = value;
+    }
+
+    constructor() {
+      images.push(this);
+    }
   }
   vi.stubGlobal("Image", FakeImage);
 
   try {
+    const { drawPlatformerScene: drawScene } =
+      await import("../../client/games/ilsur-platformer/scene.js");
     const context = makeContext();
     const state = createGameState();
     state.campaign.levelIndex = 2;
@@ -342,18 +408,8 @@ test("hides actors that would be clipped at the game viewport edges", () => {
     );
     state.enemies = [fish];
     fish.x = state.cameraX + 960 - fish.width / 2;
-    drawPlatformerScene(context, 960, 540, state);
-    expect(context.drawImage).not.toHaveBeenCalledWith(
-      expect.anything(),
-      512 + 19,
-      512 / 3 + 14,
-      156,
-      156,
-      expect.any(Number),
-      expect.any(Number),
-      expect.any(Number),
-      expect.any(Number),
-    );
+    drawScene(context, 960, 540, state);
+    expect(images.some(({ src }) => src.endsWith("fish.webp"))).toBe(false);
 
     fish.x = 400;
     const jellyfish = runtimeEnemy(
@@ -362,24 +418,22 @@ test("hides actors that would be clipped at the game viewport edges", () => {
     jellyfish.x = 500;
     state.enemies = [fish, jellyfish];
     context.drawImage = vi.fn();
-    drawPlatformerScene(context, 960, 540, state);
+    drawScene(context, 960, 540, state);
+    const fishSprite = images.find(({ src }) => src.endsWith("fish.webp"));
+    const jellyfishSprite = images.find(({ src }) =>
+      src.endsWith("jellyfish.webp"),
+    );
+    expect(fishSprite).toBeDefined();
+    expect(jellyfishSprite).toBeDefined();
     expect(context.drawImage).toHaveBeenCalledWith(
-      expect.anything(),
-      512 + 19,
-      512 / 3 + 14,
-      156,
-      156,
+      fishSprite,
       expect.any(Number),
       expect.any(Number),
       expect.any(Number),
       expect.any(Number),
     );
     expect(context.drawImage).toHaveBeenCalledWith(
-      expect.anything(),
-      67,
-      (512 / 3) * 2,
-      128,
-      138,
+      jellyfishSprite,
       expect.any(Number),
       expect.any(Number),
       expect.any(Number),
@@ -527,7 +581,9 @@ test("centers a scaled viewport and draws the crouched player facing left", () =
   expect(context.translate).toHaveBeenCalledWith(0, 31.25);
   expect(context.scale).toHaveBeenCalledWith(0.625, 0.625);
   expect(context.fillRect).toHaveBeenCalledWith(90, 406, 5, 5);
-  expect(context.restore).toHaveBeenCalledTimes(2);
+  expect(context.restore).toHaveBeenCalledTimes(
+    vi.mocked(context.save).mock.calls.length,
+  );
 });
 
 test("draws activated and pending checkpoints with a visible level exit", () => {
@@ -901,262 +957,228 @@ test("animates the waving flag and draws reduced-motion death feedback", () => {
   expect(context.fillText).toHaveBeenCalledWith("ЖИЗНЬ ПОТЕРЯНА", 480, 108);
 });
 
-test("draws the optimized art atlases for the hero, actors, objects, and castles", () => {
-  const images: Array<{ complete: boolean }> = [];
+test("uses atlas fallbacks while separate art files are pending", async () => {
+  vi.resetModules();
+  const images: Array<{ complete: boolean; src: string }> = [];
   vi.stubGlobal(
     "Image",
     class {
       complete = false;
       naturalWidth = 768;
       naturalHeight = 512;
-      src = "";
+      private source = "";
+
+      get src() {
+        return this.source;
+      }
+
+      set src(value: string) {
+        this.source = value;
+        this.complete = value.endsWith("atlas.webp");
+      }
 
       constructor() {
         images.push(this);
       }
     },
   );
-  const context = makeContext();
-  const drawImage = context.drawImage;
-  const state = createGameState();
-  state.player.size = "fire";
-  state.player.velocityX = 100;
-  state.player.grounded = true;
-  state.worldTime = 0.4;
-  drawPlatformerScene(context, 960, 540, state);
-  expect(images.length).toBeGreaterThan(0);
-  images.forEach((image) => {
-    image.complete = true;
-  });
-  const enemiesByKind = new Map(
-    LEVELS.flatMap((level) => level.enemies).map((enemy) => [
-      enemy.kind,
-      enemy,
-    ]),
-  );
-  state.enemies = [...enemiesByKind.values()].map(runtimeEnemy);
-  state.enemies.forEach((enemy, index) => {
-    enemy.x = 80 + index * 90;
-    enemy.y = 350;
-  });
-  state.enemies[0]!.direction = 1;
-  state.projectiles.push(
-    { x: 220, y: 420, velocityX: -560, velocityY: 160 },
-    { x: 250, y: 420, velocityX: 560, velocityY: 160 },
-  );
-  state.enemyProjectiles.push(
-    { x: 220, y: 420, velocityX: -100, velocityY: 0, kind: "paper" },
-    { x: 240, y: 420, velocityX: -100, velocityY: 0, kind: "bubble" },
-    { x: 260, y: 420, velocityX: -100, velocityY: 0, kind: "fire" },
-  );
-  state.coinPickups = [{ id: "atlas-coin", x: 500, y: 300 }];
-  state.airBubbles.push({
-    x: 280,
-    y: 410,
-    size: 8,
-    remainingSeconds: 1,
-  });
-  state.movingPlatforms = [
-    {
-      id: "test-boat",
-      x: 300,
-      fromX: 300,
-      toX: 380,
-      y: 428,
-      width: 90,
-      speed: 76,
-      direction: 1,
-    },
-  ];
-  drawPlatformerScene(context, 960, 540, state);
-  state.player.facing = -1;
-  drawPlatformerScene(context, 960, 540, state);
-  state.player.velocityX = 0;
-  drawPlatformerScene(context, 960, 540, state);
-  state.player.facing = 1;
-  state.player.velocityX = 100;
-  context.drawImage = drawImage;
-  drawPlatformerScene(context, 960, 540, state);
-  context.drawImage =
-    undefined as unknown as CanvasRenderingContext2D["drawImage"];
-  drawPlatformerScene(context, 960, 540, state);
-  context.drawImage = drawImage;
-  for (let levelIndex = 0; levelIndex < LEVELS.length; levelIndex += 1) {
-    state.campaign.levelIndex = levelIndex;
-    drawPlatformerScene(context, 960, 540, state);
-  }
 
-  const atlasDraws = vi.mocked(context.drawImage).mock.calls;
-  expect(atlasDraws.length).toBeGreaterThan(0);
-  const hasAtlasSource = (
-    sourceX: number,
-    sourceY: number,
-    sourceWidth: number,
-    sourceHeight: number,
-  ) =>
-    atlasDraws.some(
-      ([, x, y, width, height]) =>
-        x === sourceX &&
-        y === sourceY &&
-        width === sourceWidth &&
-        height === sourceHeight,
+  try {
+    const { drawPlatformerScene: drawScene } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    const context = makeContext();
+    const state = createGameState();
+    const enemies = new Map(
+      LEVELS.flatMap((level) => level.enemies).map((enemy) => [
+        enemy.kind,
+        enemy,
+      ]),
     );
-  for (const [sourceX, sourceY, sourceWidth, sourceHeight] of [
-    [75, 49, 103, 94],
-    [298, 43, 154, 103],
-    [534, 40, 167, 88],
-    [58, 512 / 3 + 13, 155, 157],
-    [296, 512 / 3 + 15, 144, 155],
-    [531, 512 / 3 + 14, 156, 156],
-    [67, (512 / 3) * 2, 128, 138],
-    [273, (512 / 3) * 2, 239, 143],
-    [512, (512 / 3) * 2, 215, 141],
-  ]) {
-    expect(
-      hasAtlasSource(sourceX!, sourceY!, sourceWidth!, sourceHeight!),
-    ).toBe(true);
+    state.enemies = [...enemies.values()].map((enemy, index) => {
+      const result = runtimeEnemy(enemy);
+      result.x = 80 + index * 60;
+      result.y = 350;
+      return result;
+    });
+
+    drawScene(context, 960, 540, state);
+
+    expect(images.some(({ src }) => src.endsWith("round-stomper.webp"))).toBe(
+      true,
+    );
+    expect(context.drawImage).toHaveBeenCalledWith(
+      expect.anything(),
+      75,
+      49,
+      103,
+      94,
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+    );
+    expect(context.drawImage).toHaveBeenCalledWith(
+      expect.anything(),
+      682,
+      46,
+      64,
+      67,
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+    );
+  } finally {
+    vi.unstubAllGlobals();
   }
-  for (const [sourceX, sourceY, sourceWidth, sourceHeight] of [
-    [36, 63, 129, 43],
-    [416, 291, 115, 55],
-    [628, 280, 88, 79],
-    [58, 409, 77, 76],
-    [224, 416, 111, 64],
-  ]) {
-    expect(
-      hasAtlasSource(sourceX!, sourceY!, sourceWidth!, sourceHeight!),
-    ).toBe(true);
+});
+
+test("falls back when canvas images cannot draw and mirrors left-moving shots", async () => {
+  vi.resetModules();
+  vi.stubGlobal(
+    "Image",
+    class {
+      complete = true;
+      naturalWidth = 128;
+      naturalHeight = 128;
+      set src(_value: string) {}
+    },
+  );
+
+  try {
+    const { drawPlatformerScene: drawScene } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    const context = makeContext();
+    context.drawImage =
+      undefined as unknown as CanvasRenderingContext2D["drawImage"];
+    const state = createGameState();
+    state.player.velocityX = 100;
+    state.player.grounded = true;
+    state.player.facing = -1;
+    state.reducedMotion = false;
+    state.projectiles.push({
+      x: 220,
+      y: 300,
+      velocityX: -80,
+      velocityY: 0,
+    });
+
+    expect(() => drawScene(context, 960, 540, state)).not.toThrow();
+    expect(context.translate).toHaveBeenCalledWith(440, 0);
+    expect(context.translate).toHaveBeenCalledWith(202, 0);
+    expect(context.scale).toHaveBeenCalledWith(-1, 1);
+    expect(context.fillRect).toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
   }
-  expect(
-    atlasDraws.some(
-      ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
-        sourceX === 47 &&
-        sourceY === 276 &&
-        sourceWidth === 98 &&
-        sourceHeight === 86 &&
-        y === LEVELS[0]!.groundY - 48 &&
-        height === 48,
-    ),
-  ).toBe(true);
-  expect(
-    atlasDraws.some(
-      ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
-        sourceX === 240 &&
-        sourceY === 271 &&
-        sourceWidth === 95 &&
-        sourceHeight === 95 &&
-        y === LEVELS[0]!.groundY - 42 &&
-        height === 42,
-    ),
-  ).toBe(true);
-  expect(
-    atlasDraws.some(
-      ([, sourceX, sourceY, sourceWidth, sourceHeight]) =>
-        sourceX === 514 &&
-        sourceY === 266 &&
-        sourceWidth === 193 &&
-        sourceHeight === 222,
-    ),
-  ).toBe(true);
-  expect(
-    atlasDraws.some(
-      ([, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height]) =>
-        sourceX === 405 &&
-        sourceY === 47 &&
-        sourceWidth === 69 &&
-        sourceHeight === 66 &&
-        LEVELS[0]!.bricks.some(
-          (brick) =>
-            brick.coins === 0 &&
-            x === brick.x &&
-            y === brick.y &&
-            width === brick.width &&
-            height === brick.height,
-        ),
-    ),
-  ).toBe(true);
-  expect(
-    atlasDraws.some(
-      ([, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height]) =>
-        sourceX === 486 &&
-        sourceY === 47 &&
-        sourceWidth === 69 &&
-        sourceHeight === 66 &&
-        LEVELS[0]!.bricks.some(
-          (brick) =>
-            brick.coins > 0 &&
-            x === brick.x &&
-            y === brick.y &&
-            width === brick.width &&
-            height === brick.height,
-        ),
-    ),
-  ).toBe(true);
-  expect(
-    atlasDraws.some(
-      ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
-        sourceX === 296 &&
-        sourceY === 512 / 3 + 15 &&
-        sourceWidth === 144 &&
-        sourceHeight === 155 &&
-        state.enemies.some(
-          (enemy) =>
-            enemy.kind === "armored" &&
-            enemy.health === 3 &&
-            y + height === enemy.y + enemy.height,
-        ),
-    ),
-  ).toBe(true);
-  expect(
-    atlasDraws.some(
-      ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
-        sourceX === 273 &&
-        sourceY === (512 / 3) * 2 &&
-        sourceWidth === 239 &&
-        sourceHeight === 143 &&
-        state.enemies.some(
-          (enemy) =>
-            enemy.kind === "pipe-flower" &&
-            y + height === enemy.y + enemy.height,
-        ),
-    ),
-  ).toBe(true);
-  expect(
-    atlasDraws.some(
-      ([, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height]) =>
-        sourceX === 384 &&
-        sourceY === 128 &&
-        sourceWidth === 64 &&
-        sourceHeight === 128 &&
-        x === 500 &&
-        y === 298 &&
-        width === 20 &&
-        height === 28,
-    ),
-  ).toBe(true);
-  expect(
-    atlasDraws.some(
-      ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
-        sourceX === 682 &&
-        sourceY === 46 &&
-        sourceWidth === 64 &&
-        sourceHeight === 67 &&
-        LEVELS.some((level) =>
-          level.pipes.some((pipe) => y === pipe.y && height === pipe.height),
-        ),
-    ),
-  ).toBe(true);
-  const walker = state.enemies.find(({ kind }) => kind === "walker")!;
-  expect(
-    atlasDraws.some(
-      ([, sourceX, sourceY, sourceWidth, sourceHeight, , y, , height]) =>
-        sourceX === 75 &&
-        sourceY === 49 &&
-        sourceWidth === 103 &&
-        sourceHeight === 94 &&
-        y + height === walker.y + walker.height,
-    ),
-  ).toBe(true);
-  expect(context.rotate).toHaveBeenCalled();
-  vi.unstubAllGlobals();
+});
+
+test("uses the separate pipe image while modular pipe pieces are loading", async () => {
+  vi.resetModules();
+  const images: Array<{ complete: boolean; src: string }> = [];
+  vi.stubGlobal(
+    "Image",
+    class {
+      complete = true;
+      naturalWidth = 128;
+      naturalHeight = 128;
+      private source = "";
+
+      get src() {
+        return this.source;
+      }
+
+      set src(value: string) {
+        this.source = value;
+        if (value.includes("/pipe-parts/")) this.complete = false;
+        if (value.endsWith("pipe.webp")) {
+          this.naturalWidth = 634;
+          this.naturalHeight = 1506;
+        }
+      }
+
+      constructor() {
+        images.push(this);
+      }
+    },
+  );
+
+  try {
+    const { drawPlatformerScene: drawScene } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    const context = makeContext();
+    drawScene(context, 960, 540, createGameState());
+
+    const pipeSprite = images.find(({ src }) => src.endsWith("pipe.webp"));
+    expect(pipeSprite).toBeDefined();
+    expect(context.drawImage).toHaveBeenCalledWith(
+      pipeSprite,
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("draws trimmed atlas art proportionally and handles a short modular pipe", async () => {
+  vi.resetModules();
+  vi.stubGlobal(
+    "Image",
+    class {
+      complete = true;
+      naturalWidth = 768;
+      naturalHeight = 512;
+      set src(_value: string) {}
+    },
+  );
+  let shortPipe: (typeof LEVELS)[number]["pipes"][number] | undefined;
+  let originalPipeHeight = 0;
+
+  try {
+    const { LEVELS: freshLevels } =
+      await import("../../client/games/ilsur-platformer/campaign.js");
+    shortPipe = freshLevels[0]!.pipes[0]!;
+    originalPipeHeight = shortPipe.height;
+    const { drawAtlasCell: drawCell, drawPlatformerScene: drawScene } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    const context = makeContext();
+    expect(drawCell(context, "enemies", 0, 0, 3, 3, 0, 0, 60, 40)).toBe(true);
+    expect(context.drawImage).toHaveBeenCalledWith(
+      expect.anything(),
+      75,
+      49,
+      103,
+      94,
+      expect.any(Number),
+      0,
+      expect.any(Number),
+      40,
+    );
+
+    expect(drawCell(context, "castles", 0, 0, 3, 2, 10, 20, 30, 40)).toBe(true);
+    expect(context.drawImage).toHaveBeenLastCalledWith(
+      expect.anything(),
+      31,
+      30,
+      198,
+      202,
+      10,
+      20,
+      30,
+      40,
+    );
+
+    shortPipe.height = 8;
+    const state = createGameState();
+    state.player.velocityX = 100;
+    state.player.grounded = true;
+    state.reducedMotion = false;
+    drawScene(context, 960, 540, state);
+  } finally {
+    if (shortPipe) shortPipe.height = originalPipeHeight;
+    vi.unstubAllGlobals();
+  }
 });

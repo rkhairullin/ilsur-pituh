@@ -12,6 +12,46 @@ import {
 
 type ArtAtlas = "player" | "player-walk" | "enemies" | "items" | "castles";
 type MeadowSprite = "tree-a" | "tree-b" | "cloud-a" | "cloud-b";
+type PipePart =
+  | "top-left"
+  | "top-center"
+  | "top-right"
+  | "middle-left"
+  | "middle-center"
+  | "middle-right"
+  | "bottom-left"
+  | "bottom-center"
+  | "bottom-right";
+type StandaloneSprite =
+  | "walker"
+  | "thrower"
+  | "flyer"
+  | "burrower"
+  | "armored"
+  | "fish"
+  | "jellyfish"
+  | "pipe-flower"
+  | "boss"
+  | "boat"
+  | "brick"
+  | "bubble"
+  | "coin"
+  | "coin-front"
+  | "coin-front-alt"
+  | "coin-side"
+  | "cracked-brick"
+  | "fire-flower"
+  | "fireball"
+  | "firebar"
+  | "mushroom"
+  | "pipe"
+  | "star-medallion"
+  | "stone"
+  | "castle-cavern"
+  | "castle-fortress"
+  | "castle-ice"
+  | "castle-meadow"
+  | "castle-water";
 
 const atlasUrls: Record<ArtAtlas, string> = {
   player: new URL("./assets/art/player-atlas.webp", import.meta.url).href,
@@ -22,13 +62,69 @@ const atlasUrls: Record<ArtAtlas, string> = {
   castles: new URL("./assets/art/castle-atlas.webp", import.meta.url).href,
 };
 const atlasCache = new Map<ArtAtlas, HTMLImageElement>();
+const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
+  walker: new URL("./assets/art/enemies/round-stomper.webp", import.meta.url)
+    .href,
+  thrower: new URL("./assets/art/enemies/thrower.webp", import.meta.url).href,
+  flyer: new URL("./assets/art/enemies/flyer.webp", import.meta.url).href,
+  burrower: new URL("./assets/art/enemies/burrower.webp", import.meta.url).href,
+  armored: new URL("./assets/art/enemies/armored-beetle.webp", import.meta.url)
+    .href,
+  fish: new URL("./assets/art/enemies/fish.webp", import.meta.url).href,
+  jellyfish: new URL("./assets/art/enemies/jellyfish.webp", import.meta.url)
+    .href,
+  "pipe-flower": new URL(
+    "./assets/art/enemies/pipe-flower.webp",
+    import.meta.url,
+  ).href,
+  boss: new URL("./assets/art/enemies/final-boss.webp", import.meta.url).href,
+  boat: new URL("./assets/art/items/boat.webp", import.meta.url).href,
+  brick: new URL("./assets/art/items/brick.webp", import.meta.url).href,
+  bubble: new URL("./assets/art/items/bubble.webp", import.meta.url).href,
+  coin: new URL("./assets/art/items/coin.webp", import.meta.url).href,
+  "coin-front": new URL("./assets/art/items/coin-front.webp", import.meta.url)
+    .href,
+  "coin-front-alt": new URL(
+    "./assets/art/items/coin-front-alt.webp",
+    import.meta.url,
+  ).href,
+  "coin-side": new URL("./assets/art/items/coin-side.webp", import.meta.url)
+    .href,
+  "cracked-brick": new URL(
+    "./assets/art/items/cracked-brick.webp",
+    import.meta.url,
+  ).href,
+  "fire-flower": new URL("./assets/art/items/fire-flower.webp", import.meta.url)
+    .href,
+  fireball: new URL("./assets/art/items/fireball.webp", import.meta.url).href,
+  firebar: new URL("./assets/art/items/firebar.webp", import.meta.url).href,
+  mushroom: new URL("./assets/art/items/mushroom.webp", import.meta.url).href,
+  pipe: new URL("./assets/art/items/pipe.webp", import.meta.url).href,
+  "star-medallion": new URL(
+    "./assets/art/items/star-medallion.webp",
+    import.meta.url,
+  ).href,
+  stone: new URL("./assets/art/items/stone.webp", import.meta.url).href,
+  "castle-cavern": new URL("./assets/art/castles/cavern.webp", import.meta.url)
+    .href,
+  "castle-fortress": new URL(
+    "./assets/art/castles/fortress.webp",
+    import.meta.url,
+  ).href,
+  "castle-ice": new URL("./assets/art/castles/ice.webp", import.meta.url).href,
+  "castle-meadow": new URL("./assets/art/castles/meadow.webp", import.meta.url)
+    .href,
+  "castle-water": new URL("./assets/art/castles/water.webp", import.meta.url)
+    .href,
+};
+const standaloneSpriteCache = new Map<StandaloneSprite, HTMLImageElement>();
 const meadowSpriteUrls: Record<MeadowSprite, string> = {
   "tree-a": new URL(
-    "./assets/art/environment/meadow-tree-a.webp",
+    "./assets/art/environment/tree-candidates/meadow-tree-a.webp",
     import.meta.url,
   ).href,
   "tree-b": new URL(
-    "./assets/art/environment/meadow-tree-b.webp",
+    "./assets/art/environment/tree-candidates/meadow-tree-b.webp",
     import.meta.url,
   ).href,
   "cloud-a": new URL(
@@ -41,6 +137,45 @@ const meadowSpriteUrls: Record<MeadowSprite, string> = {
   ).href,
 };
 const meadowSpriteCache = new Map<MeadowSprite, HTMLImageElement>();
+const pipePartUrls: Record<PipePart, string> = {
+  "top-left": new URL(
+    "./assets/art/items/pipe-parts/top-left.png",
+    import.meta.url,
+  ).href,
+  "top-center": new URL(
+    "./assets/art/items/pipe-parts/top-center.png",
+    import.meta.url,
+  ).href,
+  "top-right": new URL(
+    "./assets/art/items/pipe-parts/top-right.png",
+    import.meta.url,
+  ).href,
+  "middle-left": new URL(
+    "./assets/art/items/pipe-parts/middle-left.png",
+    import.meta.url,
+  ).href,
+  "middle-center": new URL(
+    "./assets/art/items/pipe-parts/middle-center.png",
+    import.meta.url,
+  ).href,
+  "middle-right": new URL(
+    "./assets/art/items/pipe-parts/middle-right.png",
+    import.meta.url,
+  ).href,
+  "bottom-left": new URL(
+    "./assets/art/items/pipe-parts/bottom-left.png",
+    import.meta.url,
+  ).href,
+  "bottom-center": new URL(
+    "./assets/art/items/pipe-parts/bottom-center.png",
+    import.meta.url,
+  ).href,
+  "bottom-right": new URL(
+    "./assets/art/items/pipe-parts/bottom-right.png",
+    import.meta.url,
+  ).href,
+};
+const pipePartCache = new Map<PipePart, HTMLImageElement>();
 export const MOBILE_CANVAS_OBJECT_POSITION_Y = 0.6;
 
 export function mobileCanvasCameraY(
@@ -112,24 +247,24 @@ const atlasContent = {
     cellWidth: 256,
     cellHeight: 256,
     bounds: [
-      [77, 50, 110, 184],
-      [22, 20, 234, 215],
-      [0, 20, 177, 215],
-      [69, 43, 117, 187],
-      [16, 12, 162, 218],
-      [15, 13, 199, 218],
+      [70, 18, 115, 238],
+      [59, 18, 138, 238],
+      [30, 18, 196, 238],
+      [66, 18, 123, 238],
+      [52, 18, 152, 238],
+      [20, 18, 215, 238],
     ],
   },
   "player-walk": {
     cellWidth: 256,
     cellHeight: 256,
     bounds: [
-      [62, 49, 121, 187],
-      [9, 14, 158, 222],
-      [0, 14, 197, 222],
-      [60, 42, 122, 189],
-      [7, 8, 162, 223],
-      [2, 10, 193, 222],
+      [57, 18, 141, 238],
+      [49, 18, 157, 238],
+      [22, 18, 211, 238],
+      [53, 18, 149, 238],
+      [45, 18, 165, 238],
+      [25, 18, 206, 238],
     ],
   },
   enemies: {
@@ -194,6 +329,46 @@ function getAtlas(name: ArtAtlas) {
   return atlas.complete && atlas.naturalWidth > 0 ? atlas : undefined;
 }
 
+function getStandaloneSprite(name: StandaloneSprite) {
+  if (typeof Image === "undefined") return undefined;
+  let sprite = standaloneSpriteCache.get(name);
+  if (!sprite) {
+    sprite = new Image();
+    sprite.src = standaloneSpriteUrls[name];
+    standaloneSpriteCache.set(name, sprite);
+  }
+  return sprite.complete && sprite.naturalWidth > 0 ? sprite : undefined;
+}
+
+function drawStandaloneSprite(
+  context: CanvasRenderingContext2D,
+  name: StandaloneSprite,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  anchor: "center" | "bottom" = "center",
+): boolean {
+  const sprite = getStandaloneSprite(name);
+  if (!sprite || typeof context.drawImage !== "function") return false;
+  const scale = Math.min(
+    width / sprite.naturalWidth,
+    height / sprite.naturalHeight,
+  );
+  const drawWidth = sprite.naturalWidth * scale;
+  const drawHeight = sprite.naturalHeight * scale;
+  const drawX = x + (width - drawWidth) / 2;
+  const drawY =
+    anchor === "bottom"
+      ? y + height - drawHeight
+      : y + (height - drawHeight) / 2;
+  const wasSmoothingEnabled = context.imageSmoothingEnabled;
+  context.imageSmoothingEnabled = false;
+  context.drawImage(sprite, drawX, drawY, drawWidth, drawHeight);
+  context.imageSmoothingEnabled = wasSmoothingEnabled;
+  return true;
+}
+
 function getMeadowSprite(name: MeadowSprite) {
   if (typeof Image === "undefined") return undefined;
   let sprite = meadowSpriteCache.get(name);
@@ -201,6 +376,17 @@ function getMeadowSprite(name: MeadowSprite) {
     sprite = new Image();
     sprite.src = meadowSpriteUrls[name];
     meadowSpriteCache.set(name, sprite);
+  }
+  return sprite.complete && sprite.naturalWidth > 0 ? sprite : undefined;
+}
+
+function getPipePart(name: PipePart) {
+  if (typeof Image === "undefined") return undefined;
+  let sprite = pipePartCache.get(name);
+  if (!sprite) {
+    sprite = new Image();
+    sprite.src = pipePartUrls[name];
+    pipePartCache.set(name, sprite);
   }
   return sprite.complete && sprite.naturalWidth > 0 ? sprite : undefined;
 }
@@ -305,7 +491,91 @@ export function drawAtlasCell(
   );
 }
 
+function drawModularPipe(
+  context: CanvasRenderingContext2D,
+  pipe: PipeDefinition,
+): boolean {
+  if (typeof context.drawImage !== "function") return false;
+  const parts = {} as Record<PipePart, HTMLImageElement | undefined>;
+  for (const name of Object.keys(pipePartUrls) as PipePart[]) {
+    parts[name] = getPipePart(name);
+  }
+  if (Object.values(parts).some((part) => !part)) return false;
+
+  const drawHorizontalRow = (
+    left: PipePart,
+    center: PipePart,
+    right: PipePart,
+    y: number,
+    height: number,
+  ) => {
+    const drawRepeated = (partName: PipePart, x: number, width: number) => {
+      const sprite = parts[partName]!;
+      for (let offset = 0; offset < width; offset += 8) {
+        const tileWidth = Math.min(8, width - offset);
+        context.drawImage(
+          sprite,
+          0,
+          0,
+          tileWidth,
+          height,
+          x + offset,
+          y,
+          tileWidth,
+          height,
+        );
+      }
+    };
+    drawRepeated(left, pipe.x, Math.min(8, pipe.width));
+    drawRepeated(center, pipe.x + 8, Math.max(0, pipe.width - 16));
+    drawRepeated(
+      right,
+      pipe.x + Math.max(0, pipe.width - 8),
+      Math.min(8, pipe.width),
+    );
+  };
+
+  const wasSmoothingEnabled = context.imageSmoothingEnabled;
+  context.imageSmoothingEnabled = false;
+  drawHorizontalRow("top-left", "top-center", "top-right", pipe.y, 35);
+  const middleHeight = Math.max(0, pipe.height - 35 - 16);
+  for (let offset = 0; offset < middleHeight; offset += 16) {
+    drawHorizontalRow(
+      "middle-left",
+      "middle-center",
+      "middle-right",
+      pipe.y + 35 + offset,
+      Math.min(16, middleHeight - offset),
+    );
+  }
+  if (pipe.height >= 16) {
+    drawHorizontalRow(
+      "bottom-left",
+      "bottom-center",
+      "bottom-right",
+      pipe.y + pipe.height - 16,
+      16,
+    );
+  }
+  context.imageSmoothingEnabled = wasSmoothingEnabled;
+  return true;
+}
+
 function drawPipe(context: CanvasRenderingContext2D, pipe: PipeDefinition) {
+  if (drawModularPipe(context, pipe)) return;
+  if (
+    drawStandaloneSprite(
+      context,
+      "pipe",
+      pipe.x - 5,
+      pipe.y,
+      pipe.width + 10,
+      pipe.height,
+      "bottom",
+    )
+  ) {
+    return;
+  }
   if (
     drawAtlasRegion(
       context,
@@ -470,25 +740,24 @@ function drawCastle(
   window: string,
   palette: "meadow" | "dungeon" | "water" | "mountains" | "boss",
 ) {
-  const castleIndex = {
-    meadow: 0,
-    dungeon: 1,
-    mountains: 2,
-    water: 3,
-    boss: 4,
-  }[palette];
+  const castleSprite = (
+    {
+      meadow: "castle-meadow",
+      dungeon: "castle-cavern",
+      mountains: "castle-ice",
+      water: "castle-water",
+      boss: "castle-fortress",
+    } as const
+  )[palette];
   if (
-    drawAtlasCell(
+    drawStandaloneSprite(
       context,
-      "castles",
-      castleIndex % 3,
-      Math.floor(castleIndex / 3),
-      3,
-      2,
+      castleSprite,
       left,
       groundY - height,
       width,
       height,
+      "bottom",
     )
   ) {
     return;
@@ -1650,6 +1919,14 @@ export function drawPlatformerScene(
 
   for (const boat of state.movingPlatforms) {
     if (
+      drawStandaloneSprite(
+        context,
+        "boat",
+        boat.x,
+        boat.y - 8,
+        boat.width,
+        32,
+      ) ||
       drawAtlasCell(
         context,
         "items",
@@ -1682,23 +1959,33 @@ export function drawPlatformerScene(
     const active = phase < hazard.activeSeconds;
     const angle = state.worldTime * 2.4 + hazard.phaseSeconds;
     let drewHazard = false;
-    if (getAtlas("items")) {
+    if (typeof context.rotate === "function") {
       context.save();
       context.translate(hazard.x, hazard.y);
       context.rotate(angle);
       context.globalAlpha = active ? 1 : 0.48;
-      drewHazard = drawAtlasCell(
+      drewHazard = drawStandaloneSprite(
         context,
-        "items",
-        1,
-        0,
-        4,
-        4,
+        "firebar",
         -hazard.length,
-        -22,
+        -68,
         hazard.length * 2,
         136,
       );
+      if (!drewHazard) {
+        drewHazard = drawAtlasCell(
+          context,
+          "items",
+          1,
+          0,
+          4,
+          4,
+          -hazard.length,
+          -22,
+          hazard.length * 2,
+          136,
+        );
+      }
       context.restore();
     }
     if (drewHazard) continue;
@@ -1725,6 +2012,15 @@ export function drawPlatformerScene(
     const cracked = brick.coins > 0;
     const brickSourceX = cracked ? 486 : 405;
     if (
+      !drawStandaloneSprite(
+        context,
+        cracked ? "cracked-brick" : "brick",
+        brick.x,
+        brick.y,
+        brick.width,
+        brick.height,
+        "bottom",
+      ) &&
       !drawAtlasRegion(
         context,
         "items",
@@ -1748,12 +2044,21 @@ export function drawPlatformerScene(
   }
 
   for (const coin of state.coinPickups) {
-    const frame = Math.floor(state.worldTime * 8) % 3;
+    const frame = Math.floor(state.worldTime * 8);
+    const coinSprite: StandaloneSprite =
+      level.palette === "boss"
+        ? "star-medallion"
+        : (["coin-side", "coin", "coin-front-alt", "coin-front"] as const)[
+            frame % 4
+          ]!;
+    if (drawStandaloneSprite(context, coinSprite, coin.x, coin.y - 2, 20, 28)) {
+      continue;
+    }
     if (
       drawAtlasRegion(
         context,
         "items",
-        384 + frame * 64,
+        384 + (frame % 3) * 64,
         128,
         64,
         128,
@@ -1774,6 +2079,15 @@ export function drawPlatformerScene(
   for (const flower of level.fireFlowerPickups) {
     if (state.collectedFlowers.includes(flower.id)) continue;
     if (
+      drawStandaloneSprite(
+        context,
+        "fire-flower",
+        flower.x - 4,
+        level.groundY - 42,
+        42,
+        42,
+        "bottom",
+      ) ||
       drawAtlasCell(
         context,
         "items",
@@ -1823,6 +2137,19 @@ export function drawPlatformerScene(
       "pipe-flower": 7,
       boss: 8,
     }[enemy.kind];
+    const enemySpriteName = (
+      {
+        walker: "walker",
+        thrower: "thrower",
+        flyer: "flyer",
+        burrower: "burrower",
+        armored: "armored",
+        fish: "fish",
+        jellyfish: "jellyfish",
+        "pipe-flower": "pipe-flower",
+        boss: "boss",
+      } as const
+    )[enemy.kind];
     const enemyBob =
       !state.reducedMotion &&
       (enemy.kind === "flyer" || enemy.kind === "jellyfish")
@@ -1841,13 +2168,22 @@ export function drawPlatformerScene(
       continue;
     }
     let drewEnemy = false;
-    if (getAtlas("enemies")) {
-      const mirrorEnemy = enemy.direction === 1;
-      if (mirrorEnemy) {
-        context.save();
-        context.translate(enemy.x * 2 + enemy.width, 0);
-        context.scale(-1, 1);
-      }
+    const mirrorEnemy = enemy.direction === 1;
+    if (mirrorEnemy) {
+      context.save();
+      context.translate(enemy.x * 2 + enemy.width, 0);
+      context.scale(-1, 1);
+    }
+    drewEnemy = drawStandaloneSprite(
+      context,
+      enemySpriteName,
+      enemy.x + enemy.width / 2 - enemySpriteWidth / 2,
+      enemy.y + enemy.height - enemySpriteHeight + enemyBob,
+      enemySpriteWidth,
+      enemySpriteHeight,
+      "bottom",
+    );
+    if (!drewEnemy && getAtlas("enemies")) {
       drewEnemy = drawAtlasCell(
         context,
         "enemies",
@@ -1860,8 +2196,8 @@ export function drawPlatformerScene(
         enemySpriteWidth,
         enemySpriteHeight,
       );
-      if (mirrorEnemy) context.restore();
     }
+    if (mirrorEnemy) context.restore();
     if (drewEnemy) {
       if (enemy.health > 1) {
         context.fillStyle = "#251137";
@@ -2009,15 +2345,34 @@ export function drawPlatformerScene(
   }
 
   for (const particle of state.particles) {
-    context.fillStyle = "#df8451";
-    context.fillRect(particle.x - 6, particle.y - 6, 12, 12);
-    context.fillStyle = "#f4cb62";
-    context.fillRect(particle.x - 4, particle.y - 4, 8, 3);
+    if (
+      !drawStandaloneSprite(
+        context,
+        "stone",
+        particle.x - 6,
+        particle.y - 6,
+        12,
+        12,
+      )
+    ) {
+      context.fillStyle = "#df8451";
+      context.fillRect(particle.x - 6, particle.y - 6, 12, 12);
+      context.fillStyle = "#f4cb62";
+      context.fillRect(particle.x - 4, particle.y - 4, 8, 3);
+    }
   }
 
   for (const pickup of level.growthPickups) {
     if (state.collectedGrowth.includes(pickup.id)) continue;
     if (
+      drawStandaloneSprite(
+        context,
+        "mushroom",
+        pickup.x - 14,
+        pickup.y - 3,
+        58,
+        48,
+      ) ||
       drawAtlasCell(
         context,
         "items",
@@ -2110,13 +2465,21 @@ export function drawPlatformerScene(
 
   for (const projectile of showLevelActors ? state.projectiles : []) {
     let drewProjectile = false;
-    if (getAtlas("items")) {
-      const mirrorProjectile = projectile.velocityX < 0;
-      if (mirrorProjectile) {
-        context.save();
-        context.translate(projectile.x * 2, 0);
-        context.scale(-1, 1);
-      }
+    const mirrorProjectile = projectile.velocityX < 0;
+    if (mirrorProjectile) {
+      context.save();
+      context.translate(projectile.x * 2, 0);
+      context.scale(-1, 1);
+    }
+    drewProjectile = drawStandaloneSprite(
+      context,
+      "fireball",
+      projectile.x - 11,
+      projectile.y - 8,
+      22,
+      16,
+    );
+    if (!drewProjectile) {
       drewProjectile = drawAtlasCell(
         context,
         "items",
@@ -2129,8 +2492,8 @@ export function drawPlatformerScene(
         22,
         16,
       );
-      if (mirrorProjectile) context.restore();
     }
+    if (mirrorProjectile) context.restore();
     if (drewProjectile) continue;
     context.fillStyle = "#f4cb62";
     context.fillRect(projectile.x - 7, projectile.y - 4, 14, 8);
@@ -2140,7 +2503,28 @@ export function drawPlatformerScene(
     const projectileColumn =
       projectile.kind === "paper" ? 3 : projectile.kind === "bubble" ? 0 : 1;
     const projectileRow = projectile.kind === "paper" ? 2 : 3;
+    const projectileSprite =
+      projectile.kind === "fire"
+        ? drawStandaloneSprite(
+            context,
+            "fireball",
+            projectile.x - 11,
+            projectile.y - 9,
+            22,
+            18,
+          )
+        : projectile.kind === "bubble"
+          ? drawStandaloneSprite(
+              context,
+              "bubble",
+              projectile.x - 11,
+              projectile.y - 9,
+              22,
+              18,
+            )
+          : false;
     if (
+      projectileSprite ||
       drawAtlasCell(
         context,
         "items",
@@ -2169,6 +2553,14 @@ export function drawPlatformerScene(
 
   for (const bubble of state.airBubbles) {
     if (
+      drawStandaloneSprite(
+        context,
+        "bubble",
+        bubble.x - bubble.size / 2,
+        bubble.y,
+        bubble.size,
+        bubble.size,
+      ) ||
       drawAtlasCell(
         context,
         "items",
