@@ -149,12 +149,14 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
         checkpointIndex: level.checkpoints.length - 1,
       });
       const boss = game.enemies.find((enemy) => enemy.kind === "boss")!;
-      game.player.x = Math.max(0, boss.homeX - VIEW_WIDTH * 0.52);
-      game.cameraX = Math.max(
-        0,
-        Math.min(
-          game.player.x - VIEW_WIDTH * 0.36,
-          level.worldWidth - VIEW_WIDTH,
+      game.player.x = Math.floor(Math.max(0, boss.homeX - VIEW_WIDTH * 0.44));
+      game.cameraX = Math.floor(
+        Math.max(
+          0,
+          Math.min(
+            game.player.x - VIEW_WIDTH * 0.36,
+            level.worldWidth - VIEW_WIDTH,
+          ),
         ),
       );
       if (paused) {
