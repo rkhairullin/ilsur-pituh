@@ -769,6 +769,63 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
   });
   await page.clock.install();
   await page.goto("/ilsur-platformer/");
+  const trimmedBossArt = await page.evaluate(async () => {
+    const urls = window.__ilsurE2E?.bossArtUrls();
+    if (!urls) throw new Error("Boss artwork URLs are unavailable");
+    return Promise.all(
+      Object.entries(urls).map(async ([name, url]) => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Could not inspect boss art alpha");
+        context.drawImage(image, 0, 0);
+        const { data } = context.getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+        let left = canvas.width;
+        let top = canvas.height;
+        let right = -1;
+        let bottom = -1;
+        for (let y = 0; y < canvas.height; y += 1) {
+          for (let x = 0; x < canvas.width; x += 1) {
+            if (data[(y * canvas.width + x) * 4 + 3]! <= 1) continue;
+            left = Math.min(left, x);
+            top = Math.min(top, y);
+            right = Math.max(right, x);
+            bottom = Math.max(bottom, y);
+          }
+        }
+        return {
+          name,
+          width: canvas.width,
+          height: canvas.height,
+          left,
+          top,
+          right,
+          bottom,
+        };
+      }),
+    );
+  });
+  const alphaBounds = await Promise.all(trimmedBossArt);
+  for (const image of alphaBounds) {
+    expect(
+      image,
+      `${image.name} must be tightly cropped with a transparent safety edge`,
+    ).toMatchObject({
+      left: 2,
+      top: 2,
+      right: image.width - 3,
+      bottom: image.height - 3,
+    });
+  }
   const state = page.locator("#game-state");
   await page.addStyleTag({
     content: "#campaign-overlay { display: none !important; }",
@@ -789,6 +846,24 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
     await expect(page.locator("#scene")).toHaveScreenshot(
       `third-game-boss-${bossType}.png`,
     );
+    const screenshotBossPose = async (
+      pose: "attack" | "dive" | "fire" | "hurt" | "defeated",
+      poseName = pose,
+    ) => {
+      await page.evaluate(
+        ({ index, nextPose }) =>
+          window.__ilsurE2E?.showBossPose(index, nextPose),
+        { index, nextPose: pose },
+      );
+      await expect(page.locator("#scene")).toHaveScreenshot(
+        `third-game-boss-${bossType}-${poseName}.png`,
+      );
+    };
+    await screenshotBossPose("attack");
+    if (bossType === "dungeon") await screenshotBossPose("dive");
+    if (bossType === "final") await screenshotBossPose("fire");
+    await screenshotBossPose("hurt");
+    await screenshotBossPose("defeated");
   }
 });
 

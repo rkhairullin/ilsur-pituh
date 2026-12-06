@@ -22,6 +22,9 @@ import {
   canvasCameraY,
   drawPlatformerScene,
   preloadSceneArtwork,
+  BOSS_EFFECT_URLS,
+  BOSS_POSE_URLS,
+  BOSS_SPRITE_URLS,
 } from "./scene.js";
 import { currentLevel, encoreSpeedMultiplier, LEVELS } from "./campaign.js";
 import { BOSS_DESIGNS } from "./bosses.js";
@@ -39,6 +42,11 @@ declare global {
         levelIndex: number,
         paused?: boolean,
       ): Promise<void>;
+      showBossPose(
+        levelIndex: number,
+        pose: "attack" | "dive" | "fire" | "hurt" | "defeated",
+      ): void;
+      bossArtUrls(): Record<string, string>;
     };
   }
 }
@@ -141,6 +149,18 @@ const touchPointers = new Set<number>();
 let game = createGameState();
 if (import.meta.env.VITE_E2E_TEST === "1") {
   window.__ilsurE2E = {
+    bossArtUrls() {
+      const bossPoses = Object.fromEntries(
+        Object.entries(BOSS_POSE_URLS).flatMap(([boss, poses]) =>
+          Object.entries(poses).map(([pose, url]) => [`${boss}-${pose}`, url!]),
+        ),
+      );
+      return {
+        ...BOSS_SPRITE_URLS,
+        ...BOSS_EFFECT_URLS,
+        ...bossPoses,
+      };
+    },
     startAtBossCheckpoint(levelIndex, paused = false) {
       const level = LEVELS[levelIndex];
       if (!level?.bossType) throw new Error("Для уровня нет босса");
@@ -166,6 +186,50 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       }
       previousFrameTime = null;
       return preloadSceneArtwork();
+    },
+    showBossPose(levelIndex, pose) {
+      const level = LEVELS[levelIndex];
+      const boss = game.enemies.find(
+        (enemy) => enemy.kind === "boss" && enemy.bossType === level?.bossType,
+      );
+      if (!boss) throw new Error("Босс не найден на текущем чекпоинте");
+      game.bossIntroSeconds = 0;
+      game.bossIntroText = "";
+      game.defeatedEnemies = [];
+      if (pose === "defeated") {
+        game.enemies = game.enemies.filter((enemy) => enemy !== boss);
+        game.defeatedEnemies.push({
+          ...boss,
+          defeatTimeRemaining: 0.48,
+          defeatVelocityX: 0,
+          defeatVelocityY: 0,
+        });
+      } else if (pose === "hurt") {
+        boss.flashSeconds = 0.2;
+        boss.specialAttackSeconds = 0;
+        boss.windupSeconds = 0;
+      } else {
+        boss.flashSeconds = 0;
+        boss.windupSeconds = 0;
+        boss.specialAttackSeconds = 0.5;
+        boss.bossAttackMode =
+          pose === "dive"
+            ? "dive"
+            : pose === "fire"
+              ? "fire"
+              : boss.bossType === "meadow"
+                ? "charge"
+                : boss.bossType === "water"
+                  ? "electric"
+                  : boss.bossType === "mountains"
+                    ? "snow"
+                    : boss.bossType === "final"
+                      ? "lightning"
+                      : "fire";
+      }
+      if (canvas && context) {
+        drawPlatformerScene(context, canvas.width, canvas.height, game);
+      }
     },
   };
 }

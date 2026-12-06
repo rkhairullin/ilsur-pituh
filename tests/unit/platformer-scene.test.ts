@@ -317,6 +317,48 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
       state.campaign.levelIndex = levelIndex;
       drawScene(context, 960, 540, state);
     }
+    const bossPoseCases = [
+      [0, "meadow", "charge"],
+      [1, "dungeon", "fire"],
+      [2, "water", "electric"],
+      [3, "mountains", "snow"],
+      [4, "final", "lightning"],
+    ] as const;
+    for (const [levelIndex, type, mode] of bossPoseCases) {
+      state.campaign.levelIndex = levelIndex;
+      const boss = runtimeEnemy(
+        LEVELS[levelIndex]!.enemies.find((enemy) => enemy.kind === "boss")!,
+      );
+      boss.bossType = type;
+      boss.bossAttackMode = mode;
+      boss.specialAttackSeconds = 0.4;
+      state.enemies = [boss];
+      drawScene(context, 960, 540, state);
+      if (type === "dungeon") {
+        boss.bossAttackMode = "dive";
+        drawScene(context, 960, 540, state);
+        boss.specialAttackSeconds = 0;
+        boss.windupSeconds = 0.5;
+        drawScene(context, 960, 540, state);
+      }
+      if (type === "final") {
+        boss.bossAttackMode = "fire";
+        drawScene(context, 960, 540, state);
+      }
+      boss.specialAttackSeconds = 0;
+      boss.flashSeconds = 0.2;
+      drawScene(context, 960, 540, state);
+      state.enemies = [];
+      state.defeatedEnemies = [
+        {
+          ...boss,
+          defeatTimeRemaining: 0.24,
+          defeatVelocityX: 0,
+          defeatVelocityY: 0,
+        } as DefeatedEnemy,
+      ];
+      drawScene(context, 960, 540, state);
+    }
 
     const urls = images.map(({ src }) => src);
     for (const asset of [
@@ -328,7 +370,7 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
       "fish.webp",
       "jellyfish.webp",
       "pipe-flower.webp",
-      "final-boss.webp",
+      "bosses/final.webp",
       "boat.webp",
       "brick.webp",
       "bubble.webp",
@@ -350,6 +392,24 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
       "water.webp",
       "meadow-tree-a.webp",
       "meadow-tree-b.webp",
+      "poses/meadow-attack.webp",
+      "poses/meadow-hurt.webp",
+      "poses/meadow-defeated.webp",
+      "poses/dungeon-windup.webp",
+      "poses/dungeon-attack.webp",
+      "poses/dungeon-dive.webp",
+      "poses/dungeon-hurt.webp",
+      "poses/dungeon-defeated.webp",
+      "poses/water-attack.webp",
+      "poses/water-hurt.webp",
+      "poses/water-defeated.webp",
+      "poses/mountains-attack.webp",
+      "poses/mountains-hurt.webp",
+      "poses/mountains-defeated.webp",
+      "poses/final-attack-lightning.webp",
+      "poses/final-attack-fire.webp",
+      "poses/final-hurt.webp",
+      "poses/final-defeated.webp",
     ]) {
       expect(
         urls.some((url) => url.endsWith(asset)),
@@ -981,7 +1041,6 @@ test("draws every boss wind-up telegraph and the fallen animation", () => {
     } as DefeatedEnemy,
   ];
   drawPlatformerScene(context, 960, 540, state);
-  expect(context.rotate).toHaveBeenCalled();
 
   const legacyContext = makeContext();
   const legacyState = createGameState();
@@ -991,7 +1050,7 @@ test("draws every boss wind-up telegraph and the fallen animation", () => {
   legacyBoss.bossType = undefined;
   legacyState.enemies = [legacyBoss];
   drawPlatformerScene(legacyContext, 960, 540, legacyState);
-  expect(legacyContext.scale).toHaveBeenCalledWith(1.12, 112 / 108);
+  expect(legacyContext.scale).toHaveBeenCalledWith(-1, 1);
 });
 
 test("animates fish tails and jellyfish tentacles unless reduced motion is enabled", () => {

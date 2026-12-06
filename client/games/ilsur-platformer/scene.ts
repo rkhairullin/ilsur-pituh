@@ -9,7 +9,6 @@ import {
   levelGoalLayout,
   type PipeDefinition,
 } from "./campaign.js";
-import { BOSS_DESIGNS } from "./bosses.js";
 import type { BossType } from "./campaign.js";
 import type { Enemy } from "./game.js";
 
@@ -35,6 +34,15 @@ type StandaloneSprite =
   | "jellyfish"
   | "pipe-flower"
   | "boss"
+  | "boss-meadow"
+  | "boss-dungeon"
+  | "boss-water"
+  | "boss-mountains"
+  | "boss-final"
+  | "boss-charge-dust"
+  | "boss-electric-bolt"
+  | "boss-snowball"
+  | "boss-lightning"
   | "boat"
   | "brick"
   | "bubble"
@@ -65,6 +73,116 @@ const atlasUrls: Record<ArtAtlas, string> = {
   castles: new URL("./assets/art/castle-atlas.webp", import.meta.url).href,
 };
 const atlasCache = new Map<ArtAtlas, HTMLImageElement>();
+export const BOSS_SPRITE_URLS: Record<BossType, string> = {
+  meadow: new URL("./assets/art/bosses/meadow.webp", import.meta.url).href,
+  dungeon: new URL("./assets/art/bosses/dungeon.webp", import.meta.url).href,
+  water: new URL("./assets/art/bosses/water.webp", import.meta.url).href,
+  mountains: new URL("./assets/art/bosses/mountains.webp", import.meta.url)
+    .href,
+  final: new URL("./assets/art/bosses/final.webp", import.meta.url).href,
+};
+export type BossPose =
+  | "windup"
+  | "attack"
+  | "dive"
+  | "hurt"
+  | "defeated"
+  | "attack-lightning"
+  | "attack-fire";
+export const BOSS_POSE_URLS: Record<
+  BossType,
+  Partial<Record<BossPose, string>>
+> = {
+  meadow: {
+    attack: new URL(
+      "./assets/art/bosses/poses/meadow-attack.webp",
+      import.meta.url,
+    ).href,
+    hurt: new URL("./assets/art/bosses/poses/meadow-hurt.webp", import.meta.url)
+      .href,
+    defeated: new URL(
+      "./assets/art/bosses/poses/meadow-defeated.webp",
+      import.meta.url,
+    ).href,
+  },
+  dungeon: {
+    windup: new URL(
+      "./assets/art/bosses/poses/dungeon-windup.webp",
+      import.meta.url,
+    ).href,
+    attack: new URL(
+      "./assets/art/bosses/poses/dungeon-attack.webp",
+      import.meta.url,
+    ).href,
+    dive: new URL(
+      "./assets/art/bosses/poses/dungeon-dive.webp",
+      import.meta.url,
+    ).href,
+    hurt: new URL(
+      "./assets/art/bosses/poses/dungeon-hurt.webp",
+      import.meta.url,
+    ).href,
+    defeated: new URL(
+      "./assets/art/bosses/poses/dungeon-defeated.webp",
+      import.meta.url,
+    ).href,
+  },
+  water: {
+    attack: new URL(
+      "./assets/art/bosses/poses/water-attack.webp",
+      import.meta.url,
+    ).href,
+    hurt: new URL("./assets/art/bosses/poses/water-hurt.webp", import.meta.url)
+      .href,
+    defeated: new URL(
+      "./assets/art/bosses/poses/water-defeated.webp",
+      import.meta.url,
+    ).href,
+  },
+  mountains: {
+    attack: new URL(
+      "./assets/art/bosses/poses/mountains-attack.webp",
+      import.meta.url,
+    ).href,
+    hurt: new URL(
+      "./assets/art/bosses/poses/mountains-hurt.webp",
+      import.meta.url,
+    ).href,
+    defeated: new URL(
+      "./assets/art/bosses/poses/mountains-defeated.webp",
+      import.meta.url,
+    ).href,
+  },
+  final: {
+    "attack-lightning": new URL(
+      "./assets/art/bosses/poses/final-attack-lightning.webp",
+      import.meta.url,
+    ).href,
+    "attack-fire": new URL(
+      "./assets/art/bosses/poses/final-attack-fire.webp",
+      import.meta.url,
+    ).href,
+    hurt: new URL("./assets/art/bosses/poses/final-hurt.webp", import.meta.url)
+      .href,
+    defeated: new URL(
+      "./assets/art/bosses/poses/final-defeated.webp",
+      import.meta.url,
+    ).href,
+  },
+};
+export const BOSS_EFFECT_URLS = {
+  chargeDust: new URL("./assets/art/bosses/charge-dust.webp", import.meta.url)
+    .href,
+  electricBolt: new URL(
+    "./assets/art/bosses/electric-bolt.webp",
+    import.meta.url,
+  ).href,
+  snowball: new URL("./assets/art/bosses/snowball.webp", import.meta.url).href,
+  lightningStrike: new URL(
+    "./assets/art/bosses/lightning-strike.webp",
+    import.meta.url,
+  ).href,
+};
 const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
   walker: new URL("./assets/art/enemies/round-stomper.webp", import.meta.url)
     .href,
@@ -81,6 +199,15 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
     import.meta.url,
   ).href,
   boss: new URL("./assets/art/enemies/final-boss.webp", import.meta.url).href,
+  "boss-meadow": BOSS_SPRITE_URLS.meadow,
+  "boss-dungeon": BOSS_SPRITE_URLS.dungeon,
+  "boss-water": BOSS_SPRITE_URLS.water,
+  "boss-mountains": BOSS_SPRITE_URLS.mountains,
+  "boss-final": BOSS_SPRITE_URLS.final,
+  "boss-charge-dust": BOSS_EFFECT_URLS.chargeDust,
+  "boss-electric-bolt": BOSS_EFFECT_URLS.electricBolt,
+  "boss-snowball": BOSS_EFFECT_URLS.snowball,
+  "boss-lightning": BOSS_EFFECT_URLS.lightningStrike,
   boat: new URL("./assets/art/items/boat.webp", import.meta.url).href,
   brick: new URL("./assets/art/items/brick.webp", import.meta.url).href,
   bubble: new URL("./assets/art/items/bubble.webp", import.meta.url).href,
@@ -121,6 +248,12 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
     .href,
 };
 const standaloneSpriteCache = new Map<StandaloneSprite, HTMLImageElement>();
+const bossPoseSpriteUrls = Object.fromEntries(
+  Object.entries(BOSS_POSE_URLS).flatMap(([type, poses]) =>
+    Object.entries(poses).map(([pose, url]) => [`${type}-${pose}`, url!]),
+  ),
+) as Record<string, string>;
+const bossPoseSpriteCache = new Map<string, HTMLImageElement>();
 const meadowSpriteUrls: Record<MeadowSprite, string> = {
   "tree-a": new URL(
     "./assets/art/environment/tree-candidates/meadow-tree-a.webp",
@@ -205,6 +338,7 @@ export async function preloadSceneArtwork() {
   await Promise.all([
     preloadArtworkGroup(atlasCache, atlasUrls),
     preloadArtworkGroup(standaloneSpriteCache, standaloneSpriteUrls),
+    preloadArtworkGroup(bossPoseSpriteCache, bossPoseSpriteUrls),
     preloadArtworkGroup(meadowSpriteCache, meadowSpriteUrls),
     preloadArtworkGroup(pipePartCache, pipePartUrls),
   ]);
@@ -397,6 +531,44 @@ function drawStandaloneSprite(
   const wasSmoothingEnabled = context.imageSmoothingEnabled;
   context.imageSmoothingEnabled = false;
   context.drawImage(sprite, drawX, drawY, drawWidth, drawHeight);
+  context.imageSmoothingEnabled = wasSmoothingEnabled;
+  return true;
+}
+
+function drawBossPose(
+  context: CanvasRenderingContext2D,
+  type: BossType,
+  pose: BossPose,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): boolean {
+  const key = `${type}-${pose}`;
+  const url = bossPoseSpriteUrls[key];
+  if (!url || typeof Image === "undefined") return false;
+  let sprite = bossPoseSpriteCache.get(key);
+  if (!sprite) {
+    sprite = new Image();
+    sprite.src = url;
+    bossPoseSpriteCache.set(key, sprite);
+  }
+  if (!sprite.complete || sprite.naturalWidth <= 0) return false;
+  const scale = Math.min(
+    width / sprite.naturalWidth,
+    height / sprite.naturalHeight,
+  );
+  const drawWidth = sprite.naturalWidth * scale;
+  const drawHeight = sprite.naturalHeight * scale;
+  const wasSmoothingEnabled = context.imageSmoothingEnabled;
+  context.imageSmoothingEnabled = false;
+  context.drawImage(
+    sprite,
+    x + (width - drawWidth) / 2,
+    y + height - drawHeight,
+    drawWidth,
+    drawHeight,
+  );
   context.imageSmoothingEnabled = wasSmoothingEnabled;
   return true;
 }
@@ -1860,88 +2032,83 @@ function drawStyledBoss(
   reducedMotion: boolean,
 ) {
   const type: BossType = enemy.bossType ?? "final";
-  const design = BOSS_DESIGNS[type];
+  const bossSprites: Record<BossType, StandaloneSprite> = {
+    meadow: "boss-meadow",
+    dungeon: "boss-dungeon",
+    water: "boss-water",
+    mountains: "boss-mountains",
+    final: "boss-final",
+  };
+  const spriteName = bossSprites[type];
   const defeated = "defeatTimeRemaining" in enemy;
   const defeatedTime = defeated ? Number(enemy.defeatTimeRemaining) : 0.48;
   const bob = reducedMotion ? 0 : Math.sin(enemy.age * 4) * 2;
+  let pose: BossPose | undefined;
+  if (defeated) {
+    pose = "defeated";
+  } else if (enemy.flashSeconds > 0) {
+    pose = "hurt";
+  } else if (enemy.specialAttackSeconds > 0) {
+    if (type === "dungeon" && enemy.bossAttackMode === "dive") {
+      pose = "dive";
+    } else if (type === "final" && enemy.bossAttackMode === "lightning") {
+      pose = "attack-lightning";
+    } else if (type === "final" && enemy.bossAttackMode === "fire") {
+      pose = "attack-fire";
+    } else {
+      pose = "attack";
+    }
+  } else if (enemy.windupSeconds > 0 && type === "dungeon") {
+    pose = "windup";
+  }
+  const widthScale = type === "water" ? 1.62 : type === "meadow" ? 1.3 : 1.2;
+  const heightScale = type === "water" ? 0.86 : 1;
+  const visualWidth = enemy.width * widthScale;
+  const visualHeight = enemy.height * heightScale;
+  const visualX = enemy.x + (enemy.width - visualWidth) / 2;
+  const visualY = enemy.y + enemy.height - visualHeight + bob;
   context.save();
   if (enemy.flashSeconds > 0) context.filter = "brightness(2.4)";
   if (defeated) {
     context.globalAlpha = Math.max(0.12, defeatedTime / 0.48);
-    context.translate(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2);
-    context.rotate(-Math.min(0.9, (0.48 - defeatedTime) * 1.6));
-    context.translate(
-      -(enemy.x + enemy.width / 2),
-      -(enemy.y + enemy.height / 2),
+  }
+  const mirror = enemy.direction === -1;
+  if (mirror) {
+    context.translate(enemy.x * 2 + enemy.width, 0);
+    context.scale(-1, 1);
+  }
+  const drawn =
+    (pose !== undefined &&
+      drawBossPose(
+        context,
+        type,
+        pose,
+        visualX,
+        visualY,
+        visualWidth,
+        visualHeight,
+      )) ||
+    drawStandaloneSprite(
+      context,
+      spriteName,
+      visualX,
+      visualY,
+      visualWidth,
+      visualHeight,
+      "bottom",
+    );
+  if (!drawn) {
+    drawStandaloneSprite(
+      context,
+      "boss",
+      enemy.x - 14,
+      enemy.y - 8 + bob,
+      enemy.width + 28,
+      enemy.height + 18,
+      "bottom",
     );
   }
-  context.translate(enemy.x + enemy.width / 2, enemy.y + enemy.height + bob);
-  const scaleX = enemy.width / 100;
-  context.scale(enemy.direction === 1 ? -scaleX : scaleX, enemy.height / 108);
-  context.translate(-50, -108);
-  const color = enemy.flashSeconds > 0 ? "#fff7fc" : design.body;
-  context.fillStyle = color;
-  if (type === "meadow") {
-    context.fillRect(12, 28, 74, 62);
-    context.fillRect(2, 30, 34, 42);
-    context.fillRect(11, 80, 16, 24);
-    context.fillRect(66, 80, 16, 24);
-    context.fillStyle = design.accent;
-    context.fillRect(18, 16, 56, 24);
-    context.fillStyle = design.highlight;
-    context.fillRect(-10, 34, 22, 8);
-    context.fillRect(3, 21, 9, 21);
-    context.fillStyle = "#f4cb62";
-    context.fillRect(22, 8, 8, 8);
-    context.fillRect(45, 2, 9, 9);
-    context.fillRect(63, 10, 8, 8);
-  } else if (type === "dungeon") {
-    context.fillRect(20, 35, 60, 56);
-    context.fillRect(4, 40, 28, 30);
-    context.fillRect(73, 39, 22, 16);
-    context.fillRect(25, 78, 15, 26);
-    context.fillRect(60, 78, 15, 26);
-    context.fillStyle = design.accent;
-    context.fillRect(15, 18, 58, 26);
-    context.fillRect(37, 5, 18, 20);
-    context.fillRect(75, 32, 18, 8);
-    context.fillStyle = design.highlight;
-    context.fillRect(6, 48, 8, 6);
-    context.fillRect(0, 38, 26, 10);
-  } else if (type === "water") {
-    context.beginPath();
-    context.moveTo(8, 55);
-    context.lineTo(40, 24);
-    context.lineTo(82, 42);
-    context.lineTo(92, 56);
-    context.lineTo(82, 72);
-    context.lineTo(40, 90);
-    context.closePath();
-    context.fill();
-    context.fillRect(84, 52, 38, 7);
-    context.fillStyle = design.accent;
-    context.fillRect(21, 52, 38, 7);
-    context.fillRect(44, 38, 9, 9);
-  } else {
-    context.fillRect(17, 20, 62, 72);
-    context.fillRect(2, 39, 27, 20);
-    context.fillRect(72, 39, 24, 18);
-    context.fillRect(25, 80, 16, 24);
-    context.fillRect(58, 80, 16, 24);
-    context.fillStyle = design.highlight;
-    context.fillRect(26, 8, 46, 20);
-    context.fillStyle = design.accent;
-    context.fillRect(47, 37, 10, 8);
-    if (type === "mountains") {
-      context.fillStyle = "#eaf8ff";
-      context.fillRect(6, 35, 16, 8);
-      context.fillRect(78, 36, 16, 8);
-    }
-  }
-  context.fillStyle = "#251137";
-  context.fillRect(30, 38, 5, 6);
-  context.fillRect(57, 38, 5, 6);
-  context.fillRect(27, 57, 42, 5);
+  if (mirror) context.scale(-1, 1);
   context.restore();
 }
 
@@ -2295,28 +2462,44 @@ export function drawPlatformerScene(
         enemy.bossAttackMode === "lightning" &&
         enemy.specialAttackSeconds > 0
       ) {
-        context.fillStyle = "#62d9dc";
-        context.fillRect(enemy.attackTargetX - 18, 0, 36, level.groundY - 6);
-        context.fillStyle = "#fff7fc";
-        context.fillRect(enemy.attackTargetX - 6, 0, 12, level.groundY - 12);
+        drawStandaloneSprite(
+          context,
+          "boss-lightning",
+          enemy.attackTargetX - 48,
+          0,
+          96,
+          level.groundY - 6,
+          "bottom",
+        );
         context.fillStyle = "#f4cb62";
         context.fillRect(enemy.attackTargetX - 43, level.groundY - 18, 86, 12);
       }
-      if (enemy.bossType !== "final") {
-        drawStyledBoss(context, enemy, state.reducedMotion);
-        if (enemy.health > 0 && !("defeatTimeRemaining" in enemy)) {
-          context.fillStyle = "#251137";
-          context.fillRect(enemy.x + 3, enemy.y - 12, enemy.width - 6, 6);
-          context.fillStyle = "#e5b45f";
-          context.fillRect(
-            enemy.x + 4,
-            enemy.y - 11,
-            (enemy.width - 8) * (enemy.health / enemy.maxHealth),
-            4,
-          );
-        }
-        continue;
+      if (enemy.bossAttackMode === "charge" && enemy.specialAttackSeconds > 0) {
+        const dustX =
+          enemy.direction === -1 ? enemy.x + enemy.width - 2 : enemy.x - 34;
+        drawStandaloneSprite(
+          context,
+          "boss-charge-dust",
+          dustX,
+          level.groundY - 28,
+          34,
+          26,
+          "bottom",
+        );
       }
+      drawStyledBoss(context, enemy, state.reducedMotion);
+      if (enemy.health > 0 && !("defeatTimeRemaining" in enemy)) {
+        context.fillStyle = "#251137";
+        context.fillRect(enemy.x + 3, enemy.y - 12, enemy.width - 6, 6);
+        context.fillStyle = "#e5b45f";
+        context.fillRect(
+          enemy.x + 4,
+          enemy.y - 11,
+          (enemy.width - 8) * (enemy.health / enemy.maxHealth),
+          4,
+        );
+      }
+      continue;
     }
     const enemyCell = {
       walker: 0,
@@ -2327,7 +2510,6 @@ export function drawPlatformerScene(
       fish: 5,
       jellyfish: 6,
       "pipe-flower": 7,
-      boss: 8,
     }[enemy.kind];
     const enemySpriteName = (
       {
@@ -2339,7 +2521,6 @@ export function drawPlatformerScene(
         fish: "fish",
         jellyfish: "jellyfish",
         "pipe-flower": "pipe-flower",
-        boss: "boss",
       } as const
     )[enemy.kind];
     const enemyBob =
@@ -2347,10 +2528,8 @@ export function drawPlatformerScene(
       (enemy.kind === "flyer" || enemy.kind === "jellyfish")
         ? Math.sin(enemy.age * (enemy.kind === "flyer" ? 14 : 8)) * 3
         : 0;
-    const enemySpriteWidth =
-      enemy.kind === "boss" ? enemy.width + 28 : enemy.width + 12;
-    const enemySpriteHeight =
-      enemy.kind === "boss" ? enemy.height + 18 : enemy.height + 10;
+    const enemySpriteWidth = enemy.width + 12;
+    const enemySpriteHeight = enemy.height + 10;
     const enemySpriteLeft = enemy.x + enemy.width / 2 - enemySpriteWidth / 2;
     if (
       ["fish", "jellyfish", "pipe-flower"].includes(enemy.kind) &&
@@ -2394,12 +2573,11 @@ export function drawPlatformerScene(
       if (enemy.health > 1) {
         context.fillStyle = "#251137";
         context.fillRect(enemy.x + 2, enemy.y - 8, enemy.width - 4, 4);
-        context.fillStyle = enemy.kind === "boss" ? "#e5b45f" : "#8db69a";
+        context.fillStyle = "#8db69a";
         context.fillRect(
           enemy.x + 3,
           enemy.y - 7,
-          (enemy.width - 6) *
-            (enemy.health / (enemy.kind === "boss" ? enemy.maxHealth : 3)),
+          (enemy.width - 6) * (enemy.health / 3),
           2,
         );
       }
@@ -2414,15 +2592,9 @@ export function drawPlatformerScene(
       fish: ["#316d83", "#67deef"],
       jellyfish: ["#5b467e", "#e98dda"],
       "pipe-flower": ["#43804a", "#ef668e"],
-      boss: ["#4e4854", "#aaa0b2"],
     } as const;
     const [body, accent] = colors[enemy.kind];
-    context.fillStyle =
-      enemy.flashSeconds > 0
-        ? "#fff7fc"
-        : enemy.kind === "boss" && enemy.vulnerableSeconds > 0
-          ? "#ed5c85"
-          : body;
+    context.fillStyle = enemy.flashSeconds > 0 ? "#fff7fc" : body;
     if (enemy.kind === "pipe-flower") {
       const petalLift = state.reducedMotion ? 0 : Math.sin(enemy.age * 7) * 2;
       context.fillStyle = "#238443";
@@ -2498,7 +2670,7 @@ export function drawPlatformerScene(
       context.fillRect(enemy.x + 11, enemy.y + 13, 3, 4);
       context.fillRect(enemy.x + enemy.width - 14, enemy.y + 13, 3, 4);
     }
-    if (["thrower", "jellyfish", "boss"].includes(enemy.kind)) {
+    if (["thrower", "jellyfish"].includes(enemy.kind)) {
       context.fillStyle = enemy.windupSeconds > 0 ? "#f4cb62" : accent;
       context.fillRect(enemy.x + enemy.width / 2 - 4, enemy.y - 7, 8, 7);
     }
@@ -2509,22 +2681,13 @@ export function drawPlatformerScene(
       context.fillRect(
         enemy.x + 3,
         enemy.y - 7,
-        (enemy.width - 6) *
-          (enemy.health / (enemy.kind === "boss" ? enemy.maxHealth : 3)),
+        (enemy.width - 6) * (enemy.health / 3),
         2,
       );
     }
-    if (enemy.kind === "boss") {
-      context.fillStyle = "#f4cb62";
-      context.fillRect(enemy.x + 12, enemy.y - 8, 12, 10);
-      context.fillRect(enemy.x + 38, enemy.y - 14, 14, 16);
-      context.fillRect(enemy.x + 68, enemy.y - 8, 12, 10);
-      context.fillStyle = "#ed5c64";
-      context.fillRect(enemy.x + 42, enemy.y + 30, 8, 28);
-    }
     if (
       !state.reducedMotion &&
-      ["walker", "thrower", "burrower", "armored", "boss"].includes(enemy.kind)
+      ["walker", "thrower", "burrower", "armored"].includes(enemy.kind)
     ) {
       const step = Math.sin(enemy.age * 12) * 3;
       context.fillStyle = "#251137";
@@ -2716,6 +2879,18 @@ export function drawPlatformerScene(
 
   for (const projectile of showLevelActors ? state.enemyProjectiles : []) {
     if (projectile.kind === "snow") {
+      if (
+        drawStandaloneSprite(
+          context,
+          "boss-snowball",
+          projectile.x - 12,
+          projectile.y - 12,
+          24,
+          24,
+        )
+      ) {
+        continue;
+      }
       context.fillStyle = "#8ccce8";
       context.fillRect(projectile.x - 11, projectile.y - 8, 22, 16);
       context.fillStyle = "#e9f9ff";
@@ -2727,6 +2902,22 @@ export function drawPlatformerScene(
       continue;
     }
     if (projectile.kind === "electric") {
+      const mirrorElectric = projectile.velocityX < 0;
+      if (mirrorElectric) {
+        context.save();
+        context.translate(projectile.x * 2, 0);
+        context.scale(-1, 1);
+      }
+      const drewElectric = drawStandaloneSprite(
+        context,
+        "boss-electric-bolt",
+        projectile.x - 18,
+        projectile.y - 8,
+        36,
+        16,
+      );
+      if (mirrorElectric) context.restore();
+      if (drewElectric) continue;
       context.fillStyle = "#57e8ed";
       context.fillRect(projectile.x - 5, projectile.y - 12, 10, 8);
       context.fillRect(projectile.x, projectile.y - 5, 8, 8);
