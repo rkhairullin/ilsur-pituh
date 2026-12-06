@@ -760,7 +760,7 @@ test("direct private link requires login, catalog opens instructions", async ({
 });
 
 test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: 960, height: 540 });
   await page.request.post("/login", {
     form: {
       nickname: "Игрок боссов",
