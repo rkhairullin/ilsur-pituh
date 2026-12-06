@@ -126,8 +126,7 @@ export function renderCatalog(
 ) {
   const cards = games
     .map((game) => {
-      const launchHref =
-        game.id === "ilsur-platformer" ? game.href : `${game.href}instructions`;
+      const launchHref = `${game.href}instructions`;
       return `<article class="game-card">
   <a class="game-card__preview" href="${launchHref}" aria-label="Открыть игру ${game.title}">
     <img src="${game.image}" alt="${game.imageAlt}" width="1200" height="675">

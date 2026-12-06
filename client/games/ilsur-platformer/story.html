@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <link rel="icon" href="/icons/icon-192.png" />
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="dark" />
+    <title>Предыстория — Ильсур — Питушарио</title>
+    <link rel="stylesheet" href="./story.css" />
+  </head>
+  <body>
+    <main class="story-page">
+      <header class="story-header">
+        <a class="back" href="/ilsur-platformer/instructions">← К инструкции</a>
+        <p class="eyebrow">История спасения · четыре страницы</p>
+        <h1>С чего началась погоня</h1>
+        <p>Листай историю об их свадьбе и спасении невесты.</p>
+      </header>
+
+      <div class="chapters" role="radiogroup" aria-label="Страница истории">
+        <label
+          ><input type="radio" name="chapter" id="chapter-1" checked /><span
+            >1 · Дорога</span
+          ></label
+        >
+        <label
+          ><input type="radio" name="chapter" id="chapter-2" /><span
+            >2 · Свадьба</span
+          ></label
+        >
+        <label
+          ><input type="radio" name="chapter" id="chapter-3" /><span
+            >3 · Похищение</span
+          ></label
+        >
+        <label
+          ><input type="radio" name="chapter" id="chapter-4" /><span
+            >4 · Спасение</span
+          ></label
+        >
+      </div>
+
+      <div class="storyboard" aria-live="polite">
+        <section class="page page--road" aria-labelledby="road-title">
+          <div class="scene-art road-scene" aria-hidden="true">
+            <span class="moon"></span><span class="hill hill--left"></span
+            ><span class="hill hill--right"></span> <span class="rainbow"></span
+            ><span class="winding-road"></span>
+            <div class="story-character ilsur ilsur--walking">
+              <img src="./assets/art/player/small-right.png" alt="" />
+            </div>
+            <div class="story-character bride bride--walking">
+              <img src="./assets/art/story-bride.webp" alt="" />
+            </div>
+            <span class="travel-spark travel-spark--one">✦</span
+            ><span class="travel-spark travel-spark--two">✦</span>
+          </div>
+          <div class="caption">
+            <p class="page-label">Страница 1 · Вместе в путь</p>
+            <h2 id="road-title">Она сказала «да»</h2>
+            <p>
+              Ильсур встретил свою курочку в дороге. Вместе они пересекли
+              радужные луга, нашли друзей и решили устроить праздник для всего
+              королевства.
+            </p>
+          </div>
+        </section>
+
+        <section class="page page--wedding" aria-labelledby="wedding-title">
+          <div class="scene-art wedding-scene" aria-hidden="true">
+            <div class="wedding-arch">
+              <span>✦</span><span>✦</span><span>✦</span>
+            </div>
+            <span class="garland garland--one">✿　✦　✿　✦　✿</span>
+            <span class="garland garland--two">✦　✿　✦　✿　✦</span>
+            <span class="confetti confetti--one">✦</span
+            ><span class="confetti confetti--two">♥</span>
+            <div class="story-character ilsur ilsur--groom">
+              <img src="./assets/art/player/large-right.png" alt="" />
+            </div>
+            <div class="story-character bride bride--wedding">
+              <img src="./assets/art/story-bride.webp" alt="" />
+            </div>
+            <span class="ring-spark">💍</span>
+          </div>
+          <div class="caption">
+            <p class="page-label">Страница 2 · Свадебный день</p>
+            <h2 id="wedding-title">Обещание под радугой</h2>
+            <p>
+              Под цветочной аркой они обменялись кольцами. Ильсур пообещал
+              всегда быть рядом. Невеста улыбнулась: впереди у них целая жизнь
+              приключений.
+            </p>
+          </div>
+        </section>
+
+        <section class="page page--storm" aria-labelledby="storm-title">
+          <div class="scene-art storm-scene" aria-hidden="true">
+            <span class="storm-cloud storm-cloud--one"></span
+            ><span class="storm-cloud storm-cloud--two"></span>
+            <span class="lightning"></span><span class="portal"></span>
+            <div class="story-character ilsur ilsur--fallen">
+              <img src="./assets/art/player/story-ilsur-fallen.png" alt="" />
+            </div>
+            <div class="story-character bride bride--abducted">
+              <img src="./assets/art/story-bride.webp" alt="" />
+            </div>
+            <div class="villain">
+              <img src="./assets/art/enemies/final-boss.webp" alt="" />
+            </div>
+            <span class="storm-flash">!</span>
+          </div>
+          <div class="caption">
+            <p class="page-label">Страница 3 · Предательство</p>
+            <h2 id="storm-title">Громослав наносит удар</h2>
+            <p>
+              Король Громослав Мракоклюв обрушил молнию на площадь. Ильсур
+              рухнул без сознания, а злодей унёс невесту через портал в своё
+              грозовое логово.
+            </p>
+          </div>
+        </section>
+
+        <section class="page page--promise" aria-labelledby="promise-title">
+          <div class="scene-art promise-scene" aria-hidden="true">
+            <span class="sun"></span><span class="dawn-rainbow"></span>
+            <div class="keepsake">
+              <img src="./assets/art/story-bride.webp" alt="" /><span
+                >Она ждёт</span
+              >
+            </div>
+            <div class="story-character ilsur ilsur--heroic">
+              <img src="./assets/art/player/fire-right.png" alt="" />
+            </div>
+            <div class="quest-banner">ГРОМОСЛАВ, Я ИДУ!</div>
+            <span class="quest-star quest-star--one">✦</span
+            ><span class="quest-star quest-star--two">✦</span>
+          </div>
+          <div class="caption">
+            <p class="page-label">Страница 4 · Решение</p>
+            <h2 id="promise-title">Клятва Ильсура</h2>
+            <p>
+              Очнувшись, Ильсур нашёл её радужную ленту и поднялся. Он пройдёт
+              луга, пещеры, океан и горы, доберётся до Короля Громослава и
+              вернёт свою невесту.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <nav class="story-navigation" aria-label="Переход по страницам истории">
+        <div class="nav-set nav-set--1">
+          <span class="page-count">01 / 04</span
+          ><label class="button button--bright" for="chapter-2"
+            >Дальше: свадьба →</label
+          >
+        </div>
+        <div class="nav-set nav-set--2">
+          <label class="button" for="chapter-1">← Дорога</label
+          ><span class="page-count">02 / 04</span
+          ><label class="button button--bright" for="chapter-3"
+            >Дальше: гроза →</label
+          >
+        </div>
+        <div class="nav-set nav-set--3">
+          <label class="button" for="chapter-2">← Свадьба</label
+          ><span class="page-count">03 / 04</span
+          ><label class="button button--bright" for="chapter-4"
+            >Дальше: спасение →</label
+          >
+        </div>
+        <div class="nav-set nav-set--4">
+          <label class="button" for="chapter-3">← Похищение</label
+          ><span class="page-count">04 / 04</span
+          ><a class="button button--bright" href="/ilsur-platformer/"
+            >Начать спасение →</a
+          >
+        </div>
+      </nav>
+      <footer>
+        <a class="back" href="/ilsur-platformer/instructions">К инструкции</a>
+        <a class="button button--play" href="/ilsur-platformer/"
+          >Начать петушить</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>

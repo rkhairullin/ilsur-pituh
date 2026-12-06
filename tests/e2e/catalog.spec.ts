@@ -54,6 +54,28 @@ test("catalog opens the second game's instructions and then Packman", async ({
   await expect(page.locator("#field .tile")).toHaveCount(165);
 });
 
+test("catalog opens platformer instructions before play or story", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openCatalog(page);
+  await page
+    .getByRole("link", { name: "Открыть игру Ильсур — Питушарио" })
+    .click();
+  await expect(page).toHaveURL(/\/ilsur-platformer\/instructions$/);
+  await expect(
+    page.getByRole("heading", { name: "Ильсур — Питушарио" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Посмотреть предысторию" }).click();
+  await expect(page).toHaveURL(/\/ilsur-platformer\/story$/);
+  await page.getByRole("radio", { name: "3 · Гроза" }).check();
+  await expect(page.getByRole("heading", { name: "Удар грома" })).toBeVisible();
+  await page.getByRole("radio", { name: "4 · Обещание" }).check();
+  await page.getByRole("link", { name: "Начать спасение" }).click();
+  await expect(page).toHaveURL(/\/ilsur-platformer\/$/);
+  await expect(page.getByRole("button", { name: "Пауза" })).toBeVisible();
+});
+
 for (const viewport of [
   { width: 1280, height: 720 },
   { width: 844, height: 390 },

@@ -31,13 +31,17 @@ const instructionsPath = `${gamePath}instructions`;
 const packmanPath = "/packman/";
 const packmanInstructionsPath = `${packmanPath}instructions`;
 const platformerPath = "/ilsur-platformer/";
+const platformerInstructionsPath = `${platformerPath}instructions`;
+const platformerStoryPath = `${platformerPath}story`;
 
 function safeReturnTo(value: unknown) {
   return value === gamePath ||
     value === instructionsPath ||
     value === packmanPath ||
     value === packmanInstructionsPath ||
-    value === platformerPath
+    value === platformerPath ||
+    value === platformerInstructionsPath ||
+    value === platformerStoryPath
     ? value
     : "/";
 }
@@ -157,6 +161,8 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
       path === packmanPath ||
       path === packmanInstructionsPath ||
       path === platformerPath ||
+      path === platformerInstructionsPath ||
+      path === platformerStoryPath ||
       api
     ) {
       reply.header("Cache-Control", "no-store");
@@ -227,6 +233,33 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
     }
     const template = await readFile(
       new URL("../client/games/ilsur-platformer/index.html", import.meta.url),
+      "utf8",
+    );
+    return reply.type("text/html; charset=utf-8").send(template);
+  });
+  app.get(platformerInstructionsPath, async (request, reply) => {
+    if (!findSession.get(sessionHash(request), Date.now())) {
+      return reply.redirect(
+        `/login?returnTo=${encodeURIComponent(platformerInstructionsPath)}`,
+      );
+    }
+    const template = await readFile(
+      new URL(
+        "../client/games/ilsur-platformer/instructions.html",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    return reply.type("text/html; charset=utf-8").send(template);
+  });
+  app.get(platformerStoryPath, async (request, reply) => {
+    if (!findSession.get(sessionHash(request), Date.now())) {
+      return reply.redirect(
+        `/login?returnTo=${encodeURIComponent(platformerStoryPath)}`,
+      );
+    }
+    const template = await readFile(
+      new URL("../client/games/ilsur-platformer/story.html", import.meta.url),
       "utf8",
     );
     return reply.type("text/html; charset=utf-8").send(template);

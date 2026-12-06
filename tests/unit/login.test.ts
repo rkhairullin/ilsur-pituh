@@ -724,10 +724,53 @@ test("opens the third game by private direct link after shared login", async () 
     headers: { cookie: `${cookie.name}=${cookie.value}` },
   });
   expect(catalog.statusCode).toBe(200);
-  expect(catalog.body).toContain('href="/ilsur-platformer/"');
+  expect(catalog.body).toContain('href="/ilsur-platformer/instructions"');
   expect(catalog.body).toContain("Ильсур — Питушарио");
 
   expect(
     (await app.inject("/games/ilsur-platformer/index.html")).statusCode,
   ).toBe(404);
+});
+
+test("protects platformer instructions and story behind the shared login", async () => {
+  const app = makeApp();
+  const paths = ["/ilsur-platformer/instructions", "/ilsur-platformer/story"];
+  for (const path of paths) {
+    const guest = await app.inject(path);
+    expect(guest.statusCode).toBe(302);
+    expect(guest.headers.location).toBe(
+      `/login?returnTo=${encodeURIComponent(path)}`,
+    );
+    expect(guest.headers["cache-control"]).toBe("no-store");
+  }
+  const login = await app.inject({
+    method: "POST",
+    url: "/login",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    payload: new URLSearchParams({
+      nickname: "История платформера",
+      password: options.password,
+      returnTo: paths[0]!,
+    }).toString(),
+  });
+  expect(login.statusCode).toBe(303);
+  expect(login.headers.location).toBe(paths[0]);
+  const cookie = login.cookies[0]!;
+  const instructions = await app.inject({
+    url: paths[0],
+    headers: { cookie: `${cookie.name}=${cookie.value}` },
+  });
+  expect(instructions.statusCode).toBe(200);
+  expect(instructions.body).toContain("Управление");
+  expect(instructions.body).toContain('href="/ilsur-platformer/story"');
+  expect(instructions.body).toContain('href="/ilsur-platformer/"');
+  expect(instructions.body).toContain("Начать петушить");
+  const story = await app.inject({
+    url: paths[1],
+    headers: { cookie: `${cookie.name}=${cookie.value}` },
+  });
+  expect(story.statusCode).toBe(200);
+  expect(story.body).toContain("Громослав наносит удар");
+  expect(story.body).toContain("вернёт свою невесту");
+  expect(story.body).toContain("Начать спасение →");
 });
