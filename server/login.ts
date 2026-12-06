@@ -33,6 +33,7 @@ const packmanInstructionsPath = `${packmanPath}instructions`;
 const platformerPath = "/ilsur-platformer/";
 const platformerInstructionsPath = `${platformerPath}instructions`;
 const platformerStoryPath = `${platformerPath}story`;
+const platformerBossPreviewPath = `${platformerPath}boss-preview`;
 
 function safeReturnTo(value: unknown) {
   return value === gamePath ||
@@ -41,7 +42,8 @@ function safeReturnTo(value: unknown) {
     value === packmanInstructionsPath ||
     value === platformerPath ||
     value === platformerInstructionsPath ||
-    value === platformerStoryPath
+    value === platformerStoryPath ||
+    value === platformerBossPreviewPath
     ? value
     : "/";
 }
@@ -262,6 +264,22 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
       new URL("../client/games/ilsur-platformer/story.html", import.meta.url),
       "utf8",
     );
+    return reply.type("text/html; charset=utf-8").send(template);
+  });
+  app.get(platformerBossPreviewPath, async (request, reply) => {
+    if (!findSession.get(sessionHash(request), Date.now())) {
+      return reply.redirect(
+        `/login?returnTo=${encodeURIComponent(platformerBossPreviewPath)}`,
+      );
+    }
+    const template = await readFile(
+      new URL(
+        "../client/games/ilsur-platformer/boss-preview.html",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    reply.header("Cache-Control", "no-store");
     return reply.type("text/html; charset=utf-8").send(template);
   });
   app.get(packmanInstructionsPath, async (request, reply) => {

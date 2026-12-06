@@ -1,0 +1,252 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #fff7fc;
+  background: #160b20;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+body {
+  min-width: 320px;
+  background: #160b20;
+}
+
+.preview {
+  height: 100dvh;
+  min-height: 280px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  overflow: hidden;
+}
+
+.preview-header {
+  display: grid;
+  grid-template-columns: auto 1fr minmax(150px, 220px);
+  align-items: center;
+  gap: 12px;
+  padding: max(6px, env(safe-area-inset-top)) 12px 6px;
+  background: #251137;
+  border-bottom: 2px solid #dc4c9b;
+}
+
+.preview-title {
+  display: grid;
+  min-width: 105px;
+  font-size: clamp(0.72rem, 1.6vw, 0.95rem);
+}
+.preview-title strong {
+  color: #f4cb62;
+}
+.preview-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.boss-picker {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+.boss-picker button,
+.fight-result button {
+  min-height: 38px;
+  padding: 5px 10px;
+  border: 1px solid #62d9dc;
+  border-radius: 9px;
+  background: #321744;
+  color: #fff7fc;
+  font: inherit;
+  font-size: clamp(0.66rem, 1.5vw, 0.9rem);
+  font-weight: 700;
+  touch-action: manipulation;
+}
+
+.boss-picker button[aria-pressed="true"] {
+  border-color: #f4cb62;
+  color: #f4cb62;
+}
+.boss-health {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+  font-size: clamp(0.65rem, 1.4vw, 0.82rem);
+}
+.boss-health meter {
+  width: 100%;
+  height: 14px;
+  accent-color: #ed5c85;
+}
+
+.arena {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #251137;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.boss-message {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  max-width: min(78%, 600px);
+  padding: 10px 16px;
+  transform: translateX(-50%);
+  border: 2px solid #f4cb62;
+  border-radius: 12px;
+  background: #251137ed;
+  color: #fff7fc;
+  font-size: clamp(0.85rem, 2vw, 1.2rem);
+  font-weight: 750;
+  text-align: center;
+  text-shadow: 0 2px 3px #160b20;
+  pointer-events: none;
+}
+
+.boss-message:empty {
+  display: none;
+}
+.fight-result {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  background: #160b20b8;
+  font-size: clamp(1.1rem, 3vw, 1.8rem);
+}
+.fight-result[hidden] {
+  display: none;
+}
+.fight-result strong {
+  color: #f4cb62;
+}
+
+.preview-help {
+  margin: 0;
+  padding: 4px 12px;
+  background: #321744;
+  text-align: center;
+  font-size: clamp(0.62rem, 1.4vw, 0.82rem);
+}
+.touch-controls {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 72px;
+  padding: 6px max(12px, env(safe-area-inset-right))
+    max(6px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  border-top: 2px solid #dc4c9b;
+  background: #60275b;
+  touch-action: none;
+}
+.control-group {
+  display: flex;
+  gap: 8px;
+}
+.touch-controls button {
+  width: clamp(58px, 8vw, 82px);
+  min-height: 58px;
+  border: 2px solid #dc4c9b;
+  border-radius: 14px;
+  background: #321744e8;
+  color: #fff7fc;
+  font: inherit;
+  font-size: 1.6rem;
+  font-weight: 800;
+  touch-action: none;
+}
+.touch-controls button[aria-pressed="true"] {
+  border-color: #f4cb62;
+  background: #682a65;
+}
+.rotate-notice {
+  display: none;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@media (orientation: portrait) {
+  .preview {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  .preview-header {
+    grid-template-columns: auto 1fr;
+    gap: 5px;
+  }
+  .boss-picker {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .boss-health {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .arena::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #160b2077;
+    pointer-events: none;
+  }
+  .rotate-notice {
+    position: absolute;
+    z-index: 2;
+    inset: 45% 10% auto;
+    display: block;
+    margin: 0;
+    color: #fff7fc;
+    font-weight: 800;
+    text-align: center;
+  }
+}
+
+@media (max-height: 390px) and (orientation: landscape) {
+  .preview-header {
+    gap: 6px;
+    padding-block: 3px;
+  }
+  .preview-title {
+    font-size: 0.7rem;
+  }
+  .boss-picker button {
+    min-height: 32px;
+    padding-inline: 7px;
+  }
+  .touch-controls {
+    min-height: 58px;
+    padding-block: 3px;
+  }
+  .touch-controls button {
+    min-height: 48px;
+  }
+  .preview-help {
+    padding-block: 2px;
+  }
+}

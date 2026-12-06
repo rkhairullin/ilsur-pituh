@@ -15,6 +15,7 @@ export default defineConfig({
         "ilsur-platformer/index.html",
         "ilsur-platformer/instructions.html",
         "ilsur-platformer/story.html",
+        "ilsur-platformer/boss-preview.html",
       ].map((page) =>
         fileURLToPath(new URL(`./client/games/${page}`, import.meta.url)),
       ),

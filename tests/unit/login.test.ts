@@ -44,6 +44,9 @@ test("gates the game, alternate paths and private API", async () => {
     "/login?returnTo=%2Filsur-lovit-chleny%2F",
   );
   expect((await app.inject("/%69ndex.html")).headers.location).toBe("/login");
+  expect(
+    (await app.inject("/ilsur-platformer/boss-preview")).headers.location,
+  ).toBe("/login?returnTo=%2Filsur-platformer%2Fboss-preview");
   expect((await app.inject("/api/session")).statusCode).toBe(401);
   expect((await app.inject("/%61pi/session")).statusCode).toBe(401);
   expect((await app.inject("/api/missing")).statusCode).toBe(401);
@@ -133,6 +136,16 @@ test("reuses persisted nicknames, escapes markup, rotates and revokes sessions",
     expect(gamePage.headers["cache-control"]).toBe("no-store");
     expect(gamePage.body).toContain("&#60;B&#62;Ё &#38; &#34;&#39;");
     expect(gamePage.body).toContain('href="/"');
+    const bossPreview = await app.inject({
+      url: "/ilsur-platformer/boss-preview",
+      headers,
+    });
+    expect(bossPreview.statusCode).toBe(200);
+    expect(bossPreview.headers["cache-control"]).toBe("no-store");
+    expect(bossPreview.body).toContain('data-boss="final"');
+    expect(bossPreview.body).toContain(
+      'name="robots" content="noindex, nofollow"',
+    );
     expect(
       (await app.inject({ url: "/login", headers })).headers.location,
     ).toBe("/");
@@ -144,6 +157,14 @@ test("reuses persisted nicknames, escapes markup, rotates and revokes sessions",
         })
       ).headers.location,
     ).toBe("/ilsur-lovit-chleny/");
+    expect(
+      (
+        await app.inject({
+          url: "/login?returnTo=%2Filsur-platformer%2Fboss-preview",
+          headers,
+        })
+      ).headers.location,
+    ).toBe("/ilsur-platformer/boss-preview");
     expect(
       (await app.inject({ url: "/api/missing", headers })).statusCode,
     ).toBe(404);

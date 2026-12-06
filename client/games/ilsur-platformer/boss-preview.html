@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Тест боссов — Ильсур-Питушарио</title>
+    <link rel="stylesheet" href="./boss-preview.css" />
+    <script type="module" src="./boss-preview.ts"></script>
+  </head>
+  <body>
+    <main class="preview" aria-label="Закрытый прототип боссов">
+      <header class="preview-header">
+        <div class="preview-title">
+          <strong>Тест боссов</strong>
+          <span id="boss-name">Травокруш</span>
+        </div>
+        <nav class="boss-picker" aria-label="Выбрать босса">
+          <button type="button" data-boss="meadow">Луг</button>
+          <button type="button" data-boss="dungeon">Дракон</button>
+          <button type="button" data-boss="water">Скат</button>
+          <button type="button" data-boss="mountains">Горы</button>
+          <button type="button" data-boss="final">Главный</button>
+        </nav>
+        <div class="boss-health" aria-label="Здоровье босса">
+          <span>Здоровье</span
+          ><meter id="health-bar" min="0" max="5" value="5"></meter>
+          <strong id="health-value">5/5</strong>
+        </div>
+      </header>
+      <section class="arena" aria-label="Арена боя">
+        <p class="rotate-notice">Поверните телефон горизонтально</p>
+        <canvas
+          id="scene"
+          width="960"
+          height="540"
+          aria-label="Бой с боссом"
+        ></canvas>
+        <div
+          id="boss-message"
+          class="boss-message"
+          role="status"
+          aria-live="polite"
+        ></div>
+        <div id="fight-result" class="fight-result" hidden>
+          <strong id="result-title"></strong>
+          <button id="retry" type="button">Ещё раз от флага</button>
+        </div>
+      </section>
+      <p class="preview-help">
+        Сначала возьми гриб и цветок. Уклоняйся от отмеченной атаки и бей босса,
+        когда он выдохся.
+      </p>
+      <nav class="touch-controls" aria-label="Управление">
+        <div class="control-group">
+          <button type="button" data-action="left" aria-label="Влево">◀</button>
+          <button type="button" data-action="right" aria-label="Вправо">
+            ▶
+          </button>
+          <button type="button" data-action="crouch" aria-label="Присесть">
+            ▼
+          </button>
+        </div>
+        <div class="control-group control-group--actions">
+          <button type="button" data-action="shoot" aria-label="Стрелять">
+            ■
+          </button>
+          <button type="button" data-action="jump" aria-label="Прыжок">
+            ✕
+          </button>
+        </div>
+      </nav>
+      <output
+        id="preview-state"
+        class="visually-hidden"
+        aria-hidden="true"
+      ></output>
+    </main>
+  </body>
+</html>
