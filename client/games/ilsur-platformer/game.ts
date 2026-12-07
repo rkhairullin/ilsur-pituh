@@ -1435,16 +1435,22 @@ export function stepGame(
   }
   if (direction !== 0) player.facing = direction < 0 ? -1 : 1;
 
+  const boss = state.enemies.find((enemy) => enemy.kind === "boss");
+  const nearDungeonBoss =
+    level.palette === "dungeon" &&
+    boss !== undefined &&
+    Math.abs(player.x + player.width / 2 - (boss.x + boss.width / 2)) <= 300;
   const jumpStarted = controls.jump && !state.jumpHeld;
   if (jumpStarted && (isSwimming || player.jumpsUsed < 2) && !player.crouched) {
-    player.velocityY = -(isSwimming ? SWIM_STROKE_SPEED : JUMP_SPEED);
+    const jumpSpeed =
+      level.palette === "dungeon" && !nearDungeonBoss ? 1060 : JUMP_SPEED;
+    player.velocityY = -(isSwimming ? SWIM_STROKE_SPEED : jumpSpeed);
     player.grounded = false;
     player.jumpsUsed += 1;
   }
   state.jumpHeld = controls.jump;
 
   const previousBottom = player.y + player.height;
-  const boss = state.enemies.find((enemy) => enemy.kind === "boss");
   let nextX = Math.min(
     Math.max(player.x + player.velocityX * delta, 0),
     level.worldWidth - player.width,
@@ -1559,10 +1565,10 @@ export function stepGame(
   for (const pickup of level.growthPickups) {
     if (
       state.collectedGrowth.includes(pickup.id) ||
-      player.x + player.width <= pickup.x ||
-      player.x >= pickup.x + 34 ||
-      player.y + player.height <= pickup.y ||
-      player.y >= pickup.y + 34
+      player.x + player.width <= pickup.x - 6 ||
+      player.x >= pickup.x + 42 ||
+      player.y + player.height <= pickup.y - 4 ||
+      player.y >= pickup.y + 40
     )
       continue;
     state.collectedGrowth.push(pickup.id);
@@ -1669,7 +1675,7 @@ export function stepGame(
   if (controls.shoot && player.size === "fire" && state.fireCooldown === 0) {
     state.projectiles.push({
       x: player.x + (player.facing === 1 ? player.width : 0),
-      y: player.y + player.height * 0.45,
+      y: player.y + player.height * 0.55,
       velocityX: player.facing * PROJECTILE_SPEED * speedScale,
       velocityY: PROJECTILE_LAUNCH_DOWN_SPEED,
     });

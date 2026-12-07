@@ -735,6 +735,40 @@ export function createLevel(options: {
     }
   }
 
+  const safePickupX = (preferredX: number) => {
+    let x = Math.max(0, Math.min(preferredX, worldWidth - 42));
+    for (
+      let attempt = 0;
+      attempt < pipes.length + pits.length + 1;
+      attempt += 1
+    ) {
+      const pipe = pipes.find(
+        (candidate) =>
+          x < candidate.x + candidate.width + 24 && x + 42 > candidate.x - 24,
+      );
+      if (pipe) {
+        x = Math.min(pipe.x + pipe.width + 30, worldWidth - 42);
+        continue;
+      }
+      const pit = pits.find(
+        ([pitX, pitWidth]) => x < pitX + pitWidth + 10 && x + 42 > pitX - 10,
+      );
+      if (pit) {
+        x = Math.min(pit[0] + pit[1] + 12, worldWidth - 42);
+        continue;
+      }
+      const checkpointSpawn = checkpointSpawnXs.find(
+        (spawnX) => x < spawnX + 42 && x + 42 > spawnX - 6,
+      );
+      if (checkpointSpawn !== undefined) {
+        x = Math.min(checkpointSpawn + 42 + 24, worldWidth - 42);
+        continue;
+      }
+      break;
+    }
+    return x;
+  };
+
   return {
     name: options.name,
     location: options.location,
@@ -748,9 +782,19 @@ export function createLevel(options: {
       ...bossShelters,
     ],
     pipes,
-    solidObstacles: pipes.map(
-      ({ id: _id, kind: _kind, ...obstacle }) => obstacle,
-    ),
+    solidObstacles: [
+      ...pipes.map(({ id: _id, kind: _kind, ...obstacle }) => obstacle),
+      ...(options.palette === "dungeon" || options.palette === "boss"
+        ? [
+            {
+              x: 0,
+              y: 0,
+              width: worldWidth,
+              height: options.palette === "dungeon" ? 108 : 62,
+            },
+          ]
+        : []),
+    ],
     pits: pits.map(([x, width]) => ({ x, width })),
     bricks,
     growthPickups: [
@@ -758,14 +802,14 @@ export function createLevel(options: {
         .filter((x): x is number => x !== undefined)
         .map((x, index) => ({
           id: `${options.palette}-mushroom-${index + 1}`,
-          x,
+          x: safePickupX(x),
           y: groundY - 45,
         })),
       ...(bossType
         ? [
             {
               id: `${bossType}-boss-mushroom`,
-              x: worldWidth - (bossType === "final" ? 1950 : 1760),
+              x: safePickupX(worldWidth - (bossType === "final" ? 1950 : 1760)),
               y: groundY - 45,
             },
           ]
@@ -774,14 +818,14 @@ export function createLevel(options: {
     fireFlowerPickups: [
       ...(options.fireFlowerXs ?? []).map((x, index) => ({
         id: `${options.palette}-flower-${index + 1}`,
-        x,
+        x: safePickupX(x),
         y: groundY - 48,
       })),
       ...(bossType
         ? [
             {
               id: `${bossType}-boss-flower`,
-              x: worldWidth - (bossType === "final" ? 1750 : 1700),
+              x: safePickupX(worldWidth - (bossType === "final" ? 1750 : 1700)),
               y: groundY - 48,
             },
           ]
@@ -1307,8 +1351,8 @@ export function castleDesignForLevel(
   );
   return {
     tiers,
-    width: 152 + tiers * 26,
-    height: 82 + tiers * 23,
+    width: 190 + tiers * 36,
+    height: 132 + tiers * 34,
     ...CASTLE_PALETTES[palette],
   };
 }

@@ -212,26 +212,6 @@ async function driveRouteUntil(
           `Застрял перед боссом: уровень ${level}, игрок x=${playerX}, y=${playerY}, grounded=${grounded}, шаг=${routeClockStep}, босс=${bossX}/${bossHealth}, атака=${bossAttack}, уязвим=${bossVulnerable}, жизни=${lives}, враг=${enemyId}/${enemyX}, яма=${pitX}/${pitWidth}, препятствие=${obstacleX}/${obstacleWidth}/${obstacleY}, огонь=${firebarX}/${firebarActive}, маршрут=${routeActions.slice(-6).join(" | ")}`,
         );
       }
-      const bossAttackRequiresDodge = [
-        "charge",
-        "dive",
-        "fire",
-        "snow",
-        "electric",
-        "lightning",
-      ].includes(bossAttack ?? "");
-      if (
-        Number(bossHealth) > 0 &&
-        bossX &&
-        bossAttackRequiresDodge &&
-        Math.abs(playerX - Number(bossX)) < 700 &&
-        grounded === "true" &&
-        now - lastBossJumpAt > 450
-      ) {
-        lastBossJumpAt = now;
-        await tapJump(50);
-        continue;
-      }
       if (
         Number(bossHealth) > 0 &&
         bossX &&
@@ -243,7 +223,7 @@ async function driveRouteUntil(
           Math.abs(playerX - currentBossX) <= 340 ? bossFightFrames + 1 : 0;
         if (bossFightFrames > 900) {
           throw new Error(
-            `Босс не получает урон: уровень ${level}, игрок x=${playerX}, босс x=${currentBossX}, здоровье=${bossHealth}, атака=${bossAttack}, уязвим=${bossVulnerable}, y=${playerY}, grounded=${grounded}`,
+            `Босс не получает урон: уровень ${level}, игрок x=${playerX}, босс x=${currentBossX}, здоровье=${bossHealth}, атака=${bossAttack}, уязвим=${bossVulnerable}, размер=${await state.getAttribute("data-player-size")}, выстрелы=${await state.getAttribute("data-shots-fired")}, y=${playerY}, grounded=${grounded}, маршрут=${routeActions.slice(-8).join(" | ")}`,
           );
         }
         if (playerX < currentBossX - 260) {
@@ -281,6 +261,7 @@ async function driveRouteUntil(
           now - lastBossJumpAt > 450
         ) {
           lastBossJumpAt = now;
+          routeActions.push(`boss stomp x=${playerX} health=${bossHealth}`);
           await tapJump(50);
         } else {
           await page.clock.runFor(32);
@@ -757,6 +738,203 @@ test("direct private link requires login, catalog opens instructions", async ({
     .getByRole("link", { name: "Начать петушить" })
     .click();
   await expect(page).toHaveURL("/ilsur-platformer/");
+});
+
+test("renders the game canvas at Retina pixel density", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 960, height: 540 },
+    deviceScaleFactor: 2,
+  });
+  try {
+    const page = await context.newPage();
+    await page.request.post("/login", {
+      form: {
+        nickname: "Игрок Retina",
+        password: "browser-test-password",
+      },
+    });
+    await page.goto("/ilsur-platformer/");
+    await expect(page.locator("#scene")).toHaveAttribute("width", "1920");
+    await expect(page.locator("#scene")).toHaveAttribute("height", "1080");
+    await expect(page.locator("#game-state")).toHaveAttribute(
+      "data-status",
+      "playing",
+    );
+  } finally {
+    await context.close();
+  }
+});
+
+test("@visual shows detailed flags and dungeon scenery", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок декора",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, true));
+  await expect(page.locator("#level-name")).toHaveText("Подземелье");
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-status",
+    "paused",
+  );
+  const art = await page.evaluate(async () => {
+    const urls = window.__ilsurE2E?.environmentArtUrls();
+    if (!urls) throw new Error("Dungeon artwork URLs are unavailable");
+    return Promise.all(
+      Object.entries(urls).map(async ([name, url]) => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error(`Canvas unavailable for ${name}`);
+        context.drawImage(image, 0, 0);
+        const { data } = context.getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+        return {
+          name,
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+          transparentCorners: [
+            data[3],
+            data[(canvas.width - 1) * 4 + 3],
+            data[canvas.width * (canvas.height - 1) * 4 + 3],
+            data[(canvas.width * canvas.height - 1) * 4 + 3],
+          ],
+        };
+      }),
+    );
+  });
+  expect(art).toHaveLength(6);
+  for (const image of art) {
+    expect(image.width, `${image.name} must load`).toBeGreaterThan(0);
+    expect(image.height, `${image.name} must load`).toBeGreaterThan(0);
+    expect(
+      image.transparentCorners,
+      `${image.name} must have a transparent cutout background`,
+    ).toEqual([0, 0, 0, 0]);
+  }
+  const biomeArt = await page.evaluate(async () => {
+    const urls = window.__ilsurE2E?.biomeArtUrls();
+    if (!urls) throw new Error("Biome artwork URLs are unavailable");
+    return Promise.all(
+      Object.entries(urls).map(async ([name, url]) => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error(`Canvas unavailable for ${name}`);
+        context.drawImage(image, 0, 0);
+        const { data } = context.getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+        return {
+          name,
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+          transparentCorners: [
+            data[3],
+            data[(canvas.width - 1) * 4 + 3],
+            data[canvas.width * (canvas.height - 1) * 4 + 3],
+            data[(canvas.width * canvas.height - 1) * 4 + 3],
+          ],
+        };
+      }),
+    );
+  });
+  expect(biomeArt).toHaveLength(11);
+  for (const image of biomeArt) {
+    expect(image.width, `${image.name} must load`).toBeGreaterThan(0);
+    expect(image.height, `${image.name} must load`).toBeGreaterThan(0);
+    expect(
+      image.transparentCorners,
+      `${image.name} must have a transparent cutout background`,
+    ).toEqual([0, 0, 0, 0]);
+  }
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-dungeon-decor.png",
+  );
+  await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, true, 4100));
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-checkpoint-flag.png",
+  );
+  await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, true, 20_000));
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-finish-flag.png",
+  );
+});
+
+test("@visual renders the winter range and grounded trees", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок зимы",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  await page.evaluate(() => window.__ilsurE2E?.startAtLevel(3, true));
+  await expect(page.locator("#level-name")).toHaveText("Горы");
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-status",
+    "paused",
+  );
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-winter-range.png",
+  );
+});
+
+test("a dungeon jump reaches the stalactite ceiling", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок потолка",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, false, 5560));
+
+  const state = page.locator("#game-state");
+  let highestPoint = Number(await state.getAttribute("data-player-y"));
+  await page.keyboard.down("Space");
+  for (let frame = 0; frame < 20; frame += 1) {
+    await page.clock.runFor(50);
+    highestPoint = Math.min(
+      highestPoint,
+      Number(await state.getAttribute("data-player-y")),
+    );
+  }
+  await page.keyboard.up("Space");
+
+  expect(highestPoint).toBeGreaterThanOrEqual(108);
+  expect(highestPoint).toBeLessThanOrEqual(112);
 });
 
 test("renders every themed boss sprite at its checkpoint", async ({ page }) => {

@@ -232,6 +232,44 @@ test("submersion fades at the surface and aquatic walls stop horizontal movement
   expect(surface.player.x).toBe(6013);
 });
 
+test("the dungeon ceiling stops an upward jump at the stalactite line", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = LEVELS.findIndex(
+    (level) => level.palette === "dungeon",
+  );
+  state.enemies = [];
+  state.player.x = 5700;
+  state.player.y =
+    LEVELS[state.campaign.levelIndex]!.groundY - state.player.height;
+  state.player.grounded = true;
+
+  let highestPoint = state.player.y;
+  stepGame(state, { ...neutral, jump: true }, 0.05);
+  for (let frame = 0; frame < 20; frame += 1) {
+    stepGame(state, neutral, 0.05);
+    highestPoint = Math.min(highestPoint, state.player.y);
+  }
+
+  expect(highestPoint).toBe(108);
+});
+
+test("the dungeon boss can be stomped without jumping into the ceiling", () => {
+  const level = LEVELS[1]!;
+  const boss = level.enemies.find((enemy) => enemy.kind === "boss")!;
+  const state = createGameState(0, { levelIndex: 1, checkpointIndex: 0 });
+  state.player.x = boss.x - 100;
+  state.player.y = level.groundY - state.player.height;
+  state.player.grounded = true;
+  state.bossIntroSeconds = 0;
+  state.enemies.find((enemy) => enemy.kind === "boss")!.introPlayed = true;
+  const startY = state.player.y;
+
+  stepGame(state, { ...neutral, jump: true }, 0.016);
+
+  expect(state.player.y).toBeLessThan(startY);
+  expect(state.player.velocityY).toBeCloseTo(-JUMP_SPEED + GRAVITY * 0.016);
+});
+
 function runtimeEnemy(
   enemy: (typeof LEVELS)[number]["enemies"][number],
 ): Enemy {
@@ -588,6 +626,43 @@ test("losing a life resets size and powerups at the checkpoint", () => {
   expect(growthState.collectedGrowth).toEqual([]);
 });
 
+test.each([2, 4])(
+  "respawns small at level %i checkpoints without instantly collecting a mushroom",
+  (levelIndex) => {
+    const state = createGameState();
+    const level = LEVELS[levelIndex]!;
+    const checkpointIndex = level.checkpoints.reduce(
+      (closestIndex, checkpoint, index) =>
+        Math.min(
+          ...level.growthPickups.map((pickup) =>
+            Math.abs(pickup.x - checkpoint.spawnX),
+          ),
+        ) <
+        Math.min(
+          ...level.growthPickups.map((pickup) =>
+            Math.abs(pickup.x - level.checkpoints[closestIndex]!.spawnX),
+          ),
+        )
+          ? index
+          : closestIndex,
+      0,
+    );
+    state.campaign.levelIndex = levelIndex;
+    state.campaign.checkpointIndex = checkpointIndex;
+    state.player.size = "fire";
+    state.player.height = 88;
+    state.enemies = [];
+
+    losePlayerLife(state);
+    finishDeathAnimation(state);
+
+    expect(state.player.size).toBe("small");
+    expect(state.player.x).toBe(level.checkpoints[checkpointIndex]!.spawnX);
+    stepGame(state, neutral, 0.01);
+    expect(state.player.size).toBe("small");
+  },
+);
+
 test("respawning in the boss level restores the full-health boss", () => {
   const level = LEVELS[4]!;
   const bossDefinition = level.enemies.find((enemy) => enemy.kind === "boss")!;
@@ -875,6 +950,23 @@ test("a mushroom makes the player large and a fire flower enables shooting", () 
   expect(state.player.size).toBe("fire");
   stepGame(state, { ...neutral, shoot: true }, 0.01);
   expect(state.shotsFired).toBe(1);
+});
+
+test("collects the boss lair mushroom when the player reaches its visible edge", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = 4;
+  state.enemies = [];
+  state.enemyProjectiles = [];
+  const bossMushroom = LEVELS[4]!.growthPickups.find((pickup) =>
+    pickup.id.includes("boss-mushroom"),
+  )!;
+  state.player.x = bossMushroom.x - state.player.width - 1;
+  state.player.y = LEVELS[4]!.groundY - state.player.height;
+
+  stepGame(state, neutral, 0.01);
+
+  expect(state.collectedGrowth).toContain(bossMushroom.id);
+  expect(state.player.size).toBe("large");
 });
 
 test("a fire flower grows a small player without enabling fire shots", () => {
@@ -2320,6 +2412,9 @@ test("fires in the facing direction on a repeat interval and removes offscreen s
   state.player.height = 88;
   stepGame(state, { ...neutral, shoot: true }, 0);
   expect(state.shotsFired).toBe(1);
+  expect(state.projectiles[0]?.y).toBe(
+    state.player.y + state.player.height * 0.55,
+  );
   expect(state.projectiles[0]?.velocityX).toBeGreaterThan(0);
   expect(state.projectiles[0]?.velocityY).toBe(PROJECTILE_LAUNCH_DOWN_SPEED);
   stepGame(state, { ...neutral, shoot: true }, FIRE_INTERVAL / 2);
