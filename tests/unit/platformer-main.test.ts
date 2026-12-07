@@ -215,13 +215,22 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   const harness = await mount({ e2eTest: true });
   const e2eWindow = harness.window as EventTarget & {
     __ilsurE2E?: {
+      bossArtUrls(): Record<string, string>;
       startAtBossCheckpoint(
         levelIndex: number,
         paused?: boolean,
       ): Promise<void>;
+      showBossPose(
+        levelIndex: number,
+        pose: "attack" | "dive" | "fire" | "hurt" | "defeated",
+      ): void;
     };
   };
   expect(e2eWindow.__ilsurE2E).toBeDefined();
+  const artUrls = e2eWindow.__ilsurE2E!.bossArtUrls();
+  expect(artUrls["meadow-attack"]).toContain("meadow-attack.webp");
+  expect(artUrls["final-attack-fire"]).toContain("final-attack-fire.webp");
+  expect(artUrls["lightningStrike"]).toContain("lightning-strike.webp");
   expect(() => e2eWindow.__ilsurE2E!.startAtBossCheckpoint(99)).toThrow(
     "Для уровня нет босса",
   );
@@ -254,6 +263,24 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   const loadedImageCount = decodedImages;
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
   expect(decodedImages).toBe(loadedImageCount * 2);
+
+  for (const bossType of ["meadow", "dungeon", "water", "mountains", "final"]) {
+    const levelIndex = LEVELS.findIndex((level) => level.bossType === bossType);
+    expect(
+      levelIndex,
+      `${bossType} has a campaign level`,
+    ).toBeGreaterThanOrEqual(0);
+    await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(levelIndex);
+    e2eWindow.__ilsurE2E!.showBossPose(levelIndex, "attack");
+    e2eWindow.__ilsurE2E!.showBossPose(levelIndex, "hurt");
+    e2eWindow.__ilsurE2E!.showBossPose(levelIndex, "defeated");
+  }
+  await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1);
+  e2eWindow.__ilsurE2E!.showBossPose(1, "dive");
+  e2eWindow.__ilsurE2E!.showBossPose(1, "fire");
+  expect(() => e2eWindow.__ilsurE2E!.showBossPose(99, "attack")).toThrow(
+    "Босс не найден на текущем чекпоинте",
+  );
 });
 
 test("shows the introduced boss name, health, attack, and vulnerability in the HUD", async () => {

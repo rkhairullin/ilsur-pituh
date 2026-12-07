@@ -74,6 +74,8 @@ class FakeImage {
   static instances: FakeImage[] = [];
   complete = true;
   naturalWidth = 100;
+  naturalHeight = 100;
+  imageSmoothingEnabled = true;
   src = "";
 
   constructor() {
@@ -403,9 +405,16 @@ test("draws every boss, attack warning, hit, death, projectile and art direction
       );
     }
   }
+  for (const id of ["meadow", "dungeon", "water", "mountains", "final"]) {
+    expect(
+      FakeImage.instances.some((image) =>
+        image.src.endsWith(`/bosses/${id}.webp`),
+      ),
+    ).toBe(true);
+  }
   expect(h.canvas.ctx.drawImage).toHaveBeenCalled();
   expect(h.canvas.ctx.fillRect).toHaveBeenCalled();
-  expect(h.canvas.ctx.rotate).toHaveBeenCalled();
+  expect(h.canvas.ctx.rotate).not.toHaveBeenCalled();
 });
 
 test("page selects bosses from the query, buttons restart at the flag, and touch/keyboard controls work", async () => {
@@ -463,15 +472,96 @@ test("draws simple fallback figures while sprite images are still loading", asyn
     image.complete = false;
     image.naturalWidth = 0;
   });
-  const state = h.api.createBossPreviewState("final");
-  h.api.drawBossPreview(
-    h.canvas.ctx as unknown as CanvasRenderingContext2D,
-    state,
-    960,
-    540,
-  );
+  const context = h.canvas.ctx as unknown as CanvasRenderingContext2D;
+  for (const id of [
+    "meadow",
+    "dungeon",
+    "water",
+    "mountains",
+    "final",
+  ] as const) {
+    for (const phase of ["idle", "hurt", "defeated"] as const) {
+      const state = h.api.createBossPreviewState(id);
+      state.phase = phase;
+      state.phaseTime = 0.5;
+      h.api.drawBossPreview(context, state, 960, 540);
+    }
+    const flashing = h.api.createBossPreviewState(id);
+    flashing.phase = "warning";
+    flashing.boss.flash = 0.2;
+    h.api.drawBossPreview(context, flashing, 960, 540);
+  }
+
+  for (const id of ["water", "final"] as const) {
+    const state = h.api.createBossPreviewState(id);
+    state.phase = "warning";
+    h.api.drawBossPreview(context, state, 960, 540);
+  }
+
+  for (const id of ["meadow", "water", "final"] as const) {
+    const state = h.api.createBossPreviewState(id);
+    state.phase = "attack";
+    h.api.drawBossPreview(context, state, 960, 540);
+  }
+
+  const state = h.api.createBossPreviewState("mountains");
+  state.projectiles = [
+    { x: 120, y: 160, vx: 0, vy: 0, kind: "snow" },
+    { x: 220, y: 260, vx: 0, vy: 0, kind: "electric" },
+    { x: 320, y: 360, vx: 0, vy: 0, kind: "fire" },
+  ];
+  h.api.drawBossPreview(context, state, 960, 540);
+
   expect(h.canvas.ctx.fillRect).toHaveBeenCalled();
+  expect(h.canvas.ctx.beginPath).toHaveBeenCalled();
+  expect(h.canvas.ctx.arc).toHaveBeenCalled();
+  expect(h.canvas.ctx.ellipse).toHaveBeenCalled();
+  expect(h.canvas.ctx.stroke).toHaveBeenCalled();
   expect(h.canvas.ctx.drawImage).not.toHaveBeenCalled();
+});
+
+test("loads cropped boss poses and draws the matching attack, hurt, and defeat art", async () => {
+  const h = await mount();
+  const poses = [
+    ["meadow", "meadow-attack", "attack"],
+    ["dungeon", "dungeon-attack", "attack"],
+    ["water", "water-attack", "attack"],
+    ["mountains", "mountains-attack", "attack"],
+    ["final", "final-attack-lightning", "attack"],
+    ["meadow", "meadow-hurt", "hurt"],
+    ["dungeon", "dungeon-hurt", "hurt"],
+    ["water", "water-hurt", "hurt"],
+    ["mountains", "mountains-hurt", "hurt"],
+    ["final", "final-hurt", "hurt"],
+    ["meadow", "meadow-defeated", "defeated"],
+    ["dungeon", "dungeon-defeated", "defeated"],
+    ["water", "water-defeated", "defeated"],
+    ["mountains", "mountains-defeated", "defeated"],
+    ["final", "final-defeated", "defeated"],
+  ] as const;
+
+  for (const [id, asset, phase] of poses) {
+    const image = FakeImage.instances
+      .filter((candidate) => candidate.src.includes(`/poses/${asset}.webp`))
+      .at(-1);
+    expect(image, `${asset} should be loaded for the preview`).toBeDefined();
+    const state = h.api.createBossPreviewState(id);
+    state.phase = phase;
+    h.canvas.ctx.drawImage.mockClear();
+    h.api.drawBossPreview(
+      h.canvas.ctx as unknown as CanvasRenderingContext2D,
+      state,
+      960,
+      540,
+    );
+    expect(h.canvas.ctx.drawImage).toHaveBeenCalledWith(
+      image,
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+    );
+  }
 });
 
 test("draws small and invulnerable player states and shows both fight results", async () => {

@@ -6,6 +6,7 @@ import {
   releasePointer,
   updateKeyboardInput,
 } from "./input.js";
+import { BOSS_EFFECT_URLS, BOSS_POSE_URLS, BOSS_SPRITE_URLS } from "./scene.js";
 
 export const BOSS_PREVIEWS = {
   meadow: {
@@ -439,6 +440,20 @@ export function stepBossPreview(
   if (state.status === "playing") stepBossPhase(state, delta);
 }
 
+const bossPoseImageSources = Object.fromEntries(
+  Object.entries(BOSS_POSE_URLS).flatMap(([id, poses]) =>
+    Object.entries(poses).map(([pose, src]) => [
+      `boss-pose-${id}-${pose}`,
+      src!,
+    ]),
+  ),
+);
+const bossEffectImageSources = Object.fromEntries(
+  Object.entries(BOSS_EFFECT_URLS).map(([name, src]) => [
+    `boss-effect-${name}`,
+    src,
+  ]),
+);
 const imageSources = {
   small: new URL(
     "./assets/art/player/approved/small-idle-right.png",
@@ -454,6 +469,13 @@ const imageSources = {
   ).href,
   finalBoss: new URL("./assets/art/enemies/final-boss.webp", import.meta.url)
     .href,
+  ...Object.fromEntries(
+    Object.entries(BOSS_SPRITE_URLS).map(([id, src]) => [`boss-${id}`, src]),
+  ),
+  ...bossPoseImageSources,
+  ...bossEffectImageSources,
+  bossFireball: new URL("./assets/art/items/fireball.webp", import.meta.url)
+    .href,
 } as const;
 const loadedImages = new Map<string, HTMLImageElement>();
 for (const [key, src] of Object.entries(imageSources)) {
@@ -468,23 +490,52 @@ function drawPixelBoss(
 ) {
   const { id, boss, phase, age } = state;
   const data = BOSS_PREVIEWS[id];
-  if (id === "final") {
-    const image = loadedImages.get("finalBoss");
-    if (image?.complete && image.naturalWidth > 0) {
-      context.save();
-      if (phase === "hurt" || boss.flash > 0)
-        context.filter = "brightness(2.5)";
-      if (phase === "defeated") {
-        context.globalAlpha = Math.max(0.15, state.phaseTime / 1.25);
-        context.translate(boss.x + 47, boss.y + 42);
-        context.rotate(-Math.min(0.9, (1.25 - state.phaseTime) * 1.4));
-        context.drawImage(image, -67, -71, 134, 142);
-      } else {
-        context.drawImage(image, boss.x - 20, boss.y - 30, 134, 142);
-      }
-      context.restore();
-      return;
+  const pose =
+    phase === "defeated"
+      ? "defeated"
+      : phase === "hurt"
+        ? "hurt"
+        : phase === "attack"
+          ? id === "final"
+            ? "attack-lightning"
+            : "attack"
+          : phase === "warning" && id === "dungeon"
+            ? "windup"
+            : undefined;
+  const image =
+    (pose && loadedImages.get(`boss-pose-${id}-${pose}`)) ||
+    loadedImages.get(`boss-${id}`);
+  if (image?.complete && image.naturalWidth > 0) {
+    const bob = phase === "idle" ? Math.sin(age * 4) * 2 : 0;
+    const recoil = phase === "hurt" ? -7 : 0;
+    const targetWidth = id === "water" ? 174 : id === "meadow" ? 154 : 142;
+    const targetHeight = id === "water" ? 116 : 134;
+    const scale = Math.min(
+      targetWidth / image.naturalWidth,
+      targetHeight / image.naturalHeight,
+    );
+    const drawWidth = image.naturalWidth * scale;
+    const drawHeight = image.naturalHeight * scale;
+    const x = boss.x + 47 + recoil;
+    const y = boss.y + 92 + bob;
+    context.save();
+    if (phase === "hurt" || boss.flash > 0) context.filter = "brightness(2.5)";
+    if (phase === "defeated") {
+      context.globalAlpha = Math.max(0.15, state.phaseTime / 1.25);
     }
+    // Bosses face the player from the right side of the arena.
+    context.translate(x * 2, 0);
+    context.scale(-1, 1);
+    context.imageSmoothingEnabled = false;
+    context.drawImage(
+      image,
+      x - drawWidth / 2,
+      y - drawHeight,
+      drawWidth,
+      drawHeight,
+    );
+    context.restore();
+    return;
   }
   const recoil = phase === "hurt" ? -7 : 0;
   const bob = phase === "idle" ? Math.sin(age * 4) * 2 : 0;
@@ -591,19 +642,25 @@ function drawAttackEffect(
     }
   }
   if (phase === "attack" && id === "final") {
-    context.fillStyle = "#62d9dc";
-    context.fillRect(boss.targetX - 13, 30, 26, 400);
-    context.fillStyle = "#fff7fc";
-    context.fillRect(boss.targetX - 5, 30, 10, 390);
+    const lightning = loadedImages.get("boss-effect-lightningStrike");
+    if (lightning?.complete && lightning.naturalWidth > 0) {
+      context.drawImage(lightning, boss.targetX - 46, 24, 92, 400);
+    } else {
+      context.fillStyle = "#62d9dc";
+      context.fillRect(boss.targetX - 13, 30, 26, 400);
+      context.fillStyle = "#fff7fc";
+      context.fillRect(boss.targetX - 5, 30, 10, 390);
+    }
     context.fillStyle = "#f4cb62";
     context.fillRect(boss.targetX - 38, 420, 76, 18);
   }
   if (phase === "attack" && id === "water") {
-    context.fillStyle = "#62d9dc";
-    context.fillRect(110, 338, 730, 12);
-    context.fillStyle = "#fff7fc";
-    for (let x = 120; x < 830; x += 42) {
-      context.fillRect(x, 328 + (x % 3) * 5, 12, 30);
+    const bolt = loadedImages.get("boss-effect-electricBolt");
+    if (bolt?.complete && bolt.naturalWidth > 0) {
+      context.drawImage(bolt, 270, 320, 500, 48);
+    } else {
+      context.fillStyle = "#62d9dc";
+      context.fillRect(110, 338, 730, 12);
     }
   }
   if (phase === "attack" && id === "meadow") {
@@ -617,6 +674,11 @@ function drawPreviewProjectile(
   shot: PreviewProjectile,
 ) {
   if (shot.kind === "snow") {
+    const snowball = loadedImages.get("boss-effect-snowball");
+    if (snowball?.complete && snowball.naturalWidth > 0) {
+      context.drawImage(snowball, shot.x - 16, shot.y - 16, 32, 32);
+      return;
+    }
     context.fillStyle = "#eaf8ff";
     context.beginPath();
     context.arc(shot.x, shot.y, 14, 0, Math.PI * 2);
@@ -625,6 +687,11 @@ function drawPreviewProjectile(
     context.lineWidth = 3;
     context.stroke();
   } else if (shot.kind === "electric") {
+    const bolt = loadedImages.get("boss-effect-electricBolt");
+    if (bolt?.complete && bolt.naturalWidth > 0) {
+      context.drawImage(bolt, shot.x - 20, shot.y - 12, 38, 24);
+      return;
+    }
     context.strokeStyle = "#f4cb62";
     context.lineWidth = 7;
     context.beginPath();
@@ -634,6 +701,11 @@ function drawPreviewProjectile(
     context.lineTo(shot.x, shot.y + 20);
     context.stroke();
   } else {
+    const fireball = loadedImages.get("bossFireball");
+    if (fireball?.complete && fireball.naturalWidth > 0) {
+      context.drawImage(fireball, shot.x - 18, shot.y - 12, 36, 24);
+      return;
+    }
     context.fillStyle = "#ff8c42";
     context.beginPath();
     context.ellipse(shot.x, shot.y, 15, 9, 0, 0, Math.PI * 2);
