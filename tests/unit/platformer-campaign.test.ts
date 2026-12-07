@@ -288,12 +288,19 @@ test("castle tiers grow through the campaign and follow each level palette", () 
   );
 
   expect(designs.map((design) => design.tiers)).toEqual([1, 2, 3, 4, 5]);
+  expect(designs[0]!.height).toBeGreaterThan(88);
   for (let index = 1; index < designs.length; index += 1) {
     expect(designs[index]!.width).toBeGreaterThan(designs[index - 1]!.width);
     expect(designs[index]!.height).toBeGreaterThan(designs[index - 1]!.height);
   }
   expect(designs[1]!.wall).not.toBe(designs[0]!.wall);
   expect(designs[2]!.trim).not.toBe(designs[1]!.trim);
+  expect(designs.at(-1)!.width).toBeGreaterThan(
+    designs.slice(0, -1).at(-1)!.width,
+  );
+  expect(designs.at(-1)!.height).toBeGreaterThan(
+    designs.slice(0, -1).at(-1)!.height,
+  );
 
   for (const [index, level] of LEVELS.entries()) {
     const goal = levelGoalLayout(level, index);
@@ -493,6 +500,46 @@ test("starts with three lives and advances checkpoints in order", () => {
   expect(activateCheckpoint(campaign, 8960)).toBe(true);
   expect(campaign.checkpointIndex).toBe(2);
   expect(activateCheckpoint(campaign, 8960)).toBe(false);
+});
+
+test("adds solid ceilings over the dungeon and boss arena", () => {
+  const dungeon = LEVELS.find((level) => level.palette === "dungeon")!;
+  const boss = LEVELS.find((level) => level.palette === "boss")!;
+
+  expect(
+    dungeon.solidObstacles.some(
+      (obstacle) =>
+        obstacle.x === 0 &&
+        obstacle.y === 0 &&
+        obstacle.width === dungeon.worldWidth &&
+        obstacle.height === 108,
+    ),
+  ).toBe(true);
+  expect(
+    boss.solidObstacles.some(
+      (obstacle) =>
+        obstacle.x === 0 &&
+        obstacle.y === 0 &&
+        obstacle.width === boss.worldWidth &&
+        obstacle.height === 62,
+    ),
+  ).toBe(true);
+});
+
+test("keeps growth and fire pickups clear of checkpoint respawn positions", () => {
+  for (const level of LEVELS) {
+    for (const checkpoint of level.checkpoints) {
+      for (const pickup of [
+        ...level.growthPickups,
+        ...level.fireFlowerPickups,
+      ]) {
+        expect(
+          checkpoint.spawnX < pickup.x + 42 &&
+            checkpoint.spawnX + 42 > pickup.x - 6,
+        ).toBe(false);
+      }
+    }
+  }
 });
 
 test("encore runs have less time while retries keep the current difficulty", () => {

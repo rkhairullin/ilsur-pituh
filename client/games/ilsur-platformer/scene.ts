@@ -24,7 +24,13 @@ type PipePart =
   | "bottom-left"
   | "bottom-center"
   | "bottom-right";
+type LargePlayerSprite =
+  | "player-large-idle-left"
+  | "player-large-idle-right"
+  | "player-large-walk-1"
+  | "player-large-walk-2";
 type StandaloneSprite =
+  | LargePlayerSprite
   | "walker"
   | "thrower"
   | "flyer"
@@ -58,6 +64,23 @@ type StandaloneSprite =
   | "pipe"
   | "star-medallion"
   | "stone"
+  | "hanging-lantern"
+  | "wall-lantern"
+  | "stalactites"
+  | "amber-crystals"
+  | "violet-crystals"
+  | "cave-mushrooms"
+  | "meadow-flowers"
+  | "water-seaweed-a"
+  | "water-seaweed-b"
+  | "water-shells"
+  | "snow-tree-a"
+  | "snow-tree-b"
+  | "snow-mountain-a"
+  | "snow-mountain-b"
+  | "boss-web"
+  | "boss-skull"
+  | "boss-brazier"
   | "castle-cavern"
   | "castle-fortress"
   | "castle-ice"
@@ -184,6 +207,22 @@ export const BOSS_EFFECT_URLS = {
   ).href,
 };
 const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
+  "player-large-idle-left": new URL(
+    "./assets/art/player/approved/large-idle-left.png",
+    import.meta.url,
+  ).href,
+  "player-large-idle-right": new URL(
+    "./assets/art/player/approved/large-idle-right.png",
+    import.meta.url,
+  ).href,
+  "player-large-walk-1": new URL(
+    "./assets/art/player/approved/large-walk-1.png",
+    import.meta.url,
+  ).href,
+  "player-large-walk-2": new URL(
+    "./assets/art/player/approved/large-walk-2.png",
+    import.meta.url,
+  ).href,
   walker: new URL("./assets/art/enemies/round-stomper.webp", import.meta.url)
     .href,
   thrower: new URL("./assets/art/enemies/thrower.webp", import.meta.url).href,
@@ -235,6 +274,74 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
     import.meta.url,
   ).href,
   stone: new URL("./assets/art/items/stone.webp", import.meta.url).href,
+  "hanging-lantern": new URL(
+    "./assets/art/environment/dungeon/hanging-lantern.webp",
+    import.meta.url,
+  ).href,
+  "wall-lantern": new URL(
+    "./assets/art/environment/dungeon/wall-lantern.webp",
+    import.meta.url,
+  ).href,
+  stalactites: new URL(
+    "./assets/art/environment/dungeon/stalactites.webp",
+    import.meta.url,
+  ).href,
+  "amber-crystals": new URL(
+    "./assets/art/environment/dungeon/amber-crystals.webp",
+    import.meta.url,
+  ).href,
+  "violet-crystals": new URL(
+    "./assets/art/environment/dungeon/violet-crystals.webp",
+    import.meta.url,
+  ).href,
+  "cave-mushrooms": new URL(
+    "./assets/art/environment/dungeon/mushrooms.webp",
+    import.meta.url,
+  ).href,
+  "meadow-flowers": new URL(
+    "./assets/art/environment/biomes/meadow-flowers.webp",
+    import.meta.url,
+  ).href,
+  "water-seaweed-a": new URL(
+    "./assets/art/environment/biomes/water-seaweed-a.webp",
+    import.meta.url,
+  ).href,
+  "water-seaweed-b": new URL(
+    "./assets/art/environment/biomes/water-seaweed-b.webp",
+    import.meta.url,
+  ).href,
+  "water-shells": new URL(
+    "./assets/art/environment/biomes/water-shells.webp",
+    import.meta.url,
+  ).href,
+  "snow-tree-a": new URL(
+    "./assets/art/environment/biomes/snow-tree-a.webp",
+    import.meta.url,
+  ).href,
+  "snow-tree-b": new URL(
+    "./assets/art/environment/biomes/snow-tree-b.webp",
+    import.meta.url,
+  ).href,
+  "snow-mountain-a": new URL(
+    "./assets/art/environment/biomes/snow-mountain-a.webp",
+    import.meta.url,
+  ).href,
+  "snow-mountain-b": new URL(
+    "./assets/art/environment/biomes/snow-mountain-b.webp",
+    import.meta.url,
+  ).href,
+  "boss-web": new URL(
+    "./assets/art/environment/biomes/boss-web.webp",
+    import.meta.url,
+  ).href,
+  "boss-skull": new URL(
+    "./assets/art/environment/biomes/boss-skull.webp",
+    import.meta.url,
+  ).href,
+  "boss-brazier": new URL(
+    "./assets/art/environment/biomes/boss-brazier.webp",
+    import.meta.url,
+  ).href,
   "castle-cavern": new URL("./assets/art/castles/cavern.webp", import.meta.url)
     .href,
   "castle-fortress": new URL(
@@ -247,7 +354,38 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
   "castle-water": new URL("./assets/art/castles/water.webp", import.meta.url)
     .href,
 };
+export const BIOME_ART_URLS: Record<string, string> = Object.fromEntries(
+  [
+    "meadow-flowers",
+    "water-seaweed-a",
+    "water-seaweed-b",
+    "water-shells",
+    "snow-tree-a",
+    "snow-tree-b",
+    "snow-mountain-a",
+    "snow-mountain-b",
+    "boss-web",
+    "boss-skull",
+    "boss-brazier",
+  ].map((name) => [name, standaloneSpriteUrls[name as StandaloneSprite]]),
+);
+export const DUNGEON_ART_URLS: Record<string, string> = Object.fromEntries(
+  [
+    "hanging-lantern",
+    "wall-lantern",
+    "stalactites",
+    "amber-crystals",
+    "violet-crystals",
+    "cave-mushrooms",
+  ].map((name) => [name, standaloneSpriteUrls[name as StandaloneSprite]]),
+);
 const standaloneSpriteCache = new Map<StandaloneSprite, HTMLImageElement>();
+const largePlayerSpriteAspectRatios: Record<LargePlayerSprite, number> = {
+  "player-large-idle-left": 196 / 238,
+  "player-large-idle-right": 215 / 238,
+  "player-large-walk-1": 211 / 220,
+  "player-large-walk-2": 206 / 220,
+};
 const bossPoseSpriteUrls = Object.fromEntries(
   Object.entries(BOSS_POSE_URLS).flatMap(([type, poses]) =>
     Object.entries(poses).map(([pose, url]) => [`${type}-${pose}`, url!]),
@@ -513,7 +651,7 @@ function drawStandaloneSprite(
   y: number,
   width: number,
   height: number,
-  anchor: "center" | "bottom" = "center",
+  anchor: "center" | "bottom" | "top" = "center",
 ): boolean {
   const sprite = getStandaloneSprite(name);
   if (!sprite || typeof context.drawImage !== "function") return false;
@@ -527,7 +665,9 @@ function drawStandaloneSprite(
   const drawY =
     anchor === "bottom"
       ? y + height - drawHeight
-      : y + (height - drawHeight) / 2;
+      : anchor === "top"
+        ? y
+        : y + (height - drawHeight) / 2;
   const wasSmoothingEnabled = context.imageSmoothingEnabled;
   context.imageSmoothingEnabled = false;
   context.drawImage(sprite, drawX, drawY, drawWidth, drawHeight);
@@ -725,8 +865,8 @@ function drawModularPipe(
           height,
           x + offset,
           y,
-          tileWidth,
-          height,
+          tileWidth + 1,
+          height + 1,
         );
       }
     };
@@ -834,6 +974,40 @@ function drawPlayer(
     player.grounded &&
     !player.crouched &&
     Math.abs(player.velocityX) > 10;
+  if (player.size === "large" && !player.crouched && !showDefeatEyes) {
+    const largeSprite: LargePlayerSprite = walking
+      ? Math.floor((state.worldTime * 14) / Math.PI) % 2 === 0
+        ? "player-large-walk-1"
+        : "player-large-walk-2"
+      : player.facing === 1
+        ? "player-large-idle-right"
+        : "player-large-idle-left";
+    context.save();
+    if (walking && player.facing === -1) {
+      context.translate(player.x * 2 + player.width, 0);
+      context.scale(-1, 1);
+    }
+    const sprite = getStandaloneSprite(largeSprite);
+    let drewLargePlayer = false;
+    if (sprite && typeof context.drawImage === "function") {
+      const spriteHeight = player.height + 12;
+      const spriteWidth =
+        largePlayerSpriteAspectRatios[largeSprite] * spriteHeight;
+      const wasSmoothingEnabled = context.imageSmoothingEnabled;
+      context.imageSmoothingEnabled = false;
+      context.drawImage(
+        sprite,
+        player.x - 9 + (player.width + 18 - spriteWidth) / 2,
+        player.y - 12,
+        spriteWidth,
+        spriteHeight,
+      );
+      context.imageSmoothingEnabled = wasSmoothingEnabled;
+      drewLargePlayer = true;
+    }
+    context.restore();
+    if (drewLargePlayer) return;
+  }
   if (walking && getAtlas("player-walk")) {
     const walkFrame = Math.floor((state.worldTime * 14) / Math.PI) % 2;
     context.save();
@@ -1269,33 +1443,6 @@ function drawMeadowTree(
   }
 }
 
-function drawPineTree(
-  context: CanvasRenderingContext2D,
-  x: number,
-  baseY: number,
-  scale = 1,
-) {
-  const u = 8 * scale;
-  pixel(context, x + u * 4, baseY - u * 4, u * 2, u * 4, "#684f48");
-  for (let tier = 0; tier < 4; tier += 1) {
-    const tierY = baseY - (tier + 2) * u * 2;
-    const tierWidth = (8 - tier * 1.5) * u;
-    const left = x + (6 * u - tierWidth / 2);
-    pixel(context, left, tierY + u, tierWidth, u * 2, "#174f58");
-    pixel(context, left + u, tierY, tierWidth - u * 2, u * 2, "#247b68");
-    pixel(context, left + u * 2, tierY + u, tierWidth - u * 4, u, "#32906e");
-    pixel(context, left + u, tierY, tierWidth - u * 2, u / 2, "#eff8ff");
-    pixel(
-      context,
-      left + u * 2,
-      tierY + u / 2,
-      tierWidth - u * 4,
-      u / 2,
-      "#c9e2f2",
-    );
-  }
-}
-
 function drawPixelLantern(
   context: CanvasRenderingContext2D,
   x: number,
@@ -1356,153 +1503,24 @@ function drawPixelMushrooms(
   }
 }
 
-function drawSeaweed(
-  context: CanvasRenderingContext2D,
-  x: number,
-  baseY: number,
-  height: number,
-  variant: number,
-) {
-  const color = variant % 2 === 0 ? "#35a777" : "#4abc87";
-  const shadow = "#176c72";
-  for (let stem = 0; stem < 3; stem += 1) {
-    const stemX = x + stem * 12;
-    const stemHeight = height - stem * 9;
-    const topY = baseY - stemHeight;
-    polygon(
-      context,
-      [
-        [stemX, baseY],
-        [stemX + 6, baseY],
-        [stemX + 3, topY + stemHeight * 0.55],
-        [stemX + 10, topY + stemHeight * 0.32],
-        [stemX + 8, topY + stemHeight * 0.15],
-        [stemX + 4, topY + stemHeight * 0.41],
-        [stemX + 6, topY],
-        [stemX + 2, topY + stemHeight * 0.25],
-      ],
-      shadow,
-    );
-    polygon(
-      context,
-      [
-        [stemX + 2, baseY],
-        [stemX + 5, baseY],
-        [stemX + 4, topY + stemHeight * 0.48],
-        [stemX + 7, topY + stemHeight * 0.26],
-        [stemX + 5, topY + stemHeight * 0.16],
-        [stemX + 3, topY + stemHeight * 0.37],
-      ],
-      color,
-    );
-    for (let leaf = 0; leaf < 3; leaf += 1) {
-      const leafY = topY + 16 + leaf * 16;
-      const direction = (leaf + stem + variant) % 2 === 0 ? -1 : 1;
-      const rootX = stemX + (direction < 0 ? 3 : 6);
-      const tipX = rootX + direction * 18;
-      polygon(
-        context,
-        [
-          [rootX, leafY + 4],
-          [rootX + direction * 8, leafY],
-          [tipX, leafY - 7],
-          [tipX - direction * 2, leafY + 3],
-          [rootX + direction * 5, leafY + 7],
-        ],
-        shadow,
-      );
-      polygon(
-        context,
-        [
-          [rootX + direction * 2, leafY + 3],
-          [rootX + direction * 8, leafY + 1],
-          [tipX - direction * 3, leafY - 4],
-          [rootX + direction * 6, leafY + 5],
-        ],
-        color,
-      );
-    }
-  }
-}
-
 function drawMeadowFlowers(
   context: CanvasRenderingContext2D,
   x: number,
   baseY: number,
 ) {
+  const scale = 0.5;
   for (const [offset, height] of [
     [8, 12],
     [30, 18],
     [56, 10],
   ]) {
-    const flowerX = x + offset!;
-    pixel(context, flowerX + 5, baseY - height!, 3, height!, "#43894f");
-    pixel(context, flowerX, baseY - height! - 4, 6, 6, "#fff5da");
-    pixel(context, flowerX + 8, baseY - height! - 4, 6, 6, "#fff5da");
-    pixel(context, flowerX + 4, baseY - height! - 8, 6, 6, "#fff5da");
-    pixel(context, flowerX + 5, baseY - height! - 3, 4, 4, "#f4ca58");
-  }
-}
-
-function drawSteppedMountain(
-  context: CanvasRenderingContext2D,
-  x: number,
-  peakY: number,
-  width: number,
-  height: number,
-  body: string,
-  snow = false,
-) {
-  const peakX = x + width * 0.48;
-  polygon(
-    context,
-    [
-      [x, peakY + height],
-      [x + width * 0.1, peakY + height * 0.58],
-      [peakX - width * 0.09, peakY + height * 0.12],
-      [peakX, peakY],
-      [peakX + width * 0.1, peakY + height * 0.22],
-      [x + width * 0.78, peakY + height * 0.56],
-      [x + width, peakY + height],
-    ],
-    body,
-  );
-  polygon(
-    context,
-    [
-      [peakX, peakY],
-      [peakX + width * 0.1, peakY + height * 0.22],
-      [x + width * 0.78, peakY + height * 0.56],
-      [x + width, peakY + height],
-      [peakX + width * 0.22, peakY + height],
-    ],
-    snow ? "#597b9b" : "#164f70",
-  );
-  if (snow) {
-    polygon(
-      context,
-      [
-        [peakX, peakY],
-        [peakX + width * 0.1, peakY + height * 0.22],
-        [peakX + width * 0.04, peakY + height * 0.19],
-        [peakX, peakY + height * 0.34],
-        [peakX - width * 0.07, peakY + height * 0.21],
-        [peakX - width * 0.15, peakY + height * 0.37],
-        [peakX - width * 0.1, peakY + height * 0.16],
-      ],
-      "#ffffff",
-    );
-    polygon(
-      context,
-      [
-        [peakX - width * 0.1, peakY + height * 0.29],
-        [peakX - width * 0.31, peakY + height * 0.58],
-        [peakX - width * 0.22, peakY + height * 0.53],
-        [peakX - width * 0.16, peakY + height * 0.66],
-        [peakX - width * 0.04, peakY + height * 0.43],
-      ],
-      "#dcecf5",
-    );
+    const flowerX = x + offset! * scale;
+    const stemHeight = height! * scale;
+    pixel(context, flowerX + 2, baseY - stemHeight, 2, stemHeight, "#43894f");
+    pixel(context, flowerX, baseY - stemHeight - 2, 3, 3, "#fff5da");
+    pixel(context, flowerX + 4, baseY - stemHeight - 2, 3, 3, "#fff5da");
+    pixel(context, flowerX + 2, baseY - stemHeight - 4, 3, 3, "#fff5da");
+    pixel(context, flowerX + 2, baseY - stemHeight - 1, 2, 2, "#f4ca58");
   }
 }
 
@@ -1534,57 +1552,51 @@ function drawRollingHill(
   );
 }
 
-function drawBossPillar(
+export function isSafeGroundForDecoration(
+  level: ReturnType<typeof currentLevel>,
+  x: number,
+  width: number,
+) {
+  const hasFullSupport = level.platforms.some(
+    (platform) =>
+      Math.abs(platform.y - level.groundY) <= 2 &&
+      x >= platform.x &&
+      x + width <= platform.x + platform.width,
+  );
+  return (
+    hasFullSupport &&
+    !level.pits.some((pit) => x + width > pit.x && x < pit.x + pit.width)
+  );
+}
+
+function drawAnimatedBrazier(
   context: CanvasRenderingContext2D,
   x: number,
-  baseY: number,
+  y: number,
+  width: number,
+  height: number,
+  worldTime: number,
+  reducedMotion: boolean,
 ) {
-  polygon(
-    context,
-    [
-      [x - 8, baseY],
-      [x + 70, baseY],
-      [x + 62, baseY - 16],
-      [x + 55, baseY - 20],
-      [x + 55, baseY - 184],
-      [x + 68, baseY - 200],
-      [x - 4, baseY - 200],
-      [x + 10, baseY - 184],
-      [x + 10, baseY - 20],
-      [x + 2, baseY - 16],
-    ],
-    "#241a32",
-  );
-  polygon(
-    context,
-    [
-      [x + 17, baseY - 20],
-      [x + 48, baseY - 20],
-      [x + 48, baseY - 183],
-      [x + 56, baseY - 194],
-      [x + 7, baseY - 194],
-      [x + 17, baseY - 183],
-    ],
-    "#482747",
-  );
-  polygon(
-    context,
-    [
-      [x + 20, baseY - 28],
-      [x + 25, baseY - 28],
-      [x + 25, baseY - 177],
-      [x + 31, baseY - 188],
-      [x + 17, baseY - 188],
-      [x + 20, baseY - 177],
-    ],
-    "#71405a",
-  );
-  pixel(context, x - 8, baseY - 208, 78, 16, "#9c4763");
-  pixel(context, x - 2, baseY - 212, 66, 5, "#c65a67");
-  pixel(context, x - 10, baseY - 16, 82, 12, "#63334f");
-  pixel(context, x - 4, baseY - 4, 70, 4, "#a6465d");
-  pixel(context, x + 34, baseY - 148, 5, 28, "#f09a48");
-  pixel(context, x + 35, baseY - 140, 3, 9, "#ffd06b");
+  drawStandaloneSprite(context, "boss-brazier", x, y, width, height, "bottom");
+  const flicker = reducedMotion ? 0 : Math.sin(worldTime * 16) * 3;
+  const sway = reducedMotion ? 0 : Math.sin(worldTime * 11) * 2;
+  const flameBaseY = y + height * 0.47;
+  for (let flame = 0; flame < 3; flame += 1) {
+    const centerX = x + width * (0.34 + flame * 0.16) + sway * (flame - 1);
+    const flameHeight = 15 + ((flame * 7 + flicker + 20) % 8);
+    polygon(
+      context,
+      [
+        [centerX - 5, flameBaseY],
+        [centerX - 3, flameBaseY - flameHeight * 0.6],
+        [centerX + sway, flameBaseY - flameHeight - flicker],
+        [centerX + 3, flameBaseY - flameHeight * 0.44],
+        [centerX + 6, flameBaseY],
+      ],
+      flame === 1 ? "#ffe06a" : "#ff8b32",
+    );
+  }
 }
 
 function drawPixelBackground(
@@ -1612,159 +1624,186 @@ function drawPixelBackground(
       drawMeadowCloud(context, x + 58, 60 + (variant % 2) * 26, 1.05, variant);
       if (variant % 2 === 0)
         drawMeadowCloud(context, x + 420, 94, 0.75, variant + 1);
-      drawMeadowTree(
-        context,
-        x + 50,
-        level.groundY,
-        variant % 3 === 0 ? 1.2 : 0.82,
-        variant % 2 === 0 ? "a" : "b",
-      );
-      if (variant % 2 === 1)
+      if (isSafeGroundForDecoration(level, x + 50, 190))
+        drawMeadowTree(
+          context,
+          x + 50,
+          level.groundY,
+          variant % 3 === 0 ? 1.2 : 0.82,
+          variant % 2 === 0 ? "a" : "b",
+        );
+      if (variant % 2 === 1 && isSafeGroundForDecoration(level, x + 416, 110))
         drawMeadowTree(context, x + 416, level.groundY, 0.62, "b");
-      drawMeadowFlowers(context, x + 300, level.groundY);
+      if (
+        isSafeGroundForDecoration(level, x + 302, 40) &&
+        !drawStandaloneSprite(
+          context,
+          "meadow-flowers",
+          x + 302,
+          level.groundY - 32,
+          31,
+          32,
+          "bottom",
+        )
+      )
+        drawMeadowFlowers(context, x + 308, level.groundY);
     } else if (level.palette === "dungeon") {
-      pixel(context, x + 30, 114, 430, 292, colors.far);
-      for (let arch = 0; arch < 3; arch += 1) {
-        const archX = x + 52 + arch * 190;
-        ellipse(context, archX + 72, 244, 77, 112, "#50395d");
-        pixel(context, archX - 5, 244, 154, 164, "#50395d");
-        ellipse(context, archX + 72, 244, 43, 78, "#251a31");
-        pixel(context, archX + 29, 244, 86, 164, "#251a31");
-        pixel(context, archX - 3, 242, 10, 164, "#694d73");
-        pixel(context, archX + 137, 242, 10, 164, "#38263f");
+      // A continuous, uneven stone roof gives each hanging formation a clear
+      // attachment point instead of letting it float against empty sky.
+      pixel(context, x, 0, 620, 68, "#382743");
+      polygon(
+        context,
+        [
+          [x, 64],
+          [x + 46, 68],
+          [x + 92, 61],
+          [x + 142, 70],
+          [x + 198, 62],
+          [x + 254, 69],
+          [x + 306, 60],
+          [x + 366, 70],
+          [x + 426, 62],
+          [x + 482, 68],
+          [x + 538, 60],
+          [x + 620, 67],
+          [x + 620, 0],
+          [x, 0],
+        ],
+        "#50395d",
+      );
+      pixel(context, x + 30, 114, 560, 292, colors.far);
+      for (let cavern = 0; cavern < 10; cavern += 1) {
+        const rockX = x + 26 + cavern * 62;
+        const rockY = 166 + ((cavern * 47 + variant * 23) % 192);
+        ellipse(context, rockX, rockY, 24, 11, "rgba(119,83,128,0.28)");
+        ellipse(context, rockX - 4, rockY - 4, 10, 4, "rgba(176,127,152,0.22)");
       }
       for (let spike = 0; spike < 6; spike += 1) {
-        const spikeX = x + 14 + spike * 104;
-        const spikeHeight = 22 + ((spike + variant) % 4) * 12;
-        const spikeWidth = 18 + ((spike + variant) % 3) * 6;
-        pixel(context, spikeX, 0, spikeWidth, spikeHeight, "#674a70");
-        pixel(context, spikeX + 3, spikeHeight, spikeWidth - 6, 12, "#674a70");
-        pixel(
-          context,
-          spikeX + 7,
-          spikeHeight + 12,
-          spikeWidth - 12,
-          9,
-          "#543b63",
-        );
-        pixel(
-          context,
-          spikeX + 3,
-          3,
-          4,
-          Math.max(4, spikeHeight - 5),
-          "#806086",
-        );
+        const spikeX = x + 8 + spike * 104;
+        const scale = 0.7 + ((spike + variant) % 3) * 0.08;
+        const width = 92 * scale;
+        const height = (68 + ((spike + variant) % 3) * 10) * scale;
+        const attachY = 50 + ((spike * 5 + variant * 3) % 6);
+        if (
+          !drawStandaloneSprite(
+            context,
+            "stalactites",
+            spikeX,
+            attachY,
+            width,
+            height,
+            "top",
+          )
+        ) {
+          const spikeHeight = 34 + ((spike + variant) % 4) * 8;
+          const spikeWidth = 18 + ((spike + variant) % 3) * 6;
+          polygon(
+            context,
+            [
+              [spikeX - spikeWidth / 2, attachY],
+              [spikeX + spikeWidth / 2, attachY],
+              [spikeX + spikeWidth / 3, attachY + spikeHeight * 0.45],
+              [spikeX, attachY + spikeHeight],
+              [spikeX - spikeWidth / 3, attachY + spikeHeight * 0.45],
+            ],
+            "#674a70",
+          );
+        }
       }
-      drawPixelLantern(context, x + 104, 68);
-      drawPixelLantern(context, x + 438, 92, 0.8);
-      drawPixelCrystal(context, x + 42, 420, "#e7a64d", 0.9);
-      drawPixelCrystal(context, x + 378, 421, "#f2b347", 0.75);
-      drawPixelMushrooms(context, x + 228, 425, 1.1);
+      if (
+        !drawStandaloneSprite(context, "hanging-lantern", x + 94, 52, 50, 68)
+      ) {
+        drawPixelLantern(context, x + 104, 68);
+      }
+      if (!drawStandaloneSprite(context, "wall-lantern", x + 416, 76, 70, 82)) {
+        drawPixelLantern(context, x + 438, 92, 0.8);
+      }
     } else if (level.palette === "mountains") {
-      drawSteppedMountain(
+      const mountainHeightA = 300 + ((variant * 67) % 150);
+      const mountainHeightB = 250 + (((variant + 2) * 53) % 145);
+      const mountainBaseY = level.groundY;
+      drawStandaloneSprite(
         context,
-        x,
-        72 + (variant % 2) * 15,
-        330,
-        276,
-        "#668bad",
-        true,
+        variant % 2 ? "snow-mountain-a" : "snow-mountain-b",
+        x - 90,
+        mountainBaseY - mountainHeightA,
+        640,
+        mountainHeightA,
+        "bottom",
       );
-      drawSteppedMountain(
+      drawStandaloneSprite(
         context,
-        x + 250,
-        104 + ((variant + 1) % 2) * 12,
-        330,
-        238,
-        "#7899b8",
-        true,
+        variant % 2 ? "snow-mountain-b" : "snow-mountain-a",
+        x + 300,
+        mountainBaseY - mountainHeightB,
+        520,
+        mountainHeightB,
+        "bottom",
       );
+      // Terrain drawn afterward covers the mountain artwork at the ground
+      // line, without painting over gaps in the playable surface.
       drawMeadowCloud(context, x + 76, 62, 0.72, variant);
       drawMeadowCloud(context, x + 444, 105, 0.6, variant + 1);
-      drawPineTree(context, x + 76, 425, 1.05);
-      drawPineTree(context, x + 424, 420, 0.72);
-      drawPineTree(context, x + 336, 420, 0.5);
+      for (const [treeX, treeWidth, treeHeight, treeName] of [
+        [x + 55, 90, 106, "snow-tree-a"],
+        [x + 406, 75, 82, "snow-tree-b"],
+        [x + 324, 60, 66, "snow-tree-a"],
+      ] as const) {
+        if (!isSafeGroundForDecoration(level, treeX, treeWidth)) continue;
+        drawStandaloneSprite(
+          context,
+          treeName,
+          treeX,
+          level.groundY - treeHeight,
+          treeWidth,
+          treeHeight,
+          "bottom",
+        );
+      }
     } else if (level.palette === "water") {
-      drawSteppedMountain(context, x + 8, 94, 255, 136, "#1a5e7c");
-      drawSteppedMountain(context, x + 324, 70, 300, 160, "#1c6682");
-      drawMeadowCloud(context, x + 88, 60, 0.62, variant);
-      pixel(context, x, level.waterSurfaceY! + 16, 620, 200, "#0c5771");
+      pixel(context, x, level.waterSurfaceY! + 12, 620, 200, "#0c5771");
+      drawMeadowCloud(context, x + 58, 64, 0.82, variant);
+      if (variant % 2 === 0)
+        drawMeadowCloud(context, x + 414, 96, 0.62, variant + 1);
+      drawRollingHill(context, x - 40, 374, 360, 128, "#14566f", "#17617a");
+      drawRollingHill(context, x + 270, 390, 390, 142, "#164f6e", "#1a6680");
       for (let current = 0; current < 3; current += 1) {
         const y = level.waterSurfaceY! + 62 + current * 56;
-        pixel(context, x + 24 + (variant % 2) * 28, y, 188, 6, "#267c91");
-        pixel(context, x + 270, y + 18, 118, 5, "#1c6e86");
-        pixel(context, x + 430, y - 11, 146, 7, "#237b8e");
+        const waveX = x + 42 + ((current * 117 + variant * 29) % 390);
+        context.beginPath();
+        context.moveTo(waveX, y);
+        context.quadraticCurveTo(waveX + 20, y - 5, waveX + 40, y);
+        context.quadraticCurveTo(waveX + 60, y + 5, waveX + 80, y);
+        context.strokeStyle =
+          current % 2 ? "rgba(113,211,211,0.45)" : "rgba(37,139,160,0.7)";
+        context.lineWidth = 2;
+        context.stroke();
       }
-      drawSeaweed(context, x + 74, level.groundY + 8, 82, variant);
-      drawSeaweed(context, x + 490, level.groundY + 12, 64, variant + 1);
     } else {
-      polygon(
+      pixel(context, x, 0, 620, 420, "#261630");
+      pixel(context, x, 0, 620, 54, "#3a1f3b");
+      ellipse(context, x + 132, 24, 174, 42, "#4a2948");
+      ellipse(context, x + 352, 20, 194, 48, "#4a2948");
+      ellipse(context, x + 554, 28, 112, 36, "#4a2948");
+      ellipse(context, x + 142, 312, 214, 116, "#48233f");
+      ellipse(context, x + 446, 328, 202, 104, "#3e2140");
+      pixel(context, x, 376, 620, 44, "#48233f");
+      for (let rock = 0; rock < 12; rock += 1) {
+        const rockX = x + 26 + rock * 52;
+        const rockY = 148 + ((rock * 53 + variant * 19) % 202);
+        ellipse(context, rockX, rockY, 22, 10, "rgba(126,62,95,0.32)");
+        ellipse(context, rockX - 3, rockY - 4, 8, 3, "rgba(208,105,107,0.24)");
+      }
+      drawStandaloneSprite(context, "boss-web", x + 18, 68, 118, 122, "center");
+      drawStandaloneSprite(
         context,
-        [
-          [x, 406],
-          [x, 146],
-          [x + 62, 132],
-          [x + 116, 145],
-          [x + 188, 112],
-          [x + 260, 132],
-          [x + 338, 98],
-          [x + 410, 130],
-          [x + 504, 116],
-          [x + 620, 144],
-          [x + 620, 406],
-        ],
-        colors.far,
+        "boss-web",
+        x + 455,
+        68,
+        108,
+        112,
+        "center",
       );
-      polygon(
-        context,
-        [
-          [x + 98, 152],
-          [x + 152, 132],
-          [x + 208, 151],
-          [x + 275, 125],
-          [x + 354, 152],
-          [x + 426, 128],
-          [x + 530, 155],
-          [x + 530, 190],
-          [x + 98, 190],
-        ],
-        "#592d50",
-      );
-      for (let seam = 0; seam < 4; seam += 1) {
-        const seamX = x + 104 + seam * 142;
-        polygon(
-          context,
-          [
-            [seamX, 154],
-            [seamX + 13, 165],
-            [seamX + 5, 182],
-            [seamX + 19, 198],
-            [seamX + 9, 224],
-            [seamX - 1, 203],
-            [seamX + 4, 184],
-          ],
-          seam % 2 === 0 ? "#74384f" : "#66324b",
-        );
-        pixel(context, seamX + 4, 179, 4, 12, "#f09a48");
-      }
-      for (let column = 0; column < 4; column += 1) {
-        drawBossPillar(context, x + 34 + column * 170, 406);
-      }
-      drawPixelCrystal(context, x + 112, 410, "#e85e55", 1.1);
-      drawPixelCrystal(context, x + 502, 414, "#f2a448", 0.9);
-      for (let ember = 0; ember < 6; ember += 1) {
-        const emberX = x + 56 + ((ember * 79 + variant * 23) % 500);
-        const emberY = 110 + ((ember * 47 + variant * 19) % 250);
-        pixel(
-          context,
-          emberX,
-          emberY,
-          5,
-          5,
-          ember % 2 === 0 ? "#f2a448" : "#c4525e",
-        );
-      }
     }
   }
 
@@ -1778,8 +1817,28 @@ function drawPixelBackground(
       x += 112
     ) {
       const wave = Math.round(Math.sin((x + state.worldTime * 22) / 44) * 4);
-      pixel(context, x, surfaceY + wave, 66, 5, "#c6f4e9");
-      pixel(context, x + 42, surfaceY + wave - 4, 28, 4, "#78d9d7");
+      context.beginPath();
+      context.moveTo(x, surfaceY + wave);
+      context.quadraticCurveTo(
+        x + 28,
+        surfaceY + wave - 5,
+        x + 56,
+        surfaceY + wave,
+      );
+      context.strokeStyle = "#c6f4e9";
+      context.lineWidth = 4;
+      context.stroke();
+      context.beginPath();
+      context.moveTo(x + 48, surfaceY + wave - 6);
+      context.quadraticCurveTo(
+        x + 74,
+        surfaceY + wave - 9,
+        x + 98,
+        surfaceY + wave - 6,
+      );
+      context.strokeStyle = "#78d9d7";
+      context.lineWidth = 2;
+      context.stroke();
     }
   }
 }
@@ -1996,32 +2055,154 @@ function drawGroundDecorations(
   context: CanvasRenderingContext2D,
   level: ReturnType<typeof currentLevel>,
   cameraX: number,
+  worldTime: number,
+  reducedMotion: boolean,
 ) {
   const start = Math.floor(cameraX / 700) * 700 - 700;
   for (let x = start; x < cameraX + VIEW_WIDTH + 700; x += 700) {
-    if (level.palette === "meadow")
-      drawMeadowFlowers(context, x + 275, level.groundY);
+    if (
+      level.palette === "meadow" &&
+      isSafeGroundForDecoration(level, x + 270, 62)
+    ) {
+      if (
+        !drawStandaloneSprite(
+          context,
+          "meadow-flowers",
+          x + 270,
+          level.groundY - 29,
+          30,
+          29,
+          "bottom",
+        )
+      )
+        drawMeadowFlowers(context, x + 275, level.groundY);
+    }
     if (level.palette === "dungeon") {
-      if (Math.floor(x / 700) % 2 === 0)
-        drawPixelMushrooms(context, x + 310, level.groundY, 0.6);
-      drawPixelCrystal(context, x + 64, level.groundY, "#e8a345", 0.68);
+      const variant = Math.abs(Math.floor(x / 700));
+      const firstX = x + 48;
+      if (isSafeGroundForDecoration(level, firstX, 42)) {
+        const crystalDrawn = drawStandaloneSprite(
+          context,
+          variant % 2 === 0 ? "amber-crystals" : "violet-crystals",
+          firstX,
+          level.groundY - 42,
+          42,
+          42,
+          "bottom",
+        );
+        if (!crystalDrawn)
+          drawPixelCrystal(
+            context,
+            firstX + 10,
+            level.groundY,
+            variant % 2 === 0 ? "#e8a345" : "#c886e5",
+            0.34,
+          );
+      }
+      const secondX = x + 280;
+      if (variant % 2 === 0 && isSafeGroundForDecoration(level, secondX, 44)) {
+        const mushroomsDrawn = drawStandaloneSprite(
+          context,
+          "cave-mushrooms",
+          secondX,
+          level.groundY - 38,
+          44,
+          38,
+          "bottom",
+        );
+        if (!mushroomsDrawn)
+          drawPixelMushrooms(context, secondX + 12, level.groundY, 0.28);
+      } else {
+        const thirdX = x + 468;
+        if (isSafeGroundForDecoration(level, thirdX, 36)) {
+          const crystalDrawn = drawStandaloneSprite(
+            context,
+            "amber-crystals",
+            thirdX,
+            level.groundY - 36,
+            36,
+            36,
+            "bottom",
+          );
+          if (!crystalDrawn)
+            drawPixelCrystal(
+              context,
+              thirdX + 8,
+              level.groundY,
+              "#e8a345",
+              0.3,
+            );
+        }
+      }
     }
     if (level.palette === "water") {
-      drawSeaweed(context, x + 220, level.groundY, 54, Math.floor(x / 700));
-      if (Math.floor(x / 700) % 2 === 0) {
-        pixel(context, x + 426, level.groundY - 12, 22, 12, "#cfbda0");
-        pixel(context, x + 430, level.groundY - 16, 15, 6, "#e5d4b4");
-        pixel(context, x + 434, level.groundY - 10, 7, 8, "#8f806d");
+      const variant = Math.floor(x / 700);
+      if (isSafeGroundForDecoration(level, x + 205, 46)) {
+        drawStandaloneSprite(
+          context,
+          variant % 2 ? "water-seaweed-a" : "water-seaweed-b",
+          x + 205,
+          level.groundY - 74,
+          46,
+          74,
+          "bottom",
+        );
+      }
+      if (isSafeGroundForDecoration(level, x + 416, 48)) {
+        if (variant % 2 === 0)
+          drawStandaloneSprite(
+            context,
+            "water-shells",
+            x + 416,
+            level.groundY - 32,
+            48,
+            32,
+            "bottom",
+          );
+        else
+          drawStandaloneSprite(
+            context,
+            "water-seaweed-b",
+            x + 416,
+            level.groundY - 42,
+            48,
+            42,
+            "bottom",
+          );
       }
     }
     if (level.palette === "mountains" && Math.floor(x / 700) % 2 === 0) {
-      pixel(context, x + 380, level.groundY - 24, 36, 15, "#f2f8fc");
-      pixel(context, x + 388, level.groundY - 30, 22, 7, "#ffffff");
-      pixel(context, x + 396, level.groundY - 10, 16, 10, "#8292a4");
+      const rockX = x + 380;
+      if (isSafeGroundForDecoration(level, rockX - 3, 42)) {
+        ellipse(context, rockX + 18, level.groundY - 4, 21, 9, "#596b83");
+        ellipse(context, rockX + 17, level.groundY - 9, 17, 8, "#8091a4");
+        ellipse(context, rockX + 13, level.groundY - 14, 13, 7, "#dcecf5");
+        ellipse(context, rockX + 25, level.groundY - 13, 11, 6, "#ffffff");
+      }
     }
-    if (level.palette === "boss" && Math.floor(x / 700) % 2 === 0) {
-      pixel(context, x + 388, level.groundY - 5, 25, 5, "#f09a48");
-      pixel(context, x + 394, level.groundY - 10, 15, 5, "#c95355");
+    if (level.palette === "boss") {
+      const skullX = x + 388;
+      if (isSafeGroundForDecoration(level, skullX, 38))
+        drawStandaloneSprite(
+          context,
+          "boss-skull",
+          skullX,
+          level.groundY - 32,
+          38,
+          32,
+          "bottom",
+        );
+      const brazierX = x + 504;
+      if (isSafeGroundForDecoration(level, brazierX, 48))
+        drawAnimatedBrazier(
+          context,
+          brazierX,
+          level.groundY - 70,
+          48,
+          70,
+          worldTime,
+          reducedMotion,
+        );
     }
   }
 }
@@ -2153,6 +2334,104 @@ function drawBossAttackTelegraph(
   }
 }
 
+function drawRainbowFlag(
+  context: CanvasRenderingContext2D,
+  centerX: number,
+  baseY: number,
+  poleHeight: number,
+  flagWidth: number,
+  flagHeight: number,
+  worldTime: number,
+  reducedMotion: boolean,
+  active = true,
+  flagYOverride?: number,
+) {
+  const poleX = Math.round(centerX);
+  const poleTop = baseY - poleHeight;
+  context.fillStyle = "#33243f";
+  context.fillRect(poleX - 2, poleTop, 5, poleHeight);
+  context.fillStyle = "#d6d8e5";
+  context.fillRect(poleX - 1, poleTop + 3, 2, poleHeight - 7);
+  context.fillStyle = "#f3d6ff";
+  context.beginPath();
+  context.arc(poleX, poleTop, 4, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#33243f";
+  context.beginPath();
+  context.ellipse(poleX, baseY - 2, 10, 4, 0, 0, Math.PI * 2);
+  context.fill();
+  const poleColors = [
+    "#ed5864",
+    "#f49b45",
+    "#f6d45f",
+    "#57b86f",
+    "#4cb9d0",
+    "#8a65bb",
+  ];
+  for (let stripeY = poleTop + 18; stripeY < baseY - 6; stripeY += 24) {
+    const stripeIndex =
+      Math.floor((stripeY - poleTop) / 24) % poleColors.length;
+    context.fillStyle = active ? poleColors[stripeIndex]! : "#b5a7bf";
+    context.fillRect(poleX - 1, stripeY, 3, 13);
+  }
+
+  const flagX = poleX + 3;
+  const flagY = flagYOverride ?? poleTop + 7;
+  const wave = reducedMotion ? 0 : Math.sin(worldTime * 7) * 2;
+  context.save();
+  context.beginPath();
+  context.moveTo(flagX, flagY);
+  context.quadraticCurveTo(
+    flagX + flagWidth * 0.42,
+    flagY + wave,
+    flagX + flagWidth,
+    flagY + 2 + wave,
+  );
+  context.lineTo(flagX + flagWidth - 5, flagY + flagHeight * 0.52 + wave);
+  context.lineTo(flagX + flagWidth, flagY + flagHeight + wave);
+  context.quadraticCurveTo(
+    flagX + flagWidth * 0.42,
+    flagY + flagHeight - wave,
+    flagX,
+    flagY + flagHeight,
+  );
+  context.closePath();
+  context.clip();
+  const colors = active
+    ? poleColors
+    : ["#d899a1", "#e8bd91", "#e9dca0", "#a5d1a5", "#a7d4dc", "#c1aed7"];
+  const stripeHeight = flagHeight / colors.length;
+  for (let stripe = 0; stripe < colors.length; stripe += 1) {
+    context.fillStyle = colors[stripe]!;
+    context.fillRect(
+      flagX,
+      flagY + stripe * stripeHeight,
+      flagWidth,
+      stripeHeight + 1,
+    );
+  }
+  context.restore();
+  context.fillStyle = "#fff7fc";
+  const starX = flagX + flagWidth * 0.55;
+  const starY = flagY + flagHeight * 0.5 + wave;
+  polygon(
+    context,
+    [
+      [starX, starY - 4],
+      [starX + 1.4, starY - 1.2],
+      [starX + 4.5, starY - 1],
+      [starX + 2.2, starY + 1.2],
+      [starX + 3, starY + 4],
+      [starX, starY + 2.2],
+      [starX - 3, starY + 4],
+      [starX - 2.2, starY + 1.2],
+      [starX - 4.5, starY - 1],
+      [starX - 1.4, starY - 1.2],
+    ],
+    "#fff7fc",
+  );
+}
+
 export function drawPlatformerScene(
   context: CanvasRenderingContext2D,
   width: number,
@@ -2185,26 +2464,119 @@ export function drawPlatformerScene(
     context.translate(-state.cameraX, -state.cameraY);
     context.fillStyle = wall;
     context.fillRect(0, 0, room.roomWidth, room.floorY + 180);
-    context.fillStyle = "rgba(255,255,255,0.08)";
-    for (let x = 80; x < room.roomWidth; x += 260) {
-      context.fillRect(x, 130 + ((x / 260) % 3) * 34, 78, 6);
-      context.fillRect(x + 42, 190 + ((x / 260) % 2) * 28, 36, 5);
+    const roomAccent: Record<typeof level.palette, string> = {
+      meadow: "#568858",
+      dungeon: "#755883",
+      water: "#3c9eaa",
+      mountains: "#a4c4dc",
+      boss: "#963f69",
+    };
+    for (let x = 0; x < room.roomWidth; x += 260) {
+      const columnY = 90 + (Math.floor(x / 260) % 3) * 32;
+      context.fillStyle = "rgba(0,0,0,0.13)";
+      context.fillRect(x + 26, 74, 8, room.floorY - 58);
+      context.fillStyle = roomAccent[level.palette];
+      context.fillRect(x + 28, columnY, 4, 42 + (x % 2));
+      context.fillStyle = "rgba(255,255,255,0.12)";
+      context.fillRect(x + 68, 152 + ((x / 260) % 2) * 36, 68, 5);
+      context.fillRect(x + 102, 205 + ((x / 260) % 3) * 20, 44, 4);
+      ellipse(
+        context,
+        x + 178,
+        270 + ((x / 260) % 2) * 24,
+        3,
+        3,
+        "rgba(255,231,171,0.36)",
+      );
     }
+    context.fillStyle = "rgba(0,0,0,0.18)";
+    context.fillRect(0, room.floorY - 18, room.roomWidth, 18);
+    context.fillStyle = roomAccent[level.palette];
+    context.fillRect(0, room.floorY - 10, room.roomWidth, 3);
     context.fillStyle = floor;
-    context.fillRect(0, room.floorY, room.roomWidth, 180);
-    context.fillStyle = "#183a3b";
-    context.fillRect(0, room.floorY, room.roomWidth, 10);
+    drawTerrainPlatform(
+      context,
+      { x: 0, y: room.floorY, width: room.roomWidth, height: 180 },
+      level.palette,
+      true,
+      state.cameraX,
+    );
     for (const platform of room.platforms) {
-      context.fillStyle = "#574b65";
-      context.fillRect(platform.x, platform.y, platform.width, platform.height);
-      context.fillStyle = floor;
-      context.fillRect(platform.x, platform.y, platform.width, 7);
+      drawTerrainPlatform(
+        context,
+        platform,
+        level.palette,
+        false,
+        state.cameraX,
+      );
     }
-    for (const coin of room.coins) {
+    for (const [index, coin] of room.coins.entries()) {
+      if (
+        drawStandaloneSprite(
+          context,
+          index % 2 === 0 ? "coin-front" : "coin-front-alt",
+          coin.x - 2,
+          coin.y - 2,
+          24,
+          28,
+        )
+      )
+        continue;
       context.fillStyle = "#f4cb62";
-      context.fillRect(coin.x + 4, coin.y, 12, 24);
+      context.beginPath();
+      context.ellipse(coin.x + 12, coin.y + 12, 9, 12, 0, 0, Math.PI * 2);
+      context.fill();
       context.fillStyle = "#fff7fc";
-      context.fillRect(coin.x + 8, coin.y + 4, 4, 7);
+      context.fillRect(coin.x + 9, coin.y + 5, 4, 7);
+    }
+    if (level.palette === "dungeon") {
+      for (let x = 180; x < room.roomWidth; x += 520) {
+        drawStandaloneSprite(context, "hanging-lantern", x, 100, 44, 56);
+        drawStandaloneSprite(
+          context,
+          "stalactites",
+          x + 240,
+          80,
+          54,
+          62,
+          "bottom",
+        );
+      }
+    } else if (level.palette === "boss") {
+      for (let x = 130; x < room.roomWidth; x += 560) {
+        drawStandaloneSprite(context, "boss-web", x, 72, 96, 98);
+        drawAnimatedBrazier(
+          context,
+          x + 320,
+          room.floorY - 74,
+          48,
+          74,
+          state.worldTime,
+          state.reducedMotion,
+        );
+      }
+    } else if (level.palette === "mountains") {
+      for (let x = 160; x < room.roomWidth; x += 540)
+        drawStandaloneSprite(
+          context,
+          "snow-tree-b",
+          x,
+          room.floorY - 72,
+          48,
+          72,
+          "bottom",
+        );
+    } else if (level.palette === "water") {
+      for (let x = 160; x < room.roomWidth; x += 480)
+        drawStandaloneSprite(
+          context,
+          "water-seaweed-a",
+          x,
+          room.floorY - 78,
+          42,
+          78,
+          "bottom",
+        );
     }
     for (const [id, x] of [
       ["secret-room-entry-pipe", room.entryPipeX],
@@ -2244,7 +2616,13 @@ export function drawPlatformerScene(
       state.cameraX,
     );
   }
-  drawGroundDecorations(context, level, state.cameraX);
+  drawGroundDecorations(
+    context,
+    level,
+    state.cameraX,
+    state.worldTime,
+    state.reducedMotion,
+  );
 
   for (const pipe of level.pipes) drawPipe(context, pipe);
 
@@ -2532,6 +2910,12 @@ export function drawPlatformerScene(
     const enemySpriteWidth = enemy.width + 12;
     const enemySpriteHeight = enemy.height + 10;
     const enemySpriteLeft = enemy.x + enemy.width / 2 - enemySpriteWidth / 2;
+    const flowerPipe =
+      enemy.kind === "pipe-flower"
+        ? level.pipes.find(
+            (pipe) => pipe.id === enemy.id.replace(/-flower$/, ""),
+          )
+        : undefined;
     if (
       ["fish", "jellyfish", "pipe-flower"].includes(enemy.kind) &&
       (enemySpriteLeft < state.cameraX ||
@@ -2540,6 +2924,12 @@ export function drawPlatformerScene(
       continue;
     }
     let drewEnemy = false;
+    if (flowerPipe) {
+      context.save();
+      context.beginPath();
+      context.rect(flowerPipe.x, 0, flowerPipe.width, flowerPipe.y);
+      context.clip();
+    }
     const mirrorEnemy = enemy.direction === 1;
     if (mirrorEnemy) {
       context.save();
@@ -2570,6 +2960,7 @@ export function drawPlatformerScene(
       );
     }
     if (mirrorEnemy) context.restore();
+    if (flowerPipe) context.restore();
     if (drewEnemy) {
       if (enemy.health > 1) {
         context.fillStyle = "#251137";
@@ -2597,6 +2988,12 @@ export function drawPlatformerScene(
     const [body, accent] = colors[enemy.kind];
     context.fillStyle = enemy.flashSeconds > 0 ? "#fff7fc" : body;
     if (enemy.kind === "pipe-flower") {
+      if (flowerPipe) {
+        context.save();
+        context.beginPath();
+        context.rect(flowerPipe.x, 0, flowerPipe.width, flowerPipe.y);
+        context.clip();
+      }
       const petalLift = state.reducedMotion ? 0 : Math.sin(enemy.age * 7) * 2;
       context.fillStyle = "#238443";
       context.fillRect(enemy.x + 16, enemy.y + 18, 10, 24);
@@ -2609,6 +3006,7 @@ export function drawPlatformerScene(
       context.fillStyle = "#251137";
       context.fillRect(enemy.x + 14, enemy.y + 10, 3, 4);
       context.fillRect(enemy.x + 25, enemy.y + 10, 3, 4);
+      if (flowerPipe) context.restore();
       continue;
     }
     if (enemy.kind === "fish") {
@@ -2703,21 +3101,82 @@ export function drawPlatformerScene(
   }
 
   if (state.bossIntroSeconds > 0 && state.bossIntroText) {
-    const left = state.cameraX + 44;
-    context.fillStyle = "rgba(37,17,54,0.94)";
-    context.fillRect(left, 66, VIEW_WIDTH - 88, 76);
+    const boss = state.enemies.find((enemy) => enemy.kind === "boss");
+    const rawMouthX = boss
+      ? boss.x + boss.width / 2
+      : state.cameraX + VIEW_WIDTH / 2;
+    const mouthX = Math.max(
+      state.cameraX + 16,
+      Math.min(rawMouthX, state.cameraX + VIEW_WIDTH - 16),
+    );
+    const mouthY = boss
+      ? Math.max(
+          state.cameraY + 54,
+          Math.min(
+            boss.y + boss.height * 0.36,
+            state.cameraY + VIEW_HEIGHT - 64,
+          ),
+        )
+      : state.cameraY + VIEW_HEIGHT * 0.4;
+    const bubbleWidth = Math.min(
+      274,
+      Math.max(164, state.bossIntroText.length * 9 + 28),
+    );
+    const left = Math.max(
+      state.cameraX + 12,
+      Math.min(
+        mouthX - bubbleWidth / 2,
+        state.cameraX + VIEW_WIDTH - bubbleWidth - 12,
+      ),
+    );
+    const top = Math.max(
+      state.cameraY + 24,
+      Math.min(mouthY - 72, state.cameraY + VIEW_HEIGHT - 110),
+    );
+    context.fillStyle = "rgba(37,17,54,0.96)";
+    context.fillRect(left, top, bubbleWidth, 56);
     context.strokeStyle = "#f4cb62";
     context.lineWidth = 3;
-    context.strokeRect(left, 66, VIEW_WIDTH - 88, 76);
+    context.strokeRect(left, top, bubbleWidth, 56);
+    polygon(
+      context,
+      [
+        [
+          Math.max(left + 20, Math.min(mouthX - 9, left + bubbleWidth - 32)),
+          top + 53,
+        ],
+        [
+          Math.max(left + 36, Math.min(mouthX + 7, left + bubbleWidth - 16)),
+          top + 53,
+        ],
+        [mouthX, mouthY - 2],
+      ],
+      "#f4cb62",
+    );
+    polygon(
+      context,
+      [
+        [
+          Math.max(left + 23, Math.min(mouthX - 7, left + bubbleWidth - 30)),
+          top + 52,
+        ],
+        [
+          Math.max(left + 34, Math.min(mouthX + 5, left + bubbleWidth - 18)),
+          top + 52,
+        ],
+        [mouthX, mouthY - 5],
+      ],
+      "rgba(37,17,54,0.96)",
+    );
     context.fillStyle = "#fff7fc";
-    context.font = "bold 20px system-ui";
+    context.font = "bold 15px system-ui";
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(
       state.bossIntroText,
-      state.cameraX + VIEW_WIDTH / 2,
-      104,
-      VIEW_WIDTH - 116,
+      left + bubbleWidth / 2,
+      top + 28,
+      bubbleWidth - 18,
     );
     context.textAlign = "start";
     context.textBaseline = "alphabetic";
@@ -2747,10 +3206,10 @@ export function drawPlatformerScene(
       drawStandaloneSprite(
         context,
         "mushroom",
-        pickup.x - 14,
-        pickup.y - 3,
-        58,
+        pickup.x - 6,
+        pickup.y + 1,
         48,
+        44,
       ) ||
       drawAtlasCell(
         context,
@@ -2759,33 +3218,36 @@ export function drawPlatformerScene(
         2,
         4,
         4,
-        pickup.x - 14,
-        pickup.y - 3,
-        58,
+        pickup.x - 6,
+        pickup.y + 1,
         48,
+        44,
       )
     ) {
       continue;
     }
     context.fillStyle = "#9be56f";
-    context.fillRect(pickup.x - 6, pickup.y + 7, 46, 30);
+    context.fillRect(pickup.x - 6, pickup.y + 7, 46, 38);
     context.fillStyle = "#f4cb62";
-    context.fillRect(pickup.x + 1, pickup.y - 10, 32, 23);
+    context.fillRect(pickup.x + 1, pickup.y - 2, 32, 23);
     context.fillStyle = "#fff7fc";
-    context.fillRect(pickup.x + 13, pickup.y - 3, 6, 7);
+    context.fillRect(pickup.x + 13, pickup.y + 5, 6, 7);
   }
 
   for (const [index, checkpoint] of level.checkpoints.entries()) {
     if (index === 0) continue;
     const checkpointActive = index <= state.campaign.checkpointIndex;
-    context.fillStyle = checkpointActive ? "#e7bc62" : "#85769a";
-    context.fillRect(checkpoint.x, level.groundY - 74, 6, 74);
-    context.fillStyle = checkpointActive ? "#536f7b" : "#514d68";
-    context.fillRect(checkpoint.x + 6, level.groundY - 74, 38, 24);
-    context.fillStyle = "#e7bc62";
-    context.fillRect(checkpoint.x + 19, level.groundY - 68, 10, 10);
-    context.fillRect(checkpoint.x + 22, level.groundY - 71, 4, 16);
-    context.fillRect(checkpoint.x + 16, level.groundY - 65, 16, 4);
+    drawRainbowFlag(
+      context,
+      checkpoint.x,
+      level.groundY,
+      84,
+      38,
+      24,
+      state.worldTime,
+      state.reducedMotion,
+      checkpointActive,
+    );
   }
   drawCastle(
     context,
@@ -2801,46 +3263,23 @@ export function drawPlatformerScene(
     level.palette,
   );
 
-  context.fillStyle = goal.castle.shadow;
-  context.fillRect(goal.flagX - 8, level.groundY - 8, 22, 8);
-  context.fillStyle = goal.castle.trim;
-  context.fillRect(goal.flagX - 4, level.groundY - 6, 14, 6);
-  context.fillStyle = "#438b62";
-  context.fillRect(
-    goal.flagX,
-    level.groundY - FLAGPOLE_HEIGHT,
-    7,
-    FLAGPOLE_HEIGHT,
-  );
-  context.fillStyle = goal.castle.trim;
-  context.fillRect(goal.flagX - 3, level.groundY - FLAGPOLE_HEIGHT - 7, 13, 8);
   const flagHeight =
     state.ending === "flag" || state.ending === "slide"
       ? state.flagHeight
       : FLAGPOLE_HEIGHT;
-  const flagTop = level.groundY - flagHeight - 42;
-  const wave =
-    state.ending === "flag" && !state.reducedMotion
-      ? Math.sin(state.worldTime * 12) * 3
-      : 0;
-  const rainbowFlag = level.palette === "boss";
-  const finalFlagColors = [
-    "#e9605b",
-    "#f5a447",
-    "#f4d96b",
-    "#72b968",
-    "#52b8ce",
-    "#7865ae",
-  ];
-  for (let row = 0; row < 6; row += 1) {
-    context.fillStyle = rainbowFlag ? finalFlagColors[row]! : goal.castle.flag;
-    context.fillRect(goal.flagX + 7 + wave, flagTop + row * 6, 52 - row * 7, 6);
-  }
-  if (!rainbowFlag) {
-    context.fillStyle = goal.castle.flagMark;
-    context.fillRect(goal.flagX + 20 + wave, flagTop + 13, 10, 10);
-    context.fillRect(goal.flagX + 22 + wave, flagTop + 10, 6, 16);
-  }
+  const flagTop = Math.min(level.groundY - 42, level.groundY - flagHeight + 16);
+  drawRainbowFlag(
+    context,
+    goal.flagX,
+    level.groundY,
+    FLAGPOLE_HEIGHT,
+    56,
+    36,
+    state.ending === "flag" ? state.worldTime * 1.7 : state.worldTime,
+    state.reducedMotion,
+    true,
+    flagTop,
+  );
 
   for (const projectile of showLevelActors ? state.projectiles : []) {
     let drewProjectile = false;
@@ -3037,14 +3476,24 @@ export function drawPlatformerScene(
     );
     context.fillStyle = `rgba(18, 9, 29, ${0.34 * fadeIn})`;
     context.fillRect(state.cameraX, 0, VIEW_WIDTH, VIEW_HEIGHT);
+    const messageY = state.cameraY + VIEW_HEIGHT - 128;
     context.fillStyle = "#fff7fc";
-    context.fillRect(state.cameraX + VIEW_WIDTH / 2 - 102, 80, 204, 42);
+    context.fillRect(state.cameraX + VIEW_WIDTH / 2 - 102, messageY, 204, 42);
     context.fillStyle = "#dc4c9b";
-    context.fillRect(state.cameraX + VIEW_WIDTH / 2 - 94, 88, 188, 26);
+    context.fillRect(
+      state.cameraX + VIEW_WIDTH / 2 - 94,
+      messageY + 8,
+      188,
+      26,
+    );
     context.fillStyle = "#fff7fc";
     context.font = "bold 18px sans-serif";
     context.textAlign = "center";
-    context.fillText("ЖИЗНЬ ПОТЕРЯНА", state.cameraX + VIEW_WIDTH / 2, 108);
+    context.fillText(
+      "ЖИЗНЬ ПОТЕРЯНА",
+      state.cameraX + VIEW_WIDTH / 2,
+      messageY + 21,
+    );
   }
 
   context.restore();

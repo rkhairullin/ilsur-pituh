@@ -5,6 +5,7 @@ import {
   resumeGame,
   startHarderEncore,
   stepGame,
+  VIEW_HEIGHT,
   VIEW_WIDTH,
 } from "./game.js";
 import { renderCampaignStatus } from "./campaign-ui.js";
@@ -25,6 +26,8 @@ import {
   BOSS_EFFECT_URLS,
   BOSS_POSE_URLS,
   BOSS_SPRITE_URLS,
+  DUNGEON_ART_URLS,
+  BIOME_ART_URLS,
 } from "./scene.js";
 import { currentLevel, encoreSpeedMultiplier, LEVELS } from "./campaign.js";
 import { BOSS_DESIGNS } from "./bosses.js";
@@ -42,11 +45,18 @@ declare global {
         levelIndex: number,
         paused?: boolean,
       ): Promise<void>;
+      startAtLevel(
+        levelIndex: number,
+        paused?: boolean,
+        cameraX?: number,
+      ): Promise<void>;
       showBossPose(
         levelIndex: number,
         pose: "attack" | "dive" | "fire" | "hurt" | "defeated",
       ): void;
       bossArtUrls(): Record<string, string>;
+      environmentArtUrls(): Record<string, string>;
+      biomeArtUrls(): Record<string, string>;
     };
   }
 }
@@ -111,6 +121,33 @@ if (
 
 const gameCanvas = canvas;
 const gameContext = context;
+const MAX_CANVAS_PIXEL_RATIO = 2;
+let canvasPixelRatio = 1;
+let pixelRatioQuery: MediaQueryList | undefined;
+function resizeCanvasForPixelRatio() {
+  const devicePixelRatio = window.devicePixelRatio || 1;
+  const nextPixelRatio = Math.min(
+    Math.max(devicePixelRatio, 1),
+    MAX_CANVAS_PIXEL_RATIO,
+  );
+  const width = Math.round(VIEW_WIDTH * nextPixelRatio);
+  const height = Math.round(VIEW_HEIGHT * nextPixelRatio);
+  if (gameCanvas.width !== width || gameCanvas.height !== height) {
+    gameCanvas.width = width;
+    gameCanvas.height = height;
+  }
+  canvasPixelRatio = nextPixelRatio;
+  gameContext.setTransform(canvasPixelRatio, 0, 0, canvasPixelRatio, 0, 0);
+  gameContext.imageSmoothingEnabled = false;
+
+  pixelRatioQuery?.removeEventListener("change", resizeCanvasForPixelRatio);
+  pixelRatioQuery = window.matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+  pixelRatioQuery.addEventListener("change", resizeCanvasForPixelRatio, {
+    once: true,
+  });
+}
+window.addEventListener("resize", resizeCanvasForPixelRatio);
+resizeCanvasForPixelRatio();
 const statusOutput = gameStateOutput;
 const interactiveSurface = gameSurface;
 const levelLabel = levelNameOutput;
@@ -160,6 +197,25 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
         ...BOSS_EFFECT_URLS,
         ...bossPoses,
       };
+    },
+    environmentArtUrls() {
+      return DUNGEON_ART_URLS;
+    },
+    biomeArtUrls() {
+      return BIOME_ART_URLS;
+    },
+    startAtLevel(levelIndex, paused = false, cameraX = 0) {
+      const level = LEVELS[levelIndex];
+      if (!level) throw new Error("Уровень не найден");
+      game = createGameState(0, { levelIndex, checkpointIndex: 0 });
+      game.cameraX = Math.floor(
+        Math.max(0, Math.min(cameraX, level.worldWidth - VIEW_WIDTH)),
+      );
+      game.player.x = game.cameraX + 140;
+      if (paused) game.campaign.status = "paused";
+      previousFrameTime = null;
+      updateStatus();
+      return preloadSceneArtwork();
     },
     startAtBossCheckpoint(levelIndex, paused = false) {
       const level = LEVELS[levelIndex];
@@ -227,7 +283,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
                       ? "lightning"
                       : "fire";
       }
-      drawPlatformerScene(context, canvas.width, canvas.height, game);
+      drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
     },
   };
 }
@@ -456,8 +512,8 @@ function renderFrame(now: number) {
   game.cameraY = canvasCameraY(
     sceneBounds.width,
     sceneBounds.height,
-    gameCanvas.width,
-    gameCanvas.height,
+    VIEW_WIDTH,
+    VIEW_HEIGHT,
     currentLevel(game.campaign).groundY,
     game.player.y,
     game.player.y + game.player.height,
@@ -472,7 +528,7 @@ function renderFrame(now: number) {
     savedCampaignResult = true;
     void saveCampaignResult();
   }
-  drawPlatformerScene(gameContext, gameCanvas.width, gameCanvas.height, game);
+  drawPlatformerScene(gameContext, VIEW_WIDTH, VIEW_HEIGHT, game);
   statusOutput.dataset.playerX = String(Math.round(game.player.x));
   statusOutput.dataset.playerY = String(Math.round(game.player.y));
   statusOutput.dataset.playerVelocityX = String(

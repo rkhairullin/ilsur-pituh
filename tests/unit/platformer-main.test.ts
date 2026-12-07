@@ -29,12 +29,18 @@ class Canvas extends Element {
     save: vi.fn(),
     translate: vi.fn(),
     scale: vi.fn(),
+    setTransform: vi.fn(),
     beginPath: vi.fn(),
     moveTo: vi.fn(),
     lineTo: vi.fn(),
+    quadraticCurveTo: vi.fn(),
     closePath: vi.fn(),
     fill: vi.fn(),
+    stroke: vi.fn(),
+    arc: vi.fn(),
     ellipse: vi.fn(),
+    rect: vi.fn(),
+    clip: vi.fn(),
     strokeRect: vi.fn(),
     fillStyle: "",
     fillRect: vi.fn(),
@@ -70,6 +76,7 @@ async function mount(
     prototype?: Element | null;
     buttons?: Button[];
     e2eTest?: boolean;
+    devicePixelRatio?: number;
   } = {},
 ) {
   const canvas = options.canvas === undefined ? new Canvas() : options.canvas;
@@ -111,7 +118,14 @@ async function mount(
             : (elements.get(selector) ?? null),
     querySelectorAll: () => buttons,
   });
-  const window = new EventTarget();
+  const resolutionQuery = Object.assign(new EventTarget(), {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  });
+  const window = Object.assign(new EventTarget(), {
+    devicePixelRatio: options.devicePixelRatio ?? 1,
+    matchMedia: vi.fn(() => resolutionQuery),
+  });
   const frames: FrameRequestCallback[] = [];
   const requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
     frames.push(callback);
@@ -210,12 +224,51 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   expect(harness.requestAnimationFrame).toHaveBeenCalledTimes(6);
 });
 
+test("uses a 2x backing store on Retina without changing game coordinates", async () => {
+  const harness = await mount({ devicePixelRatio: 2 });
+
+  expect(harness.canvas.width).toBe(1920);
+  expect(harness.canvas.height).toBe(1080);
+  expect(harness.canvas.context.setTransform).toHaveBeenCalledWith(
+    2,
+    0,
+    0,
+    2,
+    0,
+    0,
+  );
+  harness.advance(0);
+  expect(harness.output.dataset.playerX).toBe("80");
+});
+
+test("falls back to a 1x backing store when the browser reports no pixel ratio", async () => {
+  const harness = await mount({ devicePixelRatio: 0 });
+
+  expect(harness.canvas.width).toBe(960);
+  expect(harness.canvas.height).toBe(540);
+  expect(harness.canvas.context.setTransform).toHaveBeenCalledWith(
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+  );
+});
+
 test("exposes boss checkpoint startup only in the E2E build", async () => {
   vi.stubGlobal("Image", undefined);
   const harness = await mount({ e2eTest: true });
   const e2eWindow = harness.window as EventTarget & {
     __ilsurE2E?: {
       bossArtUrls(): Record<string, string>;
+      environmentArtUrls(): Record<string, string>;
+      biomeArtUrls(): Record<string, string>;
+      startAtLevel(
+        levelIndex: number,
+        paused?: boolean,
+        cameraX?: number,
+      ): Promise<void>;
       startAtBossCheckpoint(
         levelIndex: number,
         paused?: boolean,
@@ -231,6 +284,28 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(artUrls["meadow-attack"]).toContain("meadow-attack.webp");
   expect(artUrls["final-attack-fire"]).toContain("final-attack-fire.webp");
   expect(artUrls["lightningStrike"]).toContain("lightning-strike.webp");
+  const environmentArtUrls = e2eWindow.__ilsurE2E!.environmentArtUrls();
+  expect(environmentArtUrls["checkpoint-pole"]).toBeUndefined();
+  expect(environmentArtUrls.stalactites).toContain("stalactites.webp");
+  expect(environmentArtUrls["violet-crystals"]).toContain(
+    "violet-crystals.webp",
+  );
+  const biomeArtUrls = e2eWindow.__ilsurE2E!.biomeArtUrls();
+  expect(biomeArtUrls["meadow-flowers"]).toContain("meadow-flowers.webp");
+  expect(biomeArtUrls["water-seaweed-a"]).toContain("water-seaweed-a.webp");
+  expect(biomeArtUrls["snow-mountain-a"]).toContain("snow-mountain-a.webp");
+  expect(biomeArtUrls["boss-skull"]).toContain("boss-skull.webp");
+  expect(() => e2eWindow.__ilsurE2E!.startAtLevel(99)).toThrow(
+    "Уровень не найден",
+  );
+  await e2eWindow.__ilsurE2E!.startAtLevel(1, true, 4100);
+  harness.advance(0);
+  expect(harness.output.dataset.level).toBe("2");
+  expect(harness.output.dataset.status).toBe("paused");
+  expect(Number(harness.output.dataset.playerX)).toBe(4240);
+  await e2eWindow.__ilsurE2E!.startAtLevel(1);
+  harness.advance(0);
+  expect(harness.output.dataset.status).toBe("playing");
   expect(() => e2eWindow.__ilsurE2E!.startAtBossCheckpoint(99)).toThrow(
     "Для уровня нет босса",
   );
@@ -245,6 +320,11 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
   harness.advance(0);
   expect(harness.output.dataset.status).toBe("paused");
+  await e2eWindow.__ilsurE2E!.startAtLevel(2, true, Number.MAX_SAFE_INTEGER);
+  harness.advance(0);
+  expect(harness.output.dataset.nextObstacleX).toBe("");
+  expect(harness.output.dataset.nextObstacleWidth).toBe("");
+  expect(harness.output.dataset.nextObstacleY).toBe("");
 
   let decodedImages = 0;
   class TestImage {

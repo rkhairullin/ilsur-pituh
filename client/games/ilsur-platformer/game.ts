@@ -1437,7 +1437,8 @@ export function stepGame(
 
   const jumpStarted = controls.jump && !state.jumpHeld;
   if (jumpStarted && (isSwimming || player.jumpsUsed < 2) && !player.crouched) {
-    player.velocityY = -(isSwimming ? SWIM_STROKE_SPEED : JUMP_SPEED);
+    const jumpSpeed = level.palette === "dungeon" ? 1060 : JUMP_SPEED;
+    player.velocityY = -(isSwimming ? SWIM_STROKE_SPEED : jumpSpeed);
     player.grounded = false;
     player.jumpsUsed += 1;
   }
@@ -1559,10 +1560,10 @@ export function stepGame(
   for (const pickup of level.growthPickups) {
     if (
       state.collectedGrowth.includes(pickup.id) ||
-      player.x + player.width <= pickup.x ||
-      player.x >= pickup.x + 34 ||
-      player.y + player.height <= pickup.y ||
-      player.y >= pickup.y + 34
+      player.x + player.width <= pickup.x - 6 ||
+      player.x >= pickup.x + 42 ||
+      player.y + player.height <= pickup.y - 4 ||
+      player.y >= pickup.y + 40
     )
       continue;
     state.collectedGrowth.push(pickup.id);
@@ -1669,7 +1670,7 @@ export function stepGame(
   if (controls.shoot && player.size === "fire" && state.fireCooldown === 0) {
     state.projectiles.push({
       x: player.x + (player.facing === 1 ? player.width : 0),
-      y: player.y + player.height * 0.45,
+      y: player.y + player.height * 0.55,
       velocityX: player.facing * PROJECTILE_SPEED * speedScale,
       velocityY: PROJECTILE_LAUNCH_DOWN_SPEED,
     });

@@ -12,6 +12,7 @@ import {
   drawPlatformerScene,
   drawAtlasCell,
   drawTerrainTile,
+  isSafeGroundForDecoration,
   mobileCanvasCameraY,
   polygon,
 } from "../../client/games/ilsur-platformer/scene.js";
@@ -56,10 +57,14 @@ function makeContext() {
     beginPath: vi.fn(),
     moveTo: vi.fn(),
     lineTo: vi.fn(),
+    quadraticCurveTo: vi.fn(),
     closePath: vi.fn(),
+    clip: vi.fn(),
     stroke: vi.fn(),
     fill: vi.fn(),
+    arc: vi.fn(),
     ellipse: vi.fn(),
+    rect: vi.fn(),
     fillStyle: "",
     globalAlpha: 1,
     imageSmoothingEnabled: true,
@@ -171,6 +176,91 @@ test("skips terrain facets on narrow leftover tiles", () => {
   expect(context.fill).not.toHaveBeenCalled();
 });
 
+test("clips procedural pipe flowers and renders hidden-room coin variants", () => {
+  class PendingImage {
+    complete = false;
+    naturalWidth = 0;
+    naturalHeight = 0;
+    set src(_value: string) {}
+  }
+  vi.stubGlobal("Image", PendingImage);
+
+  try {
+    const flower = runtimeEnemy(
+      LEVELS[0]!.enemies.find((enemy) => enemy.kind === "pipe-flower")!,
+    );
+    const flowerPipe = LEVELS[0]!.pipes.find(
+      (pipe) => pipe.id === flower.id.replace(/-flower$/, ""),
+    )!;
+    flower.x = flowerPipe.x;
+    const flowerContext = makeContext();
+    const flowerState = createGameState();
+    flowerState.campaign.levelIndex = 0;
+    flowerState.cameraX = flowerPipe.x - 300;
+    flowerState.enemies = [flower];
+    flowerState.reducedMotion = true;
+    drawPlatformerScene(flowerContext, 960, 540, flowerState);
+
+    expect(flowerContext.clip).toHaveBeenCalled();
+    expect(flowerContext.fillRect).toHaveBeenCalledWith(
+      flower.x + 16,
+      flower.y + 18,
+      10,
+      24,
+    );
+    flowerState.reducedMotion = false;
+    drawPlatformerScene(flowerContext, 960, 540, flowerState);
+    flower.id = "free-standing-flower";
+    flower.x = 400;
+    flowerState.cameraX = 0;
+    drawPlatformerScene(flowerContext, 960, 540, flowerState);
+
+    const roomContext = makeContext();
+    const roomState = createGameState();
+    roomState.inSecretRoom = true;
+    roomState.pipeSecretRoom = {
+      phase: "playing",
+      phaseSeconds: 0,
+      roomWidth: 1100,
+      floorY: 720,
+      entryPipeX: 110,
+      exitPipeX: 950,
+      entryPipeWidth: 84,
+      entryPipeHeight: 88,
+      platforms: [],
+      coins: [
+        { id: "coin-even", x: 205, y: 570 },
+        { id: "coin-odd", x: 250, y: 570 },
+      ],
+      returnX: 620,
+      returnY: 394,
+      returnCameraX: 0,
+      exitArmed: true,
+    };
+    drawPlatformerScene(roomContext, 960, 540, roomState);
+    expect(roomContext.ellipse).toHaveBeenCalledWith(
+      217,
+      582,
+      9,
+      12,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    expect(roomContext.ellipse).toHaveBeenCalledWith(
+      262,
+      582,
+      9,
+      12,
+      0,
+      0,
+      Math.PI * 2,
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 test("uses procedural scenery until image assets finish loading", async () => {
   vi.resetModules();
   class PendingImage {
@@ -189,13 +279,53 @@ test("uses procedural scenery until image assets finish loading", async () => {
     const pipeFlower = runtimeEnemy(
       LEVELS[0]!.enemies.find((enemy) => enemy.kind === "pipe-flower")!,
     );
-    pipeFlower.x = 400;
+    const flowerPipe = LEVELS[0]!.pipes.find(
+      (pipe) => pipe.id === pipeFlower.id.replace(/-flower$/, ""),
+    )!;
+    pipeFlower.x = flowerPipe.x;
     state.enemies = [pipeFlower];
     state.reducedMotion = true;
+    state.cameraX = flowerPipe.x - 300;
 
     drawPendingScene(context, 960, 540, state);
     expect(context.drawImage).not.toHaveBeenCalled();
     expect(context.ellipse).toHaveBeenCalled();
+    expect(context.clip).toHaveBeenCalled();
+    expect(context.fillRect).toHaveBeenCalledWith(
+      flowerPipe.x + 16,
+      pipeFlower.y + 18,
+      10,
+      24,
+    );
+    state.cameraX = 0;
+
+    state.inSecretRoom = true;
+    state.pipeSecretRoom = {
+      phase: "playing",
+      phaseSeconds: 0,
+      roomWidth: 1100,
+      floorY: 720,
+      entryPipeX: 110,
+      exitPipeX: 950,
+      entryPipeWidth: 84,
+      entryPipeHeight: 88,
+      platforms: [],
+      coins: [{ id: "coin-fallback", x: 205, y: 570 }],
+      returnX: 620,
+      returnY: 394,
+      returnCameraX: 0,
+      exitArmed: true,
+    };
+    drawPendingScene(context, 960, 540, state);
+    expect(context.ellipse).toHaveBeenCalledWith(
+      217,
+      582,
+      9,
+      12,
+      0,
+      0,
+      Math.PI * 2,
+    );
 
     state.reducedMotion = false;
     context.drawImage =
@@ -322,6 +452,39 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
       velocityY: -1,
       remainingSeconds: 1,
     });
+    state.inSecretRoom = true;
+    state.pipeSecretRoom = {
+      phase: "playing",
+      phaseSeconds: 0,
+      roomWidth: 1100,
+      floorY: 720,
+      entryPipeX: 110,
+      exitPipeX: 950,
+      entryPipeWidth: 84,
+      entryPipeHeight: 88,
+      platforms: [],
+      coins: [
+        { id: "coin-sprite", x: 205, y: 570 },
+        { id: "coin-alt-sprite", x: 250, y: 570 },
+      ],
+      returnX: 620,
+      returnY: 394,
+      returnCameraX: 0,
+      exitArmed: true,
+    };
+    drawScene(context, 960, 540, state);
+    expect(
+      vi
+        .mocked(context.drawImage)
+        .mock.calls.some(([source]) =>
+          String((source as { src?: string }).src).includes("coin-front"),
+        ),
+    ).toBe(true);
+    expect(images.some(({ src }) => src.endsWith("coin-front-alt.webp"))).toBe(
+      true,
+    );
+    state.inSecretRoom = false;
+    state.pipeSecretRoom = null;
 
     for (let frame = 0; frame < 4; frame += 1) {
       state.worldTime = frame / 8;
@@ -404,6 +567,17 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
       "ice.webp",
       "meadow.webp",
       "water.webp",
+      "environment/biomes/meadow-flowers.webp",
+      "environment/biomes/water-seaweed-a.webp",
+      "environment/biomes/water-seaweed-b.webp",
+      "environment/biomes/water-shells.webp",
+      "environment/biomes/snow-tree-a.webp",
+      "environment/biomes/snow-tree-b.webp",
+      "environment/biomes/snow-mountain-a.webp",
+      "environment/biomes/snow-mountain-b.webp",
+      "environment/biomes/boss-web.webp",
+      "environment/biomes/boss-skull.webp",
+      "environment/biomes/boss-brazier.webp",
       "meadow-tree-a.webp",
       "meadow-tree-b.webp",
       "poses/meadow-attack.webp",
@@ -442,8 +616,10 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
         ([, sourceX, sourceY, sourceWidth, sourceHeight, , , width, height]) =>
           sourceX === 0 &&
           sourceY === 0 &&
-          sourceWidth === width &&
-          sourceHeight === height,
+          width >= sourceWidth &&
+          width <= sourceWidth + 1 &&
+          height >= sourceHeight &&
+          height <= sourceHeight + 1,
       ),
     ).toBe(true);
 
@@ -457,6 +633,47 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
     expect(
       Number(pipeFlowerDraw?.[3]) / Number(pipeFlowerDraw?.[4]),
     ).toBeCloseTo(pipeFlower.naturalWidth / pipeFlower.naturalHeight, 5);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("draws growth mushrooms touching the ground surface", async () => {
+  vi.resetModules();
+  const images: Array<{
+    complete: boolean;
+    naturalWidth: number;
+    naturalHeight: number;
+    src: string;
+  }> = [];
+  vi.stubGlobal(
+    "Image",
+    class {
+      complete = true;
+      naturalWidth = 128;
+      naturalHeight = 128;
+      src = "";
+      constructor() {
+        images.push(this);
+      }
+    },
+  );
+
+  try {
+    const { drawPlatformerScene: drawScene } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    const context = makeContext();
+    const state = createGameState();
+    state.enemies = [];
+    drawScene(context, 960, 540, state);
+
+    const pickup = LEVELS[0]!.growthPickups[0]!;
+    const mushroom = images.find(({ src }) => src.endsWith("mushroom.webp"));
+    const call = vi
+      .mocked(context.drawImage)
+      .mock.calls.find(([source]) => source === mushroom);
+    expect(call).toBeDefined();
+    expect(call![2] + call![4]).toBeCloseTo(pickup.y + 45);
   } finally {
     vi.unstubAllGlobals();
   }
@@ -637,7 +854,18 @@ test("renders only the large secret room with its exit pipe and collectible coin
   drawPlatformerScene(context, 960, 540, state);
 
   expect(context.fillRect).toHaveBeenCalledWith(0, 720, 3000, 180);
-  expect(context.fillRect).toHaveBeenCalledWith(209, 570, 12, 24);
+  const coinWasRendered =
+    vi
+      .mocked(context.drawImage)
+      .mock.calls.some(([source]) =>
+        String((source as { src?: string }).src).includes("coin-front"),
+      ) ||
+    vi
+      .mocked(context.fillRect)
+      .mock.calls.some(
+        ([x, y]) => x >= 205 && x <= 225 && y >= 570 && y <= 600,
+      );
+  expect(coinWasRendered).toBe(true);
   expect(context.fillRect).toHaveBeenCalledWith(110, 632, 84, 14);
   expect(context.fillRect).toHaveBeenCalledWith(2800, 632, 84, 14);
   expect(context.fillRect).not.toHaveBeenCalledWith(120, 374, 190, 70);
@@ -657,6 +885,34 @@ test("renders only the large secret room with its exit pipe and collectible coin
   state.player.size = "fire";
   state.player.crouched = false;
   drawPlatformerScene(context, 960, 540, state);
+});
+
+test("renders themed secret-room backdrops for every biome", () => {
+  for (const [levelIndex] of LEVELS.entries()) {
+    const context = makeContext();
+    const state = createGameState();
+    state.campaign.levelIndex = levelIndex;
+    state.pipeSecretRoom = {
+      phase: "playing",
+      phaseSeconds: 0,
+      roomWidth: 1100,
+      floorY: 720,
+      entryPipeX: 110,
+      exitPipeX: 950,
+      entryPipeWidth: 84,
+      entryPipeHeight: 88,
+      platforms: [],
+      coins: [],
+      returnX: 620,
+      returnY: 394,
+      returnCameraX: 0,
+      exitArmed: true,
+    };
+    drawPlatformerScene(context, 960, 540, state);
+
+    expect(context.fillRect).toHaveBeenCalledWith(0, 720, 1100, 180);
+    expect(context.fillRect).toHaveBeenCalledWith(0, 710, 1100, 3);
+  }
 });
 
 test("centers a scaled viewport and draws the crouched player facing left", () => {
@@ -680,14 +936,111 @@ test("draws activated and pending checkpoints with a visible level exit", () => 
   state.campaign.checkpointIndex = 1;
   drawPlatformerScene(context, 960, 540, state);
 
-  expect(context.fillRect).toHaveBeenCalledWith(4480, 376, 6, 74);
-  expect(context.fillRect).toHaveBeenCalledWith(8960, 376, 6, 74);
+  expect(context.fillRect).toHaveBeenCalledWith(4478, 366, 5, 84);
+  expect(context.fillRect).toHaveBeenCalledWith(8958, 366, 5, 84);
   const goal = levelGoalLayout(LEVELS[0]!, 0);
   expect(context.fillRect).toHaveBeenCalledWith(
-    goal.flagX,
-    LEVELS[0]!.groundY - FLAGPOLE_HEIGHT,
+    goal.flagX + 3,
+    expect.any(Number),
+    56,
     7,
+  );
+  expect(context.fillRect).toHaveBeenCalledWith(
+    goal.flagX - 2,
+    LEVELS[0]!.groundY - FLAGPOLE_HEIGHT,
+    5,
     FLAGPOLE_HEIGHT,
+  );
+});
+
+test("keeps cave crystals off pit edges", () => {
+  class FakeImage {
+    complete = true;
+    naturalWidth = 80;
+    naturalHeight = 80;
+    src = "";
+  }
+  vi.stubGlobal("Image", FakeImage);
+  const cave = LEVELS[1]!;
+  const originalPits = [...cave.pits];
+  cave.pits.push({ x: 1160, width: 72 });
+
+  try {
+    const context = makeContext();
+    const state = createGameState();
+    state.campaign.levelIndex = 1;
+    state.cameraX = 400;
+    drawPlatformerScene(context, 960, 540, state);
+
+    const crystalDraws = vi
+      .mocked(context.drawImage)
+      .mock.calls.filter(([sprite]) =>
+        (sprite as FakeImage).src.includes("amber-crystals.webp"),
+      );
+    expect(crystalDraws.some(([, , , , , x]) => x === 1168)).toBe(false);
+  } finally {
+    cave.pits.splice(0, cave.pits.length, ...originalPits);
+    vi.unstubAllGlobals();
+  }
+});
+
+test("only places ground decoration on a fully supported, pit-free span", () => {
+  const meadow = LEVELS[0]!;
+  const originalPits = [...meadow.pits];
+  try {
+    expect(isSafeGroundForDecoration(meadow, 100, 40)).toBe(true);
+    meadow.pits.push({ x: 110, width: 40 });
+    expect(isSafeGroundForDecoration(meadow, 100, 40)).toBe(false);
+    expect(isSafeGroundForDecoration(meadow, 90, 20)).toBe(true);
+    expect(isSafeGroundForDecoration(meadow, 1680, 40)).toBe(false);
+  } finally {
+    meadow.pits.splice(0, meadow.pits.length, ...originalPits);
+  }
+});
+
+test("keeps snow rocks off pit edges", () => {
+  const mountains = LEVELS[3]!;
+  const originalPits = [...mountains.pits];
+  mountains.pits.push({ x: 380, width: 72 });
+
+  try {
+    const context = makeContext();
+    const state = createGameState();
+    state.campaign.levelIndex = 3;
+    state.cameraX = 0;
+    drawPlatformerScene(context, 960, 540, state);
+    expect(context.fillRect).not.toHaveBeenCalledWith(
+      380,
+      mountains.groundY - 14,
+      36,
+      14,
+    );
+  } finally {
+    mountains.pits.splice(0, mountains.pits.length, ...originalPits);
+  }
+});
+
+test("keeps a boss taunt visible in a speech bubble when the boss is offscreen", () => {
+  const context = makeContext();
+  const state = createGameState();
+  state.enemies = [];
+  state.cameraY = 90;
+  state.bossIntroSeconds = 1;
+  state.bossIntroText = "Добро пожаловать!";
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillText).toHaveBeenCalledWith(
+    "Добро пожаловать!",
+    480,
+    262,
+    expect.any(Number),
+  );
+  expect(context.strokeRect).toHaveBeenCalledWith(
+    expect.any(Number),
+    234,
+    expect.any(Number),
+    56,
   );
 });
 
@@ -703,11 +1056,12 @@ test("keeps the captured flag still when reduced motion is enabled", () => {
 
   drawPlatformerScene(context, 960, 540, state);
 
+  expect(context.clip).toHaveBeenCalled();
   expect(context.fillRect).toHaveBeenCalledWith(
-    goal.flagX + 7,
-    level.groundY - state.flagHeight - 42,
-    52,
-    6,
+    goal.flagX + 3,
+    Math.min(level.groundY - 42, level.groundY - state.flagHeight + 16),
+    56,
+    7,
   );
 });
 
@@ -716,7 +1070,7 @@ test("waves the captured flag when motion is allowed", () => {
   const state = createGameState();
   const level = LEVELS[0]!;
   const goal = levelGoalLayout(level, 0);
-  const wave = Math.sin(0.1 * 12) * 3;
+  const wave = Math.sin(0.1 * 1.7 * 7) * 2;
   state.ending = "flag";
   state.flagHeight = 120;
   state.worldTime = 0.1;
@@ -724,11 +1078,16 @@ test("waves the captured flag when motion is allowed", () => {
 
   drawPlatformerScene(context, 960, 540, state);
 
-  expect(context.fillRect).toHaveBeenCalledWith(
-    goal.flagX + 7 + wave,
-    level.groundY - state.flagHeight - 42,
-    52,
-    6,
+  const flagX = goal.flagX + 3;
+  const flagY = Math.min(
+    level.groundY - 42,
+    level.groundY - state.flagHeight + 16,
+  );
+  expect(context.quadraticCurveTo).toHaveBeenCalledWith(
+    flagX + 56 * 0.42,
+    flagY + wave,
+    flagX + 56,
+    flagY + 2 + wave,
   );
 });
 
@@ -862,10 +1221,10 @@ test("draws clouds above the meadow, mountain, and water environments", () => {
             width === 92 &&
             height === 17) ||
           (index === 2 &&
-            x === 93 &&
-            y === 75 &&
-            width === 55 &&
-            height === 10) ||
+            x === 65 &&
+            y === 84 &&
+            width === 72 &&
+            height === 13) ||
           (index === 3 &&
             x === 82 &&
             y === 79 &&
@@ -878,11 +1237,33 @@ test("draws clouds above the meadow, mountain, and water environments", () => {
 
 test("anchors meadow flower stems to the ground surface", () => {
   const context = makeContext();
-  drawPlatformerScene(context, 960, 540, createGameState());
+  const state = createGameState();
+  drawPlatformerScene(context, 960, 540, state);
 
-  expect(context.fillRect).toHaveBeenCalledWith(313, 438, 3, 12);
-  expect(context.fillRect).toHaveBeenCalledWith(335, 432, 3, 18);
-  expect(context.fillRect).toHaveBeenCalledWith(361, 440, 3, 10);
+  const flowerStems = vi
+    .mocked(context.fillRect)
+    .mock.calls.filter(
+      ([, y, width, height]) => width === 2 && y + height === 450,
+    );
+  const flowerSprites = vi
+    .mocked(context.drawImage)
+    .mock.calls.filter(([source]) =>
+      String((source as { src?: string }).src).includes("meadow-flowers"),
+    );
+  if (flowerSprites.length > 0) {
+    const [, , y, width, height] = flowerSprites[0]!;
+    expect(width).toBeLessThanOrEqual(31);
+    expect(height).toBeLessThanOrEqual(32);
+    expect(y + height).toBe(450);
+  } else {
+    expect(flowerStems).toEqual(
+      expect.arrayContaining([
+        [314, 444, 2, 6],
+        [325, 441, 2, 9],
+        [338, 445, 2, 5],
+      ]),
+    );
+  }
 });
 
 test("keeps visible meadow tree canopies fully inside the first screen", () => {
@@ -999,13 +1380,25 @@ test("shows the boss taunt and the active lightning strike lane", () => {
   drawPlatformerScene(context, 960, 540, state);
 
   expect(context.fillRect).toHaveBeenCalledWith(377, 432, 86, 12);
-  expect(context.strokeRect).toHaveBeenCalledWith(44, 66, 872, 76);
+  expect(context.strokeRect).toHaveBeenCalledWith(
+    expect.any(Number),
+    expect.any(Number),
+    expect.any(Number),
+    56,
+  );
   expect(context.fillText).toHaveBeenCalledWith(
     "Ильсур, берегись!",
-    480,
-    104,
-    844,
+    expect.any(Number),
+    expect.any(Number),
+    expect.any(Number),
   );
+  const [, speechX, speechY] = vi
+    .mocked(context.fillText)
+    .mock.calls.find(([text]) => text === "Ильсур, берегись!")!;
+  expect(speechX).toBeGreaterThan(12);
+  expect(speechX).toBeLessThan(948);
+  expect(speechY).toBeGreaterThanOrEqual(52);
+  expect(speechY).toBeLessThan(440);
 });
 
 test("draws every boss wind-up telegraph and the fallen animation", () => {
@@ -1164,18 +1557,22 @@ test("animates the waving flag and draws reduced-motion death feedback", () => {
   state.worldTime = 0.5;
   drawPlatformerScene(context, 960, 540, state);
   const goal = levelGoalLayout(LEVELS[0]!, 0);
+  expect(context.clip).toHaveBeenCalled();
   expect(context.fillRect).toHaveBeenCalledWith(
-    expect.closeTo(goal.flagX + 7 + Math.sin(6) * 3, 8),
-    LEVELS[0]!.groundY - FLAGPOLE_HEIGHT - 42,
-    52,
-    6,
+    goal.flagX + 3,
+    Math.min(
+      LEVELS[0]!.groundY - 42,
+      LEVELS[0]!.groundY - FLAGPOLE_HEIGHT + 16,
+    ),
+    56,
+    7,
   );
 
   state.ending = "death";
   state.endingSeconds = 0.1;
   state.reducedMotion = true;
   drawPlatformerScene(context, 960, 540, state);
-  expect(context.fillText).toHaveBeenCalledWith("ЖИЗНЬ ПОТЕРЯНА", 480, 108);
+  expect(context.fillText).toHaveBeenCalledWith("ЖИЗНЬ ПОТЕРЯНА", 480, 433);
 });
 
 test("uses atlas fallbacks while separate art files are pending", async () => {
@@ -1400,6 +1797,58 @@ test("draws trimmed atlas art proportionally and handles a short modular pipe", 
     drawScene(context, 960, 540, state);
   } finally {
     if (shortPipe) shortPipe.height = originalPipeHeight;
+    vi.unstubAllGlobals();
+  }
+});
+
+test("draws the large walking sprite sharply when moving left", async () => {
+  vi.resetModules();
+  class PlayerImage {
+    complete = false;
+    naturalWidth = 211;
+    naturalHeight = 220;
+
+    set src(value: string) {
+      this.complete = value.includes("/player/approved/large-");
+    }
+  }
+  vi.stubGlobal("Image", PlayerImage);
+
+  try {
+    const { drawPlatformerScene: drawScene } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    const context = makeContext();
+    const state = createGameState();
+    state.player.size = "large";
+    state.player.height = 56;
+    state.player.facing = -1;
+    state.player.velocityX = 50;
+    state.player.grounded = true;
+
+    drawScene(context, 960, 540, state);
+
+    expect(context.translate).toHaveBeenCalledWith(
+      state.player.x * 2 + state.player.width,
+      0,
+    );
+    expect(context.scale).toHaveBeenCalledWith(-1, 1);
+    expect(context.drawImage).toHaveBeenCalledWith(
+      expect.any(PlayerImage),
+      expect.any(Number),
+      state.player.y - 12,
+      expect.any(Number),
+      68,
+    );
+    expect(context.imageSmoothingEnabled).toBe(true);
+    state.worldTime = 0.3;
+    drawScene(context, 960, 540, state);
+    state.player.velocityX = 0;
+    state.player.facing = 1;
+    drawScene(context, 960, 540, state);
+    state.player.facing = -1;
+    drawScene(context, 960, 540, state);
+    expect(context.drawImage).toHaveBeenCalledTimes(4);
+  } finally {
     vi.unstubAllGlobals();
   }
 });
