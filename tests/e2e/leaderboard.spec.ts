@@ -199,7 +199,7 @@ test("platformer series sum encore results and show the deepest level", async ({
       "Игрок приключения · Очков: 2250 · Время: 02:55 · На бис до уровня 2",
     );
   } finally {
-    await page.close();
+    await page.context().close();
     await server.close();
   }
 });
