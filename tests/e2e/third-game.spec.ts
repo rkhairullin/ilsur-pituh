@@ -1016,7 +1016,7 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
   await page.addStyleTag({
     content: "#campaign-overlay { display: none !important; }",
   });
-  const bosses = ["meadow", "dungeon", "water", "mountains", "final"];
+  const bosses = ["meadow", "dungeon", "water", "mountains", "sky", "final"];
   for (const [index, bossType] of bosses.entries()) {
     await page.evaluate(
       (levelIndex) =>
@@ -1027,7 +1027,7 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
     await expect(state).toHaveAttribute("data-boss-type", bossType);
     await expect(state).toHaveAttribute(
       "data-boss-health",
-      index === 4 ? "9" : "6",
+      index === 5 ? "9" : "6",
     );
     await captureBossScreenshot(`third-game-boss-${bossType}.png`);
     const screenshotBossPose = async (
