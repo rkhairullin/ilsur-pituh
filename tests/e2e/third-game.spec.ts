@@ -212,26 +212,6 @@ async function driveRouteUntil(
           `Застрял перед боссом: уровень ${level}, игрок x=${playerX}, y=${playerY}, grounded=${grounded}, шаг=${routeClockStep}, босс=${bossX}/${bossHealth}, атака=${bossAttack}, уязвим=${bossVulnerable}, жизни=${lives}, враг=${enemyId}/${enemyX}, яма=${pitX}/${pitWidth}, препятствие=${obstacleX}/${obstacleWidth}/${obstacleY}, огонь=${firebarX}/${firebarActive}, маршрут=${routeActions.slice(-6).join(" | ")}`,
         );
       }
-      const bossAttackRequiresDodge = [
-        "charge",
-        "dive",
-        "fire",
-        "snow",
-        "electric",
-        "lightning",
-      ].includes(bossAttack ?? "");
-      if (
-        Number(bossHealth) > 0 &&
-        bossX &&
-        bossAttackRequiresDodge &&
-        Math.abs(playerX - Number(bossX)) < 700 &&
-        grounded === "true" &&
-        now - lastBossJumpAt > 450
-      ) {
-        lastBossJumpAt = now;
-        await tapJump(50);
-        continue;
-      }
       if (
         Number(bossHealth) > 0 &&
         bossX &&
@@ -243,7 +223,7 @@ async function driveRouteUntil(
           Math.abs(playerX - currentBossX) <= 340 ? bossFightFrames + 1 : 0;
         if (bossFightFrames > 900) {
           throw new Error(
-            `Босс не получает урон: уровень ${level}, игрок x=${playerX}, босс x=${currentBossX}, здоровье=${bossHealth}, атака=${bossAttack}, уязвим=${bossVulnerable}, y=${playerY}, grounded=${grounded}`,
+            `Босс не получает урон: уровень ${level}, игрок x=${playerX}, босс x=${currentBossX}, здоровье=${bossHealth}, атака=${bossAttack}, уязвим=${bossVulnerable}, размер=${await state.getAttribute("data-player-size")}, выстрелы=${await state.getAttribute("data-shots-fired")}, y=${playerY}, grounded=${grounded}, маршрут=${routeActions.slice(-8).join(" | ")}`,
           );
         }
         if (playerX < currentBossX - 260) {
@@ -281,6 +261,7 @@ async function driveRouteUntil(
           now - lastBossJumpAt > 450
         ) {
           lastBossJumpAt = now;
+          routeActions.push(`boss stomp x=${playerX} health=${bossHealth}`);
           await tapJump(50);
         } else {
           await page.clock.runFor(32);

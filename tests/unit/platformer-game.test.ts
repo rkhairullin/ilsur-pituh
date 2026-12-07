@@ -253,6 +253,23 @@ test("the dungeon ceiling stops an upward jump at the stalactite line", () => {
   expect(highestPoint).toBe(108);
 });
 
+test("the dungeon boss can be stomped without jumping into the ceiling", () => {
+  const level = LEVELS[1]!;
+  const boss = level.enemies.find((enemy) => enemy.kind === "boss")!;
+  const state = createGameState(0, { levelIndex: 1, checkpointIndex: 0 });
+  state.player.x = boss.x - 100;
+  state.player.y = level.groundY - state.player.height;
+  state.player.grounded = true;
+  state.bossIntroSeconds = 0;
+  state.enemies.find((enemy) => enemy.kind === "boss")!.introPlayed = true;
+  const startY = state.player.y;
+
+  stepGame(state, { ...neutral, jump: true }, 0.016);
+
+  expect(state.player.y).toBeLessThan(startY);
+  expect(state.player.velocityY).toBeCloseTo(-JUMP_SPEED + GRAVITY * 0.016);
+});
+
 function runtimeEnemy(
   enemy: (typeof LEVELS)[number]["enemies"][number],
 ): Enemy {
