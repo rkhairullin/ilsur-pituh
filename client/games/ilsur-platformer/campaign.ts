@@ -479,7 +479,8 @@ export function createLevel(options: {
   ) {
     const beforeBossCheckpoint = [
       360, 380, 400, 420, 440, 460, 480, 500, 520, 540, 560, 580, 600, 620, 640,
-      660, 700, 750, 800, 850, 900, 950, 1000,
+      660, 700, 750, 800, 850, 900, 950, 1000, 1100, 1200, 1250, 1300, 1350,
+      1400,
     ]
       .map((distance) => bossX - distance)
       .find(

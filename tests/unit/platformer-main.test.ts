@@ -344,7 +344,14 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
   expect(decodedImages).toBe(loadedImageCount * 2);
 
-  for (const bossType of ["meadow", "dungeon", "water", "mountains", "final"]) {
+  for (const bossType of [
+    "meadow",
+    "dungeon",
+    "water",
+    "mountains",
+    "sky",
+    "final",
+  ]) {
     const levelIndex = LEVELS.findIndex((level) => level.bossType === bossType);
     expect(
       levelIndex,
