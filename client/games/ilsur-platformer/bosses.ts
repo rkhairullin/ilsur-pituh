@@ -38,6 +38,13 @@ export const BOSS_DESIGNS: Record<
     accent: "#6da5cb",
     highlight: "#fff7fc",
   },
+  sky: {
+    name: "Громовой пастух",
+    taunt: "Пока мои облака здесь — до замка тебе не добраться!",
+    body: "#596c96",
+    accent: "#f2d46d",
+    highlight: "#f3fbff",
+  },
   final: {
     name: "Директор скуки",
     taunt: "Ильсур, я прикончу твой выход!",
