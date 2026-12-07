@@ -32,6 +32,7 @@ function runtimeEnemy(
     attackCooldown: enemy.kind === "boss" ? 1.2 : 1.5,
     windupSeconds: 0,
     vulnerableSeconds: 0,
+    damagedDuringRecovery: false,
     flashSeconds: 0,
     visible: true,
     maxHealth: enemy.health,

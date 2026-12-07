@@ -244,6 +244,7 @@ function runtimeEnemy(
     attackCooldown: enemy.kind === "boss" ? 1.2 : 1.5,
     windupSeconds: 0,
     vulnerableSeconds: 0,
+    damagedDuringRecovery: false,
     flashSeconds: 0,
     visible: true,
     maxHealth: enemy.health,
@@ -340,6 +341,28 @@ test("allows one extra jump in midair and resets jump count after landing", () =
   for (let index = 0; index < 40; index += 1) stepGame(state, neutral, 0.05);
   expect(state.player.grounded).toBe(true);
   expect(state.player.jumpsUsed).toBe(0);
+});
+
+test("the dungeon lets the hero reach and hit the stalactite ceiling", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = 1;
+  state.enemies = [];
+  const ceilingY = LEVELS[1]!.jumpCeilingY!;
+
+  stepGame(state, { ...neutral, jump: true }, 0.05);
+  stepGame(state, neutral, 0.05);
+  for (let frame = 0; frame < 8; frame += 1) stepGame(state, neutral, 0.05);
+  stepGame(state, { ...neutral, jump: true }, 0.05);
+  stepGame(state, neutral, 0.05);
+  let hitCeiling = state.player.y === ceilingY;
+  for (let frame = 0; frame < 20 && !hitCeiling; frame += 1) {
+    stepGame(state, neutral, 0.05);
+    hitCeiling ||= state.player.y === ceilingY;
+  }
+
+  expect(hitCeiling).toBe(true);
+  expect(state.player.velocityY).toBeGreaterThanOrEqual(0);
+  expect(state.player.grounded).toBe(false);
 });
 
 test("lands on a raised platform and falls past a platform without horizontal overlap", () => {
@@ -1571,6 +1594,59 @@ test("boss telegraphs fire and can be hit only during its recovery window", () =
   boss.vulnerableSeconds = 1;
   stepGame(state, neutral, 0);
   expect(boss.health).toBe(health - 1);
+  state.projectiles = [
+    { x: boss.x + 10, y: boss.y + 20, velocityX: 0, velocityY: 0 },
+  ];
+  stepGame(state, neutral, 0);
+  expect(boss.health).toBe(health - 1);
+
+  boss.vulnerableSeconds = 0;
+  boss.damagedDuringRecovery = true;
+  boss.bossAttackMode = "fire";
+  boss.windupSeconds = 0.05;
+  stepGame(state, neutral, 0.05);
+  expect(boss.vulnerableSeconds).toBeGreaterThan(0);
+  state.projectiles = [
+    { x: boss.x + 10, y: boss.y + 20, velocityX: 0, velocityY: 0 },
+  ];
+  stepGame(state, neutral, 0);
+  expect(boss.health).toBe(health - 2);
+});
+
+test("boss arena bounds the hero until the boss is defeated", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = 4;
+  const boss = runtimeEnemy(
+    LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!,
+  );
+  state.enemies = [boss];
+  boss.x = boss.homeX = 11600;
+  boss.health = 2;
+  boss.visible = false;
+  boss.introPlayed = true;
+  state.player.x = boss.homeX - 210;
+  state.player.y = GROUND_Y - state.player.height;
+  state.player.grounded = true;
+
+  stepGame(state, { ...neutral, right: true }, 0.05);
+  const arenaLeft = boss.homeX - 200;
+  expect(state.player.x).toBeGreaterThanOrEqual(arenaLeft);
+  for (let frame = 0; frame < 60; frame += 1) {
+    stepGame(state, { ...neutral, left: true }, 0.05);
+  }
+  expect(state.player.x).toBe(arenaLeft);
+
+  const arenaRight = boss.homeX + 900;
+  boss.x = arenaRight + 500;
+  state.player.x = arenaRight - 1;
+  stepGame(state, { ...neutral, right: true }, 0.05);
+  expect(state.player.x).toBe(arenaRight);
+
+  state.enemies = [];
+  state.knockbackSeconds = 0;
+  const xBeforeVictory = state.player.x;
+  stepGame(state, { ...neutral, right: true }, 0.05);
+  expect(state.player.x).toBeGreaterThan(xBeforeVictory);
 });
 
 test("boss entrances pause the hero and the level clock for the taunt", () => {
@@ -2253,6 +2329,10 @@ test("boss arena cannot finish before the boss is defeated", () => {
     runtimeEnemy(LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!),
   ];
   const boss = state.enemies[0]!;
+  boss.homeX = LEVELS[4]!.exitX - 500;
+  boss.x = boss.homeX;
+  boss.visible = false;
+  boss.introPlayed = true;
   boss.vulnerableSeconds = 2;
   state.player.size = "fire";
   state.player.height = 88;
@@ -2269,8 +2349,13 @@ test("boss arena cannot finish before the boss is defeated", () => {
   stepGame(state, neutral, 0);
   expect(state.campaign.status).toBe("playing");
 
+  boss.visible = true;
   state.player.x = boss.x - 120;
   for (let hit = 0; hit < boss.maxHealth; hit += 1) {
+    if (hit > 0) {
+      boss.vulnerableSeconds = 2;
+      boss.damagedDuringRecovery = false;
+    }
     state.projectiles.push({
       x: boss.x + 10,
       y: boss.y + 20,

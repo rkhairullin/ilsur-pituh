@@ -115,6 +115,7 @@ export interface LevelDefinition {
   palette: "meadow" | "dungeon" | "water" | "mountains" | "boss";
   worldWidth: number;
   groundY: number;
+  jumpCeilingY: number | null;
   waterSurfaceY: number | null;
   platforms: Platform[];
   pipes: PipeDefinition[];
@@ -409,6 +410,7 @@ export function createLevel(options: {
   secretRoom?: SecretRoom | null;
   bossArena?: boolean;
   bossType?: BossType;
+  jumpCeilingY?: number | null;
 }): LevelDefinition {
   const bossType =
     options.bossType ?? (options.bossArena ? "final" : undefined);
@@ -741,6 +743,7 @@ export function createLevel(options: {
     palette: options.palette,
     worldWidth,
     groundY,
+    jumpCeilingY: options.jumpCeilingY ?? null,
     waterSurfaceY: options.palette === "water" ? 210 : null,
     platforms: [
       ...buildGround(worldWidth, pits),
@@ -909,6 +912,7 @@ export const LEVELS: LevelDefinition[] = [
     palette: "dungeon",
     bossType: "dungeon",
     durationSeconds: NORMAL_LEVEL_SECONDS,
+    jumpCeilingY: 160,
     pits: [
       [1500, 160],
       [2200, 168],

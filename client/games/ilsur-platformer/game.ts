@@ -32,6 +32,7 @@ export const MOVE_SPEED = 260;
 const SHOOTING_RUN_MULTIPLIER = 1.35;
 export const CROUCH_SPEED = 150;
 export const JUMP_SPEED = 640;
+const DUNGEON_JUMP_SPEED = 740;
 export const MAX_JUMP_HEIGHT = (JUMP_SPEED * JUMP_SPEED) / (2 * GRAVITY);
 export const FIRE_INTERVAL = 0.24;
 export const PROJECTILE_GRAVITY = 1200;
@@ -44,6 +45,8 @@ const PLAYER_HURT_COOLDOWN_SECONDS = 4.5;
 const PIPE_FLOWER_CYCLE_SECONDS = 4.8;
 const PIPE_FLOWER_TRANSITION_SECONDS = 0.75;
 const ENEMY_DEFEAT_ANIMATION_SECONDS = 0.48;
+const BOSS_ARENA_LEFT_OFFSET = 200;
+const BOSS_ARENA_RIGHT_OFFSET = 900;
 export const SCORE_VALUES = {
   coin: 100,
   enemy: 200,
@@ -90,6 +93,7 @@ export interface Enemy extends EnemySpawn {
   attackCooldown: number;
   windupSeconds: number;
   vulnerableSeconds: number;
+  damagedDuringRecovery: boolean;
   flashSeconds: number;
   visible: boolean;
   maxHealth: number;
@@ -335,6 +339,7 @@ function createEnemies(definitions: EnemySpawn[]) {
     attackCooldown: enemy.kind === "boss" ? 1.2 : 2.8,
     windupSeconds: 0,
     vulnerableSeconds: 0,
+    damagedDuringRecovery: false,
     flashSeconds: 0,
     visible: true,
     maxHealth: enemy.health,
@@ -518,9 +523,15 @@ function damageEnemy(
   enemy: Enemy,
   knockbackDirection = enemy.direction,
 ) {
-  if (enemy.kind === "boss" && enemy.vulnerableSeconds <= 0) return;
+  if (
+    enemy.kind === "boss" &&
+    (enemy.vulnerableSeconds <= 0 || enemy.damagedDuringRecovery)
+  ) {
+    return;
+  }
   enemy.health -= 1;
   enemy.flashSeconds = 0.18;
+  if (enemy.kind === "boss") enemy.damagedDuringRecovery = true;
   if (enemy.health > 0) return;
   state.enemies = state.enemies.filter((item) => item.id !== enemy.id);
   state.defeatedEnemies.push({
@@ -677,6 +688,7 @@ function updateEnemies(
           enemy.x = Math.max(leftBound, Math.min(rightBound, enemy.x));
           enemy.bossAttackMode = "none";
           enemy.vulnerableSeconds = 0.9;
+          enemy.damagedDuringRecovery = false;
           enemy.attackCooldown = 1.8;
         }
       } else if (
@@ -698,6 +710,7 @@ function updateEnemies(
           enemy.y = enemy.homeY;
           enemy.bossAttackMode = "none";
           enemy.vulnerableSeconds = 0.9;
+          enemy.damagedDuringRecovery = false;
           enemy.attackCooldown = 1.8;
         }
       } else if (
@@ -715,6 +728,7 @@ function updateEnemies(
             if (state.ending === "death") return true;
           }
           enemy.vulnerableSeconds = 0.9;
+          enemy.damagedDuringRecovery = false;
         }
         enemy.specialAttackSeconds = Math.max(
           0,
@@ -825,6 +839,7 @@ function updateEnemies(
             if (bossShot) {
               enemy.bossAttackMode = "none";
               enemy.vulnerableSeconds = 0.85;
+              enemy.damagedDuringRecovery = false;
             }
             enemy.attackCooldown = bossShot ? 1.8 : 2.8;
           }
@@ -1437,7 +1452,11 @@ export function stepGame(
 
   const jumpStarted = controls.jump && !state.jumpHeld;
   if (jumpStarted && (isSwimming || player.jumpsUsed < 2) && !player.crouched) {
-    player.velocityY = -(isSwimming ? SWIM_STROKE_SPEED : JUMP_SPEED);
+    player.velocityY = -(isSwimming
+      ? SWIM_STROKE_SPEED
+      : level.jumpCeilingY === null
+        ? JUMP_SPEED
+        : DUNGEON_JUMP_SPEED);
     player.grounded = false;
     player.jumpsUsed += 1;
   }
@@ -1466,6 +1485,14 @@ export function stepGame(
       player.velocityX = 0;
     }
   }
+  if (boss && boss.health > 0) {
+    const arenaLeft = boss.homeX - BOSS_ARENA_LEFT_OFFSET;
+    const arenaRight = boss.homeX + BOSS_ARENA_RIGHT_OFFSET;
+    const enteringArena = direction > 0 && nextX >= arenaLeft;
+    if (player.x >= arenaLeft || enteringArena) {
+      nextX = Math.max(arenaLeft, Math.min(nextX, arenaRight));
+    }
+  }
   const approachingBossFromAbove =
     boss !== undefined &&
     player.velocityY >= 0 &&
@@ -1483,6 +1510,16 @@ export function stepGame(
     (GRAVITY * (1 - submersion) + WATER_GRAVITY * submersion) * delta;
   player.y += player.velocityY * delta;
   player.grounded = false;
+
+  if (
+    player.velocityY < 0 &&
+    level.jumpCeilingY !== null &&
+    previousBottom - player.height >= level.jumpCeilingY &&
+    player.y <= level.jumpCeilingY
+  ) {
+    player.y = level.jumpCeilingY;
+    player.velocityY = 0;
+  }
 
   if (player.velocityY >= 0) {
     const intactBricks = level.bricks.filter(
