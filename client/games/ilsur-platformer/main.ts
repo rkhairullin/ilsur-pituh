@@ -279,9 +279,11 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
                   ? "electric"
                   : boss.bossType === "mountains"
                     ? "snow"
-                    : boss.bossType === "final"
-                      ? "lightning"
-                      : "fire";
+                    : boss.bossType === "sky"
+                      ? "electric"
+                      : boss.bossType === "final"
+                        ? "lightning"
+                        : "fire";
       }
       drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
     },

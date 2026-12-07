@@ -1016,7 +1016,7 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
   await page.addStyleTag({
     content: "#campaign-overlay { display: none !important; }",
   });
-  const bosses = ["meadow", "dungeon", "water", "mountains", "final"];
+  const bosses = ["meadow", "dungeon", "water", "mountains", "sky", "final"];
   for (const [index, bossType] of bosses.entries()) {
     await page.evaluate(
       (levelIndex) =>
@@ -1027,7 +1027,7 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
     await expect(state).toHaveAttribute("data-boss-type", bossType);
     await expect(state).toHaveAttribute(
       "data-boss-health",
-      index === 4 ? "9" : "6",
+      index === 5 ? "9" : "6",
     );
     await captureBossScreenshot(`third-game-boss-${bossType}.png`);
     const screenshotBossPose = async (
@@ -1430,14 +1430,16 @@ test("the retry button starts a fresh run after three pit falls", async ({
   await page.goto("/ilsur-platformer/");
   const state = page.locator("#game-state");
   for (let fall = 0; fall < 10; fall += 1) {
+    const pitX = Number(await state.getAttribute("data-next-pit-x"));
+    expect(Number.isFinite(pitX)).toBe(true);
     await driveRouteUntil(
       page,
       state,
       async () =>
         (await state.getAttribute("data-status")) === "game-over" ||
-        (Number(await state.getAttribute("data-player-x")) >= 1600 &&
+        (Number(await state.getAttribute("data-player-x")) >= pitX - 50 &&
           (await state.getAttribute("data-grounded")) === "true"),
-      1700,
+      pitX,
     );
     if ((await state.getAttribute("data-status")) === "game-over") break;
     const playerXBeforeFall = Number(await state.getAttribute("data-player-x"));

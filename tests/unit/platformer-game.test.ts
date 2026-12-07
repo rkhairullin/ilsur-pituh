@@ -42,6 +42,8 @@ const neutral: GameControls = {
   crouch: false,
   shoot: false,
 };
+const SKY_LEVEL_INDEX = 4;
+const FINAL_LEVEL_INDEX = LEVELS.length - 1;
 
 test("creates moving platforms from level definitions", () => {
   const level = LEVELS[0]!;
@@ -435,7 +437,14 @@ test("route pits require a jump but fit within the double-jump range", () => {
           enemy.x + enemy.width + enemy.patrolDistance / 2 > pit.x &&
           enemy.x - enemy.patrolDistance / 2 < pit.x + pit.width,
       );
-      if (level.palette !== "water") expect(enemyCrossesPit).toBe(false);
+      if (level.palette !== "water" && level.palette !== "sky") {
+        expect(enemyCrossesPit).toBe(false);
+      }
+      if (level.palette === "sky") {
+        expect(pit.width).toBeLessThanOrEqual(615);
+        expect(pit.width).toBeGreaterThan(128);
+        continue;
+      }
       expect(pit.width).toBeLessThan(doubleJumpDistance);
       if (level.palette === "water") {
         expect(pit.width).toBeLessThanOrEqual(128);
@@ -463,7 +472,7 @@ test("route pits require a jump but fit within the double-jump range", () => {
 
 test("a timed double jump clears every pit at phone movement speed", () => {
   for (const [levelIndex, level] of LEVELS.entries()) {
-    if (level.palette === "water") continue;
+    if (level.palette === "water" || level.palette === "sky") continue;
     for (const pit of level.pits) {
       const state = createGameState();
       state.campaign.levelIndex = levelIndex;
@@ -495,6 +504,91 @@ test("a timed double jump clears every pit at phone movement speed", () => {
       expect(state.campaign.status).toBe("playing");
     }
   }
+});
+
+test("sky clouds bounce the player and a timely jump makes the bounce stronger", () => {
+  const cloud = LEVELS[SKY_LEVEL_INDEX]!.bounceClouds[0]!;
+  const state = createGameState();
+  state.campaign.levelIndex = SKY_LEVEL_INDEX;
+  state.enemies = [];
+  state.player.x = cloud.x + 50;
+  state.player.y = cloud.y - state.player.height - 1;
+  state.player.velocityY = 80;
+  state.player.grounded = false;
+
+  stepGame(state, neutral, 0.05);
+
+  expect(state.player.y).toBe(cloud.y - state.player.height);
+  expect(state.player.velocityY).toBe(-590);
+  expect(state.cloudBounceWindowSeconds).toBeCloseTo(0.24);
+
+  stepGame(state, { ...neutral, jump: true }, 0.01);
+
+  expect(state.player.velocityY).toBeLessThan(-JUMP_SPEED);
+  expect(state.cloudBounceWindowSeconds).toBe(0);
+});
+
+test("sky players can start a normal jump from solid ground", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = SKY_LEVEL_INDEX;
+  state.enemies = [];
+  state.player.y = LEVELS[SKY_LEVEL_INDEX]!.groundY - state.player.height;
+  state.player.grounded = true;
+
+  stepGame(state, { ...neutral, jump: true }, 0.01);
+
+  expect(state.player.grounded).toBe(false);
+  expect(state.player.velocityY).toBeLessThan(0);
+  expect(state.player.jumpsUsed).toBe(1);
+  expect(state.jumpBufferSeconds).toBe(0);
+});
+
+test("sky clouds accept buffered jump input and their gaps fit the boosted bounce", () => {
+  const level = LEVELS[SKY_LEVEL_INDEX]!;
+  const cloud = level.bounceClouds[0]!;
+  const buffered = createGameState();
+  buffered.campaign.levelIndex = SKY_LEVEL_INDEX;
+  buffered.enemies = [];
+  buffered.player.x = cloud.x + 50;
+  buffered.player.y = cloud.y - buffered.player.height - 1;
+  buffered.player.velocityY = 80;
+  buffered.player.grounded = false;
+
+  stepGame(buffered, { ...neutral, jump: true }, 0.05);
+
+  expect(buffered.player.velocityY).toBe(-JUMP_SPEED * 1.38);
+  expect(buffered.jumpBufferSeconds).toBe(0);
+
+  const maxBoostedTravel =
+    MOVE_SPEED * ((2 * JUMP_SPEED * 1.38) / GRAVITY) + buffered.player.width;
+  const route = [...level.bounceClouds].sort((a, b) => a.x - b.x);
+  const gaps = route.slice(1).map((next, index) => {
+    const previous = route[index]!;
+    return next.x - previous.x - previous.width;
+  });
+  expect(Math.max(...gaps)).toBeGreaterThan(100);
+  expect(Math.max(...gaps)).toBeLessThan(maxBoostedTravel);
+});
+
+test("storm orbs fire level electric projectiles", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = SKY_LEVEL_INDEX;
+  const orb = runtimeEnemy(
+    LEVELS[SKY_LEVEL_INDEX]!.enemies.find(
+      (enemy) => enemy.kind === "storm-orb",
+    )!,
+  );
+  orb.x = 600;
+  orb.homeX = orb.x;
+  orb.windupSeconds = 0.01;
+  state.enemies = [orb];
+  state.player.x = 80;
+
+  stepGame(state, neutral, 0.02);
+
+  expect(state.enemyProjectiles).toContainEqual(
+    expect.objectContaining({ kind: "electric", velocityY: 0 }),
+  );
 });
 
 test("solid vertical obstacles block both sides and support landing and head hits", () => {
@@ -664,10 +758,10 @@ test.each([2, 4])(
 );
 
 test("respawning in the boss level restores the full-health boss", () => {
-  const level = LEVELS[4]!;
+  const level = LEVELS[FINAL_LEVEL_INDEX]!;
   const bossDefinition = level.enemies.find((enemy) => enemy.kind === "boss")!;
   const state = createGameState();
-  state.campaign.levelIndex = 4;
+  state.campaign.levelIndex = FINAL_LEVEL_INDEX;
   state.enemies = level.enemies.map(runtimeEnemy);
   const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
   boss.health -= 2;
@@ -732,10 +826,10 @@ test("dying to a boss attack respawns the boss with all lives", () => {
 });
 
 test("a boss defeated before the player respawns is restored with full health", () => {
-  const level = LEVELS[4]!;
+  const level = LEVELS[FINAL_LEVEL_INDEX]!;
   const bossDefinition = level.enemies.find((enemy) => enemy.kind === "boss")!;
   const state = createGameState();
-  state.campaign.levelIndex = 4;
+  state.campaign.levelIndex = FINAL_LEVEL_INDEX;
   state.enemies = level.enemies.map(runtimeEnemy);
   const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
   boss.health = 1;
@@ -755,8 +849,8 @@ test("a boss defeated before the player respawns is restored with full health", 
   expect(respawnedBoss!.health).toBe(bossDefinition.health);
 });
 
-test("all four world levels have large secret rooms with many coins", () => {
-  const worldLevels = LEVELS.slice(0, 4);
+test("all five world levels have large secret rooms with many coins", () => {
+  const worldLevels = LEVELS.slice(0, 5);
   expect(worldLevels.every((level) => level.secretRoom !== null)).toBe(true);
   for (const level of worldLevels) {
     expect(level.secretRoom!.width).toBeGreaterThanOrEqual(2800);
@@ -871,7 +965,7 @@ test("a large player does not break a brick from a side overlap", () => {
 });
 
 test("removes the inaccessible boss mushroom and leaves a small-player route around the water pipe", () => {
-  const bossLevel = LEVELS[4]!;
+  const bossLevel = LEVELS[FINAL_LEVEL_INDEX]!;
   expect(bossLevel.growthPickups.some((pickup) => pickup.x === 650)).toBe(
     false,
   );
@@ -954,14 +1048,14 @@ test("a mushroom makes the player large and a fire flower enables shooting", () 
 
 test("collects the boss lair mushroom when the player reaches its visible edge", () => {
   const state = createGameState();
-  state.campaign.levelIndex = 4;
+  state.campaign.levelIndex = FINAL_LEVEL_INDEX;
   state.enemies = [];
   state.enemyProjectiles = [];
-  const bossMushroom = LEVELS[4]!.growthPickups.find((pickup) =>
+  const bossMushroom = LEVELS[FINAL_LEVEL_INDEX]!.growthPickups.find((pickup) =>
     pickup.id.includes("boss-mushroom"),
   )!;
   state.player.x = bossMushroom.x - state.player.width - 1;
-  state.player.y = LEVELS[4]!.groundY - state.player.height;
+  state.player.y = LEVELS[FINAL_LEVEL_INDEX]!.groundY - state.player.height;
 
   stepGame(state, neutral, 0.01);
 
@@ -1632,9 +1726,9 @@ test("rotating firebars hurt only while lit and stair coins award points", () =>
 
 test("boss telegraphs fire and can be hit only during its recovery window", () => {
   const state = createGameState();
-  state.campaign.levelIndex = 4;
+  state.campaign.levelIndex = FINAL_LEVEL_INDEX;
   const boss = runtimeEnemy(
-    LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!,
+    LEVELS[FINAL_LEVEL_INDEX]!.enemies.find((enemy) => enemy.kind === "boss")!,
   );
   state.enemies = [boss];
   boss.x = 600;
@@ -1708,9 +1802,9 @@ test("boss attacks stay dormant until the hero enters the arena", () => {
 
 test("legacy bosses default to the final pattern and the mountain boss alternates to a charge", () => {
   const finalState = createGameState();
-  finalState.campaign.levelIndex = 4;
+  finalState.campaign.levelIndex = FINAL_LEVEL_INDEX;
   const legacyBoss = runtimeEnemy(
-    LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!,
+    LEVELS[FINAL_LEVEL_INDEX]!.enemies.find((enemy) => enemy.kind === "boss")!,
   );
   legacyBoss.bossType = undefined;
   legacyBoss.x = 600;
@@ -1738,9 +1832,9 @@ test("legacy bosses default to the final pattern and the mountain boss alternate
 
 test("an uncovered lightning strike weakens the hero without ending the run", () => {
   const state = createGameState();
-  state.campaign.levelIndex = 4;
+  state.campaign.levelIndex = SKY_LEVEL_INDEX;
   const boss = runtimeEnemy(
-    LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!,
+    LEVELS[SKY_LEVEL_INDEX]!.enemies.find((enemy) => enemy.kind === "boss")!,
   );
   boss.x = 10_000;
   boss.homeX = boss.x;
@@ -1769,10 +1863,12 @@ test.each([
   [1, "fire"],
   [2, "electric"],
   [3, "snow"],
-  [4, "fire"],
+  [SKY_LEVEL_INDEX, "lightning", 0],
+  [SKY_LEVEL_INDEX, "electric", 1],
+  [FINAL_LEVEL_INDEX, "fire"],
 ] as const)(
   "chapter %i schedules its signature boss attack",
-  (levelIndex, attack) => {
+  (levelIndex, attack, attackCount = 0) => {
     const state = createGameState();
     state.campaign.levelIndex = levelIndex;
     const definition = LEVELS[levelIndex]!.enemies.find(
@@ -1781,6 +1877,7 @@ test.each([
     const boss = runtimeEnemy(definition);
     boss.x = 600;
     boss.homeX = 600;
+    boss.bossAttackCount = attackCount;
     boss.attackCooldown = 0;
     state.enemies = [boss];
     state.player.x = 80;
@@ -1883,11 +1980,11 @@ test.each([
 
 test("final boss lightning is telegraphed and overhead cover prevents damage", () => {
   const state = createGameState();
-  state.campaign.levelIndex = 4;
+  state.campaign.levelIndex = FINAL_LEVEL_INDEX;
   const boss = runtimeEnemy(
-    LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!,
+    LEVELS[FINAL_LEVEL_INDEX]!.enemies.find((enemy) => enemy.kind === "boss")!,
   );
-  const shelter = LEVELS[4]!.bossShelters[0]!;
+  const shelter = LEVELS[FINAL_LEVEL_INDEX]!.bossShelters[0]!;
   boss.x = shelter.x + 350;
   boss.homeX = boss.x;
   boss.bossAttackCount = 2;
@@ -1977,8 +2074,8 @@ test("stomping removes a walker and damages the boss without taking a hit", () =
   expect(walkerState.enemyDefeats).toBe(1);
 
   const bossState = createGameState();
-  bossState.campaign.levelIndex = 4;
-  bossState.enemies = LEVELS[4]!.enemies.map(runtimeEnemy);
+  bossState.campaign.levelIndex = FINAL_LEVEL_INDEX;
+  bossState.enemies = LEVELS[FINAL_LEVEL_INDEX]!.enemies.map(runtimeEnemy);
   const boss = bossState.enemies.find((enemy) => enemy.kind === "boss")!;
   boss.vulnerableSeconds = 1;
   bossState.player.x = boss.x - bossState.player.width - 5;
@@ -2012,11 +2109,13 @@ test("projectile knockback sends a defeated enemy away from the shot", () => {
 
 test("ignores defeated bosses, blocks entry into a living boss, and ends after a fatal hit", () => {
   const defeated = createGameState();
-  defeated.campaign.levelIndex = 4;
+  defeated.campaign.levelIndex = FINAL_LEVEL_INDEX;
   defeated.enemies = [
     {
       ...runtimeEnemy(
-        LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!,
+        LEVELS[FINAL_LEVEL_INDEX]!.enemies.find(
+          (enemy) => enemy.kind === "boss",
+        )!,
       ),
       health: 0,
     },
@@ -2026,9 +2125,13 @@ test("ignores defeated bosses, blocks entry into a living boss, and ends after a
   expect(defeated.enemies.some((enemy) => enemy.kind === "boss")).toBe(true);
 
   const blocked = createGameState();
-  blocked.campaign.levelIndex = 4;
+  blocked.campaign.levelIndex = FINAL_LEVEL_INDEX;
   blocked.enemies = [
-    runtimeEnemy(LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!),
+    runtimeEnemy(
+      LEVELS[FINAL_LEVEL_INDEX]!.enemies.find(
+        (enemy) => enemy.kind === "boss",
+      )!,
+    ),
   ];
   const boss = blocked.enemies[0]!;
   boss.x = 600;
@@ -2208,16 +2311,16 @@ test("flag, castle entry, and then time tally complete a level", () => {
 
 test("entering the final chapter spawns a visible boss and a full enemy wave", () => {
   const state = createGameState();
-  state.campaign.levelIndex = 3;
+  state.campaign.levelIndex = SKY_LEVEL_INDEX;
   state.campaign.lives = 1;
   state.campaign.remainingSeconds = 0;
-  state.player.x = LEVELS[3]!.exitX;
+  state.player.x = LEVELS[SKY_LEVEL_INDEX]!.exitX;
   state.enemies = [];
 
   stepGame(state, neutral, 0);
   finishLevelAnimation(state);
 
-  expect(state.campaign.levelIndex).toBe(4);
+  expect(state.campaign.levelIndex).toBe(FINAL_LEVEL_INDEX);
   expect(state.campaign.lives).toBe(3);
   expect(state.enemies.length).toBeGreaterThanOrEqual(22);
   expect(
@@ -2340,9 +2443,13 @@ test("player form survives chapter transitions while chapter pickups reset", () 
 
 test("boss arena cannot finish before the boss is defeated", () => {
   const state = createGameState();
-  state.campaign.levelIndex = 4;
+  state.campaign.levelIndex = FINAL_LEVEL_INDEX;
   state.enemies = [
-    runtimeEnemy(LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!),
+    runtimeEnemy(
+      LEVELS[FINAL_LEVEL_INDEX]!.enemies.find(
+        (enemy) => enemy.kind === "boss",
+      )!,
+    ),
   ];
   const boss = state.enemies[0]!;
   boss.vulnerableSeconds = 2;
@@ -2357,7 +2464,7 @@ test("boss arena cannot finish before the boss is defeated", () => {
     velocityX: 0,
     velocityY: 0,
   });
-  state.player.x = LEVELS[4]!.exitX;
+  state.player.x = LEVELS[FINAL_LEVEL_INDEX]!.exitX;
   stepGame(state, neutral, 0);
   expect(state.campaign.status).toBe("playing");
 
@@ -2373,7 +2480,7 @@ test("boss arena cannot finish before the boss is defeated", () => {
   }
   expect(state.enemies.some((enemy) => enemy.kind === "boss")).toBe(false);
   state.campaign.remainingSeconds = 0;
-  state.player.x = LEVELS[4]!.exitX;
+  state.player.x = LEVELS[FINAL_LEVEL_INDEX]!.exitX;
   stepGame(state, neutral, 0);
   for (
     let frame = 0;

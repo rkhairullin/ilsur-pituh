@@ -38,12 +38,21 @@ type StandaloneSprite =
   | "armored"
   | "fish"
   | "jellyfish"
+  | "sky-gust"
+  | "sky-cloud-ray"
+  | "sky-storm-orb"
+  | "sky-electric-orb"
+  | "sky-lightning-strike"
+  | "sky-cloud-platform"
+  | "sky-cloud-mountain"
+  | "sky-cloudstone-surface"
   | "pipe-flower"
   | "boss"
   | "boss-meadow"
   | "boss-dungeon"
   | "boss-water"
   | "boss-mountains"
+  | "boss-sky"
   | "boss-final"
   | "boss-charge-dust"
   | "boss-electric-bolt"
@@ -85,7 +94,8 @@ type StandaloneSprite =
   | "castle-fortress"
   | "castle-ice"
   | "castle-meadow"
-  | "castle-water";
+  | "castle-water"
+  | "castle-sky";
 
 const atlasUrls: Record<ArtAtlas, string> = {
   player: new URL("./assets/art/player-atlas.webp", import.meta.url).href,
@@ -102,6 +112,7 @@ export const BOSS_SPRITE_URLS: Record<BossType, string> = {
   water: new URL("./assets/art/bosses/water.webp", import.meta.url).href,
   mountains: new URL("./assets/art/bosses/mountains.webp", import.meta.url)
     .href,
+  sky: new URL("./assets/art/bosses/sky.webp", import.meta.url).href,
   final: new URL("./assets/art/bosses/final.webp", import.meta.url).href,
 };
 export type BossPose =
@@ -176,6 +187,18 @@ export const BOSS_POSE_URLS: Record<
       import.meta.url,
     ).href,
   },
+  sky: {
+    attack: new URL(
+      "./assets/art/bosses/poses/sky-attack.webp",
+      import.meta.url,
+    ).href,
+    hurt: new URL("./assets/art/bosses/poses/sky-hurt.webp", import.meta.url)
+      .href,
+    defeated: new URL(
+      "./assets/art/bosses/poses/sky-defeated.webp",
+      import.meta.url,
+    ).href,
+  },
   final: {
     "attack-lightning": new URL(
       "./assets/art/bosses/poses/final-attack-lightning.webp",
@@ -203,6 +226,10 @@ export const BOSS_EFFECT_URLS = {
   snowball: new URL("./assets/art/bosses/snowball.webp", import.meta.url).href,
   lightningStrike: new URL(
     "./assets/art/bosses/lightning-strike.webp",
+    import.meta.url,
+  ).href,
+  skyLightningStrike: new URL(
+    "./assets/art/bosses/sky-lightning-strike.webp",
     import.meta.url,
   ).href,
 };
@@ -233,6 +260,32 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
   fish: new URL("./assets/art/enemies/fish.webp", import.meta.url).href,
   jellyfish: new URL("./assets/art/enemies/jellyfish.webp", import.meta.url)
     .href,
+  "sky-gust": new URL("./assets/art/enemies/gust.webp", import.meta.url).href,
+  "sky-cloud-ray": new URL(
+    "./assets/art/enemies/cloud-ray.webp",
+    import.meta.url,
+  ).href,
+  "sky-storm-orb": new URL(
+    "./assets/art/enemies/storm-orb.webp",
+    import.meta.url,
+  ).href,
+  "sky-electric-orb": new URL(
+    "./assets/art/bosses/sky-electric-orb.webp",
+    import.meta.url,
+  ).href,
+  "sky-lightning-strike": BOSS_EFFECT_URLS.skyLightningStrike,
+  "sky-cloud-platform": new URL(
+    "./assets/art/environment/biomes/sky-cloud-platform.webp",
+    import.meta.url,
+  ).href,
+  "sky-cloud-mountain": new URL(
+    "./assets/art/environment/biomes/sky-cloud-mountain.webp",
+    import.meta.url,
+  ).href,
+  "sky-cloudstone-surface": new URL(
+    "./assets/art/environment/biomes/sky-cloudstone-surface.webp",
+    import.meta.url,
+  ).href,
   "pipe-flower": new URL(
     "./assets/art/enemies/pipe-flower.webp",
     import.meta.url,
@@ -242,6 +295,7 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
   "boss-dungeon": BOSS_SPRITE_URLS.dungeon,
   "boss-water": BOSS_SPRITE_URLS.water,
   "boss-mountains": BOSS_SPRITE_URLS.mountains,
+  "boss-sky": BOSS_SPRITE_URLS.sky,
   "boss-final": BOSS_SPRITE_URLS.final,
   "boss-charge-dust": BOSS_EFFECT_URLS.chargeDust,
   "boss-electric-bolt": BOSS_EFFECT_URLS.electricBolt,
@@ -353,6 +407,7 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
     .href,
   "castle-water": new URL("./assets/art/castles/water.webp", import.meta.url)
     .href,
+  "castle-sky": new URL("./assets/art/castles/sky.webp", import.meta.url).href,
 };
 export const BIOME_ART_URLS: Record<string, string> = Object.fromEntries(
   [
@@ -1116,13 +1171,14 @@ function drawCastle(
   shadow: string,
   trim: string,
   window: string,
-  palette: "meadow" | "dungeon" | "water" | "mountains" | "boss",
+  palette: "meadow" | "dungeon" | "water" | "mountains" | "sky" | "boss",
 ) {
   const castleSprite = (
     {
       meadow: "castle-meadow",
       dungeon: "castle-cavern",
       mountains: "castle-ice",
+      sky: "castle-sky",
       water: "castle-water",
       boss: "castle-fortress",
     } as const
@@ -1201,6 +1257,10 @@ function drawCastle(
   } else if (palette === "mountains") {
     context.fillStyle = trim;
     context.fillRect(left + 4, wallTop - 3, width - 8, 5);
+  } else if (palette === "sky") {
+    context.fillStyle = trim;
+    context.fillRect(left + 4, wallTop - 4, width - 8, 6);
+    context.fillRect(left + 18, wallTop + 12, width - 36, 3);
   }
 
   const doorX = left + width - 48;
@@ -1277,6 +1337,18 @@ const environmentPalette: Record<
     surfaceShadow: "#8495a9",
     accent: "#5a7896",
   },
+  sky: {
+    sky: "#82c8ed",
+    far: "#9edbf1",
+    middle: "#68acd4",
+    ground: ["#a5d7ee", "#8bc6e5", "#73b2d7"],
+    groundShadow: "#557eaf",
+    groundHighlight: "#e7f8ff",
+    surface: "#f3fbff",
+    surfaceLight: "#ffffff",
+    surfaceShadow: "#99bfd8",
+    accent: "#f5d777",
+  },
   boss: {
     sky: "#261b36",
     far: "#4b294b",
@@ -1352,6 +1424,85 @@ function drawPixelCloud(
   pixel(context, x + unit * 5, y + unit, unit * 5, unit * 3, "#ffffff");
   pixel(context, x + unit * 2, y + unit * 2, unit * 3, unit, "#ffffff");
   pixel(context, x + unit * 8, y + unit * 2, unit * 2, unit, "#eaf5fb");
+}
+
+function drawBounceCloud(
+  context: CanvasRenderingContext2D,
+  cloud: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    pulsePhase: number;
+  },
+  worldTime: number,
+) {
+  const pulse = 1 + Math.sin(worldTime * 4.2 + cloud.pulsePhase) * 0.035;
+  const width = cloud.width * pulse;
+  const height = cloud.height * pulse;
+  const x = cloud.x + (cloud.width - width) / 2;
+  const y = cloud.y + cloud.height - height;
+  if (
+    drawStandaloneSprite(
+      context,
+      "sky-cloud-platform",
+      x,
+      y,
+      width,
+      height,
+      "bottom",
+    )
+  ) {
+    return;
+  }
+  pixel(
+    context,
+    x + width * 0.12,
+    y + height * 0.58,
+    width * 0.76,
+    height * 0.34,
+    "#718fae",
+  );
+  pixel(
+    context,
+    x + width * 0.08,
+    y + height * 0.46,
+    width * 0.84,
+    height * 0.34,
+    "#a4c9df",
+  );
+  pixel(
+    context,
+    x + width * 0.18,
+    y + height * 0.29,
+    width * 0.62,
+    height * 0.45,
+    "#eaf8ff",
+  );
+  pixel(
+    context,
+    x + width * 0.31,
+    y + height * 0.1,
+    width * 0.34,
+    height * 0.42,
+    "#ffffff",
+  );
+  pixel(
+    context,
+    x + width * 0.23,
+    y + height * 0.28,
+    width * 0.48,
+    height * 0.12,
+    "#ffffff",
+  );
+  pixel(
+    context,
+    x + width * 0.18,
+    y + height * 0.78,
+    width * 0.64,
+    height * 0.08,
+    "#668bb0",
+  );
 }
 
 function drawMeadowCloud(
@@ -1760,6 +1911,14 @@ function drawPixelBackground(
           "bottom",
         );
       }
+    } else if (level.palette === "sky") {
+      drawStandaloneSprite(context, "sky-cloud-mountain", x, 150, 620, 248);
+      drawMeadowCloud(context, x + 42, 54 + (variant % 3) * 18, 1.1, variant);
+      drawMeadowCloud(context, x + 368, 92, 0.8, variant + 1);
+      pixel(context, x + 172, 130, 22, 5, "#fff9dc");
+      pixel(context, x + 188, 124, 12, 4, "#fff9dc");
+      pixel(context, x + 476, 226, 34, 7, "#f4fbff");
+      pixel(context, x + 496, 218, 18, 6, "#ffffff");
     } else if (level.palette === "water") {
       pixel(context, x, level.waterSurfaceY! + 12, 620, 200, "#0c5771");
       drawMeadowCloud(context, x + 58, 64, 0.82, variant);
@@ -1912,6 +2071,8 @@ export function drawTerrainTile(
       pixel(context, x + width * 0.52, y + 7, 4, 5, colors.accent);
     } else if (palette === "mountains" && variant % 2 === 1) {
       pixel(context, x + width * 0.55, y + 8, 4, 4, "#dcecf5");
+    } else if (palette === "sky" && variant % 2 === 0) {
+      pixel(context, x + width * 0.52, y + 8, 5, 5, "#f4faff");
     } else if (palette === "boss" && variant % 2 === 0) {
       pixel(context, x + width * 0.5, y + height - 7, 6, 2, colors.accent);
     }
@@ -1926,6 +2087,20 @@ function drawTerrainPlatform(
   cameraX: number,
 ) {
   const colors = environmentPalette[palette];
+  if (palette === "sky") {
+    if (
+      drawStandaloneSprite(
+        context,
+        "sky-cloudstone-surface",
+        platform.x,
+        platform.y,
+        platform.width,
+        platform.height,
+      )
+    ) {
+      return;
+    }
+  }
   const tileWidth = 40;
   const tileHeight = 24;
   pixel(
@@ -2030,6 +2205,23 @@ function drawTerrainPlatform(
         Math.max(3, width * 0.2),
         3,
         "#dcecf5",
+      );
+    } else if (palette === "sky") {
+      pixel(
+        context,
+        tileX + 5,
+        platform.y + 7,
+        Math.max(3, width * 0.28),
+        3,
+        "#ffffff",
+      );
+      pixel(
+        context,
+        tileX + 14,
+        platform.y + 12,
+        Math.max(3, width * 0.18),
+        2,
+        "#78b6d7",
       );
     } else if (palette === "water") {
       pixel(
@@ -2204,6 +2396,10 @@ function drawGroundDecorations(
           reducedMotion,
         );
     }
+    if (level.palette === "sky" && Math.floor(x / 700) % 2 === 0) {
+      pixel(context, x + 370, level.groundY - 18, 34, 10, "#c6ecfb");
+      pixel(context, x + 377, level.groundY - 24, 20, 8, "#f5fcff");
+    }
   }
 }
 
@@ -2218,6 +2414,7 @@ function drawStyledBoss(
     dungeon: "boss-dungeon",
     water: "boss-water",
     mountains: "boss-mountains",
+    sky: "boss-sky",
     final: "boss-final",
   };
   const spriteName = bossSprites[type];
@@ -2455,6 +2652,7 @@ export function drawPlatformerScene(
       dungeon: ["#100d20", "#302548", "#9e79b3"],
       water: ["#082f4d", "#105b77", "#53c9d2"],
       mountains: ["#211536", "#4c3157", "#d09b68"],
+      sky: ["#1d3557", "#416e97", "#d8f5ff"],
       boss: ["#211331", "#57234e", "#ed5c85"],
     };
     const [sky, wall, floor] = roomColors[level.palette];
@@ -2469,6 +2667,7 @@ export function drawPlatformerScene(
       dungeon: "#755883",
       water: "#3c9eaa",
       mountains: "#a4c4dc",
+      sky: "#a3d5ec",
       boss: "#963f69",
     };
     for (let x = 0; x < room.roomWidth; x += 260) {
@@ -2615,6 +2814,23 @@ export function drawPlatformerScene(
       isGround,
       state.cameraX,
     );
+  }
+  for (const cloud of level.bounceClouds) {
+    if (cloud.id === state.disruptedCloudId) continue;
+    if (
+      cloud.x + cloud.width < state.cameraX ||
+      cloud.x > state.cameraX + VIEW_WIDTH
+    )
+      continue;
+    drawBounceCloud(context, cloud, state.reducedMotion ? 0 : state.worldTime);
+  }
+  for (const cloud of state.stormClouds) {
+    if (
+      cloud.x + cloud.width < state.cameraX ||
+      cloud.x > state.cameraX + VIEW_WIDTH
+    )
+      continue;
+    drawBounceCloud(context, cloud, state.reducedMotion ? 0 : state.worldTime);
   }
   drawGroundDecorations(
     context,
@@ -2843,7 +3059,7 @@ export function drawPlatformerScene(
       ) {
         drawStandaloneSprite(
           context,
-          "boss-lightning",
+          enemy.bossType === "sky" ? "sky-lightning-strike" : "boss-lightning",
           enemy.attackTargetX - 48,
           0,
           96,
@@ -2878,6 +3094,31 @@ export function drawPlatformerScene(
           4,
         );
       }
+      continue;
+    }
+    if (
+      enemy.kind === "gust" ||
+      enemy.kind === "cloud-ray" ||
+      enemy.kind === "storm-orb"
+    ) {
+      const bob = state.reducedMotion ? 0 : Math.sin(enemy.age * 8) * 3;
+      const sprite =
+        enemy.kind === "gust"
+          ? "sky-gust"
+          : enemy.kind === "cloud-ray"
+            ? "sky-cloud-ray"
+            : "sky-storm-orb";
+      context.save();
+      if (enemy.flashSeconds > 0) context.filter = "brightness(2.4)";
+      drawStandaloneSprite(
+        context,
+        sprite,
+        enemy.x - 8,
+        enemy.y - 6 + bob,
+        enemy.width + 16,
+        enemy.height + 12,
+      );
+      context.restore();
       continue;
     }
     const enemyCell = {
@@ -3350,7 +3591,7 @@ export function drawPlatformerScene(
       }
       const drewElectric = drawStandaloneSprite(
         context,
-        "boss-electric-bolt",
+        level.palette === "sky" ? "sky-electric-orb" : "boss-electric-bolt",
         projectile.x - 18,
         projectile.y - 8,
         36,

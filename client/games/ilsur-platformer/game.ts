@@ -14,6 +14,7 @@ import {
   setPaused,
   type CampaignState,
   type Brick,
+  type BounceCloud,
   type EnemySpawn,
   type RotatingFireHazard,
   type MovingPlatformDefinition,
@@ -150,6 +151,11 @@ export interface GameState {
   projectileBounces: number;
   fireCooldown: number;
   jumpHeld: boolean;
+  jumpBufferSeconds: number;
+  cloudBounceWindowSeconds: number;
+  disruptedCloudId: string | null;
+  disruptedCloudSeconds: number;
+  stormClouds: Array<BounceCloud & { remainingSeconds: number }>;
   cameraY: number;
   score: number;
   elapsedSeconds: number;
@@ -270,6 +276,11 @@ export function createGameState(
     projectileBounces: 0,
     fireCooldown: 0,
     jumpHeld: false,
+    jumpBufferSeconds: 0,
+    cloudBounceWindowSeconds: 0,
+    disruptedCloudId: null,
+    disruptedCloudSeconds: 0,
+    stormClouds: [],
     cameraY: 0,
     score: 0,
     elapsedSeconds: 0,
@@ -362,6 +373,8 @@ function scheduleBossAttack(enemy: Enemy, player: Player) {
   else if (type === "water") enemy.bossAttackMode = "electric";
   else if (type === "mountains")
     enemy.bossAttackMode = attackIndex % 2 === 0 ? "snow" : "charge";
+  else if (type === "sky")
+    enemy.bossAttackMode = attackIndex % 2 === 0 ? "lightning" : "electric";
   else enemy.bossAttackMode = attackIndex % 3 === 2 ? "lightning" : "fire";
   enemy.windupSeconds = enemy.bossAttackMode === "lightning" ? 1.1 : 0.8;
 }
@@ -417,6 +430,11 @@ function resetAtCheckpoint(state: GameState) {
   state.enemyProjectiles = [];
   state.fireCooldown = 0;
   state.jumpHeld = false;
+  state.jumpBufferSeconds = 0;
+  state.cloudBounceWindowSeconds = 0;
+  state.disruptedCloudId = null;
+  state.disruptedCloudSeconds = 0;
+  state.stormClouds = [];
   state.particles = [];
   state.hurtCooldown = PLAYER_HURT_COOLDOWN_SECONDS;
   state.knockbackSeconds = 0;
@@ -714,6 +732,35 @@ function updateEnemies(
             damagePlayer(state, enemy.attackTargetX);
             if (state.ending === "death") return true;
           }
+          const skyLevel = currentLevel(state.campaign);
+          const closestCloud = skyLevel.bounceClouds.reduce<
+            BounceCloud | undefined
+          >(
+            (closest, candidate) =>
+              !closest ||
+              Math.abs(
+                candidate.x + candidate.width / 2 - enemy.attackTargetX,
+              ) < Math.abs(closest.x + closest.width / 2 - enemy.attackTargetX)
+                ? candidate
+                : closest,
+            undefined,
+          );
+          if (enemy.bossType === "sky" && closestCloud) {
+            state.disruptedCloudId = closestCloud.id;
+            state.disruptedCloudSeconds = 1.35;
+            state.stormClouds.push({
+              id: `storm-cloud-${Math.floor(state.worldTime * 1000)}`,
+              x: Math.max(
+                0,
+                Math.min(skyLevel.worldWidth - 164, enemy.attackTargetX + 180),
+              ),
+              y: 362,
+              width: 164,
+              height: 30,
+              pulsePhase: state.worldTime,
+              remainingSeconds: 4,
+            });
+          }
           enemy.vulnerableSeconds = 0.9;
         }
         enemy.specialAttackSeconds = Math.max(
@@ -749,13 +796,18 @@ function updateEnemies(
       enemy.y = enemy.homeY + Math.sin(enemy.age * 3.4) * 24;
       if (enemy.age % 2.8 > 2.1) enemy.speed = 170;
       else enemy.speed = 90;
-    } else if (enemy.kind === "jellyfish") {
+    } else if (enemy.kind === "jellyfish" || enemy.kind === "storm-orb") {
       enemy.y = enemy.homeY + Math.sin(enemy.age * 1.8) * 20;
+    } else if (enemy.kind === "gust") {
+      enemy.y = enemy.homeY + Math.sin(enemy.age * 2.1) * 26;
+    } else if (enemy.kind === "cloud-ray") {
+      enemy.y = enemy.homeY + Math.sin(enemy.age * 2.8) * 46;
     }
 
     const ranged =
       enemy.kind === "thrower" ||
       enemy.kind === "jellyfish" ||
+      enemy.kind === "storm-orb" ||
       enemy.kind === "boss";
     if (
       enemy.kind === "boss" &&
@@ -794,7 +846,9 @@ function updateEnemies(
                   : "fire"
               : enemy.kind === "jellyfish"
                 ? "bubble"
-                : "paper";
+                : enemy.kind === "storm-orb"
+                  ? "electric"
+                  : "paper";
             state.enemyProjectiles.push({
               x: enemy.x + enemy.width / 2,
               y:
@@ -1353,6 +1407,20 @@ export function stepGame(
   updateFireHazards(state, worldDelta);
   const level = currentLevel(state.campaign);
   const player = state.player;
+  state.disruptedCloudSeconds = Math.max(
+    0,
+    state.disruptedCloudSeconds - delta,
+  );
+  if (state.disruptedCloudSeconds === 0) state.disruptedCloudId = null;
+  for (const cloud of state.stormClouds) cloud.remainingSeconds -= delta;
+  state.stormClouds = state.stormClouds.filter(
+    (cloud) => cloud.remainingSeconds > 0,
+  );
+  state.jumpBufferSeconds = Math.max(0, state.jumpBufferSeconds - delta);
+  state.cloudBounceWindowSeconds = Math.max(
+    0,
+    state.cloudBounceWindowSeconds - delta,
+  );
   state.hurtCooldown = Math.max(0, state.hurtCooldown - delta);
   state.knockbackSeconds = Math.max(0, state.knockbackSeconds - delta);
   state.stompProtectionSeconds = Math.max(
@@ -1441,12 +1509,28 @@ export function stepGame(
     boss !== undefined &&
     Math.abs(player.x + player.width / 2 - (boss.x + boss.width / 2)) <= 300;
   const jumpStarted = controls.jump && !state.jumpHeld;
-  if (jumpStarted && (isSwimming || player.jumpsUsed < 2) && !player.crouched) {
-    const jumpSpeed =
-      level.palette === "dungeon" && !nearDungeonBoss ? 1060 : JUMP_SPEED;
-    player.velocityY = -(isSwimming ? SWIM_STROKE_SPEED : jumpSpeed);
-    player.grounded = false;
-    player.jumpsUsed += 1;
+  const cloudLevel = level.bounceClouds.length > 0;
+  if (jumpStarted && !player.crouched) {
+    if (cloudLevel && !isSwimming) {
+      if (state.cloudBounceWindowSeconds > 0) {
+        player.velocityY = -JUMP_SPEED * 1.38;
+        player.grounded = false;
+        state.cloudBounceWindowSeconds = 0;
+        state.jumpBufferSeconds = 0;
+      } else if (player.grounded) {
+        player.velocityY = -JUMP_SPEED;
+        player.grounded = false;
+        player.jumpsUsed += 1;
+      } else {
+        state.jumpBufferSeconds = 0.22;
+      }
+    } else if (isSwimming || player.jumpsUsed < 2) {
+      const jumpSpeed =
+        level.palette === "dungeon" && !nearDungeonBoss ? 1060 : JUMP_SPEED;
+      player.velocityY = -(isSwimming ? SWIM_STROKE_SPEED : jumpSpeed);
+      player.grounded = false;
+      player.jumpsUsed += 1;
+    }
   }
   state.jumpHeld = controls.jump;
 
@@ -1491,15 +1575,41 @@ export function stepGame(
   player.grounded = false;
 
   if (player.velocityY >= 0) {
+    const landedOnCloud = [
+      ...level.bounceClouds.filter(
+        (cloud) => cloud.id !== state.disruptedCloudId,
+      ),
+      ...state.stormClouds,
+    ].find((cloud) => {
+      const overlapsX =
+        player.x < cloud.x + cloud.width && player.x + player.width > cloud.x;
+      return (
+        overlapsX &&
+        previousBottom <= cloud.y &&
+        player.y + player.height >= cloud.y
+      );
+    });
+    if (landedOnCloud) {
+      player.y = landedOnCloud.y - player.height;
+      player.velocityY =
+        state.jumpBufferSeconds > 0 ? -JUMP_SPEED * 1.38 : -590;
+      player.grounded = false;
+      player.jumpsUsed = 0;
+      state.jumpBufferSeconds = 0;
+      state.cloudBounceWindowSeconds = 0.24;
+      state.brickRowHitY = null;
+    }
     const intactBricks = level.bricks.filter(
       (brick) => !state.brokenBricks.includes(brick.id),
     );
-    for (const platform of [
-      ...level.platforms,
-      ...level.solidObstacles,
-      ...state.movingPlatforms,
-      ...intactBricks,
-    ]) {
+    for (const platform of landedOnCloud
+      ? []
+      : [
+          ...level.platforms,
+          ...level.solidObstacles,
+          ...state.movingPlatforms,
+          ...intactBricks,
+        ]) {
       const overlapsX =
         player.x < platform.x + platform.width &&
         player.x + player.width > platform.x;

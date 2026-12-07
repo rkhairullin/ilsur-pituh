@@ -84,7 +84,7 @@ test("renders game-over and completed campaign messages", () => {
   expect(elements.catalog.hidden).toBe(false);
 
   campaign.status = "playing";
-  campaign.levelIndex = 4;
+  campaign.levelIndex = 5;
   advanceLevel(campaign);
   renderCampaignStatus(campaign, elements, new TextElement());
   expect(elements.levelName.textContent).toBe("Логово босса");

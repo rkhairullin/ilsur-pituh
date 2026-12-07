@@ -120,6 +120,56 @@ test("draws the world, platforms, player, and projectiles in the camera view", (
   );
 });
 
+test("draws visible storm clouds and skips clouds outside the camera", () => {
+  vi.stubGlobal("Image", undefined);
+  try {
+    const context = makeContext();
+    const state = createGameState();
+    state.campaign.levelIndex = 4;
+    state.cameraX = 1000;
+    state.disruptedCloudId = LEVELS[4]!.bounceClouds[0]!.id;
+    state.stormClouds = [
+      {
+        id: "storm-cloud-visible",
+        x: 1200,
+        y: 300,
+        width: 164,
+        height: 30,
+        pulsePhase: 0,
+        remainingSeconds: 4,
+      },
+      {
+        id: "storm-cloud-offscreen",
+        x: 3000,
+        y: 300,
+        width: 164,
+        height: 30,
+        pulsePhase: 0,
+        remainingSeconds: 4,
+      },
+    ];
+    const gust = runtimeEnemy(
+      LEVELS[4]!.enemies.find((enemy) => enemy.kind === "gust")!,
+    );
+    gust.flashSeconds = 0.1;
+    state.enemies = [gust];
+    state.enemyProjectiles = [
+      { x: 1300, y: 300, velocityX: -440, velocityY: 0, kind: "electric" },
+    ];
+
+    drawPlatformerScene(context, 960, 540, state);
+
+    expect(context.fillRect).toHaveBeenCalledWith(1220, 317, 125, 10);
+    expect(context.fillRect).not.toHaveBeenCalledWith(3020, 317, 125, 10);
+    expect(context.scale).toHaveBeenCalledWith(-1, 1);
+
+    state.reducedMotion = true;
+    drawPlatformerScene(makeContext(), 960, 540, state);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 test("uses the full cell for an atlas sprite without trim bounds", () => {
   class FakeImage {
     complete = true;
