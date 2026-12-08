@@ -1851,7 +1851,19 @@ test("boss arena bounds the hero until the boss is defeated", () => {
   state.player.grounded = true;
 
   stepGame(state, { ...neutral, right: true }, 0.05);
-  const arenaLeft = boss.homeX - 200;
+  const bossSupport = [
+    ...LEVELS[4]!.platforms,
+    ...LEVELS[4]!.bounceClouds,
+  ].find(
+    (platform) =>
+      platform.x <= boss.homeX + boss.width / 2 &&
+      platform.x + platform.width >= boss.homeX + boss.width / 2 &&
+      Math.abs(platform.y - (boss.y + boss.height)) < 2,
+  );
+  const arenaLeft = Math.max(
+    boss.homeX - 500,
+    bossSupport ? bossSupport.x - state.player.width : boss.homeX - 200,
+  );
   expect(state.player.x).toBeGreaterThanOrEqual(arenaLeft);
   for (let frame = 0; frame < 60; frame += 1) {
     stepGame(state, { ...neutral, left: true }, 0.05);

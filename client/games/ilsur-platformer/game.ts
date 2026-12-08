@@ -45,7 +45,7 @@ const PLAYER_HURT_COOLDOWN_SECONDS = 4.5;
 const PIPE_FLOWER_CYCLE_SECONDS = 4.8;
 const PIPE_FLOWER_TRANSITION_SECONDS = 0.75;
 const ENEMY_DEFEAT_ANIMATION_SECONDS = 0.48;
-const BOSS_ARENA_LEFT_OFFSET = 200;
+const BOSS_ARENA_LEFT_OFFSET = 500;
 const BOSS_ARENA_RIGHT_OFFSET = 900;
 export const SCORE_VALUES = {
   coin: 100,
@@ -1567,7 +1567,21 @@ export function stepGame(
     }
   }
   if (boss && boss.health > 0) {
-    const arenaLeft = boss.homeX - BOSS_ARENA_LEFT_OFFSET;
+    const bossGroundY = boss.y + boss.height;
+    const bossCenterX = boss.homeX + boss.width / 2;
+    const bossSupport = [...level.platforms, ...level.bounceClouds].find(
+      (platform) =>
+        platform.x <= bossCenterX &&
+        platform.x + platform.width >= bossCenterX &&
+        Math.abs(platform.y - bossGroundY) < 2,
+    );
+    const supportLeft = bossSupport
+      ? bossSupport.x - player.width
+      : boss.homeX - 200;
+    const arenaLeft = Math.max(
+      boss.homeX - BOSS_ARENA_LEFT_OFFSET,
+      supportLeft,
+    );
     const arenaRight = boss.homeX + BOSS_ARENA_RIGHT_OFFSET;
     const enteringArena = direction > 0 && nextX >= arenaLeft;
     if (player.x >= arenaLeft || enteringArena) {
