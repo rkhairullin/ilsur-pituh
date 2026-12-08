@@ -707,6 +707,7 @@ function drawStandaloneSprite(
   width: number,
   height: number,
   anchor: "center" | "bottom" | "top" = "center",
+  sizing: "contain" | "stretch" = "contain",
 ): boolean {
   const sprite = getStandaloneSprite(name);
   if (!sprite || typeof context.drawImage !== "function") return false;
@@ -714,8 +715,9 @@ function drawStandaloneSprite(
     width / sprite.naturalWidth,
     height / sprite.naturalHeight,
   );
-  const drawWidth = sprite.naturalWidth * scale;
-  const drawHeight = sprite.naturalHeight * scale;
+  const drawWidth = sizing === "stretch" ? width : sprite.naturalWidth * scale;
+  const drawHeight =
+    sizing === "stretch" ? height : sprite.naturalHeight * scale;
   const drawX = x + (width - drawWidth) / 2;
   const drawY =
     anchor === "bottom"
@@ -1434,6 +1436,7 @@ function drawBounceCloud(
     width: number;
     height: number;
     pulsePhase: number;
+    protectedDuringBossFight?: boolean;
   },
   worldTime: number,
 ) {
@@ -1442,6 +1445,27 @@ function drawBounceCloud(
   const height = cloud.height * pulse;
   const x = cloud.x + (cloud.width - width) / 2;
   const y = cloud.y + cloud.height - height;
+  if (cloud.protectedDuringBossFight) {
+    const tileWidth = height * 3.2;
+    for (let tileX = x; tileX < x + width; tileX += tileWidth) {
+      if (
+        !drawStandaloneSprite(
+          context,
+          "sky-cloud-platform",
+          tileX,
+          y,
+          Math.min(tileWidth, x + width - tileX),
+          height,
+          "top",
+          "stretch",
+        )
+      ) {
+        drawPixelCloudPlatform(context, x, y, width, height);
+        return;
+      }
+    }
+    return;
+  }
   if (
     drawStandaloneSprite(
       context,
@@ -1451,58 +1475,29 @@ function drawBounceCloud(
       width,
       height,
       "bottom",
+      "stretch",
     )
   ) {
     return;
   }
-  pixel(
-    context,
-    x + width * 0.12,
-    y + height * 0.58,
-    width * 0.76,
-    height * 0.34,
-    "#718fae",
-  );
-  pixel(
-    context,
-    x + width * 0.08,
-    y + height * 0.46,
-    width * 0.84,
-    height * 0.34,
-    "#a4c9df",
-  );
-  pixel(
-    context,
-    x + width * 0.18,
-    y + height * 0.29,
-    width * 0.62,
-    height * 0.45,
-    "#eaf8ff",
-  );
-  pixel(
-    context,
-    x + width * 0.31,
-    y + height * 0.1,
-    width * 0.34,
-    height * 0.42,
-    "#ffffff",
-  );
-  pixel(
-    context,
-    x + width * 0.23,
-    y + height * 0.28,
-    width * 0.48,
-    height * 0.12,
-    "#ffffff",
-  );
-  pixel(
-    context,
-    x + width * 0.18,
-    y + height * 0.78,
-    width * 0.64,
-    height * 0.08,
-    "#668bb0",
-  );
+  drawPixelCloudPlatform(context, x, y, width, height);
+}
+
+function drawPixelCloudPlatform(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+) {
+  const scale = height / 40;
+  const unit = 8 * scale;
+  const cloudWidth = unit * 11;
+  const tileCount = Math.max(1, Math.ceil(width / cloudWidth));
+  const stride = (width - cloudWidth) / Math.max(1, tileCount - 1);
+  for (let tile = 0; tile < tileCount; tile += 1) {
+    drawPixelCloud(context, x - unit + tile * stride, y, scale);
+  }
 }
 
 function drawMeadowCloud(
@@ -1915,10 +1910,6 @@ function drawPixelBackground(
       drawStandaloneSprite(context, "sky-cloud-mountain", x, 150, 620, 248);
       drawMeadowCloud(context, x + 42, 54 + (variant % 3) * 18, 1.1, variant);
       drawMeadowCloud(context, x + 368, 92, 0.8, variant + 1);
-      pixel(context, x + 172, 130, 22, 5, "#fff9dc");
-      pixel(context, x + 188, 124, 12, 4, "#fff9dc");
-      pixel(context, x + 476, 226, 34, 7, "#f4fbff");
-      pixel(context, x + 496, 218, 18, 6, "#ffffff");
     } else if (level.palette === "water") {
       pixel(context, x, level.waterSurfaceY! + 12, 620, 200, "#0c5771");
       drawMeadowCloud(context, x + 58, 64, 0.82, variant);
@@ -2088,14 +2079,20 @@ function drawTerrainPlatform(
 ) {
   const colors = environmentPalette[palette];
   if (palette === "sky") {
+    // The cloudstone image's top contour dips by up to 25 px in its
+    // 379 px source. Lift its art by that scaled amount so the flat
+    // collision edge never looks detached from the hero's feet.
+    const contactOffset = Math.ceil((25 / 379) * platform.height) + 2;
     if (
       drawStandaloneSprite(
         context,
         "sky-cloudstone-surface",
         platform.x,
-        platform.y,
+        platform.y - contactOffset,
         platform.width,
-        platform.height,
+        platform.height + contactOffset,
+        "center",
+        "stretch",
       )
     ) {
       return;
@@ -2395,10 +2392,6 @@ function drawGroundDecorations(
           worldTime,
           reducedMotion,
         );
-    }
-    if (level.palette === "sky" && Math.floor(x / 700) % 2 === 0) {
-      pixel(context, x + 370, level.groundY - 18, 34, 10, "#c6ecfb");
-      pixel(context, x + 377, level.groundY - 24, 20, 8, "#f5fcff");
     }
   }
 }
@@ -2931,7 +2924,10 @@ export function drawPlatformerScene(
   }
 
   for (const brick of level.bricks) {
-    if (state.brokenBricks.includes(brick.id) || brick.x >= goal.flagX) {
+    if (
+      state.brokenBricks.includes(brick.id) ||
+      brick.x + brick.width > goal.flagX
+    ) {
       continue;
     }
     const cracked = brick.coins > 0;
@@ -3008,7 +3004,7 @@ export function drawPlatformerScene(
         context,
         "fire-flower",
         flower.x - 4,
-        level.groundY - 42,
+        flower.y,
         42,
         42,
         "bottom",
@@ -3021,7 +3017,7 @@ export function drawPlatformerScene(
         4,
         4,
         flower.x - 4,
-        level.groundY - 42,
+        flower.y,
         42,
         42,
       )

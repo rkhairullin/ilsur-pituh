@@ -909,7 +909,63 @@ test("@visual renders the winter range and grounded trees", async ({
   );
 });
 
-test("a dungeon jump reaches the stalactite ceiling", async ({ page }) => {
+test("@visual shows the sky route above its pulsing clouds", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок неба",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  await page.evaluate(() => window.__ilsurE2E?.startAtLevel(4, true));
+  await expect(page.locator("#level-name")).toHaveText("Небо");
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-status",
+    "paused",
+  );
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-sky-route.png",
+  );
+});
+
+test("@visual shows a sky checkpoint flag on solid ground", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок чекпоинта неба",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  await page.evaluate(async () => {
+    await window.__ilsurE2E?.startAtLevel(4, true, 4955);
+  });
+  await expect(page.locator("#level-name")).toHaveText("Небо");
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-status",
+    "paused",
+  );
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-sky-checkpoint.png",
+  );
+});
+
+test("a dungeon single jump matches the normal jump height", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 960, height: 540 });
   await page.request.post("/login", {
     form: {
@@ -919,22 +975,29 @@ test("a dungeon jump reaches the stalactite ceiling", async ({ page }) => {
   });
   await page.clock.install();
   await page.goto("/ilsur-platformer/");
-  await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, false, 5560));
-
   const state = page.locator("#game-state");
-  let highestPoint = Number(await state.getAttribute("data-player-y"));
-  await page.keyboard.down("Space");
-  for (let frame = 0; frame < 20; frame += 1) {
-    await page.clock.runFor(50);
-    highestPoint = Math.min(
-      highestPoint,
-      Number(await state.getAttribute("data-player-y")),
+  const jumpHeight = async (levelIndex: number) => {
+    await page.evaluate(
+      (index) => window.__ilsurE2E?.startAtLevel(index),
+      levelIndex,
     );
-  }
-  await page.keyboard.up("Space");
+    const startY = Number(await state.getAttribute("data-player-y"));
+    let highestPoint = startY;
+    await page.keyboard.down("Space");
+    for (let frame = 0; frame < 20; frame += 1) {
+      await page.clock.runFor(50);
+      highestPoint = Math.min(
+        highestPoint,
+        Number(await state.getAttribute("data-player-y")),
+      );
+    }
+    await page.keyboard.up("Space");
+    return startY - highestPoint;
+  };
 
-  expect(highestPoint).toBeGreaterThanOrEqual(108);
-  expect(highestPoint).toBeLessThanOrEqual(112);
+  const normalJumpHeight = await jumpHeight(0);
+  const dungeonJumpHeight = await jumpHeight(1);
+  expect(Math.abs(dungeonJumpHeight - normalJumpHeight)).toBeLessThanOrEqual(3);
 });
 
 test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
@@ -1029,7 +1092,8 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
       "data-boss-health",
       index === 5 ? "9" : "6",
     );
-    await captureBossScreenshot(`third-game-boss-${bossType}.png`);
+    if (bossType !== "sky")
+      await captureBossScreenshot(`third-game-boss-${bossType}.png`);
     const screenshotBossPose = async (
       pose: "attack" | "dive" | "fire" | "hurt" | "defeated",
       poseName = pose,
@@ -1039,9 +1103,10 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
           window.__ilsurE2E?.showBossPose(index, nextPose),
         { index, nextPose: pose },
       );
-      await captureBossScreenshot(
-        `third-game-boss-${bossType}-${poseName}.png`,
-      );
+      if (bossType !== "sky")
+        await captureBossScreenshot(
+          `third-game-boss-${bossType}-${poseName}.png`,
+        );
     };
     await screenshotBossPose("attack");
     if (bossType === "dungeon") await screenshotBossPose("dive");
@@ -1053,6 +1118,40 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
     screenshotFailures,
     "Review every boss screenshot failure before updating the Linux baselines",
   ).toEqual([]);
+});
+
+test("@visual shows the continuous cloud under the sky boss", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок облачной арены",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  const state = page.locator("#game-state");
+  await page.evaluate(() => window.__ilsurE2E?.startAtBossCheckpoint(4, true));
+  await expect(state).toHaveAttribute("data-boss-type", "sky");
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-boss-sky.png",
+  );
+  const screenshotBossPose = async (pose: "attack" | "hurt" | "defeated") => {
+    await page.evaluate((nextPose) => {
+      window.__ilsurE2E?.showBossPose(4, nextPose);
+    }, pose);
+    await expect(page.locator("#scene")).toHaveScreenshot(
+      `third-game-boss-sky-${pose}.png`,
+    );
+  };
+  await screenshotBossPose("attack");
+  await screenshotBossPose("hurt");
+  await screenshotBossPose("defeated");
 });
 
 test("pause and resume stop and restart the level timer", async ({ page }) => {

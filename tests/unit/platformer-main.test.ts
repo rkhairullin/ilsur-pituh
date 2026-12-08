@@ -295,7 +295,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(biomeArtUrls["water-seaweed-a"]).toContain("water-seaweed-a.webp");
   expect(biomeArtUrls["snow-mountain-a"]).toContain("snow-mountain-a.webp");
   expect(biomeArtUrls["boss-skull"]).toContain("boss-skull.webp");
-  expect(() => e2eWindow.__ilsurE2E!.startAtLevel(99)).toThrow(
+  await expect(e2eWindow.__ilsurE2E!.startAtLevel(99)).rejects.toThrow(
     "Уровень не найден",
   );
   await e2eWindow.__ilsurE2E!.startAtLevel(1, true, 4100);
@@ -306,7 +306,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   await e2eWindow.__ilsurE2E!.startAtLevel(1);
   harness.advance(0);
   expect(harness.output.dataset.status).toBe("playing");
-  expect(() => e2eWindow.__ilsurE2E!.startAtBossCheckpoint(99)).toThrow(
+  await expect(e2eWindow.__ilsurE2E!.startAtBossCheckpoint(99)).rejects.toThrow(
     "Для уровня нет босса",
   );
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1);

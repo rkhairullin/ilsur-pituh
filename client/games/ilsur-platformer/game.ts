@@ -45,6 +45,8 @@ const PLAYER_HURT_COOLDOWN_SECONDS = 4.5;
 const PIPE_FLOWER_CYCLE_SECONDS = 4.8;
 const PIPE_FLOWER_TRANSITION_SECONDS = 0.75;
 const ENEMY_DEFEAT_ANIMATION_SECONDS = 0.48;
+const BOSS_ARENA_LEFT_OFFSET = 500;
+const BOSS_ARENA_RIGHT_OFFSET = 900;
 export const SCORE_VALUES = {
   coin: 100,
   enemy: 200,
@@ -91,6 +93,7 @@ export interface Enemy extends EnemySpawn {
   attackCooldown: number;
   windupSeconds: number;
   vulnerableSeconds: number;
+  damagedDuringRecovery: boolean;
   flashSeconds: number;
   visible: boolean;
   maxHealth: number;
@@ -346,6 +349,7 @@ function createEnemies(definitions: EnemySpawn[]) {
     attackCooldown: enemy.kind === "boss" ? 1.2 : 2.8,
     windupSeconds: 0,
     vulnerableSeconds: 0,
+    damagedDuringRecovery: false,
     flashSeconds: 0,
     visible: true,
     maxHealth: enemy.health,
@@ -536,9 +540,15 @@ function damageEnemy(
   enemy: Enemy,
   knockbackDirection = enemy.direction,
 ) {
-  if (enemy.kind === "boss" && enemy.vulnerableSeconds <= 0) return;
+  if (
+    enemy.kind === "boss" &&
+    (enemy.vulnerableSeconds <= 0 || enemy.damagedDuringRecovery)
+  ) {
+    return;
+  }
   enemy.health -= 1;
   enemy.flashSeconds = 0.18;
+  if (enemy.kind === "boss") enemy.damagedDuringRecovery = true;
   if (enemy.health > 0) return;
   state.enemies = state.enemies.filter((item) => item.id !== enemy.id);
   state.defeatedEnemies.push({
@@ -695,6 +705,7 @@ function updateEnemies(
           enemy.x = Math.max(leftBound, Math.min(rightBound, enemy.x));
           enemy.bossAttackMode = "none";
           enemy.vulnerableSeconds = 0.9;
+          enemy.damagedDuringRecovery = false;
           enemy.attackCooldown = 1.8;
         }
       } else if (
@@ -716,6 +727,7 @@ function updateEnemies(
           enemy.y = enemy.homeY;
           enemy.bossAttackMode = "none";
           enemy.vulnerableSeconds = 0.9;
+          enemy.damagedDuringRecovery = false;
           enemy.attackCooldown = 1.8;
         }
       } else if (
@@ -733,18 +745,19 @@ function updateEnemies(
             if (state.ending === "death") return true;
           }
           const skyLevel = currentLevel(state.campaign);
-          const closestCloud = skyLevel.bounceClouds.reduce<
-            BounceCloud | undefined
-          >(
-            (closest, candidate) =>
-              !closest ||
-              Math.abs(
-                candidate.x + candidate.width / 2 - enemy.attackTargetX,
-              ) < Math.abs(closest.x + closest.width / 2 - enemy.attackTargetX)
-                ? candidate
-                : closest,
-            undefined,
-          );
+          const closestCloud = skyLevel.bounceClouds
+            .filter((candidate) => !candidate.protectedDuringBossFight)
+            .reduce<BounceCloud | undefined>(
+              (closest, candidate) =>
+                !closest ||
+                Math.abs(
+                  candidate.x + candidate.width / 2 - enemy.attackTargetX,
+                ) <
+                  Math.abs(closest.x + closest.width / 2 - enemy.attackTargetX)
+                  ? candidate
+                  : closest,
+              undefined,
+            );
           if (enemy.bossType === "sky" && closestCloud) {
             state.disruptedCloudId = closestCloud.id;
             state.disruptedCloudSeconds = 1.35;
@@ -762,6 +775,7 @@ function updateEnemies(
             });
           }
           enemy.vulnerableSeconds = 0.9;
+          enemy.damagedDuringRecovery = false;
         }
         enemy.specialAttackSeconds = Math.max(
           0,
@@ -879,6 +893,7 @@ function updateEnemies(
             if (bossShot) {
               enemy.bossAttackMode = "none";
               enemy.vulnerableSeconds = 0.85;
+              enemy.damagedDuringRecovery = false;
             }
             enemy.attackCooldown = bossShot ? 1.8 : 2.8;
           }
@@ -1406,6 +1421,7 @@ export function stepGame(
   const worldDelta = delta * encoreSpeedMultiplier(state.campaign.encoreLevel);
   updateFireHazards(state, worldDelta);
   const level = currentLevel(state.campaign);
+  const flagX = levelGoalLayout(level, state.campaign.levelIndex).flagX;
   const player = state.player;
   state.disruptedCloudSeconds = Math.max(
     0,
@@ -1504,10 +1520,6 @@ export function stepGame(
   if (direction !== 0) player.facing = direction < 0 ? -1 : 1;
 
   const boss = state.enemies.find((enemy) => enemy.kind === "boss");
-  const nearDungeonBoss =
-    level.palette === "dungeon" &&
-    boss !== undefined &&
-    Math.abs(player.x + player.width / 2 - (boss.x + boss.width / 2)) <= 300;
   const jumpStarted = controls.jump && !state.jumpHeld;
   const cloudLevel = level.bounceClouds.length > 0;
   if (jumpStarted && !player.crouched) {
@@ -1525,9 +1537,7 @@ export function stepGame(
         state.jumpBufferSeconds = 0.22;
       }
     } else if (isSwimming || player.jumpsUsed < 2) {
-      const jumpSpeed =
-        level.palette === "dungeon" && !nearDungeonBoss ? 1060 : JUMP_SPEED;
-      player.velocityY = -(isSwimming ? SWIM_STROKE_SPEED : jumpSpeed);
+      player.velocityY = -(isSwimming ? SWIM_STROKE_SPEED : JUMP_SPEED);
       player.grounded = false;
       player.jumpsUsed += 1;
     }
@@ -1556,6 +1566,28 @@ export function stepGame(
       player.velocityX = 0;
     }
   }
+  if (boss && boss.health > 0) {
+    const bossGroundY = boss.y + boss.height;
+    const bossCenterX = boss.homeX + boss.width / 2;
+    const bossSupport = [...level.platforms, ...level.bounceClouds].find(
+      (platform) =>
+        platform.x <= bossCenterX &&
+        platform.x + platform.width >= bossCenterX &&
+        Math.abs(platform.y - bossGroundY) < 2,
+    );
+    const supportLeft = bossSupport
+      ? bossSupport.x - player.width
+      : boss.homeX - 200;
+    const arenaLeft = Math.max(
+      boss.homeX - BOSS_ARENA_LEFT_OFFSET,
+      supportLeft,
+    );
+    const arenaRight = boss.homeX + BOSS_ARENA_RIGHT_OFFSET;
+    const enteringArena = direction > 0 && nextX >= arenaLeft;
+    if (player.x >= arenaLeft || enteringArena) {
+      nextX = Math.max(arenaLeft, Math.min(nextX, arenaRight));
+    }
+  }
   const approachingBossFromAbove =
     boss !== undefined &&
     player.velocityY >= 0 &&
@@ -1573,6 +1605,16 @@ export function stepGame(
     (GRAVITY * (1 - submersion) + WATER_GRAVITY * submersion) * delta;
   player.y += player.velocityY * delta;
   player.grounded = false;
+
+  if (
+    player.velocityY < 0 &&
+    level.jumpCeilingY !== null &&
+    previousBottom - player.height >= level.jumpCeilingY &&
+    player.y <= level.jumpCeilingY
+  ) {
+    player.y = level.jumpCeilingY;
+    player.velocityY = 0;
+  }
 
   if (player.velocityY >= 0) {
     const landedOnCloud = [
@@ -1600,7 +1642,9 @@ export function stepGame(
       state.brickRowHitY = null;
     }
     const intactBricks = level.bricks.filter(
-      (brick) => !state.brokenBricks.includes(brick.id),
+      (brick) =>
+        brick.x + brick.width <= flagX &&
+        !state.brokenBricks.includes(brick.id),
     );
     for (const platform of landedOnCloud
       ? []
@@ -1645,6 +1689,7 @@ export function stepGame(
   const previousTop = previousBottom - player.height;
   const overlappingBrick = level.bricks.find(
     (brick: Brick) =>
+      brick.x + brick.width <= flagX &&
       !state.brokenBricks.includes(brick.id) &&
       player.x < brick.x + brick.width &&
       player.x + player.width > brick.x &&
