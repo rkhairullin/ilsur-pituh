@@ -116,6 +116,7 @@ export interface SecretRoom {
 export interface BounceCloud extends Platform {
   id: string;
   pulsePhase: number;
+  protectedDuringBossFight?: boolean;
 }
 
 export interface LevelDefinition {
@@ -124,6 +125,7 @@ export interface LevelDefinition {
   palette: "meadow" | "dungeon" | "water" | "mountains" | "sky" | "boss";
   worldWidth: number;
   groundY: number;
+  jumpCeilingY: number | null;
   waterSurfaceY: number | null;
   platforms: Platform[];
   pipes: PipeDefinition[];
@@ -156,6 +158,7 @@ export interface CampaignState {
 }
 
 const groundY = 450;
+const skyBrickBaseY = 260;
 const standardWorldWidth = 13000;
 const bossWorldWidth = 14000;
 
@@ -293,19 +296,23 @@ function createSkyCloudRoute(): Platform[] {
   return route;
 }
 
-function buildGround(worldWidth: number, pits: Array<[number, number]>) {
+function buildGround(
+  worldWidth: number,
+  pits: Array<[number, number]>,
+  surfaceY = groundY,
+) {
   const sortedPits = [...pits].sort(([left], [right]) => left - right);
   const platforms: Platform[] = [];
   let start = 0;
   for (const [x, width] of sortedPits) {
     if (x > start)
-      platforms.push({ x: start, y: groundY, width: x - start, height: 90 });
+      platforms.push({ x: start, y: surfaceY, width: x - start, height: 90 });
     start = x + width;
   }
   if (start < worldWidth) {
     platforms.push({
       x: start,
-      y: groundY,
+      y: surfaceY,
       width: worldWidth - start,
       height: 90,
     });
@@ -328,7 +335,11 @@ function createStairs(
   }));
 }
 
-function brickClusters(starts: number[], keepOriginalHeight: number[] = []) {
+function brickClusters(
+  starts: number[],
+  keepOriginalHeight: number[] = [],
+  baseY = groundY,
+) {
   const patterns: Array<Array<[number, number]>> = [
     [
       [0, 0],
@@ -403,7 +414,7 @@ function brickClusters(starts: number[], keepOriginalHeight: number[] = []) {
     patterns[clusterIndex % patterns.length]!.map(
       ([offsetX, offsetY], index) => ({
         x: start + offsetX,
-        y: groundY - (keepOriginalHeight.includes(start) ? 120 : 136) + offsetY,
+        y: baseY - (keepOriginalHeight.includes(start) ? 120 : 136) + offsetY,
         coins:
           (index + clusterIndex) % 6 === 0
             ? 2
@@ -438,11 +449,14 @@ export function createLevel(options: {
   bounceClouds?: Platform[];
   bossArena?: boolean;
   bossType?: BossType;
+  jumpCeilingY?: number | null;
 }): LevelDefinition {
   const bossType =
     options.bossType ?? (options.bossArena ? "final" : undefined);
   const hasBoss = bossType !== undefined;
   const worldWidth = hasBoss ? bossWorldWidth : standardWorldWidth;
+  const levelGroundY = groundY;
+  const bossX = hasBoss ? worldWidth - 1510 : null;
   const bossShelters: Platform[] =
     bossType === "final"
       ? [
@@ -450,12 +464,45 @@ export function createLevel(options: {
           { x: worldWidth - 1430, y: 318, width: 116, height: 20 },
         ]
       : [];
+  const skyArenaCloudX = bossType === "sky" ? Math.max(0, bossX! - 180) : null;
   const maxJumpPitWidth = options.palette === "sky" ? 615 : 128;
   const pits = [...(options.pits ?? [])]
     .sort(([left], [right]) => left - right)
     .map(
       ([x, width]) => [x, Math.min(width, maxJumpPitWidth)] as [number, number],
     );
+  const hardPlatforms = [
+    ...buildGround(worldWidth, pits, levelGroundY),
+    ...(options.platforms ?? []),
+    ...bossShelters,
+  ].flatMap((platform) => {
+    if (skyArenaCloudX === null) return [platform];
+    if (platform.x >= skyArenaCloudX) return [];
+    const width = Math.min(platform.width, skyArenaCloudX - platform.x);
+    return width >= 42 ? [{ ...platform, width }] : [];
+  });
+  let bounceClouds: BounceCloud[] = (options.bounceClouds ?? []).map(
+    (cloud, index) => ({
+      ...cloud,
+      id: `sky-cloud-${index + 1}`,
+      pulsePhase: (index % 5) * 0.72,
+    }),
+  );
+  if (bossType === "sky") {
+    const arenaCloudX = skyArenaCloudX!;
+    bounceClouds = [
+      ...bounceClouds.filter((cloud) => cloud.x + cloud.width <= arenaCloudX),
+      {
+        id: "sky-boss-arena-cloud",
+        x: arenaCloudX,
+        y: levelGroundY,
+        width: worldWidth - arenaCloudX,
+        height: 60,
+        pulsePhase: 0,
+        protectedDuringBossFight: true,
+      },
+    ];
+  }
   const checkpointXs = [
     0,
     worldWidth * 0.32,
@@ -471,7 +518,6 @@ export function createLevel(options: {
     }
     return Math.min(spawnX, worldWidth - 80);
   });
-  const bossX = bossType ? worldWidth - 1510 : null;
   const lastCheckpointIndex = checkpointSpawnXs.length - 1;
   if (
     bossX !== null &&
@@ -534,7 +580,9 @@ export function createLevel(options: {
       candidate < worldWidth - 100 &&
       (!options.bossArena || candidate >= 1400) &&
       checkpointSpawnXs.every(
-        (spawnX) => Math.abs(spawnX - candidate) >= 400,
+        (spawnX) =>
+          Math.abs(spawnX - candidate) >=
+          (options.palette === "sky" ? 180 : 400),
       ) &&
       (!isPipeFlower ||
         !obstacles.some(
@@ -569,6 +617,7 @@ export function createLevel(options: {
   });
   const pipes: PipeDefinition[] = obstacles.map((obstacle, index) => ({
     ...obstacle,
+    y: options.palette === "sky" ? levelGroundY - obstacle.height : obstacle.y,
     id: `${options.palette}-pipe-${index + 1}`,
     kind: flowerPipeIndexes.has(index)
       ? "flower"
@@ -597,7 +646,7 @@ export function createLevel(options: {
         id: `${options.palette}-pipe-special-${enemyIndex + 1}`,
         kind: "flower",
         x,
-        y: groundY - 84,
+        y: levelGroundY - 84,
         width: 72,
         height: 84,
       });
@@ -657,24 +706,29 @@ export function createLevel(options: {
             ? "jellyfish"
             : "fish"
           : options.palette === "sky"
-            ? ("storm-orb" as const)
+            ? index % 2 === 0
+              ? "storm-orb"
+              : "cloud-ray"
             : commonLandEnemyKinds[index % commonLandEnemyKinds.length]!;
-      const isFlying = kind === "flyer";
+      const isFlying =
+        kind === "flyer" || kind === "cloud-ray" || kind === "storm-orb";
       return {
         id: `${options.palette}-${kind}-common-${index + 1}`,
         kind,
         x,
         y:
-          groundY -
+          levelGroundY -
           (kind === "storm-orb"
             ? 220
-            : kind === "jellyfish"
-              ? 190
-              : kind === "fish"
-                ? 160
-                : isFlying
-                  ? 150
-                  : 42),
+            : kind === "cloud-ray"
+              ? 170
+              : kind === "jellyfish"
+                ? 190
+                : kind === "fish"
+                  ? 160
+                  : isFlying
+                    ? 150
+                    : 42),
         width: 42,
         height: 42,
         patrolDistance: 100,
@@ -692,7 +746,7 @@ export function createLevel(options: {
           kind,
           x,
           y:
-            groundY -
+            levelGroundY -
             (kind === "storm-orb"
               ? 230
               : kind === "gust" || kind === "cloud-ray"
@@ -735,7 +789,7 @@ export function createLevel(options: {
             kind: "boss" as const,
             bossType,
             x: bossX!,
-            y: groundY - 104,
+            y: levelGroundY - 112,
             width: 112,
             height: 112,
             patrolDistance: 180,
@@ -748,12 +802,62 @@ export function createLevel(options: {
   const fireHazards = (options.fireHazardXs ?? []).map((x, index) => ({
     id: `${options.palette}-firebar-${index + 1}`,
     x,
-    y: groundY - 84,
+    y: levelGroundY - 84,
     length: 74,
     periodSeconds: 2.8,
     activeSeconds: 0.75,
     phaseSeconds: index * 1.2,
   }));
+  const placedEnemies =
+    options.palette === "sky"
+      ? enemySpawns.map((enemy) => {
+          if (
+            !["walker", "thrower", "burrower", "armored"].includes(enemy.kind)
+          )
+            return enemy;
+          const supports = hardPlatforms.filter(
+            (surface) => surface.width >= enemy.width,
+          );
+          const surface = supports.reduce<
+            (typeof supports)[number] | undefined
+          >((closest, candidate) => {
+            const candidateX = Math.max(
+              candidate.x,
+              Math.min(enemy.x, candidate.x + candidate.width - enemy.width),
+            );
+            const distance = Math.abs(candidateX - enemy.x);
+            const closestX = closest
+              ? Math.max(
+                  closest.x,
+                  Math.min(enemy.x, closest.x + closest.width - enemy.width),
+                )
+              : Number.POSITIVE_INFINITY;
+            return distance < Math.abs(closestX - enemy.x)
+              ? candidate
+              : closest;
+          }, undefined);
+          if (!surface) return enemy;
+          const x = Math.max(
+            surface.x + enemy.patrolDistance / 2,
+            Math.min(
+              enemy.x,
+              surface.x +
+                surface.width -
+                enemy.width -
+                enemy.patrolDistance / 2,
+            ),
+          );
+          return {
+            ...enemy,
+            x,
+            y: surface.y - enemy.height,
+            patrolDistance: Math.min(
+              enemy.patrolDistance,
+              Math.max(0, surface.width - enemy.width),
+            ),
+          };
+        })
+      : enemySpawns;
   for (const pipe of pipes.filter(
     (candidate) => candidate.kind === "firebar",
   )) {
@@ -810,19 +914,52 @@ export function createLevel(options: {
     }
     return x;
   };
+  const skySurfaceFor = (preferredX: number, width: number) => {
+    const surfaces = [...hardPlatforms, ...bounceClouds];
+    const surface = surfaces.reduce<(typeof surfaces)[number] | undefined>(
+      (closest, candidate) => {
+        if (candidate.width < width) return closest;
+        const candidateCenter = candidate.x + candidate.width / 2;
+        const currentCenter = closest
+          ? closest.x + closest.width / 2
+          : Number.POSITIVE_INFINITY;
+        return Math.abs(candidateCenter - preferredX - width / 2) <
+          Math.abs(currentCenter - preferredX - width / 2)
+          ? candidate
+          : closest;
+      },
+      undefined,
+    );
+    if (!surface) return { x: preferredX, y: levelGroundY };
+    const x = Math.max(
+      surface.x,
+      Math.min(preferredX, surface.x + surface.width - width),
+    );
+    return { x, y: surface.y };
+  };
+  const placeSkyPickup = (
+    preferredX: number,
+    width: number,
+    height: number,
+    verticalOffset: number,
+  ) => {
+    const candidateX = safePickupX(preferredX);
+    const surface = skySurfaceFor(candidateX, width);
+    return {
+      x: surface.x,
+      y: surface.y - height - verticalOffset,
+    };
+  };
 
   return {
     name: options.name,
     location: options.location,
     palette: options.palette,
     worldWidth,
-    groundY,
+    groundY: levelGroundY,
+    jumpCeilingY: options.jumpCeilingY ?? null,
     waterSurfaceY: options.palette === "water" ? 210 : null,
-    platforms: [
-      ...buildGround(worldWidth, pits),
-      ...(options.platforms ?? []),
-      ...bossShelters,
-    ],
+    platforms: hardPlatforms,
     pipes,
     solidObstacles: [
       ...pipes.map(({ id: _id, kind: _kind, ...obstacle }) => obstacle),
@@ -844,15 +981,37 @@ export function createLevel(options: {
         .filter((x): x is number => x !== undefined)
         .map((x, index) => ({
           id: `${options.palette}-mushroom-${index + 1}`,
-          x: safePickupX(x),
-          y: groundY - 45,
+          ...(options.palette === "sky"
+            ? placeSkyPickup(x, 42, 44, 0)
+            : { x: safePickupX(x), y: levelGroundY - 45 }),
         })),
       ...(bossType
         ? [
             {
               id: `${bossType}-boss-mushroom`,
-              x: safePickupX(worldWidth - (bossType === "final" ? 1950 : 1760)),
-              y: groundY - 45,
+              ...(options.palette === "sky"
+                ? placeSkyPickup(
+                    worldWidth -
+                      (bossType === "final"
+                        ? 1950
+                        : bossType === "mountains"
+                          ? 1900
+                          : 1760),
+                    42,
+                    44,
+                    0,
+                  )
+                : {
+                    x: safePickupX(
+                      worldWidth -
+                        (bossType === "final"
+                          ? 1950
+                          : bossType === "mountains"
+                            ? 1900
+                            : 1760),
+                    ),
+                    y: levelGroundY - 45,
+                  }),
             },
           ]
         : []),
@@ -860,15 +1019,37 @@ export function createLevel(options: {
     fireFlowerPickups: [
       ...(options.fireFlowerXs ?? []).map((x, index) => ({
         id: `${options.palette}-flower-${index + 1}`,
-        x: safePickupX(x),
-        y: groundY - 48,
+        ...(options.palette === "sky"
+          ? placeSkyPickup(x, 46, 42, 0)
+          : { x: safePickupX(x), y: levelGroundY - 42 }),
       })),
       ...(bossType
         ? [
             {
               id: `${bossType}-boss-flower`,
-              x: safePickupX(worldWidth - (bossType === "final" ? 1750 : 1700)),
-              y: groundY - 48,
+              ...(options.palette === "sky"
+                ? placeSkyPickup(
+                    worldWidth -
+                      (bossType === "final"
+                        ? 1750
+                        : bossType === "mountains"
+                          ? 1650
+                          : 1700),
+                    46,
+                    42,
+                    0,
+                  )
+                : {
+                    x: safePickupX(
+                      worldWidth -
+                        (bossType === "final"
+                          ? 1750
+                          : bossType === "mountains"
+                            ? 1650
+                            : 1700),
+                    ),
+                    y: levelGroundY - 42,
+                  }),
             },
           ]
         : []),
@@ -895,12 +1076,8 @@ export function createLevel(options: {
     ].filter((coin) => coin.x >= 0 && coin.x + 16 <= worldWidth),
     fireHazards,
     movingPlatforms,
-    bounceClouds: (options.bounceClouds ?? []).map((cloud, index) => ({
-      ...cloud,
-      id: `sky-cloud-${index + 1}`,
-      pulsePhase: (index % 5) * 0.72,
-    })),
-    enemies: enemySpawns,
+    bounceClouds,
+    enemies: placedEnemies,
     bossShelters,
     secretRoom: options.secretRoom ?? null,
     checkpoints: checkpointXs.map((x, index) => {
@@ -908,7 +1085,7 @@ export function createLevel(options: {
         bossType !== undefined && index === lastCheckpointIndex;
       const spawnX = checkpointSpawnXs[index]!;
       return {
-        x: isBossCheckpoint ? spawnX : x,
+        x: isBossCheckpoint || options.palette === "sky" ? spawnX : x,
         spawnX,
       };
     }),
@@ -1000,6 +1177,8 @@ export const LEVELS: LevelDefinition[] = [
     palette: "dungeon",
     bossType: "dungeon",
     durationSeconds: NORMAL_LEVEL_SECONDS,
+    // Let the hero reach the tips of the shortest stalactites.
+    jumpCeilingY: 80,
     pits: [
       [1500, 160],
       [2200, 168],
@@ -1189,7 +1368,7 @@ export const LEVELS: LevelDefinition[] = [
     ]),
     pickupX: 500,
     pickupXs: [4900, 9250],
-    fireFlowerXs: [650, 900, 3450, 9350],
+    fireFlowerXs: [800, 1200, 3450, 8600],
     enemyXs: [1350, 2900, 3600, 4500, 7600, 10100, 11500],
     enemyKinds: [
       "walker",
@@ -1244,23 +1423,22 @@ export const LEVELS: LevelDefinition[] = [
       [12470, 400],
     ],
     platforms: [
-      { x: 1800, y: 330, width: 170, height: 18 },
-      { x: 4500, y: 326, width: 180, height: 18 },
-      { x: 7200, y: 322, width: 170, height: 18 },
-      { x: 9900, y: 328, width: 180, height: 18 },
-      { x: 12300, y: 354, width: 360, height: 18 },
+      { x: 1800, y: 270, width: 170, height: 18 },
+      { x: 4500, y: 266, width: 180, height: 18 },
+      { x: 7200, y: 262, width: 170, height: 18 },
+      { x: 9900, y: 268, width: 180, height: 18 },
     ],
     bounceClouds: createSkyCloudRoute(),
     solidObstacles: [
-      { x: 2700, y: 372, width: 66, height: 78 },
-      { x: 7350, y: 368, width: 64, height: 82 },
-      { x: 11100, y: 370, width: 62, height: 80 },
+      { x: 2305, y: 372, width: 66, height: 78 },
+      { x: 4122, y: 368, width: 64, height: 82 },
+      { x: 8584, y: 370, width: 62, height: 80 },
     ],
-    bricks: brickClusters([240, 4980, 12100]),
+    bricks: brickClusters([240, 4980, 12100], [], skyBrickBaseY),
     pickupX: 500,
     pickupXs: [6030, 10900],
     fireFlowerXs: [900, 5100, 9450, 12450],
-    enemyXs: [1150, 2200, 3300, 4400, 5500, 6600, 7700, 8800, 9900, 11000],
+    enemyXs: [1150, 2200, 3300, 4400, 5500, 6600, 7700, 8800, 9900, 12260],
     enemyKinds: [
       "gust",
       "walker",
@@ -1268,10 +1446,10 @@ export const LEVELS: LevelDefinition[] = [
       "storm-orb",
       "cloud-ray",
       "gust",
-      "storm-orb",
+      "cloud-ray",
       "cloud-ray",
       "gust",
-      "storm-orb",
+      "cloud-ray",
     ],
     coinArcs: [
       { x: 1000, y: 260, rise: 56 },

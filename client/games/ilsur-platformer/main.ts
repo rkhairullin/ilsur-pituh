@@ -204,9 +204,10 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
     biomeArtUrls() {
       return BIOME_ART_URLS;
     },
-    startAtLevel(levelIndex, paused = false, cameraX = 0) {
+    async startAtLevel(levelIndex, paused = false, cameraX = 0) {
       const level = LEVELS[levelIndex];
       if (!level) throw new Error("Уровень не найден");
+      await preloadSceneArtwork();
       game = createGameState(0, { levelIndex, checkpointIndex: 0 });
       game.cameraX = Math.floor(
         Math.max(0, Math.min(cameraX, level.worldWidth - VIEW_WIDTH)),
@@ -215,11 +216,11 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       if (paused) game.campaign.status = "paused";
       previousFrameTime = null;
       updateStatus();
-      return preloadSceneArtwork();
     },
-    startAtBossCheckpoint(levelIndex, paused = false) {
+    async startAtBossCheckpoint(levelIndex, paused = false) {
       const level = LEVELS[levelIndex];
       if (!level?.bossType) throw new Error("Для уровня нет босса");
+      await preloadSceneArtwork();
       game = createGameState(0, {
         levelIndex,
         checkpointIndex: level.checkpoints.length - 1,
@@ -241,7 +242,6 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
         game.bossIntroText = BOSS_DESIGNS[level.bossType].taunt;
       }
       previousFrameTime = null;
-      return preloadSceneArtwork();
     },
     showBossPose(levelIndex, pose) {
       const level = LEVELS[levelIndex];

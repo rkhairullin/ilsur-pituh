@@ -255,6 +255,151 @@ test("places a themed, mandatory boss with the two power-ups before each castle"
   expect(LEVELS[5]!.bossShelters).toHaveLength(2);
 });
 
+test("keeps sky pickups and walking enemies attached to playable surfaces", () => {
+  const sky = LEVELS[4]!;
+  const walkableKinds = new Set(["walker", "thrower", "burrower", "armored"]);
+
+  for (const pickup of sky.growthPickups) {
+    expect(
+      [...sky.platforms, ...sky.bounceClouds].some(
+        (surface) =>
+          pickup.x >= surface.x &&
+          pickup.x + 42 <= surface.x + surface.width &&
+          Math.abs(pickup.y + 44 - surface.y) <= 1,
+      ),
+      `${pickup.id} must rest on a solid surface or cloud`,
+    ).toBe(true);
+  }
+  for (const pickup of sky.fireFlowerPickups) {
+    expect(
+      [...sky.platforms, ...sky.bounceClouds].some(
+        (surface) =>
+          pickup.x >= surface.x &&
+          pickup.x + 46 <= surface.x + surface.width &&
+          Math.abs(pickup.y + 42 - surface.y) <= 1,
+      ),
+      `${pickup.id} must rest on a solid surface or cloud`,
+    ).toBe(true);
+  }
+  for (const enemy of sky.enemies.filter((item) =>
+    walkableKinds.has(item.kind),
+  )) {
+    expect(
+      sky.platforms.some(
+        (surface) =>
+          enemy.x >= surface.x &&
+          enemy.x + enemy.width <= surface.x + surface.width &&
+          Math.abs(enemy.y + enemy.height - surface.y) <= 1,
+      ),
+      `${enemy.id} must walk on a hard platform`,
+    ).toBe(true);
+    expect(enemy.patrolDistance).toBeLessThanOrEqual(
+      sky.platforms.find(
+        (surface) =>
+          enemy.x >= surface.x &&
+          enemy.x + enemy.width <= surface.x + surface.width &&
+          Math.abs(enemy.y + enemy.height - surface.y) <= 1,
+      )!.width - enemy.width,
+    );
+  }
+});
+
+test("keeps sky pipes accessible and reduces ranged enemies with cloud rays", () => {
+  const sky = LEVELS[4]!;
+  expect(sky.groundY).toBe(450);
+  for (const checkpoint of sky.checkpoints.slice(1)) {
+    expect(checkpoint.x).toBe(checkpoint.spawnX);
+    expect(
+      sky.platforms.some(
+        (surface) =>
+          checkpoint.x >= surface.x &&
+          checkpoint.x <= surface.x + surface.width &&
+          surface.y === sky.groundY,
+      ),
+      `checkpoint ${checkpoint.x} must have a solid surface under its flag`,
+    ).toBe(true);
+  }
+  for (const cloud of sky.bounceClouds) {
+    if (cloud.id === "sky-boss-arena-cloud") continue;
+    expect(cloud.y + cloud.height).toBeLessThan(sky.groundY);
+  }
+  for (const surface of sky.platforms.filter(
+    (platform) => platform.y < sky.groundY,
+  )) {
+    for (const cloud of sky.bounceClouds) {
+      expect(
+        surface.y,
+        `hard surface ${surface.x} must be above every bouncing cloud ${cloud.id}`,
+      ).toBeLessThan(cloud.y);
+    }
+  }
+  expect(sky.bricks.every((brick) => brick.y + brick.height < 300)).toBe(true);
+  for (const pipe of sky.pipes) {
+    expect(
+      sky.platforms.some(
+        (surface) =>
+          pipe.x >= surface.x &&
+          pipe.x + pipe.width <= surface.x + surface.width &&
+          Math.abs(pipe.y + pipe.height - surface.y) <= 1,
+      ),
+      `${pipe.id} must stand on a hard platform`,
+    ).toBe(true);
+    expect(
+      sky.bounceClouds.some(
+        (cloud) =>
+          cloud.x < pipe.x + pipe.width &&
+          cloud.x + cloud.width > pipe.x &&
+          cloud.y < pipe.y + 16,
+      ),
+      `${pipe.id} must have a clear entrance`,
+    ).toBe(false);
+  }
+  const commonCount = sky.enemies.filter((enemy) =>
+    enemy.id.includes("-common-"),
+  ).length;
+  const shooters = sky.enemies.filter(
+    (enemy) => enemy.kind === "storm-orb",
+  ).length;
+  expect(shooters).toBeLessThanOrEqual(Math.ceil(commonCount / 2) + 2);
+  expect(sky.enemies.some((enemy) => enemy.kind === "cloud-ray")).toBe(true);
+  const arenaCloud = sky.bounceClouds.find(
+    (cloud) => cloud.id === "sky-boss-arena-cloud",
+  );
+  const boss = sky.enemies.find((enemy) => enemy.kind === "boss")!;
+  expect(arenaCloud).toMatchObject({ protectedDuringBossFight: true });
+  expect(arenaCloud!.x).toBeLessThanOrEqual(boss.x);
+  expect(arenaCloud!.x + arenaCloud!.width).toBe(sky.worldWidth);
+  expect(arenaCloud!.width).toBeGreaterThan(1500);
+  expect(arenaCloud!.y).toBe(sky.groundY);
+  expect(
+    sky.platforms.some((surface) => surface.x + surface.width > arenaCloud!.x),
+  ).toBe(false);
+
+  const arenaEdge = createLevel({
+    name: "Край облачной арены",
+    location: "Тест",
+    palette: "sky",
+    durationSeconds: 30,
+    bossType: "sky",
+    platforms: [{ x: 12300, y: 250, width: 100, height: 18 }],
+  });
+  expect(arenaEdge.platforms.some((surface) => surface.x === 12300)).toBe(
+    false,
+  );
+});
+
+test("separates mountain growth mushrooms from fire flowers", () => {
+  const mountains = LEVELS[3]!;
+  for (const mushroom of mountains.growthPickups) {
+    for (const flower of mountains.fireFlowerPickups) {
+      expect(
+        Math.abs(mushroom.x - flower.x),
+        `${mushroom.id} and ${flower.id} should read as separate pickups`,
+      ).toBeGreaterThanOrEqual(140);
+    }
+  }
+});
+
 test("keeps the flagged spawn when every boss-side checkpoint position is blocked", () => {
   const level = createLevel({
     name: "Закрытый проход к боссу",
@@ -458,6 +603,46 @@ test("builds empty, sorted, edge-touching, and boss layouts safely", () => {
   });
   expect(distantFirebar.pipes[0]?.kind).toBe("firebar");
   expect(distantFirebar.fireHazards[0]?.x).toBe(1000);
+
+  const narrowSkySurfaces = createLevel({
+    name: "Узкие острова",
+    location: "Тест",
+    palette: "sky",
+    durationSeconds: 30,
+    pits: Array.from(
+      { length: 130 },
+      (_, index) => [40 + index * 100, 60] as [number, number],
+    ),
+    pickupX: 1000,
+    fireFlowerXs: [1100],
+    enemyXs: [3000],
+    enemyKinds: ["walker"],
+  });
+  expect(narrowSkySurfaces.platforms.every(({ width }) => width < 42)).toBe(
+    true,
+  );
+  expect(
+    narrowSkySurfaces.enemies.find((enemy) => enemy.kind === "walker"),
+  ).toMatchObject({ x: 3000, y: 408 });
+  expect(narrowSkySurfaces.growthPickups[0]?.y).toBe(406);
+  expect(narrowSkySurfaces.fireFlowerPickups[0]?.y).toBe(408);
+  expect(narrowSkySurfaces.growthPickups.at(-1)?.x).toBeGreaterThan(
+    narrowSkySurfaces.worldWidth - 2000,
+  );
+
+  const skyFinalBoss = createLevel({
+    name: "Финальный босс в небе",
+    location: "Тест",
+    palette: "sky",
+    durationSeconds: 30,
+    bossType: "final",
+  });
+  expect(skyFinalBoss.growthPickups.at(-1)?.x).toBeGreaterThan(
+    skyFinalBoss.worldWidth - 2000,
+  );
+  expect(skyFinalBoss.fireFlowerPickups.at(-1)?.x).toBeGreaterThan(
+    skyFinalBoss.worldWidth - 1800,
+  );
 });
 
 test("keeps common enemies across chapters and adds local enemies and stair rewards", () => {
@@ -572,6 +757,25 @@ test("adds solid ceilings over the dungeon and boss arena", () => {
         obstacle.height === 62,
     ),
   ).toBe(true);
+});
+
+test("separates mountain boss power-up placements", () => {
+  const mountains = createLevel({
+    name: "Высокое небо",
+    location: "Тест",
+    palette: "sky",
+    durationSeconds: NORMAL_LEVEL_SECONDS,
+    bossType: "mountains",
+  });
+  const mushroom = mountains.growthPickups.find((pickup) =>
+    pickup.id.endsWith("-boss-mushroom"),
+  )!;
+  const flower = mountains.fireFlowerPickups.find((pickup) =>
+    pickup.id.endsWith("-boss-flower"),
+  )!;
+
+  expect(mushroom.x).toBe(12_100);
+  expect(flower.x).toBe(12_350);
 });
 
 test("keeps growth and fire pickups clear of checkpoint respawn positions", () => {

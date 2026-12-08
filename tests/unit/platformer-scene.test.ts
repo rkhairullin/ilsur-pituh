@@ -33,6 +33,7 @@ function runtimeEnemy(
     attackCooldown: enemy.kind === "boss" ? 1.2 : 1.5,
     windupSeconds: 0,
     vulnerableSeconds: 0,
+    damagedDuringRecovery: false,
     flashSeconds: 0,
     visible: true,
     maxHealth: enemy.health,
@@ -120,7 +121,7 @@ test("draws the world, platforms, player, and projectiles in the camera view", (
   );
 });
 
-test("draws visible storm clouds and skips clouds outside the camera", () => {
+test("draws cloud-shaped fallbacks and skips clouds outside the camera", () => {
   vi.stubGlobal("Image", undefined);
   try {
     const context = makeContext();
@@ -159,12 +160,75 @@ test("draws visible storm clouds and skips clouds outside the camera", () => {
 
     drawPlatformerScene(context, 960, 540, state);
 
-    expect(context.fillRect).toHaveBeenCalledWith(1220, 317, 125, 10);
-    expect(context.fillRect).not.toHaveBeenCalledWith(3020, 317, 125, 10);
+    expect(context.fillRect).toHaveBeenCalledWith(1200, 318, 66, 12);
+    expect(context.fillRect).not.toHaveBeenCalledWith(3000, 318, 66, 12);
     expect(context.scale).toHaveBeenCalledWith(-1, 1);
 
     state.reducedMotion = true;
     drawPlatformerScene(makeContext(), 960, 540, state);
+
+    state.cameraX = LEVELS[4]!.worldWidth - 960;
+    const arenaContext = makeContext();
+    drawPlatformerScene(arenaContext, 960, 540, state);
+    expect(arenaContext.fillRect).toHaveBeenCalledWith(12310, 486, 132, 24);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("tiles the cloud fallback across platforms wider than one cloud", async () => {
+  vi.resetModules();
+  vi.stubGlobal("Image", undefined);
+  const [{ drawPlatformerScene: drawScene }, { LEVELS: sceneLevels }] =
+    await Promise.all([
+      import("../../client/games/ilsur-platformer/scene.js"),
+      import("../../client/games/ilsur-platformer/campaign.js"),
+    ]);
+  const cloud = sceneLevels[4]!.bounceClouds[0]!;
+  const original = { x: cloud.x, width: cloud.width, height: cloud.height };
+
+  try {
+    cloud.x = 1200;
+    cloud.width = 300;
+    cloud.height = 30;
+    const context = makeContext();
+    const state = createGameState();
+    state.campaign.levelIndex = 4;
+    state.cameraX = 1000;
+    state.reducedMotion = true;
+
+    drawScene(context, 960, 540, state);
+
+    expect(context.fillRect).toHaveBeenCalledWith(1200, 412, 66, 12);
+    expect(context.fillRect).toHaveBeenCalledWith(1259, 412, 66, 12);
+  } finally {
+    cloud.x = original.x;
+    cloud.width = original.width;
+    cloud.height = original.height;
+    vi.unstubAllGlobals();
+  }
+});
+
+test("removes rectangular placeholder flecks from the sky background", () => {
+  vi.stubGlobal("Image", undefined);
+  try {
+    const context = makeContext();
+    const state = createGameState();
+    state.campaign.levelIndex = 4;
+    state.reducedMotion = true;
+    drawPlatformerScene(context, 960, 540, state);
+
+    for (const [x, y, width, height] of [
+      [172, 130, 22, 5],
+      [188, 124, 12, 4],
+      [476, 226, 34, 7],
+      [496, 218, 18, 6],
+      [370, 432, 34, 10],
+      [377, 426, 20, 8],
+      [365, 423, 18, 10],
+    ]) {
+      expect(context.fillRect).not.toHaveBeenCalledWith(x, y, width, height);
+    }
   } finally {
     vi.unstubAllGlobals();
   }
@@ -688,6 +752,76 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
   }
 });
 
+test("fits sky collision art across the entire cloud and platform bounds", async () => {
+  vi.resetModules();
+  const images: Array<{
+    complete: boolean;
+    naturalWidth: number;
+    naturalHeight: number;
+    src: string;
+  }> = [];
+  vi.stubGlobal(
+    "Image",
+    class {
+      complete = true;
+      naturalWidth = 2050;
+      naturalHeight = 512;
+      src = "";
+      constructor() {
+        images.push(this);
+        Object.defineProperties(this, {
+          naturalWidth: {
+            get: () =>
+              this.src.endsWith("sky-cloudstone-surface.webp") ? 2172 : 2050,
+          },
+          naturalHeight: {
+            get: () =>
+              this.src.endsWith("sky-cloudstone-surface.webp") ? 379 : 512,
+          },
+        });
+      }
+    },
+  );
+
+  try {
+    const { drawPlatformerScene: drawScene } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    const context = makeContext();
+    const state = createGameState();
+    state.campaign.levelIndex = 4;
+    state.reducedMotion = true;
+    drawScene(context, 960, 540, state);
+
+    const cloud = LEVELS[4]!.bounceClouds[0]!;
+    const cloudImage = images.find(({ src }) =>
+      src.endsWith("sky-cloud-platform.webp"),
+    );
+    const cloudDraw = vi
+      .mocked(context.drawImage)
+      .mock.calls.find(([source]) => source === cloudImage);
+    expect(cloudDraw).toHaveLength(5);
+    expect(cloudDraw?.[1]).toBeCloseTo(cloud.x);
+    expect(cloudDraw?.[2]).toBeCloseTo(cloud.y);
+    expect(cloudDraw?.[3]).toBeCloseTo(cloud.width);
+    expect(cloudDraw?.[4]).toBeCloseTo(cloud.height);
+
+    const surfaceImage = images.find(({ src }) =>
+      src.endsWith("sky-cloudstone-surface.webp"),
+    );
+    const ground = LEVELS[4]!.platforms[0]!;
+    const surfaceDraw = vi
+      .mocked(context.drawImage)
+      .mock.calls.find(([source]) => source === surfaceImage);
+    expect(surfaceDraw).toHaveLength(5);
+    expect(surfaceDraw?.[1]).toBeCloseTo(ground.x);
+    expect(surfaceDraw?.[2]).toBeLessThan(ground.y);
+    expect(surfaceDraw?.[3]).toBeCloseTo(ground.width);
+    expect(surfaceDraw?.[4]).toBeGreaterThan(ground.height);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 test("draws growth mushrooms touching the ground surface", async () => {
   vi.resetModules();
   const images: Array<{
@@ -1036,6 +1170,7 @@ test("keeps cave crystals off pit edges", () => {
 
 test("only places ground decoration on a fully supported, pit-free span", () => {
   const meadow = LEVELS[0]!;
+  const sky = LEVELS[4]!;
   const originalPits = [...meadow.pits];
   try {
     expect(isSafeGroundForDecoration(meadow, 100, 40)).toBe(true);
@@ -1043,6 +1178,8 @@ test("only places ground decoration on a fully supported, pit-free span", () => 
     expect(isSafeGroundForDecoration(meadow, 100, 40)).toBe(false);
     expect(isSafeGroundForDecoration(meadow, 90, 20)).toBe(true);
     expect(isSafeGroundForDecoration(meadow, 1680, 40)).toBe(false);
+    expect(isSafeGroundForDecoration(sky, 365, 40)).toBe(true);
+    expect(isSafeGroundForDecoration(sky, 665, 40)).toBe(false);
   } finally {
     meadow.pits.splice(0, meadow.pits.length, ...originalPits);
   }
@@ -1149,7 +1286,7 @@ test("hides brick clusters beyond the final flagpole across the campaign", () =>
     state.campaign.levelIndex = levelIndex;
     const goal = levelGoalLayout(level, levelIndex);
     const bricksBeyondFlag = level.bricks.filter(
-      (brick) => brick.x >= goal.flagX,
+      (brick) => brick.x + brick.width > goal.flagX,
     );
 
     drawPlatformerScene(context, 960, 540, state);
@@ -1282,6 +1419,61 @@ test("draws clouds above the meadow, mountain, and water environments", () => {
             height === 12),
       );
     expect(hasCloud).toBe(index === 0 || index === 2 || index === 3);
+  }
+});
+
+test("tiles the sky boss cloud without flattening its art", async () => {
+  vi.resetModules();
+  const images: Array<{ complete: boolean; src: string }> = [];
+  vi.stubGlobal(
+    "Image",
+    class {
+      complete = true;
+      naturalWidth = 2048;
+      naturalHeight = 640;
+      private source = "";
+
+      get src() {
+        return this.source;
+      }
+
+      set src(value: string) {
+        this.source = value;
+      }
+
+      constructor() {
+        images.push(this);
+      }
+    },
+  );
+
+  try {
+    const { drawPlatformerScene: drawScene } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    const context = makeContext();
+    const state = createGameState(0, { levelIndex: 4, checkpointIndex: 0 });
+    const arenaCloud = LEVELS[4]!.bounceClouds.find(
+      (cloud) => cloud.id === "sky-boss-arena-cloud",
+    )!;
+    state.cameraX = arenaCloud.x - 120;
+    state.reducedMotion = false;
+    drawScene(context, 960, 540, state);
+
+    const cloudImage = images.find(({ src }) =>
+      src.endsWith("sky-cloud-platform.webp"),
+    );
+    const cloudDraws = vi
+      .mocked(context.drawImage)
+      .mock.calls.filter(
+        ([image, , , , height]) => image === cloudImage && Number(height) > 50,
+      );
+    expect(cloudImage).toBeDefined();
+    expect(cloudDraws.length).toBeGreaterThan(4);
+    for (const [, , , width, height] of cloudDraws.slice(0, -1)) {
+      expect(Number(width) / Number(height)).toBeCloseTo(3.2, 5);
+    }
+  } finally {
+    vi.unstubAllGlobals();
   }
 });
 

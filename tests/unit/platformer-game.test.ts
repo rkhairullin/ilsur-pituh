@@ -234,25 +234,20 @@ test("submersion fades at the surface and aquatic walls stop horizontal movement
   expect(surface.player.x).toBe(6013);
 });
 
-test("the dungeon ceiling stops an upward jump at the stalactite line", () => {
-  const state = createGameState();
-  state.campaign.levelIndex = LEVELS.findIndex(
-    (level) => level.palette === "dungeon",
-  );
-  state.enemies = [];
-  state.player.x = 5700;
-  state.player.y =
-    LEVELS[state.campaign.levelIndex]!.groundY - state.player.height;
-  state.player.grounded = true;
+test("a single dungeon jump matches the normal jump height", () => {
+  const peakY = (levelIndex: number) => {
+    const state = createGameState(0, { levelIndex, checkpointIndex: 0 });
+    state.enemies = [];
+    let highestPoint = state.player.y;
+    stepGame(state, { ...neutral, jump: true }, 0.05);
+    for (let frame = 0; frame < 20; frame += 1) {
+      stepGame(state, neutral, 0.05);
+      highestPoint = Math.min(highestPoint, state.player.y);
+    }
+    return highestPoint;
+  };
 
-  let highestPoint = state.player.y;
-  stepGame(state, { ...neutral, jump: true }, 0.05);
-  for (let frame = 0; frame < 20; frame += 1) {
-    stepGame(state, neutral, 0.05);
-    highestPoint = Math.min(highestPoint, state.player.y);
-  }
-
-  expect(highestPoint).toBe(108);
+  expect(peakY(1)).toBe(peakY(0));
 });
 
 test("the dungeon boss can be stomped without jumping into the ceiling", () => {
@@ -284,6 +279,7 @@ function runtimeEnemy(
     attackCooldown: enemy.kind === "boss" ? 1.2 : 1.5,
     windupSeconds: 0,
     vulnerableSeconds: 0,
+    damagedDuringRecovery: false,
     flashSeconds: 0,
     visible: true,
     maxHealth: enemy.health,
@@ -380,6 +376,22 @@ test("allows one extra jump in midair and resets jump count after landing", () =
   for (let index = 0; index < 40; index += 1) stepGame(state, neutral, 0.05);
   expect(state.player.grounded).toBe(true);
   expect(state.player.jumpsUsed).toBe(0);
+});
+
+test("the dungeon ceiling stops an upward jump at the stalactite line", () => {
+  const state = createGameState(0, { levelIndex: 1, checkpointIndex: 0 });
+  state.enemies = [];
+  const ceilingY = LEVELS[1]!.jumpCeilingY!;
+  expect(ceilingY).toBe(80);
+  state.player.y = ceilingY + 1;
+  state.player.grounded = false;
+  state.player.velocityY = -JUMP_SPEED;
+
+  stepGame(state, neutral, 0.05);
+
+  expect(state.player.y).toBe(ceilingY);
+  expect(state.player.velocityY).toBeGreaterThanOrEqual(0);
+  expect(state.player.grounded).toBe(false);
 });
 
 test("lands on a raised platform and falls past a platform without horizontal overlap", () => {
@@ -589,6 +601,27 @@ test("storm orbs fire level electric projectiles", () => {
   expect(state.enemyProjectiles).toContainEqual(
     expect.objectContaining({ kind: "electric", velocityY: 0 }),
   );
+});
+
+test("sky boss lightning cannot remove the safe arena cloud", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = SKY_LEVEL_INDEX;
+  const arenaCloud = LEVELS[SKY_LEVEL_INDEX]!.bounceClouds.find(
+    (cloud) => cloud.protectedDuringBossFight,
+  )!;
+  const boss = runtimeEnemy(
+    LEVELS[SKY_LEVEL_INDEX]!.enemies.find((enemy) => enemy.kind === "boss")!,
+  );
+  boss.bossAttackMode = "lightning";
+  boss.specialAttackSeconds = 0.2;
+  boss.attackTargetX = arenaCloud.x + 100;
+  boss.attackHit = false;
+  state.enemies = [boss];
+
+  stepGame(state, neutral, 0.05);
+
+  expect(state.disruptedCloudId).not.toBe(arenaCloud.id);
+  expect(state.stormClouds).toHaveLength(1);
 });
 
 test("solid vertical obstacles block both sides and support landing and head hits", () => {
@@ -915,6 +948,32 @@ test("small characters cannot break bricks; a growth pickup enables breaking", (
   expect(
     grown.coinPickups.filter((coin) => coin.id.startsWith(`${brick.id}-coin`)),
   ).toHaveLength(brick.coins);
+});
+
+test("bricks beyond the flag cannot collide with the final run to the castle", () => {
+  const state = createGameState();
+  state.enemies = [];
+  state.player.size = "large";
+  state.player.height = 88;
+  const levelIndex = LEVELS.findIndex((candidate, index) =>
+    candidate.bricks.some(
+      (item) => item.x + item.width > levelGoalLayout(candidate, index).flagX,
+    ),
+  );
+  state.campaign.levelIndex = levelIndex;
+  const level = LEVELS[levelIndex]!;
+  const goal = levelGoalLayout(level, levelIndex);
+  const brick = level.bricks.find((item) => item.x + item.width > goal.flagX);
+  expect(brick).toBeDefined();
+
+  state.player.x = brick!.x;
+  state.player.y = brick!.y + brick!.height + 1;
+  state.player.velocityY = -200;
+  state.player.grounded = false;
+  stepGame(state, neutral, 0.05);
+
+  expect(state.brokenBricks).not.toContain(brick!.id);
+  expect(state.player.y).toBeLessThan(brick!.y + brick!.height + 1);
 });
 
 test("one jump breaks a single brick row and stops at the next row", () => {
@@ -1757,6 +1816,59 @@ test("boss telegraphs fire and can be hit only during its recovery window", () =
   boss.vulnerableSeconds = 1;
   stepGame(state, neutral, 0);
   expect(boss.health).toBe(health - 1);
+  state.projectiles = [
+    { x: boss.x + 10, y: boss.y + 20, velocityX: 0, velocityY: 0 },
+  ];
+  stepGame(state, neutral, 0);
+  expect(boss.health).toBe(health - 1);
+
+  boss.vulnerableSeconds = 0;
+  boss.damagedDuringRecovery = true;
+  boss.bossAttackMode = "fire";
+  boss.windupSeconds = 0.05;
+  stepGame(state, neutral, 0.05);
+  expect(boss.vulnerableSeconds).toBeGreaterThan(0);
+  state.projectiles = [
+    { x: boss.x + 10, y: boss.y + 20, velocityX: 0, velocityY: 0 },
+  ];
+  stepGame(state, neutral, 0);
+  expect(boss.health).toBe(health - 2);
+});
+
+test("boss arena bounds the hero until the boss is defeated", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = 4;
+  const boss = runtimeEnemy(
+    LEVELS[4]!.enemies.find((enemy) => enemy.kind === "boss")!,
+  );
+  state.enemies = [boss];
+  boss.x = boss.homeX = 11600;
+  boss.health = 2;
+  boss.visible = false;
+  boss.introPlayed = true;
+  state.player.x = boss.homeX - 210;
+  state.player.y = LEVELS[4]!.groundY - state.player.height;
+  state.player.grounded = true;
+
+  stepGame(state, { ...neutral, right: true }, 0.05);
+  const arenaLeft = boss.homeX - 200;
+  expect(state.player.x).toBeGreaterThanOrEqual(arenaLeft);
+  for (let frame = 0; frame < 60; frame += 1) {
+    stepGame(state, { ...neutral, left: true }, 0.05);
+  }
+  expect(state.player.x).toBe(arenaLeft);
+
+  const arenaRight = boss.homeX + 900;
+  boss.x = arenaRight + 500;
+  state.player.x = arenaRight - 1;
+  stepGame(state, { ...neutral, right: true }, 0.05);
+  expect(state.player.x).toBe(arenaRight);
+
+  state.enemies = [];
+  state.knockbackSeconds = 0;
+  const xBeforeVictory = state.player.x;
+  stepGame(state, { ...neutral, right: true }, 0.05);
+  expect(state.player.x).toBeGreaterThan(xBeforeVictory);
 });
 
 test("boss entrances pause the hero and the level clock for the taunt", () => {
@@ -1844,7 +1956,7 @@ test("an uncovered lightning strike weakens the hero without ending the run", ()
   state.player.x = boss.x - 500;
   state.player.size = "large";
   state.player.height = 72;
-  state.player.y = GROUND_Y - state.player.height;
+  state.player.y = LEVELS[SKY_LEVEL_INDEX]!.groundY - state.player.height;
   state.player.grounded = true;
 
   stepGame(state, neutral, 0.01);
@@ -2033,7 +2145,7 @@ test("a lethal lightning strike starts the ordinary checkpoint death flow", () =
   state.player.x = boss.x - 500;
   state.player.size = "small";
   state.player.height = 42;
-  state.player.y = GROUND_Y - 42;
+  state.player.y = LEVELS[SKY_LEVEL_INDEX]!.groundY - 42;
   state.player.grounded = true;
 
   stepGame(state, neutral, 0.01);
@@ -2452,6 +2564,10 @@ test("boss arena cannot finish before the boss is defeated", () => {
     ),
   ];
   const boss = state.enemies[0]!;
+  boss.homeX = LEVELS[4]!.exitX - 500;
+  boss.x = boss.homeX;
+  boss.visible = false;
+  boss.introPlayed = true;
   boss.vulnerableSeconds = 2;
   state.player.size = "fire";
   state.player.height = 88;
@@ -2468,8 +2584,13 @@ test("boss arena cannot finish before the boss is defeated", () => {
   stepGame(state, neutral, 0);
   expect(state.campaign.status).toBe("playing");
 
+  boss.visible = true;
   state.player.x = boss.x - 120;
   for (let hit = 0; hit < boss.maxHealth; hit += 1) {
+    if (hit > 0) {
+      boss.vulnerableSeconds = 2;
+      boss.damagedDuringRecovery = false;
+    }
     state.projectiles.push({
       x: boss.x + 10,
       y: boss.y + 20,
