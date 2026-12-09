@@ -461,6 +461,40 @@ test("lifts brick clusters while preserving clearance above the meadow pit", () 
   expect(liftedCluster?.y).toBe(meadow.groundY - 136);
 });
 
+test("removes every brick from the meadow boss arena", () => {
+  const meadow = LEVELS[0]!;
+  const boss = meadow.enemies.find((enemy) => enemy.kind === "boss")!;
+  const arenaLeft = boss.x - 500;
+  const arenaRight = boss.x + 900;
+
+  expect(
+    meadow.bricks.some(
+      (brick) => brick.x < arenaRight && brick.x + brick.width > arenaLeft,
+    ),
+  ).toBe(false);
+  expect(
+    meadow.pipes.some(
+      (pipe) => pipe.x < arenaRight && pipe.x + pipe.width > arenaLeft,
+    ),
+  ).toBe(false);
+  expect(
+    meadow.enemies.some(
+      (enemy) =>
+        enemy.kind !== "boss" &&
+        enemy.x < arenaRight &&
+        enemy.x + enemy.width > arenaLeft,
+    ),
+  ).toBe(false);
+  expect(
+    meadow.growthPickups.some((pickup) => pickup.id === "meadow-boss-mushroom"),
+  ).toBe(true);
+  expect(
+    meadow.fireFlowerPickups.some(
+      (pickup) => pickup.id === "meadow-boss-flower",
+    ),
+  ).toBe(true);
+});
+
 test("castle tiers grow through the campaign and follow each level palette", () => {
   const designs = LEVELS.map((level, index) =>
     castleDesignForLevel(index, level.palette),

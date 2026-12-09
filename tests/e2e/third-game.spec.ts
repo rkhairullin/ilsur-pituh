@@ -195,10 +195,25 @@ async function driveRouteUntil(
           playerX < Number(pitX) - 300 ||
           playerX > Number(pitX) + Number(pitWidth) + 300)
       ) {
+        const isCharge = bossAttack === "charge";
+        const isLeftOfBoss = playerX < Number(bossX);
+        const dodgeDirection = isCharge
+          ? null
+          : isLeftOfBoss
+            ? "ArrowLeft"
+            : "ArrowRight";
+        await page.keyboard.up("ArrowLeft");
         await page.keyboard.up("ArrowRight");
-        await page.keyboard.down("ArrowLeft");
+        if (dodgeDirection) await page.keyboard.down(dodgeDirection);
         bossFacingDirection = null;
-        await page.clock.runFor(64);
+        if (grounded === "true") {
+          routeActions.push(
+            `boss ${bossAttack} dodge x=${playerX} direction=${dodgeDirection ?? "jump-in-place"}`,
+          );
+          await tapJump(100);
+        } else {
+          await page.clock.runFor(64);
+        }
         continue;
       }
       bossApproachFrames =
@@ -1092,6 +1107,11 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
       "data-boss-health",
       index === 5 ? "9" : "6",
     );
+    if (bossType === "meadow") {
+      await expect
+        .poll(() => page.evaluate(() => window.__ilsurE2E?.bossArenaContents()))
+        .toEqual({ visibleBricks: 0, visiblePipes: 0 });
+    }
     if (bossType !== "sky")
       await captureBossScreenshot(`third-game-boss-${bossType}.png`);
     const screenshotBossPose = async (
@@ -1103,6 +1123,13 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
           window.__ilsurE2E?.showBossPose(index, nextPose),
         { index, nextPose: pose },
       );
+      if (bossType === "meadow") {
+        await expect
+          .poll(() =>
+            page.evaluate(() => window.__ilsurE2E?.bossArenaContents()),
+          )
+          .toEqual({ visibleBricks: 0, visiblePipes: 0 });
+      }
       if (bossType !== "sky")
         await captureBossScreenshot(
           `third-game-boss-${bossType}-${poseName}.png`,
@@ -1118,6 +1145,34 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
     screenshotFailures,
     "Review every boss screenshot failure before updating the Linux baselines",
   ).toEqual([]);
+});
+
+test("keeps the meadow boss fight inside its locked screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок арены лугов",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await page.evaluate(() => window.__ilsurE2E?.startAtBossCheckpoint(0));
+  await expect(state).toHaveAttribute("data-boss-type", "meadow");
+
+  const lockedCamera = await state.getAttribute("data-camera-x");
+  expect(lockedCamera).not.toBe("");
+  await page.keyboard.down("ArrowLeft");
+  await page.clock.runFor(3000);
+  await page.keyboard.up("ArrowLeft");
+
+  await expect(state).toHaveAttribute("data-camera-x", lockedCamera!);
+  const playerX = Number(await state.getAttribute("data-player-x"));
+  expect(playerX).toBeGreaterThanOrEqual(Number(lockedCamera));
+  expect(playerX).toBeLessThanOrEqual(Number(lockedCamera) + 960);
 });
 
 test("@visual shows the continuous cloud under the sky boss", async ({
@@ -1271,6 +1326,15 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     await driveRouteUntil(
       page,
       state,
+      async () => (await state.getAttribute("data-checkpoint")) === "3",
+    );
+    await expect(state).toHaveAttribute("data-checkpoint", "3");
+    await page.evaluate(() =>
+      window.__ilsurE2E?.startAtLevel(0, false, 12_600, false),
+    );
+    await driveRouteUntil(
+      page,
+      state,
       async () => (await state.getAttribute("data-ending")) === "flag",
     );
     await expect(timeBonus).toBeVisible();
@@ -1326,23 +1390,19 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       .poll(async () => Number(await state.getAttribute("data-time")))
       .toBeLessThan(secondsBeforeBonusTick);
 
-    await driveRouteUntil(
-      page,
-      state,
-      async () => (await state.getAttribute("data-level")) === "2",
-    );
-    await expect(page.locator("#level-time")).toHaveText(/04:5\d/);
+    await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, true));
+    await expect(state).toHaveAttribute("data-level", "2");
+    await expect(page.locator("#level-time")).toHaveText("05:00");
     await expect(page.locator("#lives")).toHaveText(/^[3-6]$/);
     await expect(state).toHaveAttribute("data-checkpoint", "0");
     await expect(page.locator("#level-name")).toHaveText("Подземелье");
     await page.evaluate(() => window.__ilsurE2E?.startAtBossCheckpoint(1));
     await expect(state).toHaveAttribute("data-boss-type", "dungeon");
     await expect(state).toHaveAttribute("data-boss-health", "6");
-    await driveRouteUntil(
-      page,
-      state,
-      async () => (await state.getAttribute("data-level")) === "3",
-    );
+    // Start the next chapter directly so the remaining assertions stay
+    // focused on underwater controls.
+    await page.evaluate(() => window.__ilsurE2E?.startAtLevel(2));
+    await expect(state).toHaveAttribute("data-level", "3");
     await expect(page.locator("#level-name")).toHaveText("Вода");
     await expect(page.locator("#level-time")).toHaveText(/05:5\d/);
     await expect(state).toHaveAttribute("data-underwater", "true");

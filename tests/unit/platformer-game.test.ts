@@ -1883,8 +1883,30 @@ test("boss arena bounds the hero until the boss is defeated", () => {
   expect(state.player.x).toBeGreaterThan(xBeforeVictory);
 });
 
-test("boss entrances pause the hero and the level clock for the taunt", () => {
+test("defeating the meadow boss releases the locked camera", () => {
   const state = createGameState();
+  const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
+  state.bossArenaCameraX = boss.x - 480;
+  state.cameraX = state.bossArenaCameraX;
+  boss.visible = true;
+  boss.introPlayed = true;
+  boss.health = 1;
+  boss.vulnerableSeconds = 1;
+  state.player.x = boss.x - state.player.width - 5;
+  state.player.y = boss.y - state.player.height - 1;
+  state.player.grounded = false;
+  state.player.velocityY = 100;
+
+  stepGame(state, { ...neutral, right: true }, 0.05);
+
+  expect(state.bossArenaCameraX).toBeNull();
+  expect(state.defeatedEnemies.some((enemy) => enemy.id === boss.id)).toBe(
+    true,
+  );
+});
+
+test("boss entrances pause the hero and the level clock for the taunt", () => {
+  const state = createGameState(0, { levelIndex: 1, checkpointIndex: 0 });
   const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
   state.player.x = boss.x - 420;
   const startX = state.player.x;
@@ -1893,7 +1915,7 @@ test("boss entrances pause the hero and the level clock for the taunt", () => {
   stepGame(state, { ...neutral, right: true }, 0.05);
 
   expect(state.bossIntroSeconds).toBe(1.9);
-  expect(state.bossIntroText).toContain("Ильсур");
+  expect(state.bossIntroText).toContain("Приготовься");
   expect(boss.introPlayed).toBe(true);
   expect(state.player.x).toBe(startX);
   expect(state.campaign.remainingSeconds).toBe(startTime);
@@ -1904,10 +1926,89 @@ test("boss entrances pause the hero and the level clock for the taunt", () => {
   expect(state.campaign.remainingSeconds).toBe(startTime);
 });
 
+test("the meadow boss appears after the last pit leaves the screen and locks the viewport", () => {
+  const state = createGameState();
+  const level = LEVELS[0]!;
+  const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
+  const lastPit = [...level.pits]
+    .filter((pit) => pit.x < boss.homeX)
+    .sort((left, right) => right.x - left.x)[0]!;
+  const pitEnd = lastPit.x + lastPit.width;
+
+  expect(boss.visible).toBe(false);
+  state.player.x = pitEnd + 360;
+  state.cameraX = pitEnd - 1;
+  stepGame(state, neutral, 0.01);
+  expect(state.bossIntroSeconds).toBe(0);
+  expect(boss.visible).toBe(false);
+  expect(state.cameraX).toBeGreaterThanOrEqual(pitEnd);
+
+  stepGame(state, neutral, 0.01);
+  expect(state.bossIntroSeconds).toBe(1.9);
+  expect(boss.visible).toBe(true);
+  expect(state.bossArenaCameraX).toBe(state.cameraX);
+  expect(boss.x + boss.width).toBe(state.cameraX + 960 - 24);
+  expect(boss.direction).toBe(-1);
+  const lockedCameraX = state.cameraX;
+
+  state.bossIntroSeconds = 0;
+  state.player.x = lockedCameraX + 1;
+  for (let frame = 0; frame < 30; frame += 1)
+    stepGame(state, { ...neutral, left: true }, 0.05);
+  expect(state.player.x).toBe(lockedCameraX);
+  expect(state.cameraX).toBe(lockedCameraX);
+
+  const screenRight = lockedCameraX + 960 - state.player.width;
+  state.player.x = screenRight + 30;
+  state.player.y = 100;
+  stepGame(state, neutral, 0.01);
+  expect(state.player.x).toBe(screenRight);
+  expect(state.cameraX).toBe(lockedCameraX);
+});
+
+test("the meadow boss can be jumped over while the player is above its body", () => {
+  const state = createGameState();
+  const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
+  boss.x = boss.homeX = 600;
+  boss.visible = true;
+  boss.introPlayed = true;
+  state.bossArenaCameraX = 0;
+  state.player.x = boss.x - state.player.width - 2;
+  state.player.y = boss.y - state.player.height - 90;
+  state.player.velocityY = -220;
+
+  for (let frame = 0; frame < 15; frame += 1) {
+    stepGame(state, { ...neutral, right: true }, 0.05);
+  }
+
+  expect(state.player.x).toBeGreaterThan(boss.x + boss.width);
+  expect(boss.health).toBe(boss.maxHealth);
+});
+
+test("the meadow boss stays inside the locked viewport during a charge", () => {
+  const state = createGameState();
+  const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
+  state.cameraX = 1000;
+  state.bossArenaCameraX = 1000;
+  state.player.x = 1700;
+  boss.visible = true;
+  boss.introPlayed = true;
+  boss.x = 1950;
+  boss.bossAttackMode = "charge";
+  boss.specialAttackSeconds = 0.5;
+  boss.direction = 1;
+
+  stepGame(state, neutral, 0.05);
+
+  expect(boss.x).toBeLessThanOrEqual(1000 + 960 - boss.width);
+});
+
 test("boss attacks stay dormant until the hero enters the arena", () => {
   const state = createGameState();
   const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
   state.enemies = [boss];
+  boss.visible = true;
+  boss.introPlayed = true;
   boss.attackCooldown = 0;
 
   stepGame(state, neutral, 0.5);
@@ -2012,6 +2113,54 @@ test.each([
     expect(boss.windupSeconds).toBeGreaterThan(0);
   },
 );
+
+test("meadow boss stays still and takes one hit per recovery phase", () => {
+  const state = createGameState();
+  const boss = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "boss")!,
+  );
+  boss.x = boss.homeX = 1100;
+  boss.visible = true;
+  boss.introPlayed = true;
+  boss.attackCooldown = 1.2;
+  boss.vulnerableSeconds = 1;
+  boss.damagedDuringRecovery = false;
+  state.enemies = [boss];
+  state.player.x = 1400;
+  state.player.y = 100;
+
+  stepGame(state, neutral, 0.05);
+  expect(boss.x).toBe(1100);
+
+  const initialHealth = boss.health;
+  state.projectiles = [
+    { x: boss.x + 10, y: boss.y + 20, velocityX: 0, velocityY: 0 },
+  ];
+  stepGame(state, neutral, 0);
+  expect(boss.health).toBe(initialHealth - 1);
+  expect(boss.damagedDuringRecovery).toBe(true);
+
+  state.projectiles = [
+    { x: boss.x + 10, y: boss.y + 20, velocityX: 0, velocityY: 0 },
+  ];
+  stepGame(state, neutral, 0);
+  expect(boss.health).toBe(initialHealth - 1);
+
+  boss.vulnerableSeconds = 0;
+  boss.bossAttackMode = "charge";
+  boss.specialAttackSeconds = 0.01;
+  state.projectiles = [];
+  stepGame(state, neutral, 0.05);
+  expect(boss.bossAttackMode).toBe("none");
+  expect(boss.damagedDuringRecovery).toBe(false);
+  expect(boss.vulnerableSeconds).toBeGreaterThan(0);
+
+  state.projectiles = [
+    { x: boss.x + 10, y: boss.y + 20, velocityX: 0, velocityY: 0 },
+  ];
+  stepGame(state, neutral, 0);
+  expect(boss.health).toBe(initialHealth - 2);
+});
 
 test("charge and dive attacks end in a punishable recovery", () => {
   const chargeState = createGameState();
@@ -2208,7 +2357,53 @@ test("stomping removes a walker and damages the boss without taking a hit", () =
   bossState.player.velocityY = 100;
   stepGame(bossState, { ...neutral, right: true }, 0.05);
   expect(boss.health).toBe(boss.maxHealth - 1);
+  expect(boss.flashSeconds).toBe(0.55);
   expect(bossState.campaign.lives).toBe(3);
+});
+
+test("stomping the stationary meadow boss during its windup damages it", () => {
+  const state = createGameState();
+  const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
+  boss.x = boss.homeX = 600;
+  boss.visible = true;
+  boss.introPlayed = true;
+  boss.bossAttackCount = 1;
+  boss.bossAttackMode = "charge";
+  boss.windupSeconds = 0.8;
+  boss.vulnerableSeconds = 0.8;
+  boss.attackCooldown = 1.8;
+  state.player.x = boss.x - state.player.width - 5;
+  state.player.y = boss.y - state.player.height - 1;
+  state.player.grounded = false;
+  state.player.velocityY = 100;
+
+  stepGame(state, { ...neutral, right: true }, 0.05);
+
+  expect(boss.health).toBe(boss.maxHealth - 1);
+  expect(boss.damagedDuringRecovery).toBe(true);
+  expect(state.player.velocityY).toBeLessThan(0);
+});
+
+test("a meadow boss charge hurts the player instead of only pushing them", () => {
+  const state = createGameState();
+  const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
+  boss.x = 1100;
+  boss.homeX = 1100;
+  boss.visible = true;
+  boss.introPlayed = true;
+  boss.bossAttackMode = "charge";
+  boss.specialAttackSeconds = 0.5;
+  boss.direction = 1;
+  state.player.x = 1150;
+  state.player.y = boss.y + boss.height - state.player.height - 1;
+  state.player.grounded = true;
+  const livesBefore = state.campaign.lives;
+
+  stepGame(state, neutral, 0.05);
+
+  expect(state.campaign.lives).toBe(livesBefore - 1);
+  expect(state.hurtCooldown).toBeGreaterThan(0);
+  expect(state.player.velocityY).toBeLessThan(0);
 });
 
 test("projectile knockback sends a defeated enemy away from the shot", () => {

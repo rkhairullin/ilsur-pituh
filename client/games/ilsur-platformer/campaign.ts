@@ -6,6 +6,8 @@ export const BOSS_ARENA_SECONDS = 480;
 export const ENCORE_TIME_PENALTY_SECONDS = 20;
 export const ENCORE_SPEED_INCREMENT = 0.1;
 export const ENCORE_SPEED_CAP = 2;
+export const BOSS_ARENA_LEFT_OFFSET = 500;
+export const BOSS_ARENA_RIGHT_OFFSET = 900;
 
 export function encoreSpeedMultiplier(encoreLevel: number) {
   const level = Number.isFinite(encoreLevel)
@@ -566,6 +568,13 @@ export function createLevel(options: {
           ([pitX, width]) =>
             brick.x < pitX + width && brick.x + brick.width > pitX,
         ),
+    )
+    .filter(
+      (brick) =>
+        options.bossType !== "meadow" ||
+        (bossX !== null &&
+          (brick.x + brick.width <= bossX - BOSS_ARENA_LEFT_OFFSET ||
+            brick.x >= bossX + BOSS_ARENA_RIGHT_OFFSET)),
     );
   const movingPlatforms: MovingPlatformDefinition[] = [];
   const obstacles = options.solidObstacles ?? [];
@@ -1119,7 +1128,7 @@ export const LEVELS: LevelDefinition[] = [
       { x: 4700, y: 372, width: 56, height: 78 },
       { x: 5600, y: 360, width: 70, height: 90 },
       { x: 11600, y: 372, width: 56, height: 78 },
-      { x: 12700, y: 364, width: 64, height: 86 },
+      { x: 13760, y: 364, width: 64, height: 86 },
     ],
     platforms: [
       ...createStairs(900, groundY, 4, 76, 28),
@@ -1143,7 +1152,7 @@ export const LEVELS: LevelDefinition[] = [
     pickupX: 420,
     pickupXs: [6900, 9650],
     fireFlowerXs: [650, 3250, 9300],
-    enemyXs: [4050, 4750, 6600, 7100, 8600, 9800, 11300, 12350],
+    enemyXs: [4050, 4750, 6600, 7100, 8600, 9800, 11300],
     enemyKinds: [
       "walker",
       "thrower",
@@ -1152,7 +1161,6 @@ export const LEVELS: LevelDefinition[] = [
       "burrower",
       "thrower",
       "walker",
-      "armored",
     ],
     stairRewards: [
       { x: 2960, y: 225 },

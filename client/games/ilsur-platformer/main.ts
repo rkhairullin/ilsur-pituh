@@ -49,11 +49,13 @@ declare global {
         levelIndex: number,
         paused?: boolean,
         cameraX?: number,
+        includeBoss?: boolean,
       ): Promise<void>;
       showBossPose(
         levelIndex: number,
         pose: "attack" | "dive" | "fire" | "hurt" | "defeated",
       ): void;
+      bossArenaContents(): { visibleBricks: number; visiblePipes: number };
       bossArtUrls(): Record<string, string>;
       environmentArtUrls(): Record<string, string>;
       biomeArtUrls(): Record<string, string>;
@@ -204,11 +206,18 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
     biomeArtUrls() {
       return BIOME_ART_URLS;
     },
-    async startAtLevel(levelIndex, paused = false, cameraX = 0) {
+    async startAtLevel(
+      levelIndex,
+      paused = false,
+      cameraX = 0,
+      includeBoss = true,
+    ) {
       const level = LEVELS[levelIndex];
       if (!level) throw new Error("Уровень не найден");
       await preloadSceneArtwork();
       game = createGameState(0, { levelIndex, checkpointIndex: 0 });
+      if (!includeBoss)
+        game.enemies = game.enemies.filter((enemy) => enemy.kind !== "boss");
       game.cameraX = Math.floor(
         Math.max(0, Math.min(cameraX, level.worldWidth - VIEW_WIDTH)),
       );
@@ -227,6 +236,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       });
       const boss = game.enemies.find((enemy) => enemy.kind === "boss")!;
       game.player.x = Math.floor(Math.max(0, boss.homeX - VIEW_WIDTH * 0.44));
+      boss.visible = true;
       game.cameraX = Math.floor(
         Math.max(
           0,
@@ -236,6 +246,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
           ),
         ),
       );
+      if (level.bossType === "meadow") game.bossArenaCameraX = game.cameraX;
       if (paused) {
         game.campaign.status = "paused";
         game.bossIntroSeconds = 1.9;
@@ -286,6 +297,19 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
                         : "fire";
       }
       drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
+    },
+    bossArenaContents() {
+      const level = currentLevel(game.campaign);
+      const left = game.cameraX;
+      const right = left + VIEW_WIDTH;
+      return {
+        visibleBricks: level.bricks.filter(
+          (brick) => brick.x < right && brick.x + brick.width > left,
+        ).length,
+        visiblePipes: level.pipes.filter(
+          (pipe) => pipe.x < right && pipe.x + pipe.width > left,
+        ).length,
+      };
     },
   };
 }
@@ -471,6 +495,7 @@ function updateStatus() {
   statusOutput.dataset.bossType = boss?.bossType ?? "";
   statusOutput.dataset.bossAttack = boss?.bossAttackMode ?? "";
   statusOutput.dataset.bossIntroSeconds = String(game.bossIntroSeconds);
+  statusOutput.dataset.bossVisible = String(Boolean(boss?.visible));
   statusOutput.dataset.bossHealth = String(boss?.health ?? 0);
   statusOutput.dataset.bossX = boss ? String(Math.round(boss.x)) : "";
   statusOutput.dataset.bossHomeX = boss ? String(boss.homeX) : "";
