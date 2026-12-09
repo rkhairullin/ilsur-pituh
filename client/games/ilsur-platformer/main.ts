@@ -227,6 +227,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       });
       const boss = game.enemies.find((enemy) => enemy.kind === "boss")!;
       game.player.x = Math.floor(Math.max(0, boss.homeX - VIEW_WIDTH * 0.44));
+      boss.visible = true;
       game.cameraX = Math.floor(
         Math.max(
           0,
@@ -236,6 +237,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
           ),
         ),
       );
+      if (level.bossType === "meadow") game.bossArenaCameraX = game.cameraX;
       if (paused) {
         game.campaign.status = "paused";
         game.bossIntroSeconds = 1.9;
@@ -471,6 +473,7 @@ function updateStatus() {
   statusOutput.dataset.bossType = boss?.bossType ?? "";
   statusOutput.dataset.bossAttack = boss?.bossAttackMode ?? "";
   statusOutput.dataset.bossIntroSeconds = String(game.bossIntroSeconds);
+  statusOutput.dataset.bossVisible = String(Boolean(boss?.visible));
   statusOutput.dataset.bossHealth = String(boss?.health ?? 0);
   statusOutput.dataset.bossX = boss ? String(Math.round(boss.x)) : "";
   statusOutput.dataset.bossHomeX = boss ? String(boss.homeX) : "";

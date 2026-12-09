@@ -1120,6 +1120,34 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
   ).toEqual([]);
 });
 
+test("keeps the meadow boss fight inside its locked screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок арены лугов",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await page.evaluate(() => window.__ilsurE2E?.startAtBossCheckpoint(0));
+  await expect(state).toHaveAttribute("data-boss-type", "meadow");
+
+  const lockedCamera = await state.getAttribute("data-camera-x");
+  expect(lockedCamera).not.toBe("");
+  await page.keyboard.down("ArrowLeft");
+  await page.clock.runFor(3000);
+  await page.keyboard.up("ArrowLeft");
+
+  await expect(state).toHaveAttribute("data-camera-x", lockedCamera!);
+  const playerX = Number(await state.getAttribute("data-player-x"));
+  expect(playerX).toBeGreaterThanOrEqual(Number(lockedCamera));
+  expect(playerX).toBeLessThanOrEqual(Number(lockedCamera) + 960);
+});
+
 test("@visual shows the continuous cloud under the sky boss", async ({
   page,
 }) => {

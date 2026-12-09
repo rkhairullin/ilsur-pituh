@@ -2,6 +2,8 @@ import type { GameControls } from "./input.js";
 import {
   INITIAL_LIVES,
   LEVELS,
+  BOSS_ARENA_LEFT_OFFSET,
+  BOSS_ARENA_RIGHT_OFFSET,
   activateCheckpoint,
   advanceCampaignTime,
   advanceLevel,
@@ -45,8 +47,6 @@ const PLAYER_HURT_COOLDOWN_SECONDS = 4.5;
 const PIPE_FLOWER_CYCLE_SECONDS = 4.8;
 const PIPE_FLOWER_TRANSITION_SECONDS = 0.75;
 const ENEMY_DEFEAT_ANIMATION_SECONDS = 0.48;
-const BOSS_ARENA_LEFT_OFFSET = 500;
-const BOSS_ARENA_RIGHT_OFFSET = 900;
 export const SCORE_VALUES = {
   coin: 100,
   enemy: 200,
@@ -147,6 +147,7 @@ export interface GameState {
   campaign: CampaignState;
   player: Player;
   cameraX: number;
+  bossArenaCameraX: number | null;
   projectiles: Projectile[];
   enemyProjectiles: EnemyProjectile[];
   worldTime: number;
@@ -253,6 +254,11 @@ export function createGameState(
       campaign.encoreLevel,
     );
   }
+  const enemies = createEnemies(level.enemies);
+  if (level.bossType === "meadow") {
+    const boss = enemies.find((enemy) => enemy.kind === "boss");
+    if (boss) boss.visible = false;
+  }
   return {
     campaign,
     player: {
@@ -272,6 +278,7 @@ export function createGameState(
       0,
       level.checkpoints[campaign.checkpointIndex]!.spawnX - VIEW_WIDTH * 0.36,
     ),
+    bossArenaCameraX: null,
     projectiles: [],
     enemyProjectiles: [],
     worldTime: 0,
@@ -307,7 +314,7 @@ export function createGameState(
     secretPipeId: chooseSecretPipe(level.pipes),
     pipeSecretRoom: null,
     movingPlatforms: createMovingPlatforms(level.movingPlatforms),
-    enemies: createEnemies(level.enemies),
+    enemies,
     defeatedEnemies: [],
     particles: [],
     airBubbles: [],
@@ -381,6 +388,7 @@ function scheduleBossAttack(enemy: Enemy, player: Player) {
     enemy.bossAttackMode = attackIndex % 2 === 0 ? "lightning" : "electric";
   else enemy.bossAttackMode = attackIndex % 3 === 2 ? "lightning" : "fire";
   enemy.windupSeconds = enemy.bossAttackMode === "lightning" ? 1.1 : 0.8;
+  if (type === "meadow") enemy.vulnerableSeconds = enemy.windupSeconds;
 }
 
 function isUnderLightningShelter(state: GameState, targetX: number) {
@@ -412,9 +420,13 @@ function resetAtCheckpoint(state: GameState) {
   const level = currentLevel(state.campaign);
   const checkpoint = level.checkpoints[state.campaign.checkpointIndex]!;
   const bossDefinition = level.enemies.find((enemy) => enemy.kind === "boss");
+  state.bossArenaCameraX = null;
   if (bossDefinition) {
     state.enemies = state.enemies.filter((enemy) => enemy.kind !== "boss");
     state.enemies.push(...createEnemies([bossDefinition]));
+    if (level.bossType === "meadow") {
+      state.enemies.find((enemy) => enemy.kind === "boss")!.visible = false;
+    }
     state.defeatedEnemies = state.defeatedEnemies.filter(
       (enemy) => enemy.kind !== "boss",
     );
@@ -479,6 +491,7 @@ function resetForNextLevel(state: GameState) {
     jumpsUsed: 0,
   });
   state.cameraX = 0;
+  state.bossArenaCameraX = null;
   state.cameraY = 0;
   state.projectiles = [];
   state.enemyProjectiles = [];
@@ -547,9 +560,12 @@ function damageEnemy(
     return;
   }
   enemy.health -= 1;
-  enemy.flashSeconds = 0.18;
+  enemy.flashSeconds = 0.55;
   if (enemy.kind === "boss") enemy.damagedDuringRecovery = true;
   if (enemy.health > 0) return;
+  if (enemy.kind === "boss" && enemy.bossType === "meadow") {
+    state.bossArenaCameraX = null;
+  }
   state.enemies = state.enemies.filter((item) => item.id !== enemy.id);
   state.defeatedEnemies.push({
     ...enemy,
@@ -676,6 +692,8 @@ function updateEnemies(
   );
   for (const enemy of [...state.enemies]) {
     if (enemy.kind === "boss" && enemy.health <= 0) continue;
+    if (enemy.kind === "boss" && enemy.bossType === "meadow" && !enemy.visible)
+      continue;
     enemy.age += delta;
     enemy.flashSeconds = Math.max(0, enemy.flashSeconds - delta);
     enemy.vulnerableSeconds = Math.max(0, enemy.vulnerableSeconds - delta);
@@ -785,6 +803,8 @@ function updateEnemies(
           enemy.bossAttackMode = "none";
           enemy.attackCooldown = 1.9;
         }
+      } else if (enemy.bossType === "meadow" && enemy.vulnerableSeconds > 0) {
+        // The meadow boss stays still and open to one hit during recovery.
       } else {
         enemy.direction =
           player.x + player.width / 2 < enemy.x + enemy.width / 2 ? -1 : 1;
@@ -907,6 +927,16 @@ function updateEnemies(
       }
     }
     if (!enemy.visible) continue;
+    if (
+      enemy.kind === "boss" &&
+      enemy.bossType === "meadow" &&
+      state.bossArenaCameraX !== null
+    ) {
+      enemy.x = Math.max(
+        state.bossArenaCameraX,
+        Math.min(enemy.x, state.bossArenaCameraX + VIEW_WIDTH - enemy.width),
+      );
+    }
     const collisionInset =
       enemy.kind === "boss" &&
       player.velocityY > 0 &&
@@ -1365,11 +1395,34 @@ export function stepGame(
   const approachingBoss = state.enemies.find(
     (enemy) => enemy.kind === "boss" && !enemy.introPlayed,
   );
+  const level = currentLevel(state.campaign);
+  const meadowBossPit =
+    level.bossType === "meadow" && approachingBoss
+      ? [...level.pits]
+          .filter((pit) => pit.x < approachingBoss.homeX)
+          .sort((left, right) => right.x - left.x)[0]
+      : undefined;
   if (
     approachingBoss?.bossType &&
-    state.player.x + state.player.width >= approachingBoss.homeX - 400
+    (approachingBoss.bossType === "meadow"
+      ? meadowBossPit !== undefined &&
+        state.player.x >= meadowBossPit.x + meadowBossPit.width &&
+        state.cameraX >= meadowBossPit.x + meadowBossPit.width
+      : state.player.x + state.player.width >= approachingBoss.homeX - 400)
   ) {
+    if (approachingBoss.bossType === "meadow") {
+      const rightmostX = Math.min(
+        level.worldWidth - approachingBoss.width,
+        state.cameraX + VIEW_WIDTH - approachingBoss.width - 24,
+      );
+      approachingBoss.x = rightmostX;
+      approachingBoss.homeX = rightmostX - approachingBoss.patrolDistance / 2;
+      approachingBoss.direction = -1;
+    }
     approachingBoss.introPlayed = true;
+    approachingBoss.visible = true;
+    if (approachingBoss.bossType === "meadow")
+      state.bossArenaCameraX = state.cameraX;
     state.bossIntroText = BOSS_DESIGNS[approachingBoss.bossType].taunt;
     state.bossIntroSeconds = 1.9;
     return;
@@ -1420,7 +1473,6 @@ export function stepGame(
   const delta = Math.min(Math.max(deltaSeconds, 0), MAX_FRAME_SECONDS);
   const worldDelta = delta * encoreSpeedMultiplier(state.campaign.encoreLevel);
   updateFireHazards(state, worldDelta);
-  const level = currentLevel(state.campaign);
   const flagX = levelGoalLayout(level, state.campaign.levelIndex).flagX;
   const player = state.player;
   state.disruptedCloudSeconds = Math.max(
@@ -1588,17 +1640,20 @@ export function stepGame(
       nextX = Math.max(arenaLeft, Math.min(nextX, arenaRight));
     }
   }
-  const approachingBossFromAbove =
+  if (boss?.bossType === "meadow" && state.bossArenaCameraX !== null) {
+    nextX = Math.max(
+      state.bossArenaCameraX,
+      Math.min(nextX, state.bossArenaCameraX + VIEW_WIDTH - player.width),
+    );
+  }
+  const bossSideOverlap =
     boss !== undefined &&
-    player.velocityY >= 0 &&
-    previousBottom <= boss.y + 16 &&
+    player.y < boss.y + boss.height &&
+    player.y + player.height > boss.y &&
     nextX + player.width > boss.x &&
     nextX < boss.x + boss.width;
   player.x =
-    boss &&
-    direction > 0 &&
-    nextX + player.width > boss.x &&
-    !approachingBossFromAbove
+    boss && direction > 0 && nextX + player.width > boss.x && bossSideOverlap
       ? Math.min(nextX, boss.x - player.width)
       : nextX;
   player.velocityY +=
@@ -1900,10 +1955,15 @@ export function stepGame(
       beginLevelEnding(state);
     }
   }
-  state.cameraX = Math.min(
-    Math.max(player.x - VIEW_WIDTH * 0.36, 0),
-    level.worldWidth - VIEW_WIDTH,
-  );
+  state.cameraX =
+    boss?.bossType === "meadow" &&
+    boss.health > 0 &&
+    state.bossArenaCameraX !== null
+      ? state.bossArenaCameraX
+      : Math.min(
+          Math.max(player.x - VIEW_WIDTH * 0.36, 0),
+          level.worldWidth - VIEW_WIDTH,
+        );
   state.cameraY = 0;
 }
 

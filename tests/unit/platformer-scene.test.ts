@@ -1390,6 +1390,39 @@ test("renders distinct terrain palettes and moving scenery at every location", (
   expect(context.fillRect).toHaveBeenCalledWith(0, 0, 960, 540);
 });
 
+test("marks meadow boss invulnerability red and blinks while hurt", () => {
+  const state = createGameState();
+  const boss = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "boss")!,
+  );
+  state.enemies = [boss];
+  const context = makeContext();
+  const alphaValues: number[] = [];
+  const filters: string[] = [];
+  Object.defineProperty(context, "globalAlpha", {
+    configurable: true,
+    get: () => 1,
+    set: (value: number) => alphaValues.push(value),
+  });
+  Object.defineProperty(context, "filter", {
+    configurable: true,
+    set: (value: string) => filters.push(value),
+  });
+
+  drawPlatformerScene(context, 960, 540, state);
+  expect(filters).toContain(
+    "sepia(1) saturate(8) hue-rotate(315deg) brightness(0.8)",
+  );
+
+  boss.flashSeconds = 0.55;
+  drawPlatformerScene(context, 960, 540, state);
+  boss.flashSeconds = 0.45;
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(alphaValues).toContain(1);
+  expect(alphaValues).toContain(0.18);
+});
+
 test("draws clouds above the meadow, mountain, and water environments", () => {
   for (const [index] of LEVELS.entries()) {
     const context = makeContext();

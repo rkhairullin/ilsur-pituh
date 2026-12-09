@@ -2439,7 +2439,13 @@ function drawStyledBoss(
   const visualX = enemy.x + (enemy.width - visualWidth) / 2;
   const visualY = enemy.y + enemy.height - visualHeight + bob;
   context.save();
-  if (enemy.flashSeconds > 0) context.filter = "brightness(2.4)";
+  if (enemy.flashSeconds > 0) {
+    context.filter = "brightness(2.4)";
+    context.globalAlpha =
+      Math.floor(enemy.flashSeconds * 18) % 2 === 0 ? 0.18 : 1;
+  } else if (type === "meadow" && enemy.vulnerableSeconds <= 0) {
+    context.filter = "sepia(1) saturate(8) hue-rotate(315deg) brightness(0.8)";
+  }
   if (defeated) {
     context.globalAlpha = Math.max(0.12, defeatedTime / 0.48);
   }
