@@ -1623,7 +1623,7 @@ test("highlights a damaged thrower, a recovering boss, and a right-facing fish",
   );
 });
 
-test("draws clipped pixel snowballs and electric bolts as boss projectiles", () => {
+test("draws bounded pixel snowballs and electric bolts as boss projectiles", () => {
   const context = makeContext();
   const state = createGameState();
   state.enemies = [];
@@ -1634,9 +1634,104 @@ test("draws clipped pixel snowballs and electric bolts as boss projectiles", () 
 
   drawPlatformerScene(context, 960, 540, state);
 
-  expect(context.fillRect).toHaveBeenCalledWith(289, 242, 22, 16);
+  expect(context.fillRect).toHaveBeenCalledWith(288, 246, 24, 4);
   expect(context.fillRect).toHaveBeenCalledWith(355, 238, 10, 8);
   expect(context.fillRect).toHaveBeenCalledWith(350, 259, 10, 8);
+});
+
+test("adds snow caps to mountain bricks and pipes and removes brick snow when broken", () => {
+  const context = makeContext();
+  const state = createGameState();
+  state.campaign.levelIndex = 3;
+  state.enemies = [];
+  const mountain = LEVELS[3]!;
+  const brick = mountain.bricks[0]!;
+  const pipe = mountain.pipes[0]!;
+  const brickSnowEdge = [brick.x + 1, brick.y - 2, brick.width - 2, 7] as const;
+  const pipeSnowEdge = (calls: unknown[][]) =>
+    calls.some(
+      ([x, y, width, height]) =>
+        x === pipe.x - 4 &&
+        (y === pipe.y - 2 || y === pipe.y - 8) &&
+        width === pipe.width + 8 &&
+        height === 7,
+    );
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillRect).toHaveBeenCalledWith(...brickSnowEdge);
+  expect(pipeSnowEdge(vi.mocked(context.fillRect).mock.calls)).toBe(true);
+
+  state.brokenBricks = [brick.id];
+  vi.mocked(context.fillRect).mockClear();
+  drawPlatformerScene(context, 960, 540, state);
+  expect(context.fillRect).not.toHaveBeenCalledWith(...brickSnowEdge);
+  expect(pipeSnowEdge(vi.mocked(context.fillRect).mock.calls)).toBe(true);
+
+  state.campaign.levelIndex = 0;
+  vi.mocked(context.fillRect).mockClear();
+  drawPlatformerScene(context, 960, 540, state);
+  const meadowBrick = LEVELS[0]!.bricks[0]!;
+  expect(context.fillRect).not.toHaveBeenCalledWith(
+    meadowBrick.x + 1,
+    meadowBrick.y - 2,
+    meadowBrick.width - 2,
+    7,
+  );
+});
+
+test("skips a snow cap on a brick that is too narrow to hold one", () => {
+  const context = makeContext();
+  const state = createGameState();
+  state.campaign.levelIndex = 3;
+  state.enemies = [];
+  const mountain = LEVELS[3]!;
+  const originalBrickCount = mountain.bricks.length;
+  const narrowBrick = {
+    ...mountain.bricks[0]!,
+    id: "narrow-snow-cap-test",
+    x: 40,
+    y: 90,
+    width: 18,
+  };
+  mountain.bricks.push(narrowBrick);
+
+  try {
+    drawPlatformerScene(context, 960, 540, state);
+    expect(context.fillRect).not.toHaveBeenCalledWith(41, 88, 16, 7);
+  } finally {
+    mountain.bricks.length = originalBrickCount;
+  }
+});
+
+test("renders a crisp, grounded snowman silhouette inside its hitbox", () => {
+  const context = makeContext();
+  const fillRect = vi.spyOn(context, "fillRect");
+  const state = createGameState();
+  state.campaign.levelIndex = 3;
+  const snowman = runtimeEnemy(
+    LEVELS[3]!.enemies.find((enemy) => enemy.kind === "snowman")!,
+  );
+  snowman.x = 300;
+  snowman.y = 350;
+  snowman.health = 2;
+  snowman.maxHealth = 2;
+  snowman.direction = 1;
+  snowman.windupSeconds = 0.2;
+  snowman.flashSeconds = 0.1;
+  state.enemies = [snowman];
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(fillRect).toHaveBeenCalledWith(308, 402, 32, 3);
+  const silhouetteRects = fillRect.mock.calls.filter(
+    ([x, y, width, height]) =>
+      x >= snowman.x &&
+      x + width <= snowman.x + snowman.width &&
+      y >= snowman.y &&
+      y + height <= snowman.y + snowman.height,
+  );
+  expect(silhouetteRects.length).toBeGreaterThan(20);
 });
 
 test("shows the boss taunt and the active lightning strike lane", () => {

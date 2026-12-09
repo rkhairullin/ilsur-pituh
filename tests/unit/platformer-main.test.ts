@@ -278,6 +278,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
         levelIndex: number,
         pose: "attack" | "dive" | "fire" | "hurt" | "defeated",
       ): void;
+      showSnowmanSnowball(): void;
       bossArenaContents(): { visibleBricks: number; visiblePipes: number };
     };
   };
@@ -297,6 +298,15 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(biomeArtUrls["water-seaweed-a"]).toContain("water-seaweed-a.webp");
   expect(biomeArtUrls["snow-mountain-a"]).toContain("snow-mountain-a.webp");
   expect(biomeArtUrls["boss-skull"]).toContain("boss-skull.webp");
+  await e2eWindow.__ilsurE2E!.startAtLevel(0, true);
+  expect(() => e2eWindow.__ilsurE2E!.showSnowmanSnowball()).toThrow(
+    "На уровне нет снеговика",
+  );
+  const mountainLevelIndex = LEVELS.findIndex(
+    (level) => level.palette === "mountains",
+  );
+  await e2eWindow.__ilsurE2E!.startAtLevel(mountainLevelIndex, true, 4900);
+  expect(() => e2eWindow.__ilsurE2E!.showSnowmanSnowball()).not.toThrow();
   await expect(e2eWindow.__ilsurE2E!.startAtLevel(99)).rejects.toThrow(
     "Уровень не найден",
   );

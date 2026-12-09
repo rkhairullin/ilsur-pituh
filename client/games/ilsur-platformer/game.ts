@@ -709,7 +709,9 @@ function updateEnemies(
     }
     if (enemy.kind === "pipe-flower") updatePipeFlower(enemy);
     const stationary =
-      enemy.kind === "pipe-flower" || enemy.kind === "jellyfish";
+      enemy.kind === "pipe-flower" ||
+      enemy.kind === "jellyfish" ||
+      enemy.kind === "snowman";
     if (enemy.kind === "boss") {
       if (enemy.bossAttackMode === "charge" && enemy.specialAttackSeconds > 0) {
         enemy.x += enemy.direction * enemy.speed * 5 * delta;
@@ -840,6 +842,7 @@ function updateEnemies(
 
     const ranged =
       enemy.kind === "thrower" ||
+      enemy.kind === "snowman" ||
       enemy.kind === "jellyfish" ||
       enemy.kind === "storm-orb" ||
       enemy.kind === "boss";
@@ -859,6 +862,7 @@ function updateEnemies(
         enemy.windupSeconds = Math.max(0, enemy.windupSeconds - delta);
         if (enemy.windupSeconds === 0) {
           const directionToPlayer = player.x < enemy.x ? -1 : 1;
+          if (enemy.kind === "snowman") enemy.direction = directionToPlayer;
           const bossShot = enemy.kind === "boss";
           if (bossShot && enemy.bossAttackMode === "charge") {
             enemy.direction = directionToPlayer;
@@ -872,25 +876,36 @@ function updateEnemies(
             enemy.specialAttackSeconds = 0.24;
             enemy.attackCooldown = 1.8;
           } else {
-            const projectileKind = bossShot
-              ? enemy.bossAttackMode === "snow"
-                ? "snow"
-                : enemy.bossAttackMode === "electric"
-                  ? "electric"
-                  : "fire"
-              : enemy.kind === "jellyfish"
-                ? "bubble"
-                : enemy.kind === "storm-orb"
-                  ? "electric"
-                  : "paper";
+            const snowmanShot = enemy.kind === "snowman";
+            const projectileKind = snowmanShot
+              ? "snow"
+              : bossShot
+                ? enemy.bossAttackMode === "snow"
+                  ? "snow"
+                  : enemy.bossAttackMode === "electric"
+                    ? "electric"
+                    : "fire"
+                : enemy.kind === "jellyfish"
+                  ? "bubble"
+                  : enemy.kind === "storm-orb"
+                    ? "electric"
+                    : "paper";
+            const direction = directionToPlayer;
+            const targetOffset =
+              player.x + player.width / 2 - (enemy.x + enemy.width / 2);
+            const snowballSpeed = Math.max(
+              190,
+              Math.min(360, Math.abs(targetOffset) / 0.82),
+            );
             state.enemyProjectiles.push({
               x: enemy.x + enemy.width / 2,
               y:
                 bossShot && projectileKind === "electric"
                   ? enemy.attackTargetY
                   : enemy.y + enemy.height * 0.45,
-              velocityX:
-                enemy.kind === "jellyfish"
+              velocityX: snowmanShot
+                ? direction * snowballSpeed
+                : enemy.kind === "jellyfish"
                   ? 0
                   : directionToPlayer *
                     (projectileKind === "electric"
@@ -898,8 +913,9 @@ function updateEnemies(
                       : bossShot
                         ? 250
                         : 190),
-              velocityY:
-                enemy.kind === "jellyfish"
+              velocityY: snowmanShot
+                ? -360
+                : enemy.kind === "jellyfish"
                   ? 110
                   : projectileKind === "electric"
                     ? 0
@@ -915,7 +931,7 @@ function updateEnemies(
               enemy.vulnerableSeconds = 0.85;
               enemy.damagedDuringRecovery = false;
             }
-            enemy.attackCooldown = bossShot ? 1.8 : 2.8;
+            enemy.attackCooldown = snowmanShot ? 2.35 : bossShot ? 1.8 : 2.8;
           }
         }
       } else if (enemy.kind !== "boss" || enemy.bossAttackMode === "none") {
@@ -1563,6 +1579,9 @@ export function stepGame(
         shootingRunMultiplier *
         speedScale *
         (1 - submersion * 0.5);
+    } else if (level.palette === "mountains" && player.grounded) {
+      player.velocityX *= Math.max(0, 1 - 8 * delta);
+      if (Math.abs(player.velocityX) < 8) player.velocityX = 0;
     } else if (submersion > 0) {
       player.velocityX *= Math.max(0, 1 - 8 * submersion * delta);
     } else {

@@ -73,6 +73,7 @@ export interface EnemySpawn {
   kind:
     | "walker"
     | "thrower"
+    | "snowman"
     | "flyer"
     | "burrower"
     | "armored"
@@ -582,8 +583,10 @@ export function createLevel(options: {
   const firebarPipeIndexes = new Set(options.firebarPipeIndexes ?? []);
   const requestedEnemyXs = options.enemyXs ?? [];
   const specialEnemyXs = requestedEnemyXs.map((x, index) => {
-    const patrolDistance = 100 + (index % 3) * 28;
+    const kind = options.enemyKinds?.[index];
+    const patrolDistance = kind === "snowman" ? 0 : 100 + (index % 3) * 28;
     const isPipeFlower = options.enemyKinds?.[index] === "pipe-flower";
+    const enemyWidth = kind === "snowman" ? 48 : 42;
     const isSafe = (candidate: number) =>
       candidate >= 100 &&
       candidate < worldWidth - 100 &&
@@ -596,7 +599,7 @@ export function createLevel(options: {
       (!isPipeFlower ||
         !obstacles.some(
           (obstacle) =>
-            candidate + 42 + patrolDistance / 2 > obstacle.x &&
+            candidate + enemyWidth + patrolDistance / 2 > obstacle.x &&
             candidate - patrolDistance / 2 < obstacle.x + obstacle.width,
         )) &&
       (!isPipeFlower ||
@@ -615,7 +618,7 @@ export function createLevel(options: {
         options.palette === "sky" ||
         !pits.some(
           ([pitX, width]) =>
-            candidate + 42 + patrolDistance / 2 > pitX &&
+            candidate + enemyWidth + patrolDistance / 2 > pitX &&
             candidate - patrolDistance / 2 < pitX + width,
         ));
     if (isSafe(x)) return x;
@@ -767,13 +770,15 @@ export function createLevel(options: {
                     : kind === "jellyfish"
                       ? 190
                       : 42),
-          width: 42,
-          height: 42,
-          patrolDistance: 100 + (index % 3) * 28,
+          width: kind === "snowman" ? 48 : 42,
+          height: kind === "snowman" ? 56 : 42,
+          patrolDistance: kind === "snowman" ? 0 : 100 + (index % 3) * 28,
           speed:
-            kind === "fish" || kind === "flyer" || kind === "cloud-ray"
-              ? 86 + (index % 2) * 14
-              : 55 + (index % 2) * 12,
+            kind === "snowman"
+              ? 0
+              : kind === "fish" || kind === "flyer" || kind === "cloud-ray"
+                ? 86 + (index % 2) * 14
+                : 55 + (index % 2) * 12,
           health,
         },
       ];
@@ -866,7 +871,26 @@ export function createLevel(options: {
             ),
           };
         })
-      : enemySpawns;
+      : options.palette === "mountains"
+        ? enemySpawns.map((enemy) => {
+            if (enemy.kind !== "snowman") return enemy;
+            const centerX = enemy.x + enemy.width / 2;
+            const surface = hardPlatforms
+              .filter(
+                (candidate) =>
+                  candidate.width >= enemy.width &&
+                  centerX >= candidate.x &&
+                  centerX <= candidate.x + candidate.width,
+              )
+              .sort((left, right) => left.y - right.y)[0];
+            if (!surface) return enemy;
+            const x = Math.max(
+              surface.x,
+              Math.min(enemy.x, surface.x + surface.width - enemy.width),
+            );
+            return { ...enemy, x, y: surface.y - enemy.height };
+          })
+        : enemySpawns;
   for (const pipe of pipes.filter(
     (candidate) => candidate.kind === "firebar",
   )) {
@@ -1377,7 +1401,9 @@ export const LEVELS: LevelDefinition[] = [
     pickupX: 500,
     pickupXs: [4900, 9250],
     fireFlowerXs: [800, 1200, 3450, 8600],
-    enemyXs: [1350, 2900, 3600, 4500, 7600, 10100, 11500],
+    enemyXs: [
+      1350, 2900, 3600, 4500, 7600, 10100, 11500, 1800, 5000, 7900, 11000,
+    ],
     enemyKinds: [
       "walker",
       "flyer",
@@ -1386,6 +1412,10 @@ export const LEVELS: LevelDefinition[] = [
       "armored",
       "thrower",
       "pipe-flower",
+      "snowman",
+      "snowman",
+      "snowman",
+      "snowman",
     ],
     stairRewards: [
       { x: 1190, y: 120 },

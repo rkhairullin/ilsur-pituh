@@ -922,6 +922,16 @@ test("@visual renders the winter range and grounded trees", async ({
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-winter-range.png",
   );
+  await page.evaluate(() =>
+    window.__ilsurE2E?.startAtLevel(3, true, 10800, false),
+  );
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-snowmen-on-snow-platforms.png",
+  );
+  await page.evaluate(() => window.__ilsurE2E?.showSnowmanSnowball());
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-snowman-snowball.png",
+  );
 });
 
 test("@visual shows the sky route above its pulsing clouds", async ({
@@ -999,8 +1009,8 @@ test("a dungeon single jump matches the normal jump height", async ({
     const startY = Number(await state.getAttribute("data-player-y"));
     let highestPoint = startY;
     await page.keyboard.down("Space");
-    for (let frame = 0; frame < 20; frame += 1) {
-      await page.clock.runFor(50);
+    for (let frame = 0; frame < 60; frame += 1) {
+      await page.clock.runFor(1000 / 60);
       highestPoint = Math.min(
         highestPoint,
         Number(await state.getAttribute("data-player-y")),
@@ -1332,16 +1342,25 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     await page.evaluate(() =>
       window.__ilsurE2E?.startAtLevel(0, false, 12_600, false),
     );
-    await driveRouteUntil(
-      page,
-      state,
-      async () => (await state.getAttribute("data-ending")) === "flag",
-    );
-    await expect(timeBonus).toBeVisible();
-    await expect(timeBonus).toHaveText(/Флаг: \+\d+ очков/);
-    expect(Number(await state.getAttribute("data-flag-bonus"))).toBeGreaterThan(
-      0,
-    );
+    const flagEndingSnapshot: {
+      current: { bonus: number; hidden: boolean; label: string } | null;
+    } = { current: null };
+    await driveRouteUntil(page, state, async () => {
+      flagEndingSnapshot.current = await page.evaluate(() => {
+        const gameState = document.querySelector<HTMLElement>("#game-state");
+        if (gameState?.dataset.ending !== "flag") return null;
+        const label = document.querySelector<HTMLElement>("#time-bonus");
+        return {
+          bonus: Number(gameState.dataset.flagBonus),
+          hidden: label?.hidden ?? true,
+          label: label?.textContent ?? "",
+        };
+      });
+      return flagEndingSnapshot.current !== null;
+    });
+    expect(flagEndingSnapshot.current?.hidden).toBe(false);
+    expect(flagEndingSnapshot.current?.label).toMatch(/Флаг: \+\d+ очков/);
+    expect(flagEndingSnapshot.current?.bonus ?? 0).toBeGreaterThan(0);
     await page.getByRole("button", { name: "Пауза" }).click();
     await page.getByRole("button", { name: "Вернуться на подиум" }).click();
     await driveRouteUntil(

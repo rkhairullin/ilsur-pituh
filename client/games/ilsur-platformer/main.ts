@@ -51,6 +51,7 @@ declare global {
         cameraX?: number,
         includeBoss?: boolean,
       ): Promise<void>;
+      showSnowmanSnowball(): void;
       showBossPose(
         levelIndex: number,
         pose: "attack" | "dive" | "fire" | "hurt" | "defeated",
@@ -253,6 +254,25 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
         game.bossIntroText = BOSS_DESIGNS[level.bossType].taunt;
       }
       previousFrameTime = null;
+    },
+    showSnowmanSnowball() {
+      const snowman = game.enemies.find(
+        (enemy) =>
+          enemy.kind === "snowman" &&
+          enemy.x >= game.cameraX &&
+          enemy.x <= game.cameraX + VIEW_WIDTH,
+      );
+      if (!snowman) throw new Error("На уровне нет снеговика");
+      game.enemyProjectiles = [
+        {
+          x: snowman.x - 88,
+          y: snowman.y - 28,
+          velocityX: -260,
+          velocityY: -240,
+          kind: "snow",
+        },
+      ];
+      drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
     },
     showBossPose(levelIndex, pose) {
       const level = LEVELS[levelIndex];
