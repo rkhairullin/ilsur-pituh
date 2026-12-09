@@ -268,6 +268,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
         levelIndex: number,
         paused?: boolean,
         cameraX?: number,
+        includeBoss?: boolean,
       ): Promise<void>;
       startAtBossCheckpoint(
         levelIndex: number,
@@ -307,6 +308,11 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   await e2eWindow.__ilsurE2E!.startAtLevel(1);
   harness.advance(0);
   expect(harness.output.dataset.status).toBe("playing");
+  expect(harness.output.dataset.bossType).toBe("dungeon");
+  await e2eWindow.__ilsurE2E!.startAtLevel(0, true, 12_600, false);
+  harness.advance(0);
+  expect(harness.output.dataset.bossType).toBe("");
+  expect(harness.output.dataset.status).toBe("paused");
   await expect(e2eWindow.__ilsurE2E!.startAtBossCheckpoint(99)).rejects.toThrow(
     "Для уровня нет босса",
   );

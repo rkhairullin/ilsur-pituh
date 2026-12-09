@@ -49,6 +49,7 @@ declare global {
         levelIndex: number,
         paused?: boolean,
         cameraX?: number,
+        includeBoss?: boolean,
       ): Promise<void>;
       showBossPose(
         levelIndex: number,
@@ -205,11 +206,18 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
     biomeArtUrls() {
       return BIOME_ART_URLS;
     },
-    async startAtLevel(levelIndex, paused = false, cameraX = 0) {
+    async startAtLevel(
+      levelIndex,
+      paused = false,
+      cameraX = 0,
+      includeBoss = true,
+    ) {
       const level = LEVELS[levelIndex];
       if (!level) throw new Error("Уровень не найден");
       await preloadSceneArtwork();
       game = createGameState(0, { levelIndex, checkpointIndex: 0 });
+      if (!includeBoss)
+        game.enemies = game.enemies.filter((enemy) => enemy.kind !== "boss");
       game.cameraX = Math.floor(
         Math.max(0, Math.min(cameraX, level.worldWidth - VIEW_WIDTH)),
       );

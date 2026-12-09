@@ -8,7 +8,6 @@ async function driveRouteUntil(
   stop: () => Promise<boolean>,
   skipPitX?: number,
   skipObstacleX?: number,
-  skipBoss = false,
 ) {
   if (!pagesWithGameClock.has(page)) {
     await page.clock.install();
@@ -187,7 +186,6 @@ async function driveRouteUntil(
         ? 32
         : 64;
       if (
-        !skipBoss &&
         Number(bossHealth) > 0 &&
         bossX &&
         ["charge", "dive"].includes(bossAttack ?? "") &&
@@ -219,7 +217,6 @@ async function driveRouteUntil(
         continue;
       }
       bossApproachFrames =
-        !skipBoss &&
         Number(bossHealth) > 0 &&
         bossHomeX &&
         playerX >= Number(bossHomeX) - 120
@@ -231,7 +228,6 @@ async function driveRouteUntil(
         );
       }
       if (
-        !skipBoss &&
         Number(bossHealth) > 0 &&
         bossX &&
         bossHomeX &&
@@ -1334,15 +1330,12 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     );
     await expect(state).toHaveAttribute("data-checkpoint", "3");
     await page.evaluate(() =>
-      window.__ilsurE2E?.startAtLevel(0, false, 12_600),
+      window.__ilsurE2E?.startAtLevel(0, false, 12_600, false),
     );
     await driveRouteUntil(
       page,
       state,
       async () => (await state.getAttribute("data-ending")) === "flag",
-      undefined,
-      undefined,
-      true,
     );
     await expect(timeBonus).toBeVisible();
     await expect(timeBonus).toHaveText(/Флаг: \+\d+ очков/);
