@@ -29,6 +29,7 @@ import {
 import {
   LEVELS,
   NORMAL_LEVEL_SECONDS,
+  createLevel,
   levelGoalLayout,
 } from "../../client/games/ilsur-platformer/campaign.js";
 import type { Enemy } from "../../client/games/ilsur-platformer/game.js";
@@ -318,6 +319,35 @@ test("moves in both directions, limits the world edges, and follows the player",
   stepGame(state, neutral, -1);
   expect(state.player.x).toBe(80);
   expect(state.cameraX).toBe(0);
+});
+
+test("mountain ground keeps a short, controllable slide after releasing movement", () => {
+  const mountains = createGameState();
+  mountains.campaign.levelIndex = 3;
+  mountains.enemies = [];
+  mountains.player.x = 500;
+  mountains.player.y = LEVELS[3]!.groundY - mountains.player.height;
+  mountains.player.grounded = true;
+  stepGame(mountains, { ...neutral, right: true }, 0.05);
+  const releaseX = mountains.player.x;
+
+  stepGame(mountains, neutral, 0.05);
+
+  expect(mountains.player.velocityX).toBeGreaterThan(0);
+  expect(mountains.player.velocityX).toBeLessThan(MOVE_SPEED);
+  expect(mountains.player.x).toBeGreaterThan(releaseX);
+  for (let frame = 0; frame < 12; frame += 1)
+    stepGame(mountains, neutral, 0.05);
+  expect(mountains.player.velocityX).toBe(0);
+
+  const meadow = createGameState();
+  meadow.enemies = [];
+  meadow.player.velocityX = MOVE_SPEED;
+  meadow.player.grounded = true;
+  const meadowX = meadow.player.x;
+  stepGame(meadow, neutral, 0.05);
+  expect(meadow.player.velocityX).toBe(0);
+  expect(meadow.player.x).toBe(meadowX);
 });
 
 test("crouches, moves slower, preserves the feet, and stands back up", () => {
@@ -1613,6 +1643,121 @@ test("throwers warn before throwing and armored enemies need three stomps", () =
   }
   stepGame(armoredState, neutral, 0.02);
   expect(armoredState.enemies).not.toContain(armored);
+});
+
+test("mountain snowmen stand on solid surfaces and throw arcing snowballs toward the hero", () => {
+  const mountainLevel = LEVELS[3]!;
+  const snowmen = mountainLevel.enemies.filter(
+    (enemy) => enemy.kind === "snowman",
+  );
+  expect(snowmen).toHaveLength(4);
+  for (const snowman of snowmen) {
+    expect(snowman.patrolDistance).toBe(0);
+    expect(
+      mountainLevel.platforms.some(
+        (surface) =>
+          Math.abs(snowman.y + snowman.height - surface.y) < 0.01 &&
+          snowman.x >= surface.x &&
+          snowman.x + snowman.width <= surface.x + surface.width,
+      ),
+    ).toBe(true);
+  }
+  expect(
+    snowmen.some(
+      (snowman) => snowman.y + snowman.height < mountainLevel.groundY,
+    ),
+  ).toBe(true);
+
+  const state = createGameState(0, { levelIndex: 3, checkpointIndex: 0 });
+  const snowman = runtimeEnemy(snowmen[0]!);
+  state.enemies = [snowman];
+  state.player.x = snowman.x + snowman.width + 250;
+  state.player.y = mountainLevel.groundY - state.player.height;
+  state.cameraX = state.player.x - 350;
+  snowman.attackCooldown = 0;
+  snowman.windupSeconds = 0.01;
+
+  stepGame(state, neutral, 0.05);
+
+  expect(state.enemyProjectiles).toHaveLength(1);
+  const snowball = state.enemyProjectiles[0]!;
+  expect(snowball.kind).toBe("snow");
+  expect(snowball.velocityX).toBeGreaterThan(0);
+  expect(snowball.velocityY).toBeLessThan(0);
+  const launchVelocityY = snowball.velocityY;
+
+  stepGame(state, neutral, 0.1);
+
+  expect(snowball.velocityY).toBeGreaterThan(launchVelocityY);
+  expect(snowball.x).toBeGreaterThan(snowman.x + snowman.width / 2);
+
+  snowman.attackCooldown = 0;
+  snowman.windupSeconds = 0.01;
+  state.player.x = snowman.x - state.player.width - 250;
+  stepGame(state, neutral, 0.05);
+  expect(state.enemyProjectiles).toHaveLength(2);
+  expect(state.enemyProjectiles[1]!.velocityX).toBeLessThan(0);
+});
+
+test("keeps a snowman spawn unchanged when a mountainous level has no usable platform", () => {
+  const level = createLevel({
+    name: "Уровень без площадок",
+    location: "Горы",
+    palette: "mountains",
+    durationSeconds: 60,
+    pits: Array.from(
+      { length: 102 },
+      (_, index) => [index * 128, 128] as [number, number],
+    ),
+    enemyXs: [500],
+    enemyKinds: ["snowman"],
+  });
+  expect(
+    level.platforms.filter((platform) => platform.width >= 48),
+  ).toHaveLength(0);
+  expect(level.enemies.find((enemy) => enemy.kind === "snowman")).toMatchObject(
+    {
+      x: 500,
+      y: level.groundY - 42,
+    },
+  );
+});
+
+test("snowballs and snowman contact damage the player", () => {
+  const state = createGameState(0, { levelIndex: 3, checkpointIndex: 0 });
+  const snowmanDefinition = LEVELS[3]!.enemies.find(
+    (enemy) => enemy.kind === "snowman",
+  )!;
+  const snowman = runtimeEnemy(snowmanDefinition);
+  state.enemies = [snowman];
+  state.player.size = "large";
+  state.player.height = 88;
+  state.player.x = snowman.x + snowman.width - 20;
+  state.player.y = snowman.y + 5;
+  state.player.grounded = false;
+  state.hurtCooldown = 0;
+
+  stepGame(state, neutral, 0.01);
+  expect(state.knockbackSeconds).toBeGreaterThan(0);
+  expect(state.hurtCooldown).toBeGreaterThan(0);
+
+  state.enemies = [];
+  state.hurtCooldown = 0;
+  state.knockbackSeconds = 0;
+  state.player.size = "large";
+  state.player.height = 88;
+  state.enemyProjectiles = [
+    {
+      x: state.player.x + 8,
+      y: state.player.y + 12,
+      velocityX: 0,
+      velocityY: 0,
+      kind: "snow",
+    },
+  ];
+  stepGame(state, neutral, 0.01);
+  expect(state.enemyProjectiles).toHaveLength(0);
+  expect(state.knockbackSeconds).toBeGreaterThan(0);
 });
 
 test("burrowers surface on a warning cycle; fish and flyers bob while moving", () => {

@@ -962,8 +962,19 @@ function drawModularPipe(
   return true;
 }
 
-function drawPipe(context: CanvasRenderingContext2D, pipe: PipeDefinition) {
-  if (drawModularPipe(context, pipe)) return;
+function drawPipe(
+  context: CanvasRenderingContext2D,
+  pipe: PipeDefinition,
+  snowCovered = false,
+) {
+  const drawSnow = (surfaceY = pipe.y) => {
+    if (snowCovered)
+      drawSnowCap(context, pipe.x - 5, surfaceY, pipe.width + 10);
+  };
+  if (drawModularPipe(context, pipe)) {
+    drawSnow();
+    return;
+  }
   if (
     drawStandaloneSprite(
       context,
@@ -975,6 +986,7 @@ function drawPipe(context: CanvasRenderingContext2D, pipe: PipeDefinition) {
       "bottom",
     )
   ) {
+    drawSnow();
     return;
   }
   if (
@@ -991,6 +1003,7 @@ function drawPipe(context: CanvasRenderingContext2D, pipe: PipeDefinition) {
       pipe.height,
     )
   ) {
+    drawSnow();
     return;
   }
   const rimHeight = 14;
@@ -1015,6 +1028,7 @@ function drawPipe(context: CanvasRenderingContext2D, pipe: PipeDefinition) {
   context.fillRect(pipe.x - 5, pipe.y - 6, pipe.width + 10, 8);
   context.fillStyle = "#84df65";
   context.fillRect(pipe.x + 8, pipe.y + 2, pipe.width - 16, 4);
+  drawSnow(pipe.y - 6);
 }
 
 function drawPlayer(
@@ -1380,6 +1394,112 @@ function pixel(
     Math.max(1, Math.round(width)),
     Math.max(1, Math.round(height)),
   );
+}
+
+function drawSnowCap(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+) {
+  if (width < 20) return;
+  pixel(context, x + 1, y - 2, width - 2, 7, "#435c78");
+  pixel(context, x, y - 3, width, 5, "#8fb9d3");
+  pixel(context, x + 3, y - 5, width - 6, 4, "#d8eef9");
+  pixel(context, x + 7, y - 7, width * 0.38, 3, "#ffffff");
+  pixel(context, x + width * 0.63, y - 6, width * 0.24, 2, "#f8fdff");
+  pixel(context, x + 4, y + 1, 4, 4, "#bedbeb");
+  pixel(context, x + width - 10, y + 1, 5, 3, "#bedbeb");
+}
+
+function drawSnowman(
+  context: CanvasRenderingContext2D,
+  enemy: Enemy,
+  reducedMotion: boolean,
+) {
+  const { x, y, width, height } = enemy;
+  const snow = enemy.flashSeconds > 0 ? "#ffffff" : "#f4fbff";
+  const shade = enemy.flashSeconds > 0 ? "#ffffff" : "#b8d7e8";
+  const outline = "#263852";
+  const wobble = reducedMotion ? 0 : Math.sin(enemy.age * 5) * 1.5;
+  const headX = x + (width - 28) / 2;
+  const bodyX = x + (width - 38) / 2;
+
+  pixel(context, x + 8, y + height - 4, width - 16, 3, "#71869c");
+
+  // The stepped silhouette stays inside the enemy box, so no atlas edge is cropped.
+  pixel(context, bodyX + 5, y + 23, 28, 28, outline);
+  pixel(context, bodyX + 1, y + 29, 36, 18, outline);
+  pixel(context, bodyX + 6, y + 47, 26, 6, outline);
+  pixel(context, bodyX + 7, y + 25, 24, 24, snow);
+  pixel(context, bodyX + 3, y + 31, 32, 14, snow);
+  pixel(context, bodyX + 9, y + 46, 20, 4, snow);
+  pixel(context, bodyX + 28, y + 31, 5, 13, shade);
+  pixel(context, bodyX + 25, y + 44, 6, 4, shade);
+
+  pixel(context, headX + 5, y + 4 + wobble, 18, 22, outline);
+  pixel(context, headX + 1, y + 9 + wobble, 26, 14, outline);
+  pixel(context, headX + 7, y + 6 + wobble, 14, 17, snow);
+  pixel(context, headX + 3, y + 11 + wobble, 22, 9, snow);
+  pixel(context, headX + 20, y + 12 + wobble, 4, 8, shade);
+
+  // A small plum hat, striped scarf, coal eyes and carrot nose give it a clear face.
+  pixel(context, headX + 5, y + 1 + wobble, 18, 5, outline);
+  pixel(context, headX + 9, y + wobble, 10, 3, outline);
+  pixel(context, headX + 7, y + 2 + wobble, 14, 2, "#a64c79");
+  pixel(context, headX + 2, y + 18 + wobble, 24, 4, "#7a315f");
+  pixel(context, headX + 7, y + 19 + wobble, 14, 2, "#f0bd58");
+  pixel(context, headX + 8, y + 12 + wobble, 3, 3, outline);
+  pixel(context, headX + 18, y + 12 + wobble, 3, 3, outline);
+  pixel(
+    context,
+    enemy.direction > 0 ? headX + 21 : headX - 2,
+    y + 15 + wobble,
+    7,
+    4,
+    "#ed9756",
+  );
+  pixel(context, x + width / 2 - 2, y + 31, 4, 4, "#40516b");
+  pixel(context, x + width / 2 - 2, y + 39, 4, 4, "#40516b");
+
+  // Twig arms angle up during the windup and remain within the snowman's outline.
+  const armY = y + 29 + (enemy.windupSeconds > 0 ? -3 : 0);
+  pixel(context, x + 1, armY + 3, 8, 4, "#684735");
+  pixel(context, x + 3, armY, 4, 5, "#684735");
+  pixel(context, x + width - 9, armY + 3, 8, 4, "#684735");
+  pixel(context, x + width - 7, armY, 4, 5, "#684735");
+
+  if (enemy.health > 1) {
+    pixel(context, x + 5, y - 7, width - 10, 4, outline);
+    pixel(
+      context,
+      x + 6,
+      y - 6,
+      (width - 12) * (enemy.health / 3),
+      2,
+      "#83cde2",
+    );
+  }
+}
+
+function drawSnowball(context: CanvasRenderingContext2D, x: number, y: number) {
+  const left = Math.round(x - 12);
+  const top = Math.round(y - 12);
+  const rows = [
+    { y: 0, x: 8, width: 8, color: "#56728e" },
+    { y: 4, x: 4, width: 16, color: "#56728e" },
+    { y: 8, x: 0, width: 24, color: "#56728e" },
+    { y: 12, x: 0, width: 24, color: "#56728e" },
+    { y: 16, x: 4, width: 16, color: "#56728e" },
+    { y: 20, x: 8, width: 8, color: "#56728e" },
+  ];
+  for (const row of rows)
+    pixel(context, left + row.x, top + row.y, row.width, 4, row.color);
+  pixel(context, left + 8, top + 4, 8, 4, "#e6f6ff");
+  pixel(context, left + 4, top + 8, 16, 8, "#c4e7f6");
+  pixel(context, left + 8, top + 16, 8, 4, "#91c9e2");
+  pixel(context, left + 6, top + 6, 5, 4, "#ffffff");
+  pixel(context, left + 15, top + 13, 3, 3, "#f8fdff");
 }
 
 export function polygon(
@@ -2839,7 +2959,8 @@ export function drawPlatformerScene(
     state.reducedMotion,
   );
 
-  for (const pipe of level.pipes) drawPipe(context, pipe);
+  for (const pipe of level.pipes)
+    drawPipe(context, pipe, level.palette === "mountains");
 
   for (const boat of state.movingPlatforms) {
     if (
@@ -2968,6 +3089,8 @@ export function drawPlatformerScene(
       context.fillStyle = "#743853";
       context.fillRect(brick.x, brick.y + brick.height - 5, brick.width, 5);
     }
+    if (level.palette === "mountains")
+      drawSnowCap(context, brick.x, brick.y, brick.width);
   }
 
   for (const coin of state.coinPickups) {
@@ -3051,6 +3174,13 @@ export function drawPlatformerScene(
         context.fillStyle = "#f4cb62";
         context.fillRect(enemy.x + 18, level.groundY - 18, 5, 5);
       }
+      continue;
+    }
+    if (enemy.kind === "snowman") {
+      context.save();
+      if (enemy.flashSeconds > 0) context.filter = "brightness(1.8)";
+      drawSnowman(context, enemy, state.reducedMotion);
+      context.restore();
       continue;
     }
     if (enemy.kind === "boss") {
@@ -3562,26 +3692,7 @@ export function drawPlatformerScene(
 
   for (const projectile of showLevelActors ? state.enemyProjectiles : []) {
     if (projectile.kind === "snow") {
-      if (
-        drawStandaloneSprite(
-          context,
-          "boss-snowball",
-          projectile.x - 12,
-          projectile.y - 12,
-          24,
-          24,
-        )
-      ) {
-        continue;
-      }
-      context.fillStyle = "#8ccce8";
-      context.fillRect(projectile.x - 11, projectile.y - 8, 22, 16);
-      context.fillStyle = "#e9f9ff";
-      context.fillRect(projectile.x - 8, projectile.y - 11, 16, 18);
-      context.fillRect(projectile.x - 12, projectile.y - 3, 24, 8);
-      context.fillStyle = "#ffffff";
-      context.fillRect(projectile.x - 5, projectile.y - 7, 5, 4);
-      context.fillRect(projectile.x + 3, projectile.y + 4, 4, 3);
+      drawSnowball(context, projectile.x, projectile.y);
       continue;
     }
     if (projectile.kind === "electric") {

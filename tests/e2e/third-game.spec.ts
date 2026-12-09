@@ -922,6 +922,16 @@ test("@visual renders the winter range and grounded trees", async ({
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-winter-range.png",
   );
+  await page.evaluate(() =>
+    window.__ilsurE2E?.startAtLevel(3, true, 10800, false),
+  );
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-snowmen-on-snow-platforms.png",
+  );
+  await page.evaluate(() => window.__ilsurE2E?.showSnowmanSnowball());
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-snowman-snowball.png",
+  );
 });
 
 test("@visual shows the sky route above its pulsing clouds", async ({
