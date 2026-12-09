@@ -195,10 +195,8 @@ async function driveRouteUntil(
           playerX < Number(pitX) - 300 ||
           playerX > Number(pitX) + Number(pitWidth) + 300)
       ) {
-        const isDive = bossAttack === "dive";
         const isLeftOfBoss = playerX < Number(bossX);
-        const dodgeDirection =
-          isDive === isLeftOfBoss ? "ArrowLeft" : "ArrowRight";
+        const dodgeDirection = isLeftOfBoss ? "ArrowLeft" : "ArrowRight";
         const oppositeDirection =
           dodgeDirection === "ArrowRight" ? "ArrowLeft" : "ArrowRight";
         await page.keyboard.up(oppositeDirection);
