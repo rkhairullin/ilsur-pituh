@@ -1347,12 +1347,12 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       state,
       async () => (await state.getAttribute("data-ending")) === "flag",
     );
+    await page.getByRole("button", { name: "Пауза" }).click();
     await expect(timeBonus).toBeVisible();
     await expect(timeBonus).toHaveText(/Флаг: \+\d+ очков/);
     expect(Number(await state.getAttribute("data-flag-bonus"))).toBeGreaterThan(
       0,
     );
-    await page.getByRole("button", { name: "Пауза" }).click();
     await page.getByRole("button", { name: "Вернуться на подиум" }).click();
     await driveRouteUntil(
       page,
