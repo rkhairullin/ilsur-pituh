@@ -960,6 +960,53 @@ test("@visual shows the sky route above its pulsing clouds", async ({
   );
 });
 
+for (const { index, name, snapshot } of [
+  { index: 0, name: "Луга", snapshot: "third-game-bricks-meadow.png" },
+  {
+    index: 1,
+    name: "Подземелье",
+    snapshot: "third-game-bricks-dungeon.png",
+  },
+  { index: 2, name: "Вода", snapshot: "third-game-bricks-water.png" },
+  { index: 4, name: "Небо", snapshot: "third-game-bricks-sky.png" },
+  {
+    index: 5,
+    name: "Логово босса",
+    snapshot: "third-game-bricks-boss.png",
+  },
+]) {
+  test(`@visual shows matching ${name.toLowerCase()} brick designs`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 960, height: 540 });
+    await page.request.post("/login", {
+      form: {
+        nickname: "Игрок кирпичей",
+        password: "browser-test-password",
+      },
+    });
+    await page.clock.install();
+    await page.goto("/ilsur-platformer/");
+    await page.addStyleTag({
+      content: "#campaign-overlay { display: none !important; }",
+    });
+    await page.evaluate((levelIndex) => {
+      return window.__ilsurE2E?.startAtLevel(levelIndex, true);
+    }, index);
+    await page.evaluate(() => {
+      const state = document.querySelector<HTMLElement>("#game-state");
+      if (state?.dataset.status === "playing")
+        document.querySelector<HTMLButtonElement>("#pause")?.click();
+    });
+    await expect(page.locator("#level-name")).toHaveText(name);
+    await expect(page.locator("#game-state")).toHaveAttribute(
+      "data-status",
+      "paused",
+    );
+    await expect(page.locator("#scene")).toHaveScreenshot(snapshot);
+  });
+}
+
 test("@visual shows a sky checkpoint flag on solid ground", async ({
   page,
 }) => {

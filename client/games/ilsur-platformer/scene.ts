@@ -1290,6 +1290,120 @@ function drawCastle(
 
 type LevelPalette = ReturnType<typeof currentLevel>["palette"];
 
+function drawBiomeBrick(
+  context: CanvasRenderingContext2D,
+  palette: Exclude<LevelPalette, "meadow" | "mountains">,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+) {
+  const colors = {
+    dungeon: {
+      outline: "#21182e",
+      body: "#554363",
+      light: "#8c7198",
+      seam: "#30243d",
+      accent: "#d2bfdc",
+    },
+    water: {
+      outline: "#07394b",
+      body: "#237487",
+      light: "#6fc5c4",
+      seam: "#104c62",
+      accent: "#b7d5c5",
+    },
+    sky: {
+      outline: "#315b8a",
+      body: "#77aee0",
+      light: "#c8e8f7",
+      seam: "#4c7eb1",
+      accent: "#eff8ff",
+    },
+    boss: {
+      outline: "#201322",
+      body: "#49303f",
+      light: "#805064",
+      seam: "#2e202d",
+      accent: "#c64d5d",
+    },
+  }[palette];
+  const unitX = width / 44;
+  const unitY = height / 32;
+  const pixel = (
+    color: string,
+    left: number,
+    top: number,
+    pixelWidth: number,
+    pixelHeight: number,
+  ) => {
+    context.fillStyle = color;
+    context.fillRect(
+      x + left * unitX,
+      y + top * unitY,
+      pixelWidth * unitX,
+      pixelHeight * unitY,
+    );
+  };
+
+  pixel(colors.outline, 0, 0, 44, 32);
+  pixel(colors.body, 2, 2, 40, 28);
+  pixel(colors.light, 3, 3, 38, 2);
+  pixel(colors.seam, 2, 15, 40, 2);
+  pixel(colors.seam, 14, 5, 2, 10);
+  pixel(colors.seam, 29, 17, 2, 11);
+  pixel(colors.light, 4, 7, 8, 1);
+  pixel(colors.light, 18, 18, 8, 1);
+  pixel(colors.light, 33, 25, 6, 1);
+
+  if (palette === "dungeon") {
+    // A small web repeats on every dungeon brick, never marking a reward.
+    pixel(colors.accent, 30, 4, 11, 2);
+    pixel(colors.accent, 30, 4, 2, 10);
+    pixel(colors.accent, 32, 6, 2, 2);
+    pixel(colors.accent, 35, 8, 2, 2);
+    pixel(colors.accent, 38, 10, 3, 2);
+    pixel(colors.accent, 32, 4, 2, 2);
+    pixel(colors.accent, 34, 6, 2, 2);
+    pixel(colors.accent, 37, 8, 2, 2);
+    pixel(colors.light, 7, 22, 2, 2);
+    pixel(colors.light, 9, 24, 2, 2);
+  } else if (palette === "water") {
+    // Tiny barnacles and strands of seaweed echo worn ship hulls.
+    pixel("#d9c79e", 6, 7, 4, 3);
+    pixel("#f5e8c4", 7, 7, 2, 1);
+    pixel("#d9c79e", 11, 10, 4, 3);
+    pixel("#f5e8c4", 12, 10, 2, 1);
+    pixel("#d9c79e", 34, 6, 4, 3);
+    pixel("#f5e8c4", 35, 6, 2, 1);
+    pixel("#438d54", 35, 18, 3, 4);
+    pixel("#438d54", 33, 21, 3, 3);
+    pixel("#438d54", 37, 22, 3, 6);
+    pixel("#77ad60", 32, 19, 2, 3);
+  } else if (palette === "sky") {
+    // Pale cloudstone edge and a restrained recurring wind curl.
+    pixel(colors.accent, 5, 4, 5, 2);
+    pixel(colors.accent, 4, 6, 8, 1);
+    pixel(colors.accent, 6, 7, 4, 1);
+    pixel(colors.light, 24, 20, 10, 1);
+    pixel(colors.light, 30, 18, 1, 2);
+    pixel(colors.light, 34, 19, 1, 2);
+    pixel(colors.light, 27, 22, 8, 1);
+    pixel(colors.light, 24, 21, 1, 1);
+  } else {
+    // A dark, branching ember seam gives the lair stone a harsher silhouette.
+    pixel(colors.accent, 8, 4, 3, 4);
+    pixel(colors.accent, 10, 7, 3, 4);
+    pixel(colors.accent, 12, 10, 3, 3);
+    pixel(colors.accent, 13, 12, 5, 3);
+    pixel(colors.accent, 16, 13, 3, 4);
+    pixel(colors.accent, 17, 16, 3, 4);
+    pixel(colors.accent, 18, 19, 3, 4);
+    pixel("#a34255", 6, 25, 5, 2);
+    pixel("#a34255", 33, 5, 4, 2);
+  }
+}
+
 const environmentPalette: Record<
   LevelPalette,
   {
@@ -3057,40 +3171,81 @@ export function drawPlatformerScene(
     ) {
       continue;
     }
-    const cracked = brick.coins > 0;
-    const brickSourceX = cracked ? 486 : 405;
-    if (
-      !drawStandaloneSprite(
-        context,
-        cracked ? "cracked-brick" : "brick",
-        brick.x,
-        brick.y,
-        brick.width,
-        brick.height,
-        "bottom",
-      ) &&
-      !drawAtlasRegion(
-        context,
-        "items",
-        brickSourceX,
-        47,
-        69,
-        66,
-        brick.x,
-        brick.y,
-        brick.width,
-        brick.height,
-      )
-    ) {
-      context.fillStyle = "#ba633f";
-      context.fillRect(brick.x, brick.y, brick.width, brick.height);
-      context.fillStyle = "#f0a15b";
-      context.fillRect(brick.x + 2, brick.y + 3, brick.width - 4, 4);
-      context.fillStyle = "#743853";
-      context.fillRect(brick.x, brick.y + brick.height - 5, brick.width, 5);
-    }
-    if (level.palette === "mountains")
+    if (level.palette === "mountains") {
+      const cracked = brick.coins > 0;
+      const brickSourceX = cracked ? 486 : 405;
+      if (
+        !drawStandaloneSprite(
+          context,
+          cracked ? "cracked-brick" : "brick",
+          brick.x,
+          brick.y,
+          brick.width,
+          brick.height,
+          "bottom",
+        ) &&
+        !drawAtlasRegion(
+          context,
+          "items",
+          brickSourceX,
+          47,
+          69,
+          66,
+          brick.x,
+          brick.y,
+          brick.width,
+          brick.height,
+        )
+      ) {
+        context.fillStyle = "#ba633f";
+        context.fillRect(brick.x, brick.y, brick.width, brick.height);
+        context.fillStyle = "#f0a15b";
+        context.fillRect(brick.x + 2, brick.y + 3, brick.width - 4, 4);
+        context.fillStyle = "#743853";
+        context.fillRect(brick.x, brick.y + brick.height - 5, brick.width, 5);
+      }
       drawSnowCap(context, brick.x, brick.y, brick.width);
+    } else if (level.palette === "meadow") {
+      if (
+        !drawStandaloneSprite(
+          context,
+          "brick",
+          brick.x,
+          brick.y,
+          brick.width,
+          brick.height,
+          "bottom",
+        ) &&
+        !drawAtlasRegion(
+          context,
+          "items",
+          405,
+          47,
+          69,
+          66,
+          brick.x,
+          brick.y,
+          brick.width,
+          brick.height,
+        )
+      ) {
+        context.fillStyle = "#ba633f";
+        context.fillRect(brick.x, brick.y, brick.width, brick.height);
+        context.fillStyle = "#f0a15b";
+        context.fillRect(brick.x + 2, brick.y + 3, brick.width - 4, 4);
+        context.fillStyle = "#743853";
+        context.fillRect(brick.x, brick.y + brick.height - 5, brick.width, 5);
+      }
+    } else {
+      drawBiomeBrick(
+        context,
+        level.palette,
+        brick.x,
+        brick.y,
+        brick.width,
+        brick.height,
+      );
+    }
   }
 
   for (const coin of state.coinPickups) {

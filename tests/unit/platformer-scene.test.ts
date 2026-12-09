@@ -1680,6 +1680,33 @@ test("adds snow caps to mountain bricks and pipes and removes brick snow when br
   );
 });
 
+test("renders identical brick surfaces for coin and empty bricks outside mountains", () => {
+  for (const levelIndex of [0, 1, 2, 4, 5]) {
+    const level = LEVELS[levelIndex]!;
+    const brick = level.bricks[0]!;
+    const originalCoins = brick.coins;
+    const state = createGameState();
+    state.campaign.levelIndex = levelIndex;
+    state.enemies = [];
+
+    try {
+      const calls = [0, 2].map((coins) => {
+        brick.coins = coins;
+        const context = makeContext();
+        drawPlatformerScene(context, 960, 540, state);
+        return {
+          fills: vi.mocked(context.fillRect).mock.calls,
+          sprites: vi.mocked(context.drawImage).mock.calls,
+        };
+      });
+
+      expect(calls[0]).toEqual(calls[1]);
+    } finally {
+      brick.coins = originalCoins;
+    }
+  }
+});
+
 test("skips a snow cap on a brick that is too narrow to hold one", () => {
   const context = makeContext();
   const state = createGameState();
