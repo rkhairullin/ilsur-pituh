@@ -195,8 +195,12 @@ async function driveRouteUntil(
           playerX < Number(pitX) - 300 ||
           playerX > Number(pitX) + Number(pitWidth) + 300)
       ) {
-        await page.keyboard.up("ArrowRight");
-        await page.keyboard.down("ArrowLeft");
+        const evadeDirection =
+          playerX < Number(bossX) ? "ArrowRight" : "ArrowLeft";
+        const oppositeDirection =
+          evadeDirection === "ArrowRight" ? "ArrowLeft" : "ArrowRight";
+        await page.keyboard.up(oppositeDirection);
+        await page.keyboard.down(evadeDirection);
         bossFacingDirection = null;
         await page.clock.runFor(64);
         continue;
@@ -1092,6 +1096,11 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
       "data-boss-health",
       index === 5 ? "9" : "6",
     );
+    if (bossType === "meadow") {
+      await expect
+        .poll(() => page.evaluate(() => window.__ilsurE2E?.bossArenaContents()))
+        .toEqual({ visibleBricks: 0, visiblePipes: 0 });
+    }
     if (bossType !== "sky")
       await captureBossScreenshot(`third-game-boss-${bossType}.png`);
     const screenshotBossPose = async (
@@ -1103,6 +1112,13 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
           window.__ilsurE2E?.showBossPose(index, nextPose),
         { index, nextPose: pose },
       );
+      if (bossType === "meadow") {
+        await expect
+          .poll(() =>
+            page.evaluate(() => window.__ilsurE2E?.bossArenaContents()),
+          )
+          .toEqual({ visibleBricks: 0, visiblePipes: 0 });
+      }
       if (bossType !== "sky")
         await captureBossScreenshot(
           `third-game-boss-${bossType}-${poseName}.png`,

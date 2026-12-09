@@ -54,6 +54,7 @@ declare global {
         levelIndex: number,
         pose: "attack" | "dive" | "fire" | "hurt" | "defeated",
       ): void;
+      bossArenaContents(): { visibleBricks: number; visiblePipes: number };
       bossArtUrls(): Record<string, string>;
       environmentArtUrls(): Record<string, string>;
       biomeArtUrls(): Record<string, string>;
@@ -288,6 +289,19 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
                         : "fire";
       }
       drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
+    },
+    bossArenaContents() {
+      const level = currentLevel(game.campaign);
+      const left = game.cameraX;
+      const right = left + VIEW_WIDTH;
+      return {
+        visibleBricks: level.bricks.filter(
+          (brick) => brick.x < right && brick.x + brick.width > left,
+        ).length,
+        visiblePipes: level.pipes.filter(
+          (pipe) => pipe.x < right && pipe.x + pipe.width > left,
+        ).length,
+      };
     },
   };
 }
