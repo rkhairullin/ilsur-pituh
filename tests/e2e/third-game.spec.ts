@@ -195,16 +195,20 @@ async function driveRouteUntil(
           playerX < Number(pitX) - 300 ||
           playerX > Number(pitX) + Number(pitWidth) + 300)
       ) {
+        const isCharge = bossAttack === "charge";
         const isLeftOfBoss = playerX < Number(bossX);
-        const dodgeDirection = isLeftOfBoss ? "ArrowLeft" : "ArrowRight";
-        const oppositeDirection =
-          dodgeDirection === "ArrowRight" ? "ArrowLeft" : "ArrowRight";
-        await page.keyboard.up(oppositeDirection);
-        await page.keyboard.down(dodgeDirection);
+        const dodgeDirection = isCharge
+          ? null
+          : isLeftOfBoss
+            ? "ArrowLeft"
+            : "ArrowRight";
+        await page.keyboard.up("ArrowLeft");
+        await page.keyboard.up("ArrowRight");
+        if (dodgeDirection) await page.keyboard.down(dodgeDirection);
         bossFacingDirection = null;
         if (grounded === "true") {
           routeActions.push(
-            `boss ${bossAttack} dodge x=${playerX} direction=${dodgeDirection}`,
+            `boss ${bossAttack} dodge x=${playerX} direction=${dodgeDirection ?? "jump-in-place"}`,
           );
           await tapJump(100);
         } else {
