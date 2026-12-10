@@ -1525,6 +1525,58 @@ test("draws clouds above the meadow, mountain, and water environments", () => {
   }
 });
 
+test("draws one rainbow above the middle of the meadow route", () => {
+  const context = makeContext();
+  const state = createGameState();
+  state.cameraX = 6700;
+  state.player.x = state.cameraX + 140;
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  const rainbowArcs = vi
+    .mocked(context.arc)
+    .mock.calls.filter(([x, y]) => x === 7400 && y === 450);
+  expect(rainbowArcs).toHaveLength(7);
+  expect(rainbowArcs.map(([, , radius]) => radius)).toEqual([
+    260, 242, 224, 206, 188, 170, 152,
+  ]);
+  const firebar = LEVELS[0]!.fireHazards.find((hazard) => hazard.x === 6800)!;
+  expect(7400 - 260).toBeGreaterThan(firebar.x + firebar.length);
+
+  state.campaign.levelIndex = 2;
+  vi.mocked(context.arc).mockClear();
+  drawPlatformerScene(context, 960, 540, state);
+  expect(
+    vi.mocked(context.arc).mock.calls.some(([x, y]) => x === 7400 && y === 450),
+  ).toBe(false);
+});
+
+test("anchors the meadow sun to the upper-right corner across the route", () => {
+  const context = makeContext();
+  const state = createGameState();
+
+  for (const cameraX of [0, 6520, 13040]) {
+    state.cameraX = cameraX;
+    state.player.x = cameraX + 140;
+    vi.mocked(context.arc).mockClear();
+    vi.mocked(context.translate).mockClear();
+    drawPlatformerScene(context, 960, 540, state);
+
+    const sunArcs = vi
+      .mocked(context.arc)
+      .mock.calls.filter(([x, y]) => x === 888 && y === 160);
+    expect(sunArcs.map(([, , radius]) => radius)).toEqual([42, 27, 20]);
+    expect(context.translate).toHaveBeenCalledWith(cameraX, state.cameraY);
+  }
+
+  state.campaign.levelIndex = 2;
+  vi.mocked(context.arc).mockClear();
+  drawPlatformerScene(context, 960, 540, state);
+  expect(
+    vi.mocked(context.arc).mock.calls.some(([x, y]) => x === 888 && y === 160),
+  ).toBe(false);
+});
+
 test("tiles the sky boss cloud without flattening its art", async () => {
   vi.resetModules();
   const images: Array<{ complete: boolean; src: string }> = [];

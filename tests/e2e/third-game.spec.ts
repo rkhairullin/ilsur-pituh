@@ -965,6 +965,64 @@ test("@visual renders the winter range and grounded trees", async ({
   );
 });
 
+test("@visual shows the meadow rainbow on desktop and landscape phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок радуги на лугу",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  const sunCenterPixel = async () =>
+    page.locator("#scene").evaluate((element) => {
+      const canvas = element as HTMLCanvasElement;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Игровой холст недоступен");
+      const scale = Math.min(canvas.width / 960, canvas.height / 540);
+      const offsetX = (canvas.width - 960 * scale) / 2;
+      const offsetY = (canvas.height - 540 * scale) / 2;
+      const pixelX = Math.round(offsetX + 888 * scale);
+      const pixelY = Math.round(offsetY + 160 * scale);
+      return Array.from(context.getImageData(pixelX, pixelY, 1, 1).data);
+    });
+  for (const cameraX of [0, 6520, 13040]) {
+    await page.evaluate(
+      (x) => window.__ilsurE2E?.startAtLevel(0, true, x, false),
+      cameraX,
+    );
+    await expect
+      .poll(async () => {
+        const [red, green, blue] = await sunCenterPixel();
+        return red! > 220 && green! > 170 && blue! > 100;
+      })
+      .toBe(true);
+  }
+  await page.evaluate(() =>
+    window.__ilsurE2E?.startAtLevel(0, true, 6700, false),
+  );
+  await expect(page.locator("#level-name")).toHaveText("Луга");
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-status",
+    "paused",
+  );
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-meadow-rainbow-desktop.png",
+  );
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator("#scene")).toBeVisible();
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-meadow-rainbow-landscape-phone.png",
+  );
+});
+
 test("@visual shows the sky route above its pulsing clouds", async ({
   page,
 }) => {
