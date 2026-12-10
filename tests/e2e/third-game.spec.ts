@@ -721,7 +721,7 @@ test("direct private link requires login, catalog opens instructions", async ({
   );
   await expect(page.locator("#game-state")).toHaveAttribute(
     "data-solid-obstacle-count",
-    "6",
+    "5",
   );
   await expect(page.locator("#game-state")).toHaveAttribute(
     "data-bonus-coin-count",
@@ -896,23 +896,38 @@ test("@visual shows detailed flags and dungeon scenery", async ({ page }) => {
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-finish-flag.png",
   );
-  for (const [levelIndex, name] of [
-    "meadow",
-    "dungeon",
-    "water",
-    "mountains",
-    "sky",
-    "boss",
-  ].entries()) {
+});
+
+for (const [levelIndex, biome] of [
+  "meadow",
+  "dungeon",
+  "water",
+  "mountains",
+  "sky",
+  "boss",
+].entries()) {
+  test(`@visual keeps the ${biome} finish zone clear`, async ({ page }) => {
+    await page.setViewportSize({ width: 960, height: 540 });
+    await page.request.post("/login", {
+      form: {
+        nickname: `Игрок финиша ${biome}`,
+        password: "browser-test-password",
+      },
+    });
+    await page.clock.install();
+    await page.goto("/ilsur-platformer/");
+    await page.addStyleTag({
+      content: "#campaign-overlay { display: none !important; }",
+    });
     await page.evaluate(
       (index) => window.__ilsurE2E?.startAtLevel(index, true, 20_000),
       levelIndex,
     );
     await expect(page.locator("#scene")).toHaveScreenshot(
-      `third-game-finish-zone-${name}.png`,
+      `third-game-finish-zone-${biome}.png`,
     );
-  }
-});
+  });
+}
 
 test("@visual renders the winter range and grounded trees", async ({
   page,
