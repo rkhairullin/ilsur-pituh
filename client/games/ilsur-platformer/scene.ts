@@ -1943,6 +1943,64 @@ function drawRollingHill(
   );
 }
 
+function drawMeadowRainbow(context: CanvasRenderingContext2D, centerX: number) {
+  const colors = [
+    "#e85d5d",
+    "#f49b45",
+    "#f3d45b",
+    "#6fc66d",
+    "#55b9d4",
+    "#6478d7",
+    "#a66ac4",
+  ];
+  context.save();
+  context.globalAlpha = 0.82;
+  context.lineWidth = 13;
+  context.lineCap = "butt";
+  for (const [index, color] of colors.entries()) {
+    context.beginPath();
+    context.arc(centerX, 450, 260 - index * 18, Math.PI, Math.PI * 2);
+    context.strokeStyle = color;
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawMeadowSun(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+) {
+  context.save();
+  context.globalAlpha = 0.24;
+  context.fillStyle = "#ffe795";
+  context.beginPath();
+  context.arc(x, y, 42, 0, Math.PI * 2);
+  context.fill();
+
+  context.globalAlpha = 0.78;
+  context.strokeStyle = "#f4c64a";
+  context.lineWidth = 5;
+  for (let ray = 0; ray < 8; ray += 1) {
+    const angle = (ray / 8) * Math.PI * 2;
+    context.beginPath();
+    context.moveTo(x + Math.cos(angle) * 34, y + Math.sin(angle) * 34);
+    context.lineTo(x + Math.cos(angle) * 46, y + Math.sin(angle) * 46);
+    context.stroke();
+  }
+
+  context.globalAlpha = 0.96;
+  context.fillStyle = "#f4c64a";
+  context.beginPath();
+  context.arc(x, y, 27, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#ffed9a";
+  context.beginPath();
+  context.arc(x, y, 20, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
 export function isSafeGroundForDecoration(
   level: ReturnType<typeof currentLevel>,
   x: number,
@@ -2015,6 +2073,9 @@ function drawPixelBackground(
         colors.middle,
         "#84b98a",
       );
+      const rainbowCenterX = Math.floor(level.worldWidth / 2) + 400;
+      if (rainbowCenterX >= x && rainbowCenterX < x + 620)
+        drawMeadowRainbow(context, rainbowCenterX);
       drawMeadowCloud(context, x + 58, 60 + (variant % 2) * 26, 1.05, variant);
       if (variant % 2 === 0)
         drawMeadowCloud(context, x + 420, 94, 0.75, variant + 1);
@@ -2203,6 +2264,13 @@ function drawPixelBackground(
         "center",
       );
     }
+  }
+
+  if (level.palette === "meadow") {
+    context.save();
+    context.translate(state.cameraX, state.cameraY);
+    drawMeadowSun(context, VIEW_WIDTH - 72, 160);
+    context.restore();
   }
 
   if (level.palette === "water") {
