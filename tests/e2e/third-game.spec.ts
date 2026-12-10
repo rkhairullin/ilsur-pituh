@@ -1189,7 +1189,12 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
         window.__ilsurE2E?.startAtBossCheckpoint(levelIndex, true),
       index,
     );
+    await page.clock.runFor(16);
     await expect(state).toHaveAttribute("data-status", "paused");
+    // Keep timed attack poses steady across browser scheduling differences.
+    await page.clock.pauseAt(
+      new Date((await page.evaluate(() => Date.now())) + 1000),
+    );
     await expect(state).toHaveAttribute("data-boss-type", bossType);
     await expect
       .poll(() =>
