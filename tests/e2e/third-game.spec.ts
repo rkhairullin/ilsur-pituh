@@ -960,6 +960,53 @@ test("@visual shows the sky route above its pulsing clouds", async ({
   );
 });
 
+for (const { index, name, snapshot } of [
+  { index: 0, name: "Луга", snapshot: "third-game-bricks-meadow.png" },
+  {
+    index: 1,
+    name: "Подземелье",
+    snapshot: "third-game-bricks-dungeon.png",
+  },
+  { index: 2, name: "Вода", snapshot: "third-game-bricks-water.png" },
+  { index: 4, name: "Небо", snapshot: "third-game-bricks-sky.png" },
+  {
+    index: 5,
+    name: "Логово босса",
+    snapshot: "third-game-bricks-boss.png",
+  },
+]) {
+  test(`@visual shows matching ${name.toLowerCase()} brick designs`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 960, height: 540 });
+    await page.request.post("/login", {
+      form: {
+        nickname: "Игрок кирпичей",
+        password: "browser-test-password",
+      },
+    });
+    await page.clock.install();
+    await page.goto("/ilsur-platformer/");
+    await page.addStyleTag({
+      content: "#campaign-overlay { display: none !important; }",
+    });
+    await page.evaluate((levelIndex) => {
+      return window.__ilsurE2E?.startAtLevel(levelIndex, true);
+    }, index);
+    await page.evaluate(() => {
+      const state = document.querySelector<HTMLElement>("#game-state");
+      if (state?.dataset.status === "playing")
+        document.querySelector<HTMLButtonElement>("#pause")?.click();
+    });
+    await expect(page.locator("#level-name")).toHaveText(name);
+    await expect(page.locator("#game-state")).toHaveAttribute(
+      "data-status",
+      "paused",
+    );
+    await expect(page.locator("#scene")).toHaveScreenshot(snapshot);
+  });
+}
+
 test("@visual shows a sky checkpoint flag on solid ground", async ({
   page,
 }) => {
@@ -1201,22 +1248,27 @@ test("@visual shows the continuous cloud under the sky boss", async ({
     content: "#campaign-overlay { display: none !important; }",
   });
   const state = page.locator("#game-state");
+  const screenshotFailures: string[] = [];
+  const captureSkyBossScreenshot = async (name: string) => {
+    try {
+      await expect(page.locator("#scene")).toHaveScreenshot(name);
+    } catch {
+      screenshotFailures.push(name);
+    }
+  };
   await page.evaluate(() => window.__ilsurE2E?.startAtBossCheckpoint(4, true));
   await expect(state).toHaveAttribute("data-boss-type", "sky");
-  await expect(page.locator("#scene")).toHaveScreenshot(
-    "third-game-boss-sky.png",
-  );
+  await captureSkyBossScreenshot("third-game-boss-sky.png");
   const screenshotBossPose = async (pose: "attack" | "hurt" | "defeated") => {
     await page.evaluate((nextPose) => {
       window.__ilsurE2E?.showBossPose(4, nextPose);
     }, pose);
-    await expect(page.locator("#scene")).toHaveScreenshot(
-      `third-game-boss-sky-${pose}.png`,
-    );
+    await captureSkyBossScreenshot(`third-game-boss-sky-${pose}.png`);
   };
   await screenshotBossPose("attack");
   await screenshotBossPose("hurt");
   await screenshotBossPose("defeated");
+  expect(screenshotFailures).toEqual([]);
 });
 
 test("pause and resume stop and restart the level timer", async ({ page }) => {
