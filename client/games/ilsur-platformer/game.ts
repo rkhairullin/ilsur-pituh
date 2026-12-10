@@ -186,9 +186,12 @@ export interface GameState {
   brokenBricks: string[];
   brickRowHitY: number | null;
   coinPickups: CoinPickup[];
+  collectedSecretCoins: string[];
   collectedGrowth: string[];
   inSecretRoom: boolean;
   secretPipeId: string | null;
+  secretRoomUsed: boolean;
+  mountainJumpDirection: -1 | 1;
   pipeSecretRoom: PipeSecretRoom | null;
   movingPlatforms: MovingPlatformState[];
   enemies: Enemy[];
@@ -318,9 +321,12 @@ export function createGameState(
     brokenBricks: [],
     brickRowHitY: null,
     coinPickups: level.bonusCoins.map((coin) => ({ ...coin })),
+    collectedSecretCoins: [],
     collectedGrowth: [],
     inSecretRoom: false,
     secretPipeId: chooseSecretPipe(level.pipes),
+    secretRoomUsed: false,
+    mountainJumpDirection: 1,
     pipeSecretRoom: null,
     movingPlatforms: createMovingPlatforms(level.movingPlatforms),
     enemies,
@@ -613,6 +619,7 @@ function resetForNextLevel(state: GameState) {
   state.brokenBricks = [];
   state.brickRowHitY = null;
   state.coinPickups = level.bonusCoins.map((coin) => ({ ...coin }));
+  state.collectedSecretCoins = [];
   state.timeBonusActive = false;
   state.timeBonusProgress = 0;
   state.flagBonusPoints = 0;
@@ -623,6 +630,8 @@ function resetForNextLevel(state: GameState) {
   state.collectedFlowers = [];
   state.inSecretRoom = false;
   state.secretPipeId = chooseSecretPipe(level.pipes);
+  state.secretRoomUsed = false;
+  state.mountainJumpDirection = 1;
   state.pipeSecretRoom = null;
   state.movingPlatforms = createMovingPlatforms(level.movingPlatforms);
   state.enemies = createEnemies(level.enemies);
@@ -1451,13 +1460,16 @@ function startSecretRoom(state: GameState, definition: SecretRoom) {
     entryPipeWidth: SECRET_ROOM_PIPE_WIDTH,
     entryPipeHeight: SECRET_ROOM_PIPE_HEIGHT,
     platforms: definition.platforms.map((platform) => ({ ...platform })),
-    coins: definition.coins.map((coin) => ({ ...coin })),
+    coins: definition.coins
+      .filter((coin) => !state.collectedSecretCoins.includes(coin.id))
+      .map((coin) => ({ ...coin })),
     returnX,
     returnY,
     returnCameraX,
     exitArmed: false,
   };
   state.inSecretRoom = true;
+  state.secretRoomUsed = true;
   state.player.x =
     entryPipeX + (SECRET_ROOM_PIPE_WIDTH - state.player.width) / 2;
   state.player.height = standingHeight;
@@ -1605,7 +1617,10 @@ function stepPipeSecretRoom(
       player.x < coin.x + 20 &&
       player.y + player.height > coin.y &&
       player.y < coin.y + 24;
-    if (collected) state.score += SCORE_VALUES.coin;
+    if (collected) {
+      state.score += SCORE_VALUES.coin;
+      state.collectedSecretCoins.push(coin.id);
+    }
     return !collected;
   });
 
@@ -1772,6 +1787,7 @@ export function stepGame(
       ? 0
       : Number(controls.right) - Number(controls.left);
   const canCrouch = controls.crouch && player.grounded;
+  const wasGroundedBeforeMovement = player.grounded;
   const submersion = getSubmersion(player, level);
   const isSwimming = submersion >= 0.6;
   if (level.palette === "water" && isSwimming) {
@@ -1811,14 +1827,23 @@ export function stepGame(
       const groundSpeed = player.crouched ? CROUCH_SPEED : MOVE_SPEED;
       const shootingRunMultiplier =
         controls.shoot && !player.crouched ? SHOOTING_RUN_MULTIPLIER : 1;
-      player.velocityX =
+      const targetVelocity =
         direction *
         groundSpeed *
         shootingRunMultiplier *
         speedScale *
         (1 - submersion * 0.5);
-    } else if (level.palette === "mountains" && player.grounded) {
-      player.velocityX *= Math.max(0, 1 - 8 * delta);
+      if (level.palette === "mountains") {
+        const acceleration = 1100 * delta;
+        player.velocityX += Math.max(
+          -acceleration,
+          Math.min(acceleration, targetVelocity - player.velocityX),
+        );
+      } else {
+        player.velocityX = targetVelocity;
+      }
+    } else if (level.palette === "mountains") {
+      player.velocityX *= Math.max(0, 1 - 2 * delta);
       if (Math.abs(player.velocityX) < 8) player.velocityX = 0;
     } else if (submersion > 0) {
       player.velocityX *= Math.max(0, 1 - 8 * submersion * delta);
@@ -1849,6 +1874,9 @@ export function stepGame(
       player.velocityY = -(isSwimming ? SWIM_STROKE_SPEED : JUMP_SPEED);
       player.grounded = false;
       player.jumpsUsed += 1;
+    }
+    if (level.palette === "mountains" && !player.grounded) {
+      state.mountainJumpDirection = direction < 0 ? -1 : direction > 0 ? 1 : 1;
     }
   }
   state.jumpHeld = controls.jump;
@@ -1927,6 +1955,7 @@ export function stepGame(
         brick.x + brick.width <= flagX &&
         !state.brokenBricks.includes(brick.id),
     );
+    let landedOnHardSurface = false;
     for (const platform of landedOnCloud
       ? []
       : [
@@ -1946,8 +1975,16 @@ export function stepGame(
         player.grounded = true;
         player.jumpsUsed = 0;
         state.brickRowHitY = null;
+        landedOnHardSurface = true;
         break;
       }
+    }
+    if (
+      landedOnHardSurface &&
+      !wasGroundedBeforeMovement &&
+      level.palette === "mountains"
+    ) {
+      player.velocityX = state.mountainJumpDirection * 520;
     }
   }
 
@@ -2068,6 +2105,7 @@ export function stepGame(
       : undefined;
   if (
     controls.crouch &&
+    !state.secretRoomUsed &&
     player.grounded &&
     level.secretRoom &&
     secretPipe &&

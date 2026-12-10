@@ -254,6 +254,56 @@ test("a single dungeon jump matches the normal jump height", () => {
   expect(peakY(1)).toBe(peakY(0));
 });
 
+test("mountain jumps slide on landing and keep momentum through a turn", () => {
+  const level = LEVELS[3]!;
+  const platform = level.platforms.find(
+    (item) => item.x === 6500 && item.y < level.groundY,
+  )!;
+  const landAfterJump = (direction: -1 | 0 | 1) => {
+    const state = createGameState(0, { levelIndex: 3, checkpointIndex: 0 });
+    state.enemies = [];
+    state.secretPipeId = null;
+    state.player.x = platform.x + 10;
+    state.player.y = platform.y - state.player.height;
+    state.player.grounded = true;
+    stepGame(
+      state,
+      {
+        ...neutral,
+        jump: true,
+        left: direction < 0,
+        right: direction > 0,
+      },
+      0.05,
+    );
+    stepGame(state, neutral, 0.05);
+    for (let frame = 0; frame < 60 && !state.player.grounded; frame += 1) {
+      stepGame(state, neutral, 0.05);
+    }
+    return state;
+  };
+
+  const verticalJump = landAfterJump(0);
+  expect(verticalJump.player.grounded).toBe(true);
+  expect(verticalJump.player.velocityX).toBe(520);
+  const landingX = verticalJump.player.x;
+  for (let frame = 0; frame < 10; frame += 1)
+    stepGame(verticalJump, neutral, 0.05);
+  expect(verticalJump.player.x - landingX).toBeGreaterThan(150);
+
+  const leftJump = landAfterJump(-1);
+  expect(leftJump.player.velocityX).toBe(-520);
+
+  const turning = landAfterJump(1);
+  const beforeTurnX = turning.player.x;
+  stepGame(turning, { ...neutral, left: true }, 0.05);
+  expect(turning.player.velocityX).toBeGreaterThan(0);
+  expect(turning.player.x).toBeGreaterThan(beforeTurnX);
+  for (let frame = 0; frame < 20 && turning.player.velocityX >= 0; frame += 1)
+    stepGame(turning, { ...neutral, left: true }, 0.05);
+  expect(turning.player.velocityX).toBeLessThan(0);
+});
+
 test("the dungeon boss can be stomped without jumping into the ceiling", () => {
   const level = LEVELS[1]!;
   const boss = level.enemies.find((enemy) => enemy.kind === "boss")!;
@@ -324,7 +374,7 @@ test("moves in both directions, limits the world edges, and follows the player",
   expect(state.cameraX).toBe(0);
 });
 
-test("mountain ground keeps a short, controllable slide after releasing movement", () => {
+test("mountain ground preserves momentum after releasing movement", () => {
   const mountains = createGameState();
   mountains.campaign.levelIndex = 3;
   mountains.enemies = [];
@@ -341,7 +391,8 @@ test("mountain ground keeps a short, controllable slide after releasing movement
   expect(mountains.player.x).toBeGreaterThan(releaseX);
   for (let frame = 0; frame < 12; frame += 1)
     stepGame(mountains, neutral, 0.05);
-  expect(mountains.player.velocityX).toBe(0);
+  expect(mountains.player.velocityX).toBeGreaterThan(0);
+  expect(mountains.player.velocityX).toBeLessThan(20);
 
   const meadow = createGameState();
   meadow.enemies = [];
@@ -1472,6 +1523,15 @@ test("down on a selected hidden pipe opens a playable room and returns through i
     expect(state.pipeSecretRoom).toBeNull();
     expect(state.player.x).toBe(returnX);
     expect(state.player.y).toBe(pipe.y - state.player.height);
+    expect(state.secretRoomUsed).toBe(true);
+    expect(state.collectedSecretCoins).toContain(coin.id);
+
+    state.coinPickups = [];
+    const scoreAfterExit = state.score;
+    stepGame(state, { ...neutral, crouch: true }, 0.05);
+    expect(state.inSecretRoom).toBe(false);
+    expect(state.pipeSecretRoom).toBeNull();
+    expect(state.score).toBe(scoreAfterExit);
   } finally {
     random.mockRestore();
   }

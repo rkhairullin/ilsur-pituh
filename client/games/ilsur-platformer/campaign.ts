@@ -572,7 +572,7 @@ export function createLevel(options: {
     }
   }
   const skyBossCheckpointX = checkpointSpawnXs[checkpointSpawnXs.length - 1]!;
-  const bricks = (options.bricks ?? [])
+  let bricks = (options.bricks ?? [])
     .map(({ x, y, coins = 0 }, index) => ({
       id: `${options.palette}-brick-${index + 1}`,
       x,
@@ -684,6 +684,16 @@ export function createLevel(options: {
     (pipe) => !overlapsBossArena(pipe.x, pipe.width),
   );
   pipes.splice(0, pipes.length, ...arenaPipes);
+  bricks = bricks.filter(
+    (brick) =>
+      !pipes.some(
+        (pipe) =>
+          brick.x < pipe.x + pipe.width &&
+          brick.x + brick.width > pipe.x &&
+          brick.y < pipe.y + pipe.height &&
+          brick.y + brick.height > pipe.y - 88,
+      ),
+  );
   const pickupXs = [
     options.pickupX,
     ...(options.pickupXs ?? []),
@@ -1755,9 +1765,10 @@ export function clearFinishZone(
   level: LevelDefinition,
   flagX: number,
 ): LevelDefinition {
+  const clearLine = flagX - 44;
   const endsBeforeFlag = (item: { x: number; width: number }) =>
-    item.x + item.width <= flagX;
-  const startsBeforeFlag = (item: { x: number }) => item.x < flagX;
+    item.x + item.width <= clearLine;
+  const startsBeforeFlag = (item: { x: number }) => item.x < clearLine;
 
   return {
     ...level,
@@ -1771,30 +1782,30 @@ export function clearFinishZone(
         endsBeforeFlag(obstacle) ||
         obstacle.y + obstacle.height < level.groundY - 100,
     ),
-    pits: level.pits.filter((pit) => pit.x + pit.width <= flagX),
+    pits: level.pits.filter((pit) => pit.x + pit.width <= clearLine),
     bricks: level.bricks.filter(endsBeforeFlag),
     growthPickups: level.growthPickups.filter(startsBeforeFlag),
     fireFlowerPickups: level.fireFlowerPickups.filter(startsBeforeFlag),
     bonusCoins: level.bonusCoins.filter(startsBeforeFlag),
     fireHazards: level.fireHazards.filter(
-      (hazard) => hazard.x + hazard.length <= flagX,
+      (hazard) => hazard.x + hazard.length <= clearLine,
     ),
     movingPlatforms: level.movingPlatforms.filter(
       (platform) =>
         Math.max(platform.x, platform.fromX, platform.toX) + platform.width <=
-        flagX,
+        clearLine,
     ),
     bounceClouds: level.bounceClouds.filter(
       (cloud) => cloud.protectedDuringBossFight || endsBeforeFlag(cloud),
     ),
     enemies: level.enemies.filter(
-      (enemy) => enemy.x + enemy.width + enemy.patrolDistance / 2 <= flagX,
+      (enemy) => enemy.x + enemy.width + enemy.patrolDistance / 2 <= clearLine,
     ),
     bossShelters: level.bossShelters.filter(endsBeforeFlag),
     secretRoom:
       level.secretRoom &&
-      level.secretRoom.entryPipeX < flagX &&
-      level.secretRoom.exitPipeX < flagX
+      level.secretRoom.entryPipeX < clearLine &&
+      level.secretRoom.exitPipeX < clearLine
         ? level.secretRoom
         : null,
     checkpoints: level.checkpoints.filter(startsBeforeFlag),

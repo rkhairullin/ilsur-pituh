@@ -596,12 +596,13 @@ test("castle tiers grow through the campaign and follow each level palette", () 
   }
 });
 
-test("keeps every finish zone free of level objects after the flagpole", () => {
+test("keeps a brick-width approach to every finish flag clear", () => {
   for (const [index, level] of LEVELS.entries()) {
     const { flagX } = levelGoalLayout(level, index);
+    const clearLine = flagX - 44;
     const beforeFlag = (item: { x: number; width: number }) =>
-      item.x + item.width <= flagX;
-    const nearFlag = (item: { x: number }) => item.x < flagX;
+      item.x + item.width <= clearLine;
+    const nearFlag = (item: { x: number }) => item.x < clearLine;
 
     expect(level.pipes.every(beforeFlag), `${level.name}: pipes`).toBe(true);
     expect(
@@ -622,7 +623,8 @@ test("keeps every finish zone free of level objects after the flagpole", () => {
     ).toBe(true);
     expect(
       level.enemies.every(
-        (enemy) => enemy.x + enemy.width + enemy.patrolDistance / 2 <= flagX,
+        (enemy) =>
+          enemy.x + enemy.width + enemy.patrolDistance / 2 <= clearLine,
       ),
       `${level.name}: enemies`,
     ).toBe(true);
@@ -636,14 +638,16 @@ test("keeps every finish zone free of level objects after the flagpole", () => {
     ).toBe(true);
     expect(level.bonusCoins.every(nearFlag), `${level.name}: coins`).toBe(true);
     expect(
-      level.fireHazards.every((hazard) => hazard.x + hazard.length <= flagX),
+      level.fireHazards.every(
+        (hazard) => hazard.x + hazard.length <= clearLine,
+      ),
       `${level.name}: fire hazards`,
     ).toBe(true);
     expect(
       level.movingPlatforms.every(
         (platform) =>
           Math.max(platform.x, platform.fromX, platform.toX) + platform.width <=
-          flagX,
+          clearLine,
       ),
       `${level.name}: moving platforms`,
     ).toBe(true);
@@ -662,15 +666,32 @@ test("keeps every finish zone free of level objects after the flagpole", () => {
       `${level.name}: checkpoints`,
     ).toBe(true);
     expect(
-      level.pits.every((pit) => pit.x + pit.width <= flagX),
+      level.pits.every((pit) => pit.x + pit.width <= clearLine),
       `${level.name}: pits`,
     ).toBe(true);
     expect(
       level.secretRoom === null ||
-        (level.secretRoom.entryPipeX < flagX &&
-          level.secretRoom.exitPipeX < flagX),
+        (level.secretRoom.entryPipeX < clearLine &&
+          level.secretRoom.exitPipeX < clearLine),
       `${level.name}: secret room`,
     ).toBe(true);
+  }
+});
+
+test("keeps a clear entry column above every pipe", () => {
+  for (const level of LEVELS) {
+    for (const pipe of level.pipes) {
+      expect(
+        level.bricks.some(
+          (brick) =>
+            brick.x < pipe.x + pipe.width &&
+            brick.x + brick.width > pipe.x &&
+            brick.y < pipe.y + pipe.height &&
+            brick.y + brick.height > pipe.y - 88,
+        ),
+        `${level.name}: pipe ${pipe.id} must not be hidden by bricks`,
+      ).toBe(false);
+    }
   }
 });
 
