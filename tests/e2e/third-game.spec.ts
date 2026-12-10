@@ -1816,6 +1816,28 @@ test("the retry button starts a fresh run after three pit falls", async ({
         break;
       }
     }
+    if (
+      (await state.getAttribute("data-status")) !== "game-over" &&
+      (await state.getAttribute("data-ending")) !== "death" &&
+      Math.abs(
+        Number(await state.getAttribute("data-player-x")) - playerXBeforeFall,
+      ) < 10
+    ) {
+      await page.keyboard.down("Space");
+      await page.clock.runFor(100);
+      await page.keyboard.up("Space");
+      for (let frame = 0; frame < 120; frame += 1) {
+        await page.clock.runFor(50);
+        if (
+          (await state.getAttribute("data-status")) === "game-over" ||
+          (await state.getAttribute("data-ending")) === "death" ||
+          Number(await state.getAttribute("data-player-x")) <
+            playerXBeforeFall - 100
+        ) {
+          break;
+        }
+      }
+    }
     await page.keyboard.up("ArrowRight");
     if ((await state.getAttribute("data-status")) === "game-over") break;
     await expect
@@ -2371,10 +2393,11 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
     });
   expect(playerPaletteSize).toBeGreaterThan(12);
   await expect(state).toHaveAttribute("data-camera-x", "0");
-  await expect(page.locator("#scene")).toHaveScreenshot(
-    "third-game-secret-pipe-room.png",
-    { maxDiffPixelRatio: 0.02 },
-  );
+  await expect
+    .soft(page.locator("#scene"))
+    .toHaveScreenshot("third-game-secret-pipe-room.png", {
+      maxDiffPixelRatio: 0.02,
+    });
   await page.keyboard.down("ArrowRight");
   await page.clock.runFor(300);
   await page.keyboard.up("ArrowRight");
@@ -2405,6 +2428,12 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
   await page.keyboard.up("ArrowDown");
   await page.clock.runFor(700);
   await expect(state).toHaveAttribute("data-in-secret-room", "false");
+  const scoreAfterReturn = Number(await state.getAttribute("data-score"));
+  await page.keyboard.down("ArrowDown");
+  await page.clock.runFor(100);
+  await page.keyboard.up("ArrowDown");
+  await expect(state).toHaveAttribute("data-in-secret-room", "false");
+  expect(Number(await state.getAttribute("data-score"))).toBe(scoreAfterReturn);
   await expect(state).toHaveAttribute("data-player-x", String(returnX));
 });
 
