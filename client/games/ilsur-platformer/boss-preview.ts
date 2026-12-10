@@ -42,7 +42,7 @@ export const BOSS_PREVIEWS = {
     palette: "mountains",
   },
   final: {
-    name: "Директор скуки",
+    name: "Громослав",
     taunt: "Ильсур, я прикончу твой выход!",
     health: 9,
     color: "#4e4854",
@@ -467,8 +467,7 @@ const imageSources = {
     "./assets/art/player/approved/fire-idle-right.png",
     import.meta.url,
   ).href,
-  finalBoss: new URL("./assets/art/enemies/final-boss.webp", import.meta.url)
-    .href,
+  finalBoss: BOSS_SPRITE_URLS.final,
   ...Object.fromEntries(
     Object.entries(BOSS_SPRITE_URLS).map(([id, src]) => [`boss-${id}`, src]),
   ),

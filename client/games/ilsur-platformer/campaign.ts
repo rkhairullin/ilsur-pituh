@@ -82,6 +82,8 @@ export interface EnemySpawn {
     | "gust"
     | "cloud-ray"
     | "storm-orb"
+    | "boss-air-minion"
+    | "boss-ground-minion"
     | "pipe-flower"
     | "boss";
   x: number;
@@ -460,24 +462,40 @@ export function createLevel(options: {
   const worldWidth = hasBoss ? bossWorldWidth : standardWorldWidth;
   const levelGroundY = groundY;
   const bossX = hasBoss ? worldWidth - 1510 : null;
-  const bossShelters: Platform[] =
+  const bossArenaStart = bossX === null ? null : bossX - BOSS_ARENA_LEFT_OFFSET;
+  const bossArenaEnd = bossX === null ? null : bossX + BOSS_ARENA_RIGHT_OFFSET;
+  const bossTraversalStart = bossX === null ? null : bossX - 1200;
+  const overlapsBossArena = (x: number, width = 1) =>
+    bossArenaStart !== null &&
+    bossArenaEnd !== null &&
+    x < bossArenaEnd &&
+    x + width > bossArenaStart;
+  const finalArenaPlatforms: Platform[] =
     bossType === "final"
       ? [
-          { x: worldWidth - 1680, y: 318, width: 116, height: 20 },
-          { x: worldWidth - 1430, y: 318, width: 116, height: 20 },
+          { x: bossX! - 339, y: levelGroundY - 60, width: 140, height: 20 },
+          { x: bossX! + 200, y: levelGroundY - 60, width: 140, height: 20 },
         ]
       : [];
-  const skyArenaCloudX = bossType === "sky" ? Math.max(0, bossX! - 180) : null;
+  const bossShelters = finalArenaPlatforms;
+  const skyArenaCloudX = bossType === "sky" ? Math.max(0, bossX! - 1200) : null;
   const maxJumpPitWidth = options.palette === "sky" ? 615 : 128;
-  const pits = [...(options.pits ?? [])]
+  const pitDefinitions = [...(options.pits ?? [])]
     .sort(([left], [right]) => left - right)
     .map(
       ([x, width]) => [x, Math.min(width, maxJumpPitWidth)] as [number, number],
     );
+  const pits = pitDefinitions.filter(
+    ([x, width]) =>
+      bossTraversalStart === null ||
+      bossArenaEnd === null ||
+      x + width <= bossTraversalStart ||
+      x >= bossArenaEnd,
+  );
   const hardPlatforms = [
     ...buildGround(worldWidth, pits, levelGroundY),
     ...(options.platforms ?? []),
-    ...bossShelters,
+    ...finalArenaPlatforms,
   ].flatMap((platform) => {
     if (skyArenaCloudX === null) return [platform];
     if (platform.x >= skyArenaCloudX) return [];
@@ -514,7 +532,7 @@ export function createLevel(options: {
   ].filter((x) => x < worldWidth);
   const checkpointSpawnXs = checkpointXs.map((x, index) => {
     let spawnX = index === 0 ? 80 : x;
-    for (const pit of pits) {
+    for (const pit of pitDefinitions) {
       if (spawnX + 42 > pit[0] && spawnX < pit[0] + pit[1]) {
         spawnX = pit[0] + pit[1] + 200;
       }
@@ -536,11 +554,11 @@ export function createLevel(options: {
         (candidate) =>
           candidate >= checkpointSpawnXs[lastCheckpointIndex - 1]! + 400 &&
           candidate + 42 < bossX - 300 &&
-          !pits.some(
+          !pitDefinitions.some(
             ([pitX, width]) =>
               candidate + 42 > pitX && candidate < pitX + width,
           ) &&
-          !pits.some(
+          !pitDefinitions.some(
             ([pitX]) => pitX >= candidate + 42 && pitX - (candidate + 42) < 200,
           ) &&
           !options.solidObstacles?.some(
@@ -553,6 +571,7 @@ export function createLevel(options: {
       checkpointSpawnXs[lastCheckpointIndex] = beforeBossCheckpoint;
     }
   }
+  const skyBossCheckpointX = checkpointSpawnXs[checkpointSpawnXs.length - 1]!;
   const bricks = (options.bricks ?? [])
     .map(({ x, y, coins = 0 }, index) => ({
       id: `${options.palette}-brick-${index + 1}`,
@@ -570,13 +589,7 @@ export function createLevel(options: {
             brick.x < pitX + width && brick.x + brick.width > pitX,
         ),
     )
-    .filter(
-      (brick) =>
-        options.bossType !== "meadow" ||
-        (bossX !== null &&
-          (brick.x + brick.width <= bossX - BOSS_ARENA_LEFT_OFFSET ||
-            brick.x >= bossX + BOSS_ARENA_RIGHT_OFFSET)),
-    );
+    .filter((brick) => !overlapsBossArena(brick.x, brick.width));
   const movingPlatforms: MovingPlatformDefinition[] = [];
   const obstacles = options.solidObstacles ?? [];
   const flowerPipeIndexes = new Set(options.flowerPipeIndexes ?? []);
@@ -627,16 +640,19 @@ export function createLevel(options: {
     );
     return candidates.find(isSafe) ?? x;
   });
-  const pipes: PipeDefinition[] = obstacles.map((obstacle, index) => ({
-    ...obstacle,
-    y: options.palette === "sky" ? levelGroundY - obstacle.height : obstacle.y,
-    id: `${options.palette}-pipe-${index + 1}`,
-    kind: flowerPipeIndexes.has(index)
-      ? "flower"
-      : firebarPipeIndexes.has(index)
-        ? "firebar"
-        : "plain",
-  }));
+  const pipes: PipeDefinition[] = obstacles
+    .map((obstacle, index) => ({
+      ...obstacle,
+      y:
+        options.palette === "sky" ? levelGroundY - obstacle.height : obstacle.y,
+      id: `${options.palette}-pipe-${index + 1}`,
+      kind: (flowerPipeIndexes.has(index)
+        ? "flower"
+        : firebarPipeIndexes.has(index)
+          ? "firebar"
+          : "plain") as PipeDefinition["kind"],
+    }))
+    .filter((pipe) => !overlapsBossArena(pipe.x, pipe.width));
   for (const [enemyIndex, x] of specialEnemyXs.entries()) {
     if (options.enemyKinds?.[enemyIndex] !== "pipe-flower") continue;
     const closestPipe = pipes.reduce<PipeDefinition | undefined>(
@@ -664,6 +680,10 @@ export function createLevel(options: {
       });
     }
   }
+  const arenaPipes = pipes.filter(
+    (pipe) => !overlapsBossArena(pipe.x, pipe.width),
+  );
+  pipes.splice(0, pipes.length, ...arenaPipes);
   const pickupXs = [
     options.pickupX,
     ...(options.pickupXs ?? []),
@@ -686,6 +706,7 @@ export function createLevel(options: {
       (x) =>
         x < worldWidth - 450 &&
         (!hasBoss || x < worldWidth - 1700) &&
+        !overlapsBossArena(x, 42 + 100) &&
         (!options.bossArena || x >= 1400) &&
         (options.palette === "water" ||
           options.palette === "sky" ||
@@ -813,15 +834,20 @@ export function createLevel(options: {
         ]
       : []),
   ];
-  const fireHazards = (options.fireHazardXs ?? []).map((x, index) => ({
-    id: `${options.palette}-firebar-${index + 1}`,
-    x,
-    y: levelGroundY - 84,
-    length: 74,
-    periodSeconds: 2.8,
-    activeSeconds: 0.75,
-    phaseSeconds: index * 1.2,
-  }));
+  const fireHazards = (options.fireHazardXs ?? [])
+    .map((x, index) => ({
+      id: `${options.palette}-firebar-${index + 1}`,
+      x,
+      y: levelGroundY - 84,
+      length: 74,
+      periodSeconds: 2.8,
+      activeSeconds: 0.75,
+      phaseSeconds: index * 1.2,
+    }))
+    .filter(
+      (hazard) =>
+        !overlapsBossArena(hazard.x - hazard.length, hazard.length * 2),
+    );
   const placedEnemies =
     options.palette === "sky"
       ? enemySpawns.map((enemy) => {
@@ -891,6 +917,14 @@ export function createLevel(options: {
             return { ...enemy, x, y: surface.y - enemy.height };
           })
         : enemySpawns;
+  const arenaEnemies = placedEnemies.filter(
+    (enemy) =>
+      enemy.kind === "boss" ||
+      !overlapsBossArena(
+        enemy.x - enemy.patrolDistance / 2,
+        enemy.width + enemy.patrolDistance,
+      ),
+  );
   for (const pipe of pipes.filter(
     (candidate) => candidate.kind === "firebar",
   )) {
@@ -983,6 +1017,22 @@ export function createLevel(options: {
       y: surface.y - height - verticalOffset,
     };
   };
+  const placeSkyBossArenaPickup = (
+    preferredX: number,
+    width: number,
+    height: number,
+  ) => {
+    const arenaCloud = bounceClouds.find(
+      (cloud) => cloud.id === "sky-boss-arena-cloud",
+    )!;
+    return {
+      x: Math.max(
+        arenaCloud.x,
+        Math.min(preferredX, arenaCloud.x + arenaCloud.width - width),
+      ),
+      y: arenaCloud.y - height,
+    };
+  };
 
   return {
     name: options.name,
@@ -1018,37 +1068,28 @@ export function createLevel(options: {
             ? placeSkyPickup(x, 42, 44, 0)
             : { x: safePickupX(x), y: levelGroundY - 45 }),
         })),
-      ...(bossType
+      ...(bossType && bossType !== "final"
         ? [
             {
               id: `${bossType}-boss-mushroom`,
               ...(options.palette === "sky"
-                ? placeSkyPickup(
-                    worldWidth -
-                      (bossType === "final"
-                        ? 1950
-                        : bossType === "mountains"
-                          ? 1900
-                          : 1760),
-                    42,
-                    44,
-                    0,
-                  )
+                ? bossType === "sky"
+                  ? placeSkyBossArenaPickup(skyBossCheckpointX + 140, 42, 44)
+                  : placeSkyPickup(worldWidth - 1900, 42, 44, 0)
                 : {
                     x: safePickupX(
-                      worldWidth -
-                        (bossType === "final"
-                          ? 1950
-                          : bossType === "mountains"
-                            ? 1900
-                            : 1760),
+                      worldWidth - (bossType === "mountains" ? 1900 : 1760),
                     ),
                     y: levelGroundY - 45,
                   }),
             },
           ]
         : []),
-    ],
+    ].filter(
+      (pickup) =>
+        !overlapsBossArena(pickup.x, 42) ||
+        pickup.id === `${bossType}-boss-mushroom`,
+    ),
     fireFlowerPickups: [
       ...(options.fireFlowerXs ?? []).map((x, index) => ({
         id: `${options.palette}-flower-${index + 1}`,
@@ -1056,37 +1097,36 @@ export function createLevel(options: {
           ? placeSkyPickup(x, 46, 42, 0)
           : { x: safePickupX(x), y: levelGroundY - 42 }),
       })),
-      ...(bossType
-        ? [
-            {
-              id: `${bossType}-boss-flower`,
-              ...(options.palette === "sky"
-                ? placeSkyPickup(
-                    worldWidth -
-                      (bossType === "final"
-                        ? 1750
-                        : bossType === "mountains"
-                          ? 1650
-                          : 1700),
-                    46,
-                    42,
-                    0,
-                  )
-                : {
-                    x: safePickupX(
-                      worldWidth -
-                        (bossType === "final"
-                          ? 1750
-                          : bossType === "mountains"
-                            ? 1650
-                            : 1700),
-                    ),
-                    y: levelGroundY - 42,
-                  }),
-            },
-          ]
-        : []),
-    ],
+      ...(bossType === "final"
+        ? finalArenaPlatforms.map((platform, index) => ({
+            id: `final-boss-flower-${index + 1}`,
+            x: platform.x + (platform.width - 46) / 2,
+            y: platform.y - 42,
+          }))
+        : bossType
+          ? [
+              {
+                id: `${bossType}-boss-flower`,
+                ...(options.palette === "sky"
+                  ? bossType === "sky"
+                    ? placeSkyBossArenaPickup(skyBossCheckpointX + 620, 46, 42)
+                    : placeSkyPickup(worldWidth - 1650, 46, 42, 0)
+                  : {
+                      x: safePickupX(
+                        worldWidth - (bossType === "mountains" ? 1650 : 1700),
+                      ),
+                      y: levelGroundY - 42,
+                    }),
+              },
+            ]
+          : []),
+    ].filter(
+      (pickup) =>
+        !overlapsBossArena(pickup.x, 46) ||
+        (bossType === "final"
+          ? pickup.id.startsWith("final-boss-flower-")
+          : pickup.id.startsWith(`${bossType}-boss-flower`)),
+    ),
     bonusCoins: [
       ...(options.stairRewards ?? []).flatMap(({ x, y }, rewardIndex) =>
         Array.from({ length: 4 }, (_, coinIndex) => ({
@@ -1106,11 +1146,16 @@ export function createLevel(options: {
           };
         });
       }),
-    ].filter((coin) => coin.x >= 0 && coin.x + 16 <= worldWidth),
+    ].filter(
+      (coin) =>
+        coin.x >= 0 &&
+        coin.x + 16 <= worldWidth &&
+        !overlapsBossArena(coin.x, 16),
+    ),
     fireHazards,
     movingPlatforms,
     bounceClouds,
-    enemies: placedEnemies,
+    enemies: arenaEnemies,
     bossShelters,
     secretRoom: options.secretRoom ?? null,
     checkpoints: checkpointXs.map((x, index) => {
@@ -1533,7 +1578,6 @@ const CAMPAIGN_LEVELS: LevelDefinition[] = [
       { x: 7200, y: 340, width: 320, height: 22 },
       { x: 8200, y: 305, width: 280, height: 22 },
       { x: 10100, y: 355, width: 290, height: 22 },
-      { x: 12300, y: 310, width: 280, height: 22 },
     ],
     bricks: brickClusters([
       250, 700, 1950, 2450, 2900, 4050, 4550, 5500, 6100, 7200, 8250, 8600,

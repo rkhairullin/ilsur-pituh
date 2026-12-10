@@ -54,9 +54,15 @@ declare global {
       showSnowmanSnowball(): void;
       showBossPose(
         levelIndex: number,
-        pose: "attack" | "dive" | "fire" | "hurt" | "defeated",
+        pose: "attack" | "dive" | "fire" | "hurt" | "rest" | "defeated",
       ): void;
-      bossArenaContents(): { visibleBricks: number; visiblePipes: number };
+      bossArenaContents(): {
+        visibleBricks: number;
+        visiblePipes: number;
+        visibleOtherEnemies: number;
+        visibleFlowers: number;
+        visibleMushrooms: number;
+      };
       bossArtUrls(): Record<string, string>;
       environmentArtUrls(): Record<string, string>;
       biomeArtUrls(): Record<string, string>;
@@ -236,18 +242,29 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
         checkpointIndex: level.checkpoints.length - 1,
       });
       const boss = game.enemies.find((enemy) => enemy.kind === "boss")!;
-      game.player.x = Math.floor(Math.max(0, boss.homeX - VIEW_WIDTH * 0.44));
-      boss.visible = true;
+      const finalCheckpoint = level.checkpoints.at(-1)!;
       game.cameraX = Math.floor(
-        Math.max(
-          0,
-          Math.min(
-            game.player.x - VIEW_WIDTH * 0.36,
-            level.worldWidth - VIEW_WIDTH,
-          ),
-        ),
+        Math.min(finalCheckpoint.x + 41, level.worldWidth - VIEW_WIDTH),
       );
-      if (level.bossType === "meadow") game.bossArenaCameraX = game.cameraX;
+      const rightmostBossX = Math.min(
+        level.worldWidth - boss.width,
+        game.cameraX + VIEW_WIDTH - boss.width - 24,
+      );
+      boss.x = rightmostBossX;
+      boss.homeX = game.cameraX + (VIEW_WIDTH - boss.width) / 2;
+      boss.patrolDistance = VIEW_WIDTH - boss.width;
+      boss.direction = -1;
+      game.player.x = Math.floor(game.cameraX + VIEW_WIDTH * 0.36);
+      boss.visible = true;
+      boss.introPlayed = true;
+      game.bossArenaCameraX = game.cameraX;
+      const arenaRight = game.cameraX + VIEW_WIDTH;
+      game.enemies = game.enemies.filter(
+        (enemy) =>
+          enemy.kind === "boss" ||
+          enemy.x + enemy.width <= game.cameraX ||
+          enemy.x >= arenaRight,
+      );
       if (paused) {
         game.campaign.status = "paused";
         game.bossIntroSeconds = 1.9;
@@ -295,6 +312,13 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
         boss.flashSeconds = 0.2;
         boss.specialAttackSeconds = 0;
         boss.windupSeconds = 0;
+      } else if (pose === "rest") {
+        boss.flashSeconds = 0;
+        boss.specialAttackSeconds = 0;
+        boss.windupSeconds = 0;
+        boss.bossAttackMode = "none";
+        boss.vulnerableSeconds = 2.5;
+        boss.age += 0.4;
       } else {
         boss.flashSeconds = 0;
         boss.windupSeconds = 0;
@@ -328,6 +352,18 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
         ).length,
         visiblePipes: level.pipes.filter(
           (pipe) => pipe.x < right && pipe.x + pipe.width > left,
+        ).length,
+        visibleOtherEnemies: game.enemies.filter(
+          (enemy) =>
+            enemy.kind !== "boss" &&
+            enemy.x < right &&
+            enemy.x + enemy.width > left,
+        ).length,
+        visibleFlowers: level.fireFlowerPickups.filter(
+          (pickup) => pickup.x < right && pickup.x + 46 > left,
+        ).length,
+        visibleMushrooms: level.growthPickups.filter(
+          (pickup) => pickup.x < right && pickup.x + 42 > left,
         ).length,
       };
     },

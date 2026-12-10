@@ -276,7 +276,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
       ): Promise<void>;
       showBossPose(
         levelIndex: number,
-        pose: "attack" | "dive" | "fire" | "hurt" | "defeated",
+        pose: "attack" | "dive" | "fire" | "hurt" | "rest" | "defeated",
       ): void;
       showSnowmanSnowball(): void;
       bossArenaContents(): { visibleBricks: number; visiblePipes: number };
@@ -378,17 +378,23 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
     const arenaContents = e2eWindow.__ilsurE2E!.bossArenaContents();
     expect(arenaContents.visibleBricks).toBeGreaterThanOrEqual(0);
     expect(arenaContents.visiblePipes).toBeGreaterThanOrEqual(0);
-    if (bossType === "meadow") {
-      expect(arenaContents).toEqual({ visibleBricks: 0, visiblePipes: 0 });
-    }
+    if (bossType === "meadow")
+      expect(arenaContents).toMatchObject({
+        visibleBricks: 0,
+        visiblePipes: 0,
+        visibleOtherEnemies: 0,
+        visibleFlowers: 1,
+        visibleMushrooms: 1,
+      });
     e2eWindow.__ilsurE2E!.showBossPose(levelIndex, "attack");
     if (bossType === "meadow") {
-      expect(e2eWindow.__ilsurE2E!.bossArenaContents()).toEqual({
+      expect(e2eWindow.__ilsurE2E!.bossArenaContents()).toMatchObject({
         visibleBricks: 0,
         visiblePipes: 0,
       });
     }
     e2eWindow.__ilsurE2E!.showBossPose(levelIndex, "hurt");
+    e2eWindow.__ilsurE2E!.showBossPose(levelIndex, "rest");
     e2eWindow.__ilsurE2E!.showBossPose(levelIndex, "defeated");
   }
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1);
@@ -484,10 +490,8 @@ test("uses the established final-boss name when a boss has no themed type", asyn
   const harness = await mount();
   harness.advance(0);
 
-  expect(harness.elements.get("#boss-name")?.textContent).toBe(
-    "Директор скуки",
-  );
-  expect(harness.output.dataset.bossName).toBe("Директор скуки");
+  expect(harness.elements.get("#boss-name")?.textContent).toBe("Громослав");
+  expect(harness.output.dataset.bossName).toBe("Громослав");
   expect(harness.output.dataset.bossType).toBe("");
 });
 

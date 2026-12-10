@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import {
+  BOSS_ARENA_LEFT_OFFSET,
+  BOSS_ARENA_RIGHT_OFFSET,
   BOSS_ARENA_SECONDS,
   ENCORE_TIME_PENALTY_SECONDS,
   ENCORE_SPEED_CAP,
@@ -24,6 +26,7 @@ import {
 import {
   MAX_JUMP_HEIGHT,
   MOVE_SPEED,
+  VIEW_WIDTH,
   createGameState,
 } from "../../client/games/ilsur-platformer/game.js";
 import { BOSS_DESIGNS } from "../../client/games/ilsur-platformer/bosses.js";
@@ -63,6 +66,55 @@ test("defines six themed campaign chapters with long normal routes", () => {
   expect(LEVELS[5]?.bossArena).toBe(true);
   expect(LEVELS[5]?.durationSeconds).toBe(BOSS_ARENA_SECONDS);
   expect(LEVELS.every((level) => level.checkpoints.length >= 2)).toBe(true);
+  for (const level of LEVELS) {
+    const boss = level.enemies.find((enemy) => enemy.kind === "boss")!;
+    const arenaStart = boss.x - BOSS_ARENA_LEFT_OFFSET;
+    const arenaEnd = boss.x + BOSS_ARENA_RIGHT_OFFSET;
+    expect(
+      level.enemies.filter(
+        (enemy) =>
+          enemy.kind !== "boss" &&
+          enemy.x - enemy.patrolDistance / 2 < arenaEnd &&
+          enemy.x + enemy.width + enemy.patrolDistance / 2 > arenaStart,
+      ),
+    ).toEqual([]);
+    expect(
+      level.bricks.some(
+        (brick) => brick.x < arenaEnd && brick.x + brick.width > arenaStart,
+      ),
+    ).toBe(false);
+    expect(
+      level.pipes.some(
+        (pipe) => pipe.x < arenaEnd && pipe.x + pipe.width > arenaStart,
+      ),
+    ).toBe(false);
+  }
+  const finalBoss = LEVELS.at(-1)!.enemies.find(
+    (enemy) => enemy.kind === "boss",
+  )!;
+  expect(
+    LEVELS.at(-1)?.growthPickups.filter(
+      (pickup) =>
+        pickup.x < finalBoss.x + BOSS_ARENA_RIGHT_OFFSET &&
+        pickup.x + 42 > finalBoss.x - BOSS_ARENA_LEFT_OFFSET,
+    ),
+  ).toHaveLength(0);
+  expect(
+    LEVELS.at(-1)?.fireFlowerPickups.filter(
+      (pickup) =>
+        pickup.x < finalBoss.x + BOSS_ARENA_RIGHT_OFFSET &&
+        pickup.x + 46 > finalBoss.x - BOSS_ARENA_LEFT_OFFSET,
+    ),
+  ).toHaveLength(2);
+  expect(LEVELS.at(-1)?.bossShelters).toHaveLength(2);
+  const finalLevel = LEVELS.at(-1)!;
+  const finalArenaElevatedPlatforms = finalLevel.platforms.filter(
+    (platform) =>
+      platform.y < finalLevel.groundY &&
+      platform.x < finalBoss.x + BOSS_ARENA_RIGHT_OFFSET &&
+      platform.x + platform.width > finalBoss.x - BOSS_ARENA_LEFT_OFFSET,
+  );
+  expect(finalArenaElevatedPlatforms).toEqual(finalLevel.bossShelters);
   expect(LEVELS[5]?.checkpoints[2]?.spawnX).toBe(8960);
   for (const level of LEVELS) {
     for (const checkpoint of level.checkpoints) {
@@ -83,10 +135,14 @@ test("defines six themed campaign chapters with long normal routes", () => {
     expect(secondsAtRunSpeed).toBeGreaterThanOrEqual(45);
     expect(secondsAtRunSpeed).toBeLessThanOrEqual(60);
   }
-  expect(LEVELS.slice(0, 5).every((level) => level.pits.length >= 6)).toBe(
-    true,
-  );
-  expect(landLevels.map((level) => level.pits.length)).toEqual([8, 8, 8, 14]);
+  expect(
+    [LEVELS[0]!, LEVELS[1]!, LEVELS[3]!].every(
+      (level) => level.pits.length >= 6,
+    ),
+  ).toBe(true);
+  expect(LEVELS[2]!.pits.length).toBeGreaterThanOrEqual(5);
+  expect(LEVELS[4]!.pits.length).toBeGreaterThanOrEqual(5);
+  expect(landLevels.map((level) => level.pits.length)).toEqual([7, 7, 7, 12]);
   expect(
     landLevels.slice(0, 3).every((level) => level.solidObstacles.length >= 5),
   ).toBe(true);
@@ -143,7 +199,7 @@ test("defines six themed campaign chapters with long normal routes", () => {
   expect(
     landLevels.slice(0, 3).every((level) => level.bricks.length >= 100),
   ).toBe(true);
-  expect(LEVELS[4]!.bricks).toHaveLength(34);
+  expect(LEVELS[4]!.bricks).toHaveLength(17);
   const openingBricks = LEVELS[0]!.bricks.slice(0, 9);
   expect(openingBricks.map((brick) => brick.x - 240)).toEqual([
     0, 72, 144, 144, 216, 288, 288, 360, 432,
@@ -311,7 +367,7 @@ test("keeps sky pipes accessible and reduces ranged enemies with cloud rays", ()
   for (const checkpoint of sky.checkpoints.slice(1)) {
     expect(checkpoint.x).toBe(checkpoint.spawnX);
     expect(
-      sky.platforms.some(
+      [...sky.platforms, ...sky.bounceClouds].some(
         (surface) =>
           checkpoint.x >= surface.x &&
           checkpoint.x <= surface.x + surface.width &&
@@ -366,12 +422,28 @@ test("keeps sky pipes accessible and reduces ranged enemies with cloud rays", ()
   const arenaCloud = sky.bounceClouds.find(
     (cloud) => cloud.id === "sky-boss-arena-cloud",
   );
+  const finalCheckpoint = sky.checkpoints.at(-1)!;
+  const bossArenaLeft = finalCheckpoint.x + 41;
+  const bossArenaRight = bossArenaLeft + VIEW_WIDTH;
+  const bossMushroom = sky.growthPickups.find(
+    (pickup) => pickup.id === "sky-boss-mushroom",
+  )!;
+  const bossFlower = sky.fireFlowerPickups.find(
+    (pickup) => pickup.id === "sky-boss-flower",
+  )!;
   const boss = sky.enemies.find((enemy) => enemy.kind === "boss")!;
   expect(arenaCloud).toMatchObject({ protectedDuringBossFight: true });
+  expect(arenaCloud!.x).toBeLessThanOrEqual(finalCheckpoint.x);
   expect(arenaCloud!.x).toBeLessThanOrEqual(boss.x);
   expect(arenaCloud!.x + arenaCloud!.width).toBe(sky.worldWidth);
   expect(arenaCloud!.width).toBeGreaterThan(1500);
   expect(arenaCloud!.y).toBe(sky.groundY);
+  expect(bossMushroom.x).toBeGreaterThan(finalCheckpoint.x);
+  expect(bossFlower.x).toBeGreaterThan(finalCheckpoint.x);
+  expect(bossMushroom.x).toBeGreaterThanOrEqual(bossArenaLeft);
+  expect(bossMushroom.x + 42).toBeLessThanOrEqual(bossArenaRight);
+  expect(bossFlower.x).toBeGreaterThanOrEqual(bossArenaLeft);
+  expect(bossFlower.x + 46).toBeLessThanOrEqual(bossArenaRight);
   expect(
     sky.platforms.some((surface) => surface.x + surface.width > arenaCloud!.x),
   ).toBe(false);
@@ -450,7 +522,7 @@ test("caps pits at the movement that can reach them", () => {
     LEVELS[0]!.pits
       .filter(({ width }) => width < 430)
       .map(({ width }) => width),
-  ).toEqual([128, 128, 128, 128, 128, 128, 128, 128]);
+  ).toEqual([128, 128, 128, 128, 128, 128, 128]);
 });
 
 test("lifts brick clusters while preserving clearance above the meadow pit", () => {
@@ -787,11 +859,10 @@ test("builds empty, sorted, edge-touching, and boss layouts safely", () => {
     durationSeconds: 30,
     bossType: "final",
   });
-  expect(skyFinalBoss.growthPickups.at(-1)?.x).toBeGreaterThan(
-    skyFinalBoss.worldWidth - 2000,
-  );
-  expect(skyFinalBoss.fireFlowerPickups.at(-1)?.x).toBeGreaterThan(
-    skyFinalBoss.worldWidth - 1800,
+  expect(skyFinalBoss.growthPickups).toHaveLength(0);
+  expect(skyFinalBoss.fireFlowerPickups).toHaveLength(2);
+  expect(skyFinalBoss.fireFlowerPickups.map((pickup) => pickup.x)).toEqual(
+    skyFinalBoss.bossShelters.map((platform) => platform.x + 47),
   );
 });
 
