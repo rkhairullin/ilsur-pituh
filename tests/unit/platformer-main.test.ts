@@ -270,6 +270,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
         cameraX?: number,
         includeBoss?: boolean,
       ): Promise<void>;
+      showJellyfishBubbleAtSurface(): void;
       startAtBossCheckpoint(
         levelIndex: number,
         paused?: boolean,
@@ -300,6 +301,9 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(biomeArtUrls["snow-mountain-a"]).toContain("snow-mountain-a.webp");
   expect(biomeArtUrls["boss-skull"]).toContain("boss-skull.webp");
   await e2eWindow.__ilsurE2E!.startAtLevel(0, true);
+  expect(() => e2eWindow.__ilsurE2E!.showJellyfishBubbleAtSurface()).toThrow(
+    "Тестовый пузырь доступен только на водном уровне",
+  );
   expect(() => e2eWindow.__ilsurE2E!.showSnowmanSnowball()).toThrow(
     "На уровне нет снеговика",
   );
@@ -340,6 +344,9 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(harness.output.dataset.status).toBe("paused");
   await e2eWindow.__ilsurE2E!.startAtLevel(2, true, Number.MAX_SAFE_INTEGER);
   harness.advance(0);
+  e2eWindow.__ilsurE2E!.showJellyfishBubbleAtSurface();
+  expect(harness.output.dataset.enemyProjectileCount).toBe("1");
+  expect(harness.output.dataset.status).toBe("playing");
   expect(harness.output.dataset.nextObstacleX).toBe("");
   expect(harness.output.dataset.nextObstacleWidth).toBe("");
   expect(harness.output.dataset.nextObstacleY).toBe("");

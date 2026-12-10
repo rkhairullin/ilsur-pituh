@@ -51,6 +51,7 @@ declare global {
         cameraX?: number,
         includeBoss?: boolean,
       ): Promise<void>;
+      showJellyfishBubbleAtSurface(): void;
       showSnowmanSnowball(): void;
       showBossPose(
         levelIndex: number,
@@ -231,6 +232,24 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       );
       game.player.x = game.cameraX + 140;
       if (paused) game.campaign.status = "paused";
+      previousFrameTime = null;
+      updateStatus();
+    },
+    showJellyfishBubbleAtSurface() {
+      const level = currentLevel(game.campaign);
+      if (level.palette !== "water" || level.waterSurfaceY === null)
+        throw new Error("Тестовый пузырь доступен только на водном уровне");
+      game.campaign.status = "playing";
+      game.enemies = [];
+      game.enemyProjectiles = [
+        {
+          x: game.player.x + game.player.width + 40,
+          y: level.waterSurfaceY + 60,
+          velocityX: 0,
+          velocityY: -200,
+          kind: "bubble",
+        },
+      ];
       previousFrameTime = null;
       updateStatus();
     },

@@ -1505,6 +1505,42 @@ test("the pause menu returns to the game catalog", async ({ page }) => {
   await expect(page.locator(".game-card")).toHaveCount(3);
 });
 
+test("jellyfish bubbles disappear at the water surface", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+    baseURL: test.info().project.use.baseURL as string,
+  });
+  try {
+    const page = await context.newPage();
+    await page.request.post("/login", {
+      form: {
+        nickname: "Игрок пузырей у поверхности",
+        password: "browser-test-password",
+      },
+    });
+    await page.clock.install();
+    pagesWithGameClock.add(page);
+    await page.goto("/ilsur-platformer/");
+    const state = page.locator("#game-state");
+    await page.evaluate(() => window.__ilsurE2E?.startAtLevel(2, true));
+    await page.evaluate(() =>
+      window.__ilsurE2E?.showJellyfishBubbleAtSurface(),
+    );
+
+    await expect(state).toHaveAttribute("data-enemy-projectile-count", "1");
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(16);
+        return state.getAttribute("data-enemy-projectile-count");
+      })
+      .toBe("0");
+  } finally {
+    await context.close();
+  }
+});
+
 test("activates checkpoints, enters the water chapter, and swims with touch", async ({
   browser,
 }) => {
