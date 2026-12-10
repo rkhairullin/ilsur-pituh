@@ -3475,6 +3475,8 @@ export function drawPlatformerScene(
             ? "sky-cloud-ray"
             : "sky-storm-orb";
       context.save();
+      context.translate(enemy.x * 2 + enemy.width, 0);
+      context.scale(-1, 1);
       if (enemy.flashSeconds > 0) context.filter = "brightness(2.4)";
       drawStandaloneSprite(
         context,
