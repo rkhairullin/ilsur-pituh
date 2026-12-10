@@ -991,6 +991,26 @@ test("@visual shows the sky route above its pulsing clouds", async ({
   );
 });
 
+test("@visual shows a sky flyer facing the hero", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок неба",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  await page.evaluate(() => window.__ilsurE2E?.startAtLevel(4, true, 3200));
+  await expect(page.locator("#level-name")).toHaveText("Небо");
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-sky-flyer-facing-left.png",
+  );
+});
+
 for (const { index, name, snapshot } of [
   { index: 0, name: "Луга", snapshot: "third-game-bricks-meadow.png" },
   {

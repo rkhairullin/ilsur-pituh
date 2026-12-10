@@ -177,7 +177,15 @@ test("draws cloud-shaped fallbacks and skips clouds outside the camera", () => {
       LEVELS[4]!.enemies.find((enemy) => enemy.kind === "gust")!,
     );
     gust.flashSeconds = 0.1;
-    state.enemies = [gust];
+    const cloudRay = runtimeEnemy(
+      LEVELS[4]!.enemies.find((enemy) => enemy.kind === "cloud-ray")!,
+    );
+    const stormOrb = runtimeEnemy(
+      LEVELS[4]!.enemies.find((enemy) => enemy.kind === "storm-orb")!,
+    );
+    cloudRay.direction = 1;
+    stormOrb.direction = 1;
+    state.enemies = [gust, cloudRay, stormOrb];
     state.enemyProjectiles = [
       { x: 1300, y: 300, velocityX: -440, velocityY: 0, kind: "electric" },
     ];
@@ -186,7 +194,17 @@ test("draws cloud-shaped fallbacks and skips clouds outside the camera", () => {
 
     expect(context.fillRect).toHaveBeenCalledWith(1200, 318, 66, 12);
     expect(context.fillRect).not.toHaveBeenCalledWith(3000, 318, 66, 12);
-    expect(context.scale).toHaveBeenCalledWith(-1, 1);
+    for (const enemy of state.enemies) {
+      expect(context.translate).toHaveBeenCalledWith(
+        enemy.x * 2 + enemy.width,
+        0,
+      );
+    }
+    expect(
+      vi
+        .mocked(context.scale)
+        .mock.calls.filter(([x, y]) => x === -1 && y === 1),
+    ).toHaveLength(state.enemies.length + 1);
 
     state.reducedMotion = true;
     drawPlatformerScene(makeContext(), 960, 540, state);
