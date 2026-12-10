@@ -332,7 +332,7 @@ async function driveRouteUntil(
         level !== "3" &&
         (!pitX ||
           Number(x) < Number(pitX) - 250 ||
-          Number(x) > Number(pitX) + Number(pitWidth)) &&
+          Number(x) > Number(pitX) + Number(pitWidth) + 180) &&
         playerX >= Number(enemyX) - 180 &&
         playerX < Number(enemyX) + 42
       ) {
@@ -477,9 +477,9 @@ async function driveRouteUntil(
         jumpsUsed === "1" &&
         !usedSecondJump &&
         pitJumpStartedAt !== null &&
-        now - pitJumpStartedAt >= 150 &&
+        now - pitJumpStartedAt >= 100 &&
         playerX >= nextPit - 220 &&
-        playerX < nextPit + nextPitWidth + 24
+        playerX < nextPit + nextPitWidth + 180
       ) {
         handledPit = pitKey;
         usedSecondJump = true;
@@ -888,14 +888,17 @@ test("@visual shows detailed flags and dungeon scenery", async ({ page }) => {
       `${image.name} must have a transparent cutout background`,
     ).toEqual([0, 0, 0, 0]);
   }
+  await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-dungeon-decor.png",
   );
   await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, true, 4100));
+  await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-checkpoint-flag.png",
   );
   await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, true, 20_000));
+  await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-finish-flag.png",
   );
@@ -926,6 +929,7 @@ for (const [levelIndex, biome] of [
       (index) => window.__ilsurE2E?.startAtLevel(index, true, 20_000),
       levelIndex,
     );
+    await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
     await expect(page.locator("#scene")).toHaveScreenshot(
       `third-game-finish-zone-${biome}.png`,
     );
@@ -969,6 +973,7 @@ for (const [levelIndex, levelName, theme, pitX] of [
           break;
         }
       }
+      await page.keyboard.up("ArrowRight");
       expect(landed, `${levelName}: landed on ${targetBoat}`).toBe(true);
     };
 
@@ -1021,6 +1026,7 @@ for (const [viewportName, width, height] of [
         "data-status",
         "paused",
       );
+      await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
       await expect(page.locator("#scene")).toHaveScreenshot(
         `third-game-${levelName}-pit-boats-${viewportName}.png`,
         { animations: "disabled" },
@@ -1050,6 +1056,7 @@ test("@visual renders the winter range and grounded trees", async ({
     "data-status",
     "paused",
   );
+  await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-winter-range.png",
   );
@@ -1773,6 +1780,7 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     const hidePausedOverlay = await page.addStyleTag({
       content: "#campaign-overlay { display: none !important; }",
     });
+    await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
     await expect(page).toHaveScreenshot("third-game-castle-entry.png", {
       clip: { x: 975, y: 320, width: 270, height: 285 },
       maxDiffPixels: 60,
