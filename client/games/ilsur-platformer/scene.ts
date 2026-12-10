@@ -47,6 +47,8 @@ type StandaloneSprite =
   | "sky-cloud-platform"
   | "sky-cloud-mountain"
   | "sky-cloudstone-surface"
+  | "boss-air-minion"
+  | "boss-ground-minion"
   | "pipe-flower"
   | "boss"
   | "boss-meadow"
@@ -285,6 +287,14 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
   ).href,
   "sky-cloudstone-surface": new URL(
     "./assets/art/environment/biomes/sky-cloudstone-surface.webp",
+    import.meta.url,
+  ).href,
+  "boss-air-minion": new URL(
+    "./assets/art/bosses/helper-air.svg",
+    import.meta.url,
+  ).href,
+  "boss-ground-minion": new URL(
+    "./assets/art/bosses/helper-ground.svg",
     import.meta.url,
   ).href,
   "pipe-flower": new URL(
@@ -2657,6 +2667,8 @@ function drawStyledBoss(
     pose = "defeated";
   } else if (enemy.flashSeconds > 0) {
     pose = "hurt";
+  } else if (enemy.vulnerableSeconds > 0) {
+    pose = "hurt";
   } else if (enemy.specialAttackSeconds > 0) {
     if (type === "dungeon" && enemy.bossAttackMode === "dive") {
       pose = "dive";
@@ -2664,6 +2676,8 @@ function drawStyledBoss(
       pose = "attack-lightning";
     } else if (type === "final" && enemy.bossAttackMode === "fire") {
       pose = "attack-fire";
+    } else if (type === "final" && enemy.bossAttackMode === "jump") {
+      pose = "attack";
     } else {
       pose = "attack";
     }
@@ -2673,7 +2687,10 @@ function drawStyledBoss(
   const widthScale = type === "water" ? 1.62 : type === "meadow" ? 1.3 : 1.2;
   const heightScale = type === "water" ? 0.86 : 1;
   const visualWidth = enemy.width * widthScale;
-  const visualHeight = enemy.height * heightScale;
+  const resting = !defeated && enemy.vulnerableSeconds > 0;
+  const breathingScale =
+    resting && !reducedMotion ? 1 + Math.sin(enemy.age * 1.8) * 0.035 : 1;
+  const visualHeight = enemy.height * heightScale * breathingScale;
   const visualX = enemy.x + (enemy.width - visualWidth) / 2;
   const visualY = enemy.y + enemy.height - visualHeight + bob;
   context.save();
@@ -2723,9 +2740,67 @@ function drawStyledBoss(
       "bottom",
     );
   }
+  if (resting)
+    drawBossRestBreath(
+      context,
+      enemy,
+      visualWidth,
+      visualHeight,
+      reducedMotion,
+    );
   if (mirror) context.scale(-1, 1);
   context.restore();
   return visualY;
+}
+
+export function drawBossRestBreath(
+  context: CanvasRenderingContext2D,
+  enemy: Enemy,
+  width: number,
+  height: number,
+  reducedMotion: boolean,
+) {
+  const phase = reducedMotion ? 0.45 : (enemy.age * 1.8) % 1;
+  const progress = Math.sin(phase * Math.PI);
+  const direction = 1;
+  const originX = enemy.x + enemy.width / 2 + width * 0.22;
+  const originY = enemy.y + height * 0.3;
+  const puffX = originX + direction * (14 + progress * 15);
+  const puffY = originY - progress * 11;
+  const alpha = 0.25 + progress * 0.45;
+  context.save();
+  context.globalAlpha *= alpha;
+  context.fillStyle = "#e8f7ff";
+  context.beginPath();
+  context.ellipse(
+    puffX,
+    puffY,
+    8 + progress * 3,
+    5 + progress * 2,
+    0,
+    0,
+    Math.PI * 2,
+  );
+  context.ellipse(
+    puffX + direction * 6,
+    puffY - 3,
+    5 + progress * 2,
+    4 + progress,
+    0,
+    0,
+    Math.PI * 2,
+  );
+  context.ellipse(
+    puffX - direction * 5,
+    puffY - 2,
+    4 + progress,
+    3 + progress,
+    0,
+    0,
+    Math.PI * 2,
+  );
+  context.fill();
+  context.restore();
 }
 
 function drawBossAttackTelegraph(
@@ -3410,6 +3485,29 @@ export function drawPlatformerScene(
         enemy.height + 12,
       );
       context.restore();
+      continue;
+    }
+    if (
+      enemy.kind === "boss-air-minion" ||
+      enemy.kind === "boss-ground-minion"
+    ) {
+      drawStandaloneSprite(
+        context,
+        enemy.kind,
+        enemy.x - 8,
+        enemy.y - 8,
+        enemy.width + 16,
+        enemy.height + 16,
+      );
+      context.fillStyle = "#251137";
+      context.fillRect(enemy.x + 2, enemy.y - 8, enemy.width - 4, 4);
+      context.fillStyle = "#ef8f4e";
+      context.fillRect(
+        enemy.x + 3,
+        enemy.y - 7,
+        (enemy.width - 6) * (enemy.health / enemy.maxHealth),
+        2,
+      );
       continue;
     }
     const enemyCell = {

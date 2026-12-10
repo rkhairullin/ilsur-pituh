@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520">
+ <rect width="960" height="520" rx="28" fill="#f4eddb"/><path d="M0 332Q240 280 480 332t480 0v188H0z" fill="#d9ead4"/>
+ <text x="48" y="68" font-family="sans-serif" font-size="34" font-weight="700" fill="#332438">Помощники Громослава</text>
+ <text x="50" y="105" font-family="sans-serif" font-size="18" fill="#655d70">Два разных силуэта и две линии атаки</text>
+ <rect x="42" y="138" width="416" height="330" rx="22" fill="#fffaf0" stroke="#d3c7b5" stroke-width="3"/>
+ <image href="helper-air.svg" x="155" y="177" width="190" height="190"/>
+ <text x="75" y="397" font-family="sans-serif" font-size="28" font-weight="700" fill="#514477">Молниенос</text>
+ <text x="75" y="431" font-family="sans-serif" font-size="17" fill="#504958">Парит над героем и пикирует сверху.</text>
+ <path d="M360 187v118" stroke="#36b9cc" stroke-width="7" stroke-dasharray="11 10"/><path d="m347 291 13 22 13-22" fill="#36b9cc"/>
+ <rect x="502" y="138" width="416" height="330" rx="22" fill="#fffaf0" stroke="#d3c7b5" stroke-width="3"/>
+ <image href="helper-ground.svg" x="590" y="170" width="245" height="175"/>
+ <text x="535" y="397" font-family="sans-serif" font-size="28" font-weight="700" fill="#b95738">Клюворуб</text>
+ <text x="535" y="431" font-family="sans-serif" font-size="17" fill="#504958">Разгоняется по земле и таранит героя.</text>
+ <path d="M550 362h310" stroke="#dc7544" stroke-width="7" stroke-dasharray="11 10"/><path d="m848 349 24 13-24 13" fill="#dc7544"/>
+</svg>

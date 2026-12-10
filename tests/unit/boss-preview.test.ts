@@ -419,7 +419,7 @@ test("draws every boss, attack warning, hit, death, projectile and art direction
 
 test("page selects bosses from the query, buttons restart at the flag, and touch/keyboard controls work", async () => {
   const h = await mount("?boss=final");
-  expect(h.selectors.get("#boss-name")?.textContent).toBe("Директор скуки");
+  expect(h.selectors.get("#boss-name")?.textContent).toBe("Громослав");
   expect(h.selectors.get("#health-bar")?.max).toBe(9);
   h.bossButtons[2]?.dispatchEvent(new Event("click"));
   expect(h.selectors.get("#boss-name")?.textContent).toBe("Грозокрыл");

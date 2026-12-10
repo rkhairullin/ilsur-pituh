@@ -444,7 +444,7 @@ test("missing sprites fall back to readable symbols and the game remains playabl
       y,
       maxWidth,
     ) {
-      this.canvas.dataset.fallback = text;
+      this.canvas.dataset.fallbacks = `${this.canvas.dataset.fallbacks ?? ""}${text}`;
       fillText.call(this, text, x, y, maxWidth);
     };
   });
@@ -454,9 +454,10 @@ test("missing sprites fall back to readable symbols and the game remains playabl
   );
   await page.clock.install();
   await openGame(page);
-  await expect(page.locator("canvas")).toHaveAttribute("data-fallback", "🐓");
+  const canvas = page.locator("canvas");
+  await expect(canvas).toHaveAttribute("data-fallbacks", /🐓/);
+  await expect(canvas).toHaveAttribute("data-fallbacks", /🍌/);
   await page.clock.fastForward(1000);
-  await expect(page.locator("canvas")).toHaveAttribute("data-fallback", "🍌");
   await page.keyboard.press("q");
   await expect(page.locator("#caught")).toHaveText("1");
 });

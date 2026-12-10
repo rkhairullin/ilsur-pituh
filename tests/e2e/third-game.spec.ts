@@ -1189,17 +1189,36 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
         window.__ilsurE2E?.startAtBossCheckpoint(levelIndex, true),
       index,
     );
+    await page.clock.runFor(16);
     await expect(state).toHaveAttribute("data-status", "paused");
+    // Keep timed attack poses steady across browser scheduling differences.
+    await page.clock.pauseAt(
+      new Date((await page.evaluate(() => Date.now())) + 1000),
+    );
+    await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
     await expect(state).toHaveAttribute("data-boss-type", bossType);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const output = document.querySelector("#game-state");
+          if (!(output instanceof HTMLElement)) return Number.NaN;
+          return Number(output.dataset.bossX) - Number(output.dataset.cameraX);
+        }),
+      )
+      .toBe(960 - 112 - 24);
     await expect(state).toHaveAttribute(
       "data-boss-health",
       index === 5 ? "9" : "6",
     );
-    if (bossType === "meadow") {
-      await expect
-        .poll(() => page.evaluate(() => window.__ilsurE2E?.bossArenaContents()))
-        .toEqual({ visibleBricks: 0, visiblePipes: 0 });
-    }
+    await expect
+      .poll(() => page.evaluate(() => window.__ilsurE2E?.bossArenaContents()))
+      .toEqual({
+        visibleBricks: 0,
+        visiblePipes: 0,
+        visibleOtherEnemies: 0,
+        visibleFlowers: bossType === "final" ? 2 : 1,
+        visibleMushrooms: bossType === "final" ? 0 : 1,
+      });
     if (bossType !== "sky")
       await captureBossScreenshot(`third-game-boss-${bossType}.png`);
     const screenshotBossPose = async (
@@ -1211,13 +1230,16 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
           window.__ilsurE2E?.showBossPose(index, nextPose),
         { index, nextPose: pose },
       );
-      if (bossType === "meadow") {
-        await expect
-          .poll(() =>
-            page.evaluate(() => window.__ilsurE2E?.bossArenaContents()),
-          )
-          .toEqual({ visibleBricks: 0, visiblePipes: 0 });
-      }
+      await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
+      await expect
+        .poll(() => page.evaluate(() => window.__ilsurE2E?.bossArenaContents()))
+        .toEqual({
+          visibleBricks: 0,
+          visiblePipes: 0,
+          visibleOtherEnemies: 0,
+          visibleFlowers: bossType === "final" ? 2 : 1,
+          visibleMushrooms: bossType === "final" ? 0 : 1,
+        });
       if (bossType !== "sky")
         await captureBossScreenshot(
           `third-game-boss-${bossType}-${poseName}.png`,
@@ -1235,32 +1257,110 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
   ).toEqual([]);
 });
 
-test("keeps the meadow boss fight inside its locked screen", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 960, height: 540 });
+test("spawns every boss at the right side of its arena", async ({ page }) => {
   await page.request.post("/login", {
     form: {
-      nickname: "Игрок арены лугов",
+      nickname: "Игрок правого края",
       password: "browser-test-password",
     },
   });
   await page.clock.install();
   await page.goto("/ilsur-platformer/");
   const state = page.locator("#game-state");
-  await page.evaluate(() => window.__ilsurE2E?.startAtBossCheckpoint(0));
-  await expect(state).toHaveAttribute("data-boss-type", "meadow");
+  for (const [levelIndex, bossType] of [
+    "meadow",
+    "dungeon",
+    "water",
+    "mountains",
+    "sky",
+    "final",
+  ].entries()) {
+    await page.evaluate(
+      (index) => window.__ilsurE2E?.startAtBossCheckpoint(index, true),
+      levelIndex,
+    );
+    await expect(state).toHaveAttribute("data-boss-type", bossType);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const output = document.querySelector("#game-state");
+          if (!(output instanceof HTMLElement)) return Number.NaN;
+          return Number(output.dataset.bossX) - Number(output.dataset.cameraX);
+        }),
+      )
+      .toBe(960 - 112 - 24);
+  }
+});
 
-  const lockedCamera = await state.getAttribute("data-camera-x");
-  expect(lockedCamera).not.toBe("");
-  await page.keyboard.down("ArrowLeft");
-  await page.clock.runFor(3000);
-  await page.keyboard.up("ArrowLeft");
+test("renders a changing rest animation for every boss", async ({ page }) => {
+  await page.request.post("/login", {
+    form: {
+      nickname: "Проверка отдыха боссов",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  const canvas = page.locator("#scene");
 
-  await expect(state).toHaveAttribute("data-camera-x", lockedCamera!);
-  const playerX = Number(await state.getAttribute("data-player-x"));
-  expect(playerX).toBeGreaterThanOrEqual(Number(lockedCamera));
-  expect(playerX).toBeLessThanOrEqual(Number(lockedCamera) + 960);
+  for (let levelIndex = 0; levelIndex < 6; levelIndex += 1) {
+    await page.evaluate(
+      (index) => window.__ilsurE2E?.startAtBossCheckpoint(index, true),
+      levelIndex,
+    );
+    const regularPose = await canvas.screenshot();
+    await page.evaluate(
+      (index) => window.__ilsurE2E?.showBossPose(index, "rest"),
+      levelIndex,
+    );
+    const firstRestFrame = await canvas.screenshot();
+    await page.evaluate(
+      (index) => window.__ilsurE2E?.showBossPose(index, "rest"),
+      levelIndex,
+    );
+    const secondRestFrame = await canvas.screenshot();
+
+    expect(firstRestFrame.equals(regularPose)).toBe(false);
+    expect(secondRestFrame.equals(firstRestFrame)).toBe(false);
+  }
+});
+
+test("lets the hero reach the left edge in every boss arena", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок арен боссов",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  for (const [levelIndex, bossType] of [
+    "meadow",
+    "dungeon",
+    "water",
+    "mountains",
+    "sky",
+    "final",
+  ].entries()) {
+    await page.evaluate(
+      (index) => window.__ilsurE2E?.startAtBossCheckpoint(index),
+      levelIndex,
+    );
+    await expect(state).toHaveAttribute("data-boss-type", bossType);
+    const lockedCamera = await state.getAttribute("data-camera-x");
+    expect(lockedCamera).not.toBe("");
+    await page.keyboard.down("ArrowLeft");
+    await page.clock.runFor(1800);
+    await page.keyboard.up("ArrowLeft");
+
+    await expect(state).toHaveAttribute("data-camera-x", lockedCamera!);
+    const playerX = Number(await state.getAttribute("data-player-x"));
+    expect(playerX - Number(lockedCamera)).toBeLessThanOrEqual(150);
+  }
 });
 
 test("@visual shows the continuous cloud under the sky boss", async ({

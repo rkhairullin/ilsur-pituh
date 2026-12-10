@@ -10,6 +10,7 @@ import {
 import {
   canvasCameraY,
   drawPlatformerScene,
+  drawBossRestBreath,
   drawAtlasCell,
   drawTerrainTile,
   isSafeGroundForDecoration,
@@ -76,6 +77,29 @@ function makeContext() {
     restore: vi.fn(),
   } as unknown as CanvasRenderingContext2D;
 }
+
+test("draws a pulsing breath puff while a boss recovers", () => {
+  const context = makeContext();
+  const boss = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "boss")!,
+  );
+  boss.x = 200;
+  boss.y = 160;
+  boss.age = 0.2;
+
+  drawBossRestBreath(context, boss, boss.width, boss.height, false);
+  const firstPuff = vi.mocked(context.ellipse).mock.calls[0];
+  boss.age = 0.7;
+  drawBossRestBreath(context, boss, boss.width, boss.height, false);
+  const secondPuff = vi.mocked(context.ellipse).mock.calls[3];
+  drawBossRestBreath(context, boss, boss.width, boss.height, true);
+
+  expect(context.ellipse).toHaveBeenCalledTimes(9);
+  expect(firstPuff).toBeDefined();
+  expect(secondPuff).toBeDefined();
+  expect(secondPuff?.[0]).not.toBe(firstPuff?.[0]);
+  expect(context.fill).toHaveBeenCalledTimes(3);
+});
 
 test("keeps the full canvas width and anchors mobile play near the floor", () => {
   expect(mobileCanvasCameraY(844, 308, 960, 540, 450)).toBeCloseTo(20, 0);
@@ -170,7 +194,15 @@ test("draws cloud-shaped fallbacks and skips clouds outside the camera", () => {
     state.cameraX = LEVELS[4]!.worldWidth - 960;
     const arenaContext = makeContext();
     drawPlatformerScene(arenaContext, 960, 540, state);
-    expect(arenaContext.fillRect).toHaveBeenCalledWith(12310, 486, 132, 24);
+    const arenaCloud = LEVELS[4]!.bounceClouds.find(
+      (cloud) => cloud.id === "sky-boss-arena-cloud",
+    )!;
+    expect(arenaContext.fillRect).toHaveBeenCalledWith(
+      arenaCloud.x,
+      486,
+      132,
+      24,
+    );
   } finally {
     vi.unstubAllGlobals();
   }
@@ -635,10 +667,17 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
       if (type === "final") {
         boss.bossAttackMode = "fire";
         drawScene(context, 960, 540, state);
+        boss.bossAttackMode = "jump";
+        drawScene(context, 960, 540, state);
       }
       boss.specialAttackSeconds = 0;
       boss.flashSeconds = 0.2;
       drawScene(context, 960, 540, state);
+      boss.flashSeconds = 0;
+      boss.vulnerableSeconds = 1;
+      boss.age += 0.2;
+      drawScene(context, 960, 540, state);
+      boss.vulnerableSeconds = 0;
       state.enemies = [];
       state.defeatedEnemies = [
         {
@@ -651,6 +690,33 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
       drawScene(context, 960, 540, state);
     }
 
+    state.campaign.levelIndex = LEVELS.length - 1;
+    state.enemies = [
+      runtimeEnemy({
+        id: "test-air-helper",
+        kind: "boss-air-minion",
+        x: 140,
+        y: 180,
+        width: 48,
+        height: 48,
+        patrolDistance: 200,
+        speed: 90,
+        health: 2,
+      }),
+      runtimeEnemy({
+        id: "test-ground-helper",
+        kind: "boss-ground-minion",
+        x: 740,
+        y: 402,
+        width: 48,
+        height: 48,
+        patrolDistance: 200,
+        speed: 115,
+        health: 1,
+      }),
+    ];
+    drawScene(context, 960, 540, state);
+
     const urls = images.map(({ src }) => src);
     for (const asset of [
       "round-stomper.webp",
@@ -662,6 +728,8 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
       "jellyfish.webp",
       "pipe-flower.webp",
       "bosses/final.webp",
+      "bosses/helper-air.svg",
+      "bosses/helper-ground.svg",
       "boat.webp",
       "brick.webp",
       "bubble.webp",

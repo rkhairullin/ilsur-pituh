@@ -20,7 +20,7 @@ test("private boss preview starts at the checkpoint and selects every boss", asy
     "data-boss",
     "final",
   );
-  await expect(page.locator("#boss-name")).toHaveText("Директор скуки");
+  await expect(page.locator("#boss-name")).toHaveText("Громослав");
   await expect(page.locator("#health-bar")).toHaveAttribute("max", "9");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
     "content",
@@ -33,7 +33,7 @@ test("private boss preview starts at the checkpoint and selects every boss", asy
     ["Дракон", "dungeon", "Жароклык", "5"],
     ["Скат", "water", "Грозокрыл", "5"],
     ["Горы", "mountains", "Сугробыч", "5"],
-    ["Главный", "final", "Директор скуки", "9"],
+    ["Громослав", "final", "Громослав", "9"],
   ] as const) {
     await page.getByRole("button", { name: label, exact: true }).click();
     await expect(page.locator("#preview-state")).toHaveAttribute(

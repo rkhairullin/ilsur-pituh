@@ -46,7 +46,7 @@ export const BOSS_DESIGNS: Record<
     highlight: "#f3fbff",
   },
   final: {
-    name: "Директор скуки",
+    name: "Громослав",
     taunt: "Ильсур, я прикончу твой выход!",
     body: "#4e4854",
     accent: "#aaa0b2",
