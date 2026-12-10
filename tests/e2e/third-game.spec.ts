@@ -1248,22 +1248,27 @@ test("@visual shows the continuous cloud under the sky boss", async ({
     content: "#campaign-overlay { display: none !important; }",
   });
   const state = page.locator("#game-state");
+  const screenshotFailures: string[] = [];
+  const captureSkyBossScreenshot = async (name: string) => {
+    try {
+      await expect(page.locator("#scene")).toHaveScreenshot(name);
+    } catch {
+      screenshotFailures.push(name);
+    }
+  };
   await page.evaluate(() => window.__ilsurE2E?.startAtBossCheckpoint(4, true));
   await expect(state).toHaveAttribute("data-boss-type", "sky");
-  await expect(page.locator("#scene")).toHaveScreenshot(
-    "third-game-boss-sky.png",
-  );
+  await captureSkyBossScreenshot("third-game-boss-sky.png");
   const screenshotBossPose = async (pose: "attack" | "hurt" | "defeated") => {
     await page.evaluate((nextPose) => {
       window.__ilsurE2E?.showBossPose(4, nextPose);
     }, pose);
-    await expect(page.locator("#scene")).toHaveScreenshot(
-      `third-game-boss-sky-${pose}.png`,
-    );
+    await captureSkyBossScreenshot(`third-game-boss-sky-${pose}.png`);
   };
   await screenshotBossPose("attack");
   await screenshotBossPose("hurt");
   await screenshotBossPose("defeated");
+  expect(screenshotFailures).toEqual([]);
 });
 
 test("pause and resume stop and restart the level timer", async ({ page }) => {
