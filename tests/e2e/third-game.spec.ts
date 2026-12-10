@@ -1816,6 +1816,28 @@ test("the retry button starts a fresh run after three pit falls", async ({
         break;
       }
     }
+    if (
+      (await state.getAttribute("data-status")) !== "game-over" &&
+      (await state.getAttribute("data-ending")) !== "death" &&
+      Math.abs(
+        Number(await state.getAttribute("data-player-x")) - playerXBeforeFall,
+      ) < 10
+    ) {
+      await page.keyboard.down("Space");
+      await page.clock.runFor(100);
+      await page.keyboard.up("Space");
+      for (let frame = 0; frame < 120; frame += 1) {
+        await page.clock.runFor(50);
+        if (
+          (await state.getAttribute("data-status")) === "game-over" ||
+          (await state.getAttribute("data-ending")) === "death" ||
+          Number(await state.getAttribute("data-player-x")) <
+            playerXBeforeFall - 100
+        ) {
+          break;
+        }
+      }
+    }
     await page.keyboard.up("ArrowRight");
     if ((await state.getAttribute("data-status")) === "game-over") break;
     await expect
