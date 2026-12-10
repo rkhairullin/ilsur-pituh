@@ -1195,6 +1195,7 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
     await page.clock.pauseAt(
       new Date((await page.evaluate(() => Date.now())) + 1000),
     );
+    await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
     await expect(state).toHaveAttribute("data-boss-type", bossType);
     await expect
       .poll(() =>
@@ -1229,6 +1230,7 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
           window.__ilsurE2E?.showBossPose(index, nextPose),
         { index, nextPose: pose },
       );
+      await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
       await expect
         .poll(() => page.evaluate(() => window.__ilsurE2E?.bossArenaContents()))
         .toEqual({

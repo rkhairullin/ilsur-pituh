@@ -56,6 +56,7 @@ declare global {
         levelIndex: number,
         pose: "attack" | "dive" | "fire" | "hurt" | "rest" | "defeated",
       ): void;
+      freezeSceneAnimations(): void;
       bossArenaContents(): {
         visibleBricks: number;
         visiblePipes: number;
@@ -340,6 +341,12 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
                         ? "lightning"
                         : "fire";
       }
+      drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
+    },
+    freezeSceneAnimations() {
+      game.worldTime = 0;
+      for (const enemy of [...game.enemies, ...game.defeatedEnemies])
+        enemy.age = 0;
       drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
     },
     bossArenaContents() {

@@ -278,6 +278,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
         levelIndex: number,
         pose: "attack" | "dive" | "fire" | "hurt" | "rest" | "defeated",
       ): void;
+      freezeSceneAnimations(): void;
       showSnowmanSnowball(): void;
       bossArenaContents(): { visibleBricks: number; visiblePipes: number };
     };
@@ -375,6 +376,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
       `${bossType} has a campaign level`,
     ).toBeGreaterThanOrEqual(0);
     await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(levelIndex);
+    e2eWindow.__ilsurE2E!.freezeSceneAnimations();
     const arenaContents = e2eWindow.__ilsurE2E!.bossArenaContents();
     expect(arenaContents.visibleBricks).toBeGreaterThanOrEqual(0);
     expect(arenaContents.visiblePipes).toBeGreaterThanOrEqual(0);
