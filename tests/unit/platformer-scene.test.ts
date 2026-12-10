@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import {
   FLAGPOLE_HEIGHT,
+  VIEW_HEIGHT,
   createGameState,
 } from "../../client/games/ilsur-platformer/game.js";
 import {
@@ -10,6 +11,8 @@ import {
 import {
   canvasCameraY,
   drawPlatformerScene,
+  drawPitLiquids,
+  PIT_LIQUID_SURFACE_OFFSET,
   drawBossRestBreath,
   drawAtlasCell,
   drawTerrainTile,
@@ -143,6 +146,102 @@ test("draws the world, platforms, player, and projectiles in the camera view", (
   expect(context.restore).toHaveBeenCalledTimes(
     vi.mocked(context.save).mock.calls.length,
   );
+});
+
+test("fills each wide route pit with a moving liquid just below the ground", () => {
+  for (const [levelIndex, pitX] of [
+    [0, 10100],
+    [1, 7550],
+    [3, 5850],
+    [5, 10600],
+  ] as const) {
+    const level = LEVELS[levelIndex]!;
+    const pit = level.pits.find((item) => item.x === pitX)!;
+    const surfaceY = level.groundY + PIT_LIQUID_SURFACE_OFFSET;
+    const cameraY = 24;
+    const drawAt = (worldTime: number, reducedMotion: boolean) => {
+      const context = makeContext();
+      drawPitLiquids(
+        context,
+        level,
+        pit.x - 80,
+        cameraY,
+        worldTime,
+        reducedMotion,
+      );
+      return context;
+    };
+
+    const firstFrame = drawAt(0.25, false);
+    const secondFrame = drawAt(2.1, false);
+    const firstWaves = vi
+      .mocked(firstFrame.fillRect)
+      .mock.calls.filter(
+        ([x, y, width, height]) =>
+          x >= pit.x &&
+          y >= surfaceY - 2 &&
+          y <= surfaceY + 2 &&
+          width <= 72 &&
+          height === 3,
+      );
+    const secondWaves = vi
+      .mocked(secondFrame.fillRect)
+      .mock.calls.filter(
+        ([x, y, width, height]) =>
+          x >= pit.x &&
+          y >= surfaceY - 2 &&
+          y <= surfaceY + 2 &&
+          width <= 72 &&
+          height === 3,
+      );
+
+    expect(firstFrame.fillRect).toHaveBeenCalledWith(
+      pit.x,
+      surfaceY - 2,
+      pit.width,
+      VIEW_HEIGHT + cameraY - surfaceY + 2,
+    );
+    expect(firstWaves.length).toBeGreaterThan(0);
+    expect(secondWaves).not.toEqual(firstWaves);
+    expect(firstFrame.ellipse).toHaveBeenCalledTimes(
+      level.palette === "dungeon" || level.palette === "boss" ? 4 : 0,
+    );
+    expect(firstFrame.lineTo).toHaveBeenCalledTimes(
+      level.palette === "mountains" ? 6 : 0,
+    );
+
+    const reducedFirst = drawAt(0.25, true);
+    const reducedSecond = drawAt(2.1, true);
+    expect(reducedSecond.fillRect).toHaveBeenCalledWith(
+      pit.x,
+      surfaceY - 2,
+      pit.width,
+      VIEW_HEIGHT + cameraY - surfaceY + 2,
+    );
+    expect(vi.mocked(reducedSecond.fillRect).mock.calls).toEqual(
+      vi.mocked(reducedFirst.fillRect).mock.calls,
+    );
+
+    if (levelIndex === 0) {
+      const edgeContext = makeContext();
+      drawPitLiquids(edgeContext, level, pit.x + 58, cameraY, 0, true);
+      expect(edgeContext.fillRect).not.toHaveBeenCalledWith(
+        pit.x + 572,
+        surfaceY + 16,
+        24,
+        2,
+      );
+      expect(vi.mocked(edgeContext.fillRect).mock.calls).toEqual(
+        expect.arrayContaining([
+          expect.arrayContaining([pit.x + 52, expect.any(Number), 69, 3]),
+        ]),
+      );
+    }
+  }
+
+  const unsupportedContext = makeContext();
+  drawPitLiquids(unsupportedContext, LEVELS[2]!, 0, 0, 1, false);
+  expect(unsupportedContext.fillRect).not.toHaveBeenCalled();
 });
 
 test("draws cloud-shaped fallbacks and skips clouds outside the camera", () => {

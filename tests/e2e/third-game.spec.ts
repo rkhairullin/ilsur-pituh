@@ -87,6 +87,7 @@ async function driveRouteUntil(
         obstacleX,
         obstacleWidth,
         obstacleY,
+        movingPlatformCount,
       } = await state.evaluate((element) => {
         const { dataset } = element as HTMLElement;
         return {
@@ -120,6 +121,7 @@ async function driveRouteUntil(
           obstacleX: dataset.nextObstacleX,
           obstacleWidth: dataset.nextObstacleWidth,
           obstacleY: dataset.nextObstacleY,
+          movingPlatformCount: dataset.movingPlatformCount,
         };
       });
       if (enemyId !== lastEnemyId) {
@@ -598,7 +600,7 @@ async function driveRouteUntil(
         level !== "3" &&
         onBoat !== "true" &&
         grounded === "true" &&
-        playerX >= nextPit - 80 &&
+        playerX >= nextPit - 150 &&
         playerX < nextPit + 24 &&
         handledPit !== pitKey
       ) {
@@ -624,6 +626,7 @@ async function driveRouteUntil(
         usedSecondJump = false;
       } else if (
         widePit &&
+        Number(movingPlatformCount) === 0 &&
         level !== "3" &&
         onBoat !== "true" &&
         grounded === "false" &&
@@ -927,6 +930,103 @@ for (const [levelIndex, biome] of [
       `third-game-finish-zone-${biome}.png`,
     );
   });
+}
+
+for (const [levelIndex, levelName, theme, pitX] of [
+  [0, "Луга", "meadow", 10100],
+  [1, "Подземелье", "dungeon", 7550],
+  [3, "Горы", "mountains", 5850],
+  [5, "Логово босса", "boss", 10600],
+] as const) {
+  test(`crosses the separated ${levelName} boat route by jumping between boats`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.request.post("/login", {
+      form: {
+        nickname: "Проверка лодок",
+        password: "browser-test-password",
+      },
+    });
+    await page.clock.install();
+    await page.goto("/ilsur-platformer/");
+    await page.evaluate((selectedLevel) => {
+      return window.__ilsurE2E?.startOnBoat(selectedLevel, 0);
+    }, levelIndex);
+
+    const state = page.locator("#game-state");
+    const startingLives = Number(await state.getAttribute("data-lives"));
+    const jumpTo = async (targetBoat: string) => {
+      await page.keyboard.down("ArrowRight");
+      await page.keyboard.down("Space");
+      await page.clock.runFor(80);
+      await page.keyboard.up("Space");
+      let landed = false;
+      for (let frame = 0; frame < 36; frame += 1) {
+        await page.clock.runFor(50);
+        if ((await state.getAttribute("data-on-boat-id")) === targetBoat) {
+          landed = true;
+          break;
+        }
+      }
+      expect(landed, `${levelName}: landed on ${targetBoat}`).toBe(true);
+    };
+
+    await expect(state).toHaveAttribute(
+      "data-on-boat-id",
+      `${theme}-pit-${pitX}-boat-1`,
+    );
+    await jumpTo(`${theme}-pit-${pitX}-boat-2`);
+    await jumpTo(`${theme}-pit-${pitX}-boat-3`);
+    await expect(state).toHaveAttribute(
+      "data-on-boat-id",
+      `${theme}-pit-${pitX}-boat-3`,
+    );
+    expect(Number(await state.getAttribute("data-lives"))).toBe(startingLives);
+    await expect(state).toHaveAttribute("data-status", "playing");
+  });
+}
+
+for (const [viewportName, width, height] of [
+  ["desktop", 1280, 720],
+  ["landscape-phone", 844, 390],
+] as const) {
+  for (const [levelIndex, levelName, pitX] of [
+    [0, "meadow", 10100],
+    [1, "dungeon", 7550],
+    [3, "mountains", 5850],
+    [5, "boss", 10600],
+  ] as const) {
+    test(`@visual shows spaced ${levelName} boats on ${viewportName}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.request.post("/login", {
+        form: {
+          nickname: "Проверка лодок",
+          password: "browser-test-password",
+        },
+      });
+      await page.clock.install();
+      await page.goto("/ilsur-platformer/");
+      await page.addStyleTag({
+        content: "#campaign-overlay { display: none !important; }",
+      });
+      await page.evaluate(
+        ({ selectedLevel, cameraX }) =>
+          window.__ilsurE2E?.startAtLevel(selectedLevel, true, cameraX, false),
+        { selectedLevel: levelIndex, cameraX: pitX - 450 },
+      );
+      await expect(page.locator("#game-state")).toHaveAttribute(
+        "data-status",
+        "paused",
+      );
+      await expect(page.locator("#scene")).toHaveScreenshot(
+        `third-game-${levelName}-pit-boats-${viewportName}.png`,
+        { animations: "disabled" },
+      );
+    });
+  }
 }
 
 test("@visual renders the winter range and grounded trees", async ({

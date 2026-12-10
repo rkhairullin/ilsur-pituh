@@ -64,9 +64,10 @@ test("creates moving platforms from level definitions", () => {
 
   try {
     const state = createGameState();
-    expect(state.movingPlatforms).toEqual([
-      { ...level.movingPlatforms.at(-1)!, direction: 1 },
-    ]);
+    expect(state.movingPlatforms.at(-1)).toEqual({
+      ...level.movingPlatforms.at(-1)!,
+      direction: 1,
+    });
   } finally {
     level.movingPlatforms.splice(
       0,
@@ -543,6 +544,30 @@ test("route pits require a jump but fit within the double-jump range", () => {
         expect(pit.width).toBeGreaterThan(128);
         continue;
       }
+      const pitBoats = level.movingPlatforms
+        .filter(
+          (boat) => boat.x >= pit.x && boat.x + boat.width <= pit.x + pit.width,
+        )
+        .sort((left, right) => left.x - right.x);
+      if (pitBoats.length > 0) {
+        expect(pit.width).toBeGreaterThan(128);
+        expect(pit.width).toBeLessThanOrEqual(615);
+        expect(pitBoats).toHaveLength(3);
+        const maximumTouchReach =
+          MOVE_SPEED *
+            touchSpeedScale(true) *
+            1.35 *
+            ((2 * JUMP_SPEED * 1.5) / GRAVITY) +
+          42;
+        for (let index = 1; index < pitBoats.length; index += 1) {
+          const gap =
+            pitBoats[index]!.x -
+            (pitBoats[index - 1]!.x + pitBoats[index - 1]!.width);
+          expect(gap).toBeGreaterThan(0);
+          expect(gap + 42).toBeLessThan(maximumTouchReach);
+        }
+        continue;
+      }
       expect(pit.width).toBeLessThan(doubleJumpDistance);
       if (level.palette === "water") {
         expect(pit.width).toBeLessThanOrEqual(128);
@@ -568,10 +593,136 @@ test("route pits require a jump but fit within the double-jump range", () => {
   expect(MAX_JUMP_HEIGHT).toBeGreaterThan(100);
 });
 
+test("the player can land on each restored pit boat", () => {
+  for (const [levelIndex, pitX] of [
+    [0, 10100],
+    [1, 7550],
+    [3, 5850],
+    [5, 10600],
+  ] as const) {
+    const level = LEVELS[levelIndex]!;
+    const boat = level.movingPlatforms.find((platform) => platform.x >= pitX)!;
+    const state = createGameState(0, { levelIndex, checkpointIndex: 0 });
+    state.player.x = boat.x + 24;
+    state.player.y = boat.y - state.player.height - 20;
+    state.player.grounded = false;
+    state.player.velocityY = 500;
+
+    stepGame(state, neutral, 0.05);
+
+    expect(state.player.grounded, level.name).toBe(true);
+    expect(state.player.y + state.player.height, level.name).toBe(boat.y);
+  }
+});
+
+test("the restored pit boats move independently without closing their gaps", () => {
+  for (const [levelIndex, pitX] of [
+    [0, 10100],
+    [1, 7550],
+    [3, 5850],
+    [5, 10600],
+  ] as const) {
+    const level = LEVELS[levelIndex]!;
+    const pit = level.pits.find((item) => item.x === pitX)!;
+    const state = createGameState(0, { levelIndex, checkpointIndex: 0 });
+    state.enemies = [];
+    const boats = state.movingPlatforms.filter((boat) =>
+      boat.id.startsWith(`${level.palette}-pit-${pitX}-`),
+    );
+    expect(boats.map((boat) => boat.direction)).toEqual([1, -1, 1]);
+    const initialXs = boats.map((boat) => boat.x);
+    const minXs = [...initialXs];
+    const maxXs = [...initialXs];
+    let narrowestGap = Number.POSITIVE_INFINITY;
+
+    for (let frame = 0; frame < 360; frame += 1) {
+      stepGame(state, neutral, 1 / 30);
+      boats.forEach((boat, index) => {
+        minXs[index] = Math.min(minXs[index]!, boat.x);
+        maxXs[index] = Math.max(maxXs[index]!, boat.x);
+        expect(boat.x).toBeGreaterThanOrEqual(pit.x);
+        expect(boat.x + boat.width).toBeLessThanOrEqual(pit.x + pit.width);
+      });
+      for (let index = 1; index < boats.length; index += 1) {
+        const gap =
+          boats[index]!.x - (boats[index - 1]!.x + boats[index - 1]!.width);
+        narrowestGap = Math.min(narrowestGap, gap);
+      }
+    }
+
+    expect(boats).toHaveLength(3);
+    expect(maxXs.every((x, index) => x - minXs[index]! >= 30)).toBe(true);
+    expect(narrowestGap).toBeGreaterThanOrEqual(30);
+    expect(narrowestGap).toBeLessThanOrEqual(45);
+  }
+});
+
+test("keyboard and touch movement can jump between the separated boats", () => {
+  for (const [levelIndex, pitX] of [
+    [0, 10100],
+    [1, 7550],
+    [3, 5850],
+    [5, 10600],
+  ] as const) {
+    const level = LEVELS[levelIndex]!;
+    const boats = level.movingPlatforms
+      .filter((platform) => platform.x >= pitX)
+      .sort((left, right) => left.x - right.x);
+    const surfaces = [
+      { x: pitX - 180, y: level.groundY, width: 180 },
+      ...boats,
+      {
+        x: pitX + level.pits.find((pit) => pit.x === pitX)!.width,
+        y: level.groundY,
+        width: 180,
+      },
+    ];
+
+    for (const speedScale of [1, touchSpeedScale(true)]) {
+      const state = createGameState(0, { levelIndex, checkpointIndex: 0 });
+      state.enemies = [];
+      for (let index = 0; index < surfaces.length - 1; index += 1) {
+        const from = surfaces[index]!;
+        const to = surfaces[index + 1]!;
+        state.player.x = from.x + from.width - state.player.width;
+        state.player.y = from.y - state.player.height;
+        state.player.velocityY = 0;
+        state.player.grounded = true;
+        stepGame(
+          state,
+          { ...neutral, right: true, jump: true },
+          0.05,
+          speedScale,
+        );
+        stepGame(state, { ...neutral, right: true }, 0.05, speedScale);
+        for (let frame = 0; frame < 38 && !state.player.grounded; frame += 1) {
+          stepGame(state, { ...neutral, right: true }, 0.05, speedScale);
+        }
+
+        expect(
+          state.player.grounded,
+          `${level.name}, input speed ${speedScale}`,
+        ).toBe(true);
+        expect(state.player.y + state.player.height).toBe(to.y);
+        expect(state.player.x + state.player.width).toBeGreaterThan(to.x);
+        expect(state.player.x).toBeLessThan(to.x + to.width);
+      }
+    }
+  }
+});
+
 test("a timed double jump clears every pit at phone movement speed", () => {
   for (const [levelIndex, level] of LEVELS.entries()) {
     if (level.palette === "water" || level.palette === "sky") continue;
     for (const pit of level.pits) {
+      if (
+        level.movingPlatforms.some(
+          (platform) =>
+            platform.x >= pit.x &&
+            platform.x + platform.width <= pit.x + pit.width,
+        )
+      )
+        continue;
       const state = createGameState();
       state.campaign.levelIndex = levelIndex;
       state.enemies = [];
