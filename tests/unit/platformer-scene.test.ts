@@ -1278,30 +1278,14 @@ test("waves the captured flag when motion is allowed", () => {
   );
 });
 
-test("hides brick clusters beyond the final flagpole across the campaign", () => {
-  let hiddenBricks = 0;
+test("removes brick clusters beyond the final flagpole across the campaign", () => {
   for (const [levelIndex, level] of LEVELS.entries()) {
-    const context = makeContext();
-    const state = createGameState();
-    state.campaign.levelIndex = levelIndex;
     const goal = levelGoalLayout(level, levelIndex);
     const bricksBeyondFlag = level.bricks.filter(
       (brick) => brick.x + brick.width > goal.flagX,
     );
-
-    drawPlatformerScene(context, 960, 540, state);
-
-    for (const brick of bricksBeyondFlag) {
-      hiddenBricks += 1;
-      expect(context.fillRect).not.toHaveBeenCalledWith(
-        brick.x,
-        brick.y,
-        brick.width,
-        brick.height,
-      );
-    }
+    expect(bricksBeyondFlag, level.name).toEqual([]);
   }
-  expect(hiddenBricks).toBeGreaterThan(0);
 });
 
 test("hides the player and hazards after entering the castle for the time tally", () => {

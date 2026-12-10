@@ -1129,7 +1129,7 @@ export function createLevel(options: {
   };
 }
 
-export const LEVELS: LevelDefinition[] = [
+const CAMPAIGN_LEVELS: LevelDefinition[] = [
   createLevel({
     name: "Луга",
     location: "Луга",
@@ -1681,7 +1681,7 @@ export function castleDesignForLevel(
 ): CastleDesign {
   const tiers = Math.max(
     1,
-    Math.min(LEVELS.length, Math.floor(levelIndex) + 1),
+    Math.min(CAMPAIGN_LEVELS.length, Math.floor(levelIndex) + 1),
   );
   return {
     tiers,
@@ -1706,6 +1706,60 @@ export function levelGoalLayout(
     doorEntryX: doorX + 8,
   };
 }
+
+export function clearFinishZone(
+  level: LevelDefinition,
+  flagX: number,
+): LevelDefinition {
+  const endsBeforeFlag = (item: { x: number; width: number }) =>
+    item.x + item.width <= flagX;
+  const startsBeforeFlag = (item: { x: number }) => item.x < flagX;
+
+  return {
+    ...level,
+    platforms: level.platforms.filter(
+      (platform) =>
+        Math.abs(platform.y - level.groundY) <= 2 || endsBeforeFlag(platform),
+    ),
+    pipes: level.pipes.filter(endsBeforeFlag),
+    solidObstacles: level.solidObstacles.filter(
+      (obstacle) =>
+        endsBeforeFlag(obstacle) ||
+        obstacle.y + obstacle.height < level.groundY - 100,
+    ),
+    pits: level.pits.filter((pit) => pit.x + pit.width <= flagX),
+    bricks: level.bricks.filter(endsBeforeFlag),
+    growthPickups: level.growthPickups.filter(startsBeforeFlag),
+    fireFlowerPickups: level.fireFlowerPickups.filter(startsBeforeFlag),
+    bonusCoins: level.bonusCoins.filter(startsBeforeFlag),
+    fireHazards: level.fireHazards.filter(
+      (hazard) => hazard.x + hazard.length <= flagX,
+    ),
+    movingPlatforms: level.movingPlatforms.filter(
+      (platform) =>
+        Math.max(platform.x, platform.fromX, platform.toX) + platform.width <=
+        flagX,
+    ),
+    bounceClouds: level.bounceClouds.filter(
+      (cloud) => cloud.protectedDuringBossFight || endsBeforeFlag(cloud),
+    ),
+    enemies: level.enemies.filter(
+      (enemy) => enemy.x + enemy.width + enemy.patrolDistance / 2 <= flagX,
+    ),
+    bossShelters: level.bossShelters.filter(endsBeforeFlag),
+    secretRoom:
+      level.secretRoom &&
+      level.secretRoom.entryPipeX < flagX &&
+      level.secretRoom.exitPipeX < flagX
+        ? level.secretRoom
+        : null,
+    checkpoints: level.checkpoints.filter(startsBeforeFlag),
+  };
+}
+
+export const LEVELS: LevelDefinition[] = CAMPAIGN_LEVELS.map((level, index) =>
+  clearFinishZone(level, levelGoalLayout(level, index).flagX),
+);
 
 export function activateCheckpoint(
   campaign: CampaignState,

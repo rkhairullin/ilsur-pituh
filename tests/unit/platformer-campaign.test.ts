@@ -11,6 +11,7 @@ import {
   advanceCampaignTime,
   advanceLevel,
   castleDesignForLevel,
+  clearFinishZone,
   createCampaignState,
   createLevel,
   currentLevel,
@@ -87,7 +88,7 @@ test("defines six themed campaign chapters with long normal routes", () => {
   );
   expect(landLevels.map((level) => level.pits.length)).toEqual([8, 8, 8, 14]);
   expect(
-    landLevels.slice(0, 3).every((level) => level.solidObstacles.length >= 6),
+    landLevels.slice(0, 3).every((level) => level.solidObstacles.length >= 5),
   ).toBe(true);
   expect(LEVELS[4]!.solidObstacles).toHaveLength(3);
   expect(
@@ -196,7 +197,7 @@ test("defines six themed campaign chapters with long normal routes", () => {
       expect(level.pipes.length).toBeLessThanOrEqual(3);
       continue;
     }
-    expect(level.pipes.length).toBeGreaterThanOrEqual(6);
+    expect(level.pipes.length).toBeGreaterThanOrEqual(5);
     expect(new Set(level.pipes.map((pipe) => pipe.x)).size).toBe(
       level.pipes.length,
     );
@@ -521,6 +522,121 @@ test("castle tiers grow through the campaign and follow each level palette", () 
     expect(goal.doorX).toBeGreaterThan(goal.castleLeft);
     expect(goal.doorEntryX).toBeLessThan(level.exitX);
   }
+});
+
+test("keeps every finish zone free of level objects after the flagpole", () => {
+  for (const [index, level] of LEVELS.entries()) {
+    const { flagX } = levelGoalLayout(level, index);
+    const beforeFlag = (item: { x: number; width: number }) =>
+      item.x + item.width <= flagX;
+    const nearFlag = (item: { x: number }) => item.x < flagX;
+
+    expect(level.pipes.every(beforeFlag), `${level.name}: pipes`).toBe(true);
+    expect(
+      level.solidObstacles.every(
+        (obstacle) =>
+          beforeFlag(obstacle) ||
+          obstacle.y + obstacle.height < level.groundY - 100,
+      ),
+      `${level.name}: obstacles`,
+    ).toBe(true);
+    expect(level.bricks.every(beforeFlag), `${level.name}: bricks`).toBe(true);
+    expect(
+      level.platforms.every(
+        (platform) =>
+          Math.abs(platform.y - level.groundY) <= 2 || beforeFlag(platform),
+      ),
+      `${level.name}: platforms`,
+    ).toBe(true);
+    expect(
+      level.enemies.every(
+        (enemy) => enemy.x + enemy.width + enemy.patrolDistance / 2 <= flagX,
+      ),
+      `${level.name}: enemies`,
+    ).toBe(true);
+    expect(
+      level.growthPickups.every(nearFlag),
+      `${level.name}: growth pickups`,
+    ).toBe(true);
+    expect(
+      level.fireFlowerPickups.every(nearFlag),
+      `${level.name}: flower pickups`,
+    ).toBe(true);
+    expect(level.bonusCoins.every(nearFlag), `${level.name}: coins`).toBe(true);
+    expect(
+      level.fireHazards.every((hazard) => hazard.x + hazard.length <= flagX),
+      `${level.name}: fire hazards`,
+    ).toBe(true);
+    expect(
+      level.movingPlatforms.every(
+        (platform) =>
+          Math.max(platform.x, platform.fromX, platform.toX) + platform.width <=
+          flagX,
+      ),
+      `${level.name}: moving platforms`,
+    ).toBe(true);
+    expect(
+      level.bounceClouds.every(
+        (cloud) => cloud.protectedDuringBossFight || beforeFlag(cloud),
+      ),
+      `${level.name}: bounce clouds`,
+    ).toBe(true);
+    expect(
+      level.bossShelters.every(beforeFlag),
+      `${level.name}: boss shelters`,
+    ).toBe(true);
+    expect(
+      level.checkpoints.every(nearFlag),
+      `${level.name}: checkpoints`,
+    ).toBe(true);
+    expect(
+      level.pits.every((pit) => pit.x + pit.width <= flagX),
+      `${level.name}: pits`,
+    ).toBe(true);
+    expect(
+      level.secretRoom === null ||
+        (level.secretRoom.entryPipeX < flagX &&
+          level.secretRoom.exitPipeX < flagX),
+      `${level.name}: secret room`,
+    ).toBe(true);
+  }
+});
+
+test("clears moving platforms whose route reaches the finish zone", () => {
+  const level = LEVELS[2]!;
+  const flagX = levelGoalLayout(level, 2).flagX;
+  const sanitized = clearFinishZone(
+    {
+      ...level,
+      secretRoom: null,
+      movingPlatforms: [
+        {
+          id: "safe-moving-platform",
+          x: flagX - 300,
+          fromX: flagX - 300,
+          toX: flagX - 150,
+          y: 240,
+          width: 64,
+          speed: 100,
+        },
+        {
+          id: "finish-zone-moving-platform",
+          x: flagX - 300,
+          fromX: flagX - 300,
+          toX: flagX - 20,
+          y: 240,
+          width: 64,
+          speed: 100,
+        },
+      ],
+    },
+    flagX,
+  );
+
+  expect(sanitized.movingPlatforms.map((platform) => platform.id)).toEqual([
+    "safe-moving-platform",
+  ]);
+  expect(sanitized.secretRoom).toBeNull();
 });
 
 test("builds empty, sorted, edge-touching, and boss layouts safely", () => {
