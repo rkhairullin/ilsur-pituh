@@ -980,30 +980,37 @@ test("small characters cannot break bricks; a growth pickup enables breaking", (
   ).toHaveLength(brick.coins);
 });
 
-test("bricks beyond the flag cannot collide with the final run to the castle", () => {
+test("ignores a stale brick that overlaps the final run to the castle", () => {
   const state = createGameState();
   state.enemies = [];
   state.player.size = "large";
   state.player.height = 88;
-  const levelIndex = LEVELS.findIndex((candidate, index) =>
-    candidate.bricks.some(
-      (item) => item.x + item.width > levelGoalLayout(candidate, index).flagX,
-    ),
-  );
-  state.campaign.levelIndex = levelIndex;
+  const levelIndex = state.campaign.levelIndex;
   const level = LEVELS[levelIndex]!;
   const goal = levelGoalLayout(level, levelIndex);
-  const brick = level.bricks.find((item) => item.x + item.width > goal.flagX);
-  expect(brick).toBeDefined();
+  const brick = {
+    id: "stale-finish-brick",
+    x: goal.flagX - 30,
+    y: 250,
+    width: 64,
+    height: 32,
+    coins: 1,
+  };
+  const originalLength = level.bricks.length;
+  level.bricks.push(brick);
 
-  state.player.x = brick!.x;
-  state.player.y = brick!.y + brick!.height + 1;
-  state.player.velocityY = -200;
-  state.player.grounded = false;
-  stepGame(state, neutral, 0.05);
+  try {
+    state.player.x = goal.flagX - state.player.width - 2;
+    state.player.y = brick.y + brick.height + 1;
+    state.player.velocityY = -200;
+    state.player.grounded = false;
+    stepGame(state, neutral, 0.05);
 
-  expect(state.brokenBricks).not.toContain(brick!.id);
-  expect(state.player.y).toBeLessThan(brick!.y + brick!.height + 1);
+    expect(state.brokenBricks).not.toContain(brick.id);
+    expect(state.player.y).toBeLessThan(brick.y + brick.height + 1);
+  } finally {
+    level.bricks.splice(originalLength);
+  }
 });
 
 test("one jump breaks a single brick row and stops at the next row", () => {
@@ -1220,9 +1227,8 @@ test("a flower pipe accepts secret entry only while its flower is hidden", () =>
   try {
     const state = createGameState();
     const level = LEVELS[0]!;
-    const pipe = level.pipes.find(
-      (candidate) => candidate.id === state.secretPipeId,
-    )!;
+    const pipe = level.pipes.find((candidate) => candidate.kind === "flower")!;
+    state.secretPipeId = pipe.id;
     expect(pipe.kind).toBe("flower");
     const flower = state.enemies.find(
       (enemy) => enemy.id === `${pipe.id}-flower`,

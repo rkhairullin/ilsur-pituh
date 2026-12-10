@@ -11,6 +11,7 @@ import {
   advanceCampaignTime,
   advanceLevel,
   castleDesignForLevel,
+  clearFinishZone,
   createCampaignState,
   createLevel,
   currentLevel,
@@ -599,6 +600,43 @@ test("keeps every finish zone free of level objects after the flagpole", () => {
       `${level.name}: secret room`,
     ).toBe(true);
   }
+});
+
+test("clears moving platforms whose route reaches the finish zone", () => {
+  const level = LEVELS[2]!;
+  const flagX = levelGoalLayout(level, 2).flagX;
+  const sanitized = clearFinishZone(
+    {
+      ...level,
+      secretRoom: null,
+      movingPlatforms: [
+        {
+          id: "safe-moving-platform",
+          x: flagX - 300,
+          fromX: flagX - 300,
+          toX: flagX - 150,
+          y: 240,
+          width: 64,
+          speed: 100,
+        },
+        {
+          id: "finish-zone-moving-platform",
+          x: flagX - 300,
+          fromX: flagX - 300,
+          toX: flagX - 20,
+          y: 240,
+          width: 64,
+          speed: 100,
+        },
+      ],
+    },
+    flagX,
+  );
+
+  expect(sanitized.movingPlatforms.map((platform) => platform.id)).toEqual([
+    "safe-moving-platform",
+  ]);
+  expect(sanitized.secretRoom).toBeNull();
 });
 
 test("builds empty, sorted, edge-touching, and boss layouts safely", () => {

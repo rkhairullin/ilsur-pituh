@@ -1707,7 +1707,7 @@ export function levelGoalLayout(
   };
 }
 
-function clearFinishZone(
+export function clearFinishZone(
   level: LevelDefinition,
   flagX: number,
 ): LevelDefinition {
