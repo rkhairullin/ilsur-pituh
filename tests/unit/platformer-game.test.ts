@@ -1969,6 +1969,26 @@ test("jellyfish bubbles and hostile projectiles damage the player with knockback
   expect(state.enemyProjectiles).toHaveLength(0);
 });
 
+test("jellyfish bubbles disappear when they reach the water surface", () => {
+  const state = createGameState();
+  state.campaign.levelIndex = 2;
+  state.player.x = 80;
+  state.player.y = 400;
+  state.enemyProjectiles = [
+    {
+      x: 600,
+      y: 211,
+      velocityX: 0,
+      velocityY: -120,
+      kind: "bubble",
+    },
+  ];
+
+  stepGame(state, neutral, 0.05);
+
+  expect(state.enemyProjectiles).toHaveLength(0);
+});
+
 test("enemy collisions do not interrupt a player during hit invulnerability", () => {
   const state = createGameState();
   const walker = runtimeEnemy(

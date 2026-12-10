@@ -2127,6 +2127,14 @@ export function stepGame(
           ? 0
           : PROJECTILE_GRAVITY * 0.55) * worldDelta;
     projectile.y += projectile.velocityY * worldDelta;
+    if (
+      projectile.kind === "bubble" &&
+      level.palette === "water" &&
+      level.waterSurfaceY !== null &&
+      projectile.y - PROJECTILE_HALF_HEIGHT <= level.waterSurfaceY
+    ) {
+      return false;
+    }
     const hitPlayer =
       projectile.x + PROJECTILE_HALF_WIDTH > player.x &&
       projectile.x - PROJECTILE_HALF_WIDTH < player.x + player.width &&
