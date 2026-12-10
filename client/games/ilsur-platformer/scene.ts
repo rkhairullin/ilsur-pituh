@@ -6,6 +6,7 @@ import {
 } from "./game.js";
 import {
   currentLevel,
+  LEVELS,
   levelGoalLayout,
   type PipeDefinition,
 } from "./campaign.js";
@@ -1937,6 +1938,8 @@ export function isSafeGroundForDecoration(
   x: number,
   width: number,
 ) {
+  const levelIndex = LEVELS.indexOf(level);
+  const flagX = levelGoalLayout(level, Math.max(0, levelIndex)).flagX;
   const hasFullSupport = level.platforms.some(
     (platform) =>
       Math.abs(platform.y - level.groundY) <= 2 &&
@@ -1945,6 +1948,7 @@ export function isSafeGroundForDecoration(
   );
   return (
     hasFullSupport &&
+    x + width <= flagX &&
     !level.pits.some((pit) => x + width > pit.x && x < pit.x + pit.width)
   );
 }

@@ -896,6 +896,22 @@ test("@visual shows detailed flags and dungeon scenery", async ({ page }) => {
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-finish-flag.png",
   );
+  for (const [levelIndex, name] of [
+    "meadow",
+    "dungeon",
+    "water",
+    "mountains",
+    "sky",
+    "boss",
+  ].entries()) {
+    await page.evaluate(
+      (index) => window.__ilsurE2E?.startAtLevel(index, true, 20_000),
+      levelIndex,
+    );
+    await expect(page.locator("#scene")).toHaveScreenshot(
+      `third-game-finish-zone-${name}.png`,
+    );
+  }
 });
 
 test("@visual renders the winter range and grounded trees", async ({
