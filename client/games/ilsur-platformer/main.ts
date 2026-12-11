@@ -54,6 +54,7 @@ declare global {
       startOnBoat(levelIndex: number, boatIndex: number): Promise<void>;
       showJellyfishBubbleAtSurface(): void;
       showSnowmanSnowball(): void;
+      showPipeFlowerDefeatAtEdge(): void;
       showBossPose(
         levelIndex: number,
         pose: "attack" | "dive" | "fire" | "hurt" | "rest" | "defeated",
@@ -330,6 +331,24 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
           velocityX: -260,
           velocityY: -240,
           kind: "snow",
+        },
+      ];
+      drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
+    },
+    showPipeFlowerDefeatAtEdge() {
+      const flower = game.enemies.find(
+        (enemy) => enemy.kind === "pipe-flower",
+      )!;
+      game.enemies = game.enemies.filter((enemy) => enemy !== flower);
+      game.defeatedEnemies = [
+        {
+          ...flower,
+          x: game.cameraX + VIEW_WIDTH - 40,
+          y: 210,
+          visible: true,
+          defeatTimeRemaining: 0.45,
+          defeatVelocityX: 190,
+          defeatVelocityY: -205,
         },
       ];
       drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
