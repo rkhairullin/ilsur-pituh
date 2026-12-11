@@ -1471,6 +1471,45 @@ test("a dungeon single jump matches the normal jump height", async ({
   expect(Math.abs(dungeonJumpHeight - normalJumpHeight)).toBeLessThanOrEqual(3);
 });
 
+test("mountain landing slides only in the direction of a sideways jump", async ({
+  page,
+}) => {
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок гор",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await page.evaluate(() =>
+    window.__ilsurE2E?.startAtLevel(3, false, 0, false),
+  );
+
+  const jumpAndLand = async (direction?: "ArrowLeft" | "ArrowRight") => {
+    if (direction) await page.keyboard.down(direction);
+    await page.keyboard.down("Space");
+    await page.clock.runFor(1000 / 60);
+    await page.keyboard.up("Space");
+    if (direction) await page.keyboard.up(direction);
+    for (let frame = 0; frame < 100; frame += 1) {
+      if ((await state.getAttribute("data-grounded")) === "true") break;
+      await page.clock.runFor(1000 / 60);
+    }
+    await expect(state).toHaveAttribute("data-grounded", "true");
+    return Number(await state.getAttribute("data-player-velocity-x"));
+  };
+
+  expect(await jumpAndLand()).toBe(0);
+  const rightSlide = await jumpAndLand("ArrowRight");
+  expect(rightSlide).toBeGreaterThan(100);
+  expect(rightSlide).toBeLessThanOrEqual(120);
+  const leftSlide = await jumpAndLand("ArrowLeft");
+  expect(leftSlide).toBeLessThan(-100);
+  expect(leftSlide).toBeGreaterThanOrEqual(-120);
+});
+
 test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 540 });
   await seedVisualRandom(page);

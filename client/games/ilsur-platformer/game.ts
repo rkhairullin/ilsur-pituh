@@ -47,6 +47,7 @@ const PLAYER_HURT_COOLDOWN_SECONDS = 4.5;
 const PIPE_FLOWER_CYCLE_SECONDS = 4.8;
 const PIPE_FLOWER_TRANSITION_SECONDS = 0.75;
 const ENEMY_DEFEAT_ANIMATION_SECONDS = 0.48;
+const MOUNTAIN_LANDING_SLIDE_SPEED = 120;
 export const PIPE_FLOWER_DEFEAT_ANIMATION_SECONDS = 0.72;
 export const SCORE_VALUES = {
   coin: 100,
@@ -193,7 +194,7 @@ export interface GameState {
   inSecretRoom: boolean;
   secretPipeId: string | null;
   secretRoomUsed: boolean;
-  mountainJumpDirection: -1 | 1;
+  mountainJumpDirection: -1 | 0 | 1;
   pipeSecretRoom: PipeSecretRoom | null;
   movingPlatforms: MovingPlatformState[];
   enemies: Enemy[];
@@ -329,7 +330,7 @@ export function createGameState(
     inSecretRoom: false,
     secretPipeId: chooseSecretPipe(level.pipes),
     secretRoomUsed: false,
-    mountainJumpDirection: 1,
+    mountainJumpDirection: 0,
     pipeSecretRoom: null,
     movingPlatforms: createMovingPlatforms(level.movingPlatforms),
     enemies,
@@ -635,7 +636,7 @@ function resetForNextLevel(state: GameState) {
   state.inSecretRoom = false;
   state.secretPipeId = chooseSecretPipe(level.pipes);
   state.secretRoomUsed = false;
-  state.mountainJumpDirection = 1;
+  state.mountainJumpDirection = 0;
   state.pipeSecretRoom = null;
   state.movingPlatforms = createMovingPlatforms(level.movingPlatforms);
   state.enemies = createEnemies(level.enemies);
@@ -1882,9 +1883,10 @@ export function stepGame(
       player.velocityY = -(isSwimming ? SWIM_STROKE_SPEED : JUMP_SPEED);
       player.grounded = false;
       player.jumpsUsed += 1;
-    }
-    if (level.palette === "mountains" && !player.grounded) {
-      state.mountainJumpDirection = direction < 0 ? -1 : direction > 0 ? 1 : 1;
+      if (level.palette === "mountains") {
+        state.mountainJumpDirection =
+          direction < 0 ? -1 : direction > 0 ? 1 : 0;
+      }
     }
   }
   state.jumpHeld = controls.jump;
@@ -1992,7 +1994,8 @@ export function stepGame(
       !wasGroundedBeforeMovement &&
       level.palette === "mountains"
     ) {
-      player.velocityX = state.mountainJumpDirection * 520;
+      player.velocityX =
+        state.mountainJumpDirection * MOUNTAIN_LANDING_SLIDE_SPEED;
     }
   }
 

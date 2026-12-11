@@ -286,16 +286,28 @@ test("mountain jumps slide on landing and keep momentum through a turn", () => {
 
   const verticalJump = landAfterJump(0);
   expect(verticalJump.player.grounded).toBe(true);
-  expect(verticalJump.player.velocityX).toBe(520);
+  expect(verticalJump.player.velocityX).toBe(0);
   const landingX = verticalJump.player.x;
   for (let frame = 0; frame < 10; frame += 1)
     stepGame(verticalJump, neutral, 0.05);
-  expect(verticalJump.player.x - landingX).toBeGreaterThan(150);
+  expect(verticalJump.player.x).toBe(landingX);
 
   const leftJump = landAfterJump(-1);
-  expect(leftJump.player.velocityX).toBe(-520);
+  expect(leftJump.player.velocityX).toBe(-120);
 
-  const turning = landAfterJump(1);
+  const rightJump = landAfterJump(1);
+  expect(rightJump.player.velocityX).toBe(120);
+  const rightLandingX = rightJump.player.x;
+  for (let frame = 0; frame < 10; frame += 1)
+    stepGame(rightJump, neutral, 0.05);
+  expect(rightJump.player.x - rightLandingX).toBeGreaterThan(35);
+  expect(rightJump.player.x - rightLandingX).toBeLessThan(60);
+
+  const turning = createGameState(0, { levelIndex: 3, checkpointIndex: 0 });
+  turning.enemies = [];
+  turning.player.grounded = true;
+  for (let frame = 0; frame < 6; frame += 1)
+    stepGame(turning, { ...neutral, right: true }, 0.05);
   const beforeTurnX = turning.player.x;
   stepGame(turning, { ...neutral, left: true }, 0.05);
   expect(turning.player.velocityX).toBeGreaterThan(0);
