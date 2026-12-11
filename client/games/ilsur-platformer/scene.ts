@@ -3717,13 +3717,14 @@ export function drawPlatformerScene(
         const spriteHeight = enemy.height + 10;
         const spriteX = enemy.x + enemy.width / 2 - spriteWidth / 2;
         const spriteY = level.groundY - spriteHeight;
+        const emergenceProgress = Math.max(0, Math.min(1, (cycle - 0.6) / 0.5));
         context.save();
         context.beginPath();
         context.rect(
           spriteX,
           spriteY,
           spriteWidth,
-          spriteHeight * ((cycle - 0.6) / 0.5),
+          spriteHeight * emergenceProgress,
         );
         context.clip();
         drawStandaloneSprite(

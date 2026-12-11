@@ -1837,11 +1837,27 @@ test("clips the emerging burrower sprite before it becomes collidable", async ()
       LEVELS[0]!.enemies.find((enemy) => enemy.kind === "burrower")!,
     );
     burrower.visible = false;
-    burrower.age = 0.85;
     burrower.windupSeconds = 0.25;
     state.enemies = [burrower];
 
-    drawScene(context, 960, 540, state);
+    const spriteWidth = burrower.width + 12;
+    const spriteHeight = burrower.height + 10;
+    const spriteX = burrower.x + burrower.width / 2 - spriteWidth / 2;
+    const spriteY = LEVELS[0]!.groundY - spriteHeight;
+    for (const [age, visibleHeight] of [
+      [0.1, 0],
+      [0.85, spriteHeight / 2],
+      [1.2, spriteHeight],
+    ]) {
+      burrower.age = age!;
+      drawScene(context, 960, 540, state);
+      expect(context.rect).toHaveBeenLastCalledWith(
+        spriteX,
+        spriteY,
+        spriteWidth,
+        visibleHeight,
+      );
+    }
 
     expect(context.clip).toHaveBeenCalled();
     expect(context.drawImage).toHaveBeenCalledWith(

@@ -275,6 +275,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
       ): Promise<void>;
       setPlayerSize(size: "small" | "large" | "fire"): void;
       clearEnemies(): void;
+      showBurrowerEmergence(ageSeconds: number): void;
       startOnBoat(levelIndex: number, boatIndex: number): Promise<void>;
       showJellyfishBubbleAtSurface(): void;
       startAtBossCheckpoint(
@@ -315,8 +316,14 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(() =>
     e2eWindow.__ilsurE2E!.showPipeFlowerDefeatAtEdge(),
   ).not.toThrow();
+  await e2eWindow.__ilsurE2E!.startAtLevel(0, true);
+  e2eWindow.__ilsurE2E!.showBurrowerEmergence(0.85);
+  expect(harness.output.dataset.enemyCount).toBe("1");
   e2eWindow.__ilsurE2E!.clearEnemies();
   expect(harness.output.dataset.enemyCount).toBe("0");
+  expect(() => e2eWindow.__ilsurE2E!.showBurrowerEmergence(0.85)).toThrow(
+    "Крот не найден",
+  );
   await expect(e2eWindow.__ilsurE2E!.startOnBoat(0, 99)).rejects.toThrow(
     "Лодка для теста не найдена",
   );
