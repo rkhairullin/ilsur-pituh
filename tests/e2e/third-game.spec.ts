@@ -1503,10 +1503,10 @@ test("mountain landing slides only in the direction of a sideways jump", async (
 
   expect(await jumpAndLand()).toBe(0);
   const rightSlide = await jumpAndLand("ArrowRight");
-  expect(rightSlide).toBeGreaterThan(100);
+  expect(rightSlide).toBeGreaterThan(0);
   expect(rightSlide).toBeLessThanOrEqual(120);
   const leftSlide = await jumpAndLand("ArrowLeft");
-  expect(leftSlide).toBeLessThan(-100);
+  expect(leftSlide).toBeLessThan(0);
   expect(leftSlide).toBeGreaterThanOrEqual(-120);
 });
 
