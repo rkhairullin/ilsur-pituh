@@ -388,7 +388,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   }
   vi.stubGlobal("Image", TestImage);
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
-  expect(decodedImages).toBeGreaterThan(10);
+  expect(decodedImages).toBe(4);
   const loadedImageCount = decodedImages;
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
   expect(decodedImages).toBe(loadedImageCount * 2);

@@ -1809,6 +1809,55 @@ test("shows a burrow warning and the enemy shots", () => {
   expect(context.fillRect).toHaveBeenCalledWith(293, 245, 14, 10);
 });
 
+test("clips the emerging burrower sprite before it becomes collidable", async () => {
+  class FakeImage {
+    complete = true;
+    naturalWidth = 100;
+    naturalHeight = 100;
+    decode = async () => {};
+    set src(_value: string) {}
+  }
+  vi.resetModules();
+
+  try {
+    vi.stubGlobal("Image", undefined);
+    const withoutImage =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    await withoutImage.preloadSceneArtwork();
+
+    vi.stubGlobal("Image", FakeImage);
+    vi.resetModules();
+    const { drawPlatformerScene: drawScene, preloadSceneArtwork } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    await preloadSceneArtwork();
+    await preloadSceneArtwork();
+    const context = makeContext();
+    const state = createGameState();
+    const burrower = runtimeEnemy(
+      LEVELS[0]!.enemies.find((enemy) => enemy.kind === "burrower")!,
+    );
+    burrower.visible = false;
+    burrower.age = 0.85;
+    burrower.windupSeconds = 0.25;
+    state.enemies = [burrower];
+
+    drawScene(context, 960, 540, state);
+
+    expect(context.clip).toHaveBeenCalled();
+    expect(context.drawImage).toHaveBeenCalledWith(
+      expect.any(FakeImage),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+    );
+    expect(burrower.visible).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
+});
+
 test("highlights a damaged thrower, a recovering boss, and a right-facing fish", () => {
   const context = makeContext();
   const state = createGameState();
