@@ -185,6 +185,7 @@ export interface GameState {
   reducedMotion: boolean;
   pausedEnding: GameState["ending"];
   brokenBricks: string[];
+  brickBumps: number;
   brickRowHitY: number | null;
   coinPickups: CoinPickup[];
   collectedSecretCoins: string[];
@@ -320,6 +321,7 @@ export function createGameState(
       matchMedia("(prefers-reduced-motion: reduce)").matches,
     pausedEnding: "none",
     brokenBricks: [],
+    brickBumps: 0,
     brickRowHitY: null,
     coinPickups: level.bonusCoins.map((coin) => ({ ...coin })),
     collectedSecretCoins: [],
@@ -618,6 +620,7 @@ function resetForNextLevel(state: GameState) {
   state.fireCooldown = 0;
   state.jumpHeld = false;
   state.brokenBricks = [];
+  state.brickBumps = 0;
   state.brickRowHitY = null;
   state.coinPickups = level.bonusCoins.map((coin) => ({ ...coin }));
   state.collectedSecretCoins = [];
@@ -2031,10 +2034,12 @@ export function stepGame(
         breakBrick(state, overlappingBrick);
         state.brickRowHitY = overlappingBrick.y;
       } else {
+        state.brickBumps += 1;
         player.y = overlappingBrick.y + overlappingBrick.height;
         player.velocityY = 0;
       }
     } else {
+      state.brickBumps += 1;
       player.y = overlappingBrick.y + overlappingBrick.height;
       player.velocityY = 0;
     }

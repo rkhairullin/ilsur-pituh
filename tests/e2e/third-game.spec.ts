@@ -2,6 +2,109 @@ import { expect, test } from "@playwright/test";
 
 const pagesWithGameClock = new WeakSet<import("@playwright/test").Page>();
 
+test("plays one shot cue while fire is held and remembers sound mute", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("ilsur-arcade-sound", "off");
+  });
+  await page.request.post("/login", {
+    form: { nickname: "Игрок звуков", password: "browser-test-password" },
+  });
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  const sound = page.getByRole("button", { name: "Включить звук" });
+  const music = page.getByRole("button", { name: "Выключить музыку" });
+  const pause = page.getByRole("button", { name: "Пауза" });
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const soundBox = await sound.boundingBox();
+    const musicBox = await music.boundingBox();
+    const pauseBox = await pause.boundingBox();
+    expect(soundBox).not.toBeNull();
+    expect(musicBox).not.toBeNull();
+    expect(pauseBox).not.toBeNull();
+    expect(soundBox!.x).toBeGreaterThanOrEqual(0);
+    expect(soundBox!.y).toBeGreaterThanOrEqual(0);
+    expect(soundBox!.x + soundBox!.width).toBeLessThanOrEqual(viewport.width);
+    expect(soundBox!.y + soundBox!.height).toBeLessThanOrEqual(viewport.height);
+    expect(musicBox!.x + musicBox!.width).toBeLessThanOrEqual(viewport.width);
+    expect(musicBox!.y + musicBox!.height).toBeLessThanOrEqual(viewport.height);
+    expect(soundBox!.x + soundBox!.width).toBeLessThan(musicBox!.x);
+    expect(musicBox!.x + musicBox!.width).toBeLessThan(pauseBox!.x);
+  }
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  await expect(music).toHaveAttribute("aria-pressed", "true");
+  await expect(state).toHaveAttribute("data-music-track", "meadow");
+  await sound.click();
+  await expect(
+    page.getByRole("button", { name: "Выключить звук" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("ilsur-arcade-sound")))
+    .toBe("on");
+
+  await page.evaluate(() =>
+    window.__ilsurE2E!.startAtLevel(0, false, 0, false),
+  );
+  await page.evaluate(() => window.__ilsurE2E!.setPlayerSize("fire"));
+  await page.evaluate(() => window.__ilsurE2E!.clearEnemies());
+  await page.keyboard.down("Space");
+  await expect(state).toHaveAttribute("data-last-sound-cue", "jump");
+  await page.keyboard.up("Space");
+  await expect(state).toHaveAttribute("data-grounded", "true");
+  await expect(state).toHaveAttribute("data-last-sound-cue", "landing");
+
+  await page.keyboard.down("KeyX");
+  await page.waitForTimeout(300);
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-shots-fired")))
+    .toBeGreaterThan(0);
+  await expect(state).toHaveAttribute("data-last-sound-cue", "shot");
+  const firstCueCount = Number(
+    await state.getAttribute("data-sound-cue-count"),
+  );
+  const firstShotCount = Number(await state.getAttribute("data-shots-fired"));
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-shots-fired")), {
+      timeout: 1500,
+    })
+    .toBeGreaterThan(firstShotCount + 1);
+  expect(Number(await state.getAttribute("data-sound-cue-count"))).toBe(
+    firstCueCount,
+  );
+
+  await page.keyboard.up("KeyX");
+  await page.waitForTimeout(300);
+  await page.keyboard.down("KeyX");
+  await expect
+    .poll(async () => Number(await state.getAttribute("data-sound-cue-count")))
+    .toBe(firstCueCount + 1);
+  await expect(state).toHaveAttribute("data-last-sound-cue", "shot");
+  await page.keyboard.up("KeyX");
+
+  await page.getByRole("button", { name: "Выключить звук" }).click();
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("ilsur-arcade-sound")))
+    .toBe("off");
+
+  await page.getByRole("button", { name: "Выключить музыку" }).click();
+  const enableMusic = page.getByRole("button", { name: "Включить музыку" });
+  await expect(enableMusic).toHaveAttribute("aria-pressed", "false");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("ilsur-arcade-music")))
+    .toBe("off");
+  await enableMusic.click();
+  await expect(music).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("ilsur-arcade-music")))
+    .toBe("on");
+});
+
 async function seedVisualRandom(page: import("@playwright/test").Page) {
   await page.addInitScript(() => {
     let seed = 43;

@@ -76,6 +76,21 @@ body {
   touch-action: manipulation;
 }
 
+.game-hud button[aria-pressed="false"] {
+  color: #c5bccd;
+}
+
+#sound[aria-pressed="true"] .mute-stroke {
+  display: none;
+}
+
+.game-hud button svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: auto;
+}
+
 #boss-status {
   display: inline-flex;
   align-items: center;
