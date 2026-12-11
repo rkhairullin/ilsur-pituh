@@ -976,7 +976,13 @@ for (const [levelIndex, levelName, theme, pitX] of [
       await page.clock.runFor(80);
       await page.keyboard.up("Space");
       try {
-        await page.clock.runFor(targetBoat.endsWith("boat-3") ? 600 : 280);
+        const horizontalRun =
+          targetBoat.endsWith("boat-3") && levelName === "Горы"
+            ? 420
+            : targetBoat.endsWith("boat-3")
+              ? 600
+              : 280;
+        await page.clock.runFor(horizontalRun);
       } finally {
         await page.keyboard.up("ArrowRight");
       }
@@ -1033,6 +1039,7 @@ for (const [viewportName, width, height] of [
         },
       });
       await page.clock.install();
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/ilsur-platformer/");
       await page.addStyleTag({
         content: "#campaign-overlay { display: none !important; }",
@@ -1318,6 +1325,7 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
     },
   });
   await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/ilsur-platformer/");
   const trimmedBossArt = await page.evaluate(async () => {
     const urls = window.__ilsurE2E?.bossArtUrls();
