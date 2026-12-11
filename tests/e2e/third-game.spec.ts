@@ -2583,7 +2583,7 @@ test("@visual shows the mole emerging from underground", async ({ page }) => {
     new Date(await page.evaluate(() => Date.now() + 1000)),
   );
   await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
-  await page.evaluate(() => window.__ilsurE2E?.showBurrowerEmergence(0.85));
+  await page.evaluate(() => window.__ilsurE2E?.showBurrowerEmergence(1));
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-burrower-emerging.png",
   );

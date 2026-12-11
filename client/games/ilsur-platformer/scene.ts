@@ -3716,22 +3716,18 @@ export function drawPlatformerScene(
         const spriteWidth = enemy.width + 12;
         const spriteHeight = enemy.height + 10;
         const spriteX = enemy.x + enemy.width / 2 - spriteWidth / 2;
-        const spriteY = level.groundY - spriteHeight;
         const emergenceProgress = Math.max(0, Math.min(1, (cycle - 0.6) / 0.5));
+        const visibleHeight = spriteHeight * emergenceProgress;
+        const emergingY = level.groundY - visibleHeight;
         context.save();
         context.beginPath();
-        context.rect(
-          spriteX,
-          spriteY,
-          spriteWidth,
-          spriteHeight * emergenceProgress,
-        );
+        context.rect(spriteX, emergingY, spriteWidth, visibleHeight);
         context.clip();
         drawStandaloneSprite(
           context,
           "burrower",
           spriteX,
-          spriteY,
+          emergingY,
           spriteWidth,
           spriteHeight,
           "bottom",

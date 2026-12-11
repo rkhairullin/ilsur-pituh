@@ -1843,7 +1843,6 @@ test("clips the emerging burrower sprite before it becomes collidable", async ()
     const spriteWidth = burrower.width + 12;
     const spriteHeight = burrower.height + 10;
     const spriteX = burrower.x + burrower.width / 2 - spriteWidth / 2;
-    const spriteY = LEVELS[0]!.groundY - spriteHeight;
     for (const [age, visibleHeight] of [
       [0.1, 0],
       [0.85, spriteHeight / 2],
@@ -1853,7 +1852,7 @@ test("clips the emerging burrower sprite before it becomes collidable", async ()
       drawScene(context, 960, 540, state);
       expect(context.rect).toHaveBeenLastCalledWith(
         spriteX,
-        spriteY,
+        LEVELS[0]!.groundY - visibleHeight!,
         spriteWidth,
         visibleHeight,
       );
