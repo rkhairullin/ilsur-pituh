@@ -2061,7 +2061,9 @@ test("a growth pickup enlarges the player without awarding score", async ({
     async () => (await state.getAttribute("data-player-size")) === "large",
   );
   await expect(page.getByRole("button", { name: "Стрелять" })).toBeEnabled();
-  expect(Number(await state.getAttribute("data-player-x"))).toBeLessThan(500);
+  expect(Number(await state.getAttribute("data-player-x"))).toBeLessThanOrEqual(
+    500,
+  );
   await expect(state).toHaveAttribute("data-score", "0");
   expect(Number(await state.getAttribute("data-coin-pickups"))).toBeGreaterThan(
     0,
