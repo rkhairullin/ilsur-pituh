@@ -53,7 +53,7 @@ for (const viewport of viewports) {
         await expect(page.locator(".villain strong")).toHaveCount(0);
         await expect(page.locator(".ilsur--fallen img")).toHaveAttribute(
           "src",
-          /story-ilsur-fallen.*\.png$/,
+          /story-ilsur-fallen.*\.webp$/,
         );
       }
       await expect(page.locator(".bride img").first()).toHaveJSProperty(

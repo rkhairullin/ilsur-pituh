@@ -456,15 +456,15 @@ const bossEffectImageSources = Object.fromEntries(
 );
 const imageSources = {
   small: new URL(
-    "./assets/art/player/approved/small-idle-right.png",
+    "./assets/art/player/approved/small-idle-right.webp",
     import.meta.url,
   ).href,
   large: new URL(
-    "./assets/art/player/approved/large-idle-right.png",
+    "./assets/art/player/approved/large-idle-right.webp",
     import.meta.url,
   ).href,
   fire: new URL(
-    "./assets/art/player/approved/fire-idle-right.png",
+    "./assets/art/player/approved/fire-idle-right.webp",
     import.meta.url,
   ).href,
   finalBoss: BOSS_SPRITE_URLS.final,

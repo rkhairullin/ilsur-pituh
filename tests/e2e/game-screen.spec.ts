@@ -449,7 +449,7 @@ test("missing sprites fall back to readable symbols and the game remains playabl
     };
   });
   await page.route(
-    /\/(?:banana-[\w-]+\.png|login-character(?:-mobile)?\.webp|disco-cannon-[\w-]+\.webp)$/,
+    /\/(?:banana-[\w-]+\.(?:png|webp)|login-character(?:-mobile)?\.webp|disco-cannon-[\w-]+\.webp)$/,
     (route) => route.abort(),
   );
   await page.clock.install();

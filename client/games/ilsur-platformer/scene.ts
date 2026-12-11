@@ -239,19 +239,19 @@ export const BOSS_EFFECT_URLS = {
 };
 const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
   "player-large-idle-left": new URL(
-    "./assets/art/player/approved/large-idle-left.png",
+    "./assets/art/player/approved/large-idle-left.webp",
     import.meta.url,
   ).href,
   "player-large-idle-right": new URL(
-    "./assets/art/player/approved/large-idle-right.png",
+    "./assets/art/player/approved/large-idle-right.webp",
     import.meta.url,
   ).href,
   "player-large-walk-1": new URL(
-    "./assets/art/player/approved/large-walk-1.png",
+    "./assets/art/player/approved/large-walk-1.webp",
     import.meta.url,
   ).href,
   "player-large-walk-2": new URL(
-    "./assets/art/player/approved/large-walk-2.png",
+    "./assets/art/player/approved/large-walk-2.webp",
     import.meta.url,
   ).href,
   walker: new URL("./assets/art/enemies/round-stomper.webp", import.meta.url)
@@ -480,39 +480,39 @@ const meadowSpriteUrls: Record<MeadowSprite, string> = {
 const meadowSpriteCache = new Map<MeadowSprite, HTMLImageElement>();
 const pipePartUrls: Record<PipePart, string> = {
   "top-left": new URL(
-    "./assets/art/items/pipe-parts/top-left.png",
+    "./assets/art/items/pipe-parts/top-left.webp",
     import.meta.url,
   ).href,
   "top-center": new URL(
-    "./assets/art/items/pipe-parts/top-center.png",
+    "./assets/art/items/pipe-parts/top-center.webp",
     import.meta.url,
   ).href,
   "top-right": new URL(
-    "./assets/art/items/pipe-parts/top-right.png",
+    "./assets/art/items/pipe-parts/top-right.webp",
     import.meta.url,
   ).href,
   "middle-left": new URL(
-    "./assets/art/items/pipe-parts/middle-left.png",
+    "./assets/art/items/pipe-parts/middle-left.webp",
     import.meta.url,
   ).href,
   "middle-center": new URL(
-    "./assets/art/items/pipe-parts/middle-center.png",
+    "./assets/art/items/pipe-parts/middle-center.webp",
     import.meta.url,
   ).href,
   "middle-right": new URL(
-    "./assets/art/items/pipe-parts/middle-right.png",
+    "./assets/art/items/pipe-parts/middle-right.webp",
     import.meta.url,
   ).href,
   "bottom-left": new URL(
-    "./assets/art/items/pipe-parts/bottom-left.png",
+    "./assets/art/items/pipe-parts/bottom-left.webp",
     import.meta.url,
   ).href,
   "bottom-center": new URL(
-    "./assets/art/items/pipe-parts/bottom-center.png",
+    "./assets/art/items/pipe-parts/bottom-center.webp",
     import.meta.url,
   ).href,
   "bottom-right": new URL(
-    "./assets/art/items/pipe-parts/bottom-right.png",
+    "./assets/art/items/pipe-parts/bottom-right.webp",
     import.meta.url,
   ).href,
 };
@@ -521,12 +521,11 @@ export const MOBILE_CANVAS_OBJECT_POSITION_Y = 0.6;
 
 async function preloadArtworkGroup<Name extends string>(
   cache: Map<Name, HTMLImageElement>,
-  urls: Record<Name, string>,
+  urls: Partial<Record<Name, string>>,
 ) {
   await Promise.all(
-    Object.keys(urls).map(async (name) => {
+    (Object.entries(urls) as [Name, string][]).map(async ([name, src]) => {
       const key = name as Name;
-      const src = urls[key];
       let image = cache.get(key);
       if (!image) {
         image = new Image();
@@ -540,13 +539,12 @@ async function preloadArtworkGroup<Name extends string>(
 
 export async function preloadSceneArtwork() {
   if (typeof Image === "undefined") return;
-  await Promise.all([
-    preloadArtworkGroup(atlasCache, atlasUrls),
-    preloadArtworkGroup(standaloneSpriteCache, standaloneSpriteUrls),
-    preloadArtworkGroup(bossPoseSpriteCache, bossPoseSpriteUrls),
-    preloadArtworkGroup(meadowSpriteCache, meadowSpriteUrls),
-    preloadArtworkGroup(pipePartCache, pipePartUrls),
-  ]);
+  await preloadArtworkGroup(atlasCache, {
+    player: atlasUrls.player,
+    enemies: atlasUrls.enemies,
+    items: atlasUrls.items,
+    castles: atlasUrls.castles,
+  });
 }
 
 export function mobileCanvasCameraY(
@@ -3714,6 +3712,27 @@ export function drawPlatformerScene(
     : []) {
     if (!enemy.visible) {
       if (enemy.kind === "burrower" && enemy.windupSeconds > 0) {
+        const cycle = enemy.age % 3.8;
+        const spriteWidth = enemy.width + 12;
+        const spriteHeight = enemy.height + 10;
+        const spriteX = enemy.x + enemy.width / 2 - spriteWidth / 2;
+        const emergenceProgress = Math.max(0, Math.min(1, (cycle - 0.6) / 0.5));
+        const visibleHeight = spriteHeight * emergenceProgress;
+        const emergingY = level.groundY - visibleHeight;
+        context.save();
+        context.beginPath();
+        context.rect(spriteX, emergingY, spriteWidth, visibleHeight);
+        context.clip();
+        drawStandaloneSprite(
+          context,
+          "burrower",
+          spriteX,
+          emergingY,
+          spriteWidth,
+          spriteHeight,
+          "bottom",
+        );
+        context.restore();
         context.fillStyle = "#d79a58";
         context.fillRect(enemy.x + 3, level.groundY - 8, 14, 8);
         context.fillRect(enemy.x + 24, level.groundY - 12, 14, 12);

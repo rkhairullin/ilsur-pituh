@@ -1809,6 +1809,70 @@ test("shows a burrow warning and the enemy shots", () => {
   expect(context.fillRect).toHaveBeenCalledWith(293, 245, 14, 10);
 });
 
+test("clips the emerging burrower sprite before it becomes collidable", async () => {
+  class FakeImage {
+    complete = true;
+    naturalWidth = 100;
+    naturalHeight = 100;
+    decode = async () => {};
+    set src(_value: string) {}
+  }
+  vi.resetModules();
+
+  try {
+    vi.stubGlobal("Image", undefined);
+    const withoutImage =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    await withoutImage.preloadSceneArtwork();
+
+    vi.stubGlobal("Image", FakeImage);
+    vi.resetModules();
+    const { drawPlatformerScene: drawScene, preloadSceneArtwork } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    await preloadSceneArtwork();
+    await preloadSceneArtwork();
+    const context = makeContext();
+    const state = createGameState();
+    const burrower = runtimeEnemy(
+      LEVELS[0]!.enemies.find((enemy) => enemy.kind === "burrower")!,
+    );
+    burrower.visible = false;
+    burrower.windupSeconds = 0.25;
+    state.enemies = [burrower];
+
+    const spriteWidth = burrower.width + 12;
+    const spriteHeight = burrower.height + 10;
+    const spriteX = burrower.x + burrower.width / 2 - spriteWidth / 2;
+    for (const [age, visibleHeight] of [
+      [0.1, 0],
+      [0.85, spriteHeight / 2],
+      [1.2, spriteHeight],
+    ]) {
+      burrower.age = age!;
+      drawScene(context, 960, 540, state);
+      expect(context.rect).toHaveBeenLastCalledWith(
+        spriteX,
+        LEVELS[0]!.groundY - visibleHeight!,
+        spriteWidth,
+        visibleHeight,
+      );
+    }
+
+    expect(context.clip).toHaveBeenCalled();
+    expect(context.drawImage).toHaveBeenCalledWith(
+      expect.any(FakeImage),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+    );
+    expect(burrower.visible).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
+});
+
 test("highlights a damaged thrower, a recovering boss, and a right-facing fish", () => {
   const context = makeContext();
   const state = createGameState();

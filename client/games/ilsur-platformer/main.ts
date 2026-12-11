@@ -60,6 +60,7 @@ declare global {
       ): Promise<void>;
       setPlayerSize(size: "small" | "large" | "fire"): void;
       clearEnemies(): void;
+      showBurrowerEmergence(ageSeconds: number): void;
       startOnBoat(levelIndex: number, boatIndex: number): Promise<void>;
       showJellyfishBubbleAtSurface(): void;
       showSnowmanSnowball(): void;
@@ -265,6 +266,25 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       game.enemies = [];
       game.enemyProjectiles = [];
       updateStatus();
+    },
+    showBurrowerEmergence(ageSeconds) {
+      const burrower = game.enemies.find((enemy) => enemy.kind === "burrower");
+      if (!burrower) throw new Error("Крот не найден");
+      burrower.visible = false;
+      burrower.age = ageSeconds;
+      burrower.windupSeconds = 0.25;
+      game.enemies = [burrower];
+      game.enemyProjectiles = [];
+      const level = currentLevel(game.campaign);
+      game.cameraX = Math.floor(
+        Math.max(
+          0,
+          Math.min(burrower.x - VIEW_WIDTH / 2, level.worldWidth - VIEW_WIDTH),
+        ),
+      );
+      game.player.x = game.cameraX + 140;
+      updateStatus();
+      drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
     },
     async startOnBoat(levelIndex, boatIndex) {
       const level = LEVELS[levelIndex];

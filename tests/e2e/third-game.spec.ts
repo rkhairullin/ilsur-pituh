@@ -2564,6 +2564,31 @@ test("pipe flowers emerge and hide on a deterministic cycle", async ({
   await expect(state).toHaveAttribute("data-next-pipe-flower-visible", "true");
 });
 
+test("@visual shows the mole emerging from underground", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.clock.install();
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок крота",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  await page.evaluate(() => window.__ilsurE2E?.startAtLevel(0, true, 0, false));
+  await page.clock.runFor(16);
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  await page.clock.pauseAt(
+    new Date(await page.evaluate(() => Date.now() + 1000)),
+  );
+  await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
+  await page.evaluate(() => window.__ilsurE2E?.showBurrowerEmergence(1));
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-burrower-emerging.png",
+  );
+});
+
 test("lands the mobile hero directly on visible brick surfaces", async ({
   page,
 }) => {
