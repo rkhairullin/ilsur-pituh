@@ -2,6 +2,16 @@ import { expect, test } from "@playwright/test";
 
 const pagesWithGameClock = new WeakSet<import("@playwright/test").Page>();
 
+async function seedVisualRandom(page: import("@playwright/test").Page) {
+  await page.addInitScript(() => {
+    let seed = 43;
+    Math.random = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  });
+}
+
 async function driveRouteUntil(
   page: import("@playwright/test").Page,
   state: import("@playwright/test").Locator,
@@ -1015,6 +1025,7 @@ for (const [viewportName, width, height] of [
       page,
     }) => {
       await page.setViewportSize({ width, height });
+      await seedVisualRandom(page);
       await page.request.post("/login", {
         form: {
           nickname: "Проверка лодок",
@@ -1299,6 +1310,7 @@ test("a dungeon single jump matches the normal jump height", async ({
 
 test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 540 });
+  await seedVisualRandom(page);
   await page.request.post("/login", {
     form: {
       nickname: "Игрок боссов",
