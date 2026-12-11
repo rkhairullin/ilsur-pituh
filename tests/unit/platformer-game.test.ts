@@ -1237,6 +1237,7 @@ test("small characters cannot break bricks; a growth pickup enables breaking", (
   stepGame(state, { ...neutral, jump: true }, 0.05);
   expect(state.player.size).toBe("small");
   expect(state.brokenBricks).toEqual([]);
+  expect(state.brickBumps).toBe(1);
   expect(state.score).toBe(0);
 
   const grown = createGameState();
@@ -1254,6 +1255,7 @@ test("small characters cannot break bricks; a growth pickup enables breaking", (
   grown.jumpHeld = false;
   stepGame(grown, { ...neutral, jump: true }, 0.05);
   expect(grown.brokenBricks).toContain(brick.id);
+  expect(grown.brickBumps).toBe(0);
   expect(grown.player.velocityY).toBeLessThan(0);
   expect(grown.player.y).toBeLessThan(jumpStartY);
   expect(grown.score).toBe(0);

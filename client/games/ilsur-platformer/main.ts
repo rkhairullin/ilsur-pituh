@@ -31,6 +31,13 @@ import {
 } from "./scene.js";
 import { currentLevel, encoreSpeedMultiplier, LEVELS } from "./campaign.js";
 import { BOSS_DESIGNS } from "./bosses.js";
+import { PlatformerSound } from "./sound.js";
+import { PlatformerMusic, platformerTrackForLevel } from "./music.js";
+import {
+  createPlatformerSoundEventTracker,
+  platformerMusicTransition,
+  platformerSoundFrame,
+} from "./sound-events.js";
 import {
   addCampaignResults,
   createCampaignResultSaver,
@@ -51,6 +58,8 @@ declare global {
         cameraX?: number,
         includeBoss?: boolean,
       ): Promise<void>;
+      setPlayerSize(size: "small" | "large" | "fire"): void;
+      clearEnemies(): void;
       startOnBoat(levelIndex: number, boatIndex: number): Promise<void>;
       showJellyfishBubbleAtSurface(): void;
       showSnowmanSnowball(): void;
@@ -91,6 +100,8 @@ const bossName = document.querySelector<HTMLElement>("#boss-name");
 const bossHealth = document.querySelector<HTMLElement>("#boss-health");
 const bossHealthMeter =
   document.querySelector<HTMLProgressElement>("#boss-health-meter");
+const soundButton = document.querySelector<HTMLButtonElement>("#sound");
+const musicButton = document.querySelector<HTMLButtonElement>("#music");
 const pauseButton = document.querySelector<HTMLButtonElement>("#pause");
 const campaignOverlay =
   document.querySelector<HTMLElement>("#campaign-overlay");
@@ -119,6 +130,8 @@ if (
   !bossName ||
   !bossHealth ||
   !bossHealthMeter ||
+  !soundButton ||
+  !musicButton ||
   !pauseButton ||
   !campaignOverlay ||
   !overlayTitle ||
@@ -162,6 +175,9 @@ function resizeCanvasForPixelRatio() {
 window.addEventListener("resize", resizeCanvasForPixelRatio);
 resizeCanvasForPixelRatio();
 const statusOutput = gameStateOutput;
+const platformerSound = new PlatformerSound(soundButton);
+const platformerMusic = new PlatformerMusic(musicButton);
+const soundEventTracker = createPlatformerSoundEventTracker();
 const interactiveSurface = gameSurface;
 const levelLabel = levelNameOutput;
 const timeLabel = levelTimeOutput;
@@ -235,6 +251,19 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       game.player.x = game.cameraX + 140;
       if (paused) game.campaign.status = "paused";
       previousFrameTime = null;
+      updateStatus();
+    },
+    setPlayerSize(size) {
+      game.player.size = size;
+      game.player.height = size === "small" ? 56 : 88;
+      game.player.y = currentLevel(game.campaign).groundY - game.player.height;
+      game.player.grounded = true;
+      previousFrameTime = null;
+      updateStatus();
+    },
+    clearEnemies() {
+      game.enemies = [];
+      game.enemyProjectiles = [];
       updateStatus();
     },
     async startOnBoat(levelIndex, boatIndex) {
@@ -460,6 +489,7 @@ function syncButtons() {
 }
 
 window.addEventListener("keydown", (event) => {
+  platformerSound.activate();
   if (event.ctrlKey || event.altKey || event.metaKey) return;
   if (!updateKeyboardInput(input, event.code, true)) return;
   event.preventDefault();
@@ -507,6 +537,7 @@ function clearHeldInput() {
 
 function pause() {
   if (!pauseGame(game)) return;
+  platformerMusic.pauseMusic();
   clearHeldInput();
   previousFrameTime = null;
   updateStatus();
@@ -514,6 +545,7 @@ function pause() {
 
 function resume() {
   if (!resumeGame(game)) return;
+  platformerMusic.resumeMusic();
   previousFrameTime = null;
   updateStatus();
 }
@@ -559,6 +591,7 @@ restartControl.addEventListener("click", () => {
 });
 
 window.addEventListener("keydown", (event) => {
+  platformerMusic.startMusic();
   if (event.code !== "Escape" || event.repeat) return;
   event.preventDefault();
   togglePause();
@@ -568,7 +601,19 @@ window.addEventListener("blur", () => {
   clearHeldInput();
   pause();
 });
-window.addEventListener("pagehide", clearHeldInput);
+window.addEventListener(
+  "pointerdown",
+  () => {
+    platformerSound.activate();
+    platformerMusic.startMusic();
+  },
+  { capture: true, once: true },
+);
+window.addEventListener("pagehide", () => {
+  clearHeldInput();
+  platformerSound.stop();
+  platformerMusic.stopMusic();
+});
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     clearHeldInput();
@@ -579,6 +624,12 @@ document.addEventListener("visibilitychange", () => {
 let previousFrameTime: number | null = null;
 
 function updateStatus() {
+  const musicTrack = platformerTrackForLevel(
+    game.campaign.levelIndex,
+    game.bossArenaCameraX !== null,
+  );
+  platformerMusic.setTrack(musicTrack);
+  statusOutput.dataset.musicTrack = musicTrack;
   renderCampaignStatus(game.campaign, statusElements, statusOutput);
   scoreLabel.textContent = String(game.score);
   statusOutput.dataset.score = String(game.score);
@@ -658,7 +709,31 @@ function renderFrame(now: number) {
   previousFrameTime = now;
   const touchActive = touchPointers.size > 0;
   const speedScale = getTouchSpeedScale(touchActive);
-  stepGame(game, readControls(input), elapsedSeconds, speedScale);
+  const controls = readControls(input);
+  const previousAudioFrame = platformerSoundFrame(game);
+  stepGame(game, controls, elapsedSeconds, speedScale);
+  const currentAudioFrame = platformerSoundFrame(game);
+  const musicTransition = platformerMusicTransition(
+    previousAudioFrame,
+    currentAudioFrame,
+  );
+  if (musicTransition === "stop") platformerMusic.stopMusic();
+  if (musicTransition === "resume") {
+    platformerMusic.setTrack(
+      platformerTrackForLevel(
+        currentAudioFrame.level,
+        game.bossArenaCameraX !== null,
+      ),
+    );
+    platformerMusic.startMusic();
+  }
+  for (const cue of soundEventTracker.update(currentAudioFrame, controls)) {
+    platformerSound.play(cue);
+    statusOutput.dataset.lastSoundCue = cue;
+    statusOutput.dataset.soundCueCount = String(
+      Number(statusOutput.dataset.soundCueCount ?? 0) + 1,
+    );
+  }
   const sceneBounds = gameCanvas.parentElement!.getBoundingClientRect();
   game.cameraY = canvasCameraY(
     sceneBounds.width,

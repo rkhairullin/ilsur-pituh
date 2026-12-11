@@ -95,6 +95,8 @@ async function mount(
     ["#boss-name", new Element()],
     ["#boss-health", new Element()],
     ["#boss-health-meter", new Element()],
+    ["#sound", new Button("sound")],
+    ["#music", new Button("music")],
     ["#pause", new Button("pause")],
     ["#campaign-overlay", new Element()],
     ["#overlay-title", new Element()],
@@ -271,6 +273,8 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
         cameraX?: number,
         includeBoss?: boolean,
       ): Promise<void>;
+      setPlayerSize(size: "small" | "large" | "fire"): void;
+      clearEnemies(): void;
       startOnBoat(levelIndex: number, boatIndex: number): Promise<void>;
       showJellyfishBubbleAtSurface(): void;
       startAtBossCheckpoint(
@@ -304,9 +308,15 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(biomeArtUrls["snow-mountain-a"]).toContain("snow-mountain-a.webp");
   expect(biomeArtUrls["boss-skull"]).toContain("boss-skull.webp");
   await e2eWindow.__ilsurE2E!.startAtLevel(0, true);
+  e2eWindow.__ilsurE2E!.setPlayerSize("fire");
+  expect(harness.output.dataset.playerSize).toBe("fire");
+  e2eWindow.__ilsurE2E!.setPlayerSize("small");
+  expect(harness.output.dataset.playerSize).toBe("small");
   expect(() =>
     e2eWindow.__ilsurE2E!.showPipeFlowerDefeatAtEdge(),
   ).not.toThrow();
+  e2eWindow.__ilsurE2E!.clearEnemies();
+  expect(harness.output.dataset.enemyCount).toBe("0");
   await expect(e2eWindow.__ilsurE2E!.startOnBoat(0, 99)).rejects.toThrow(
     "Лодка для теста не найдена",
   );
@@ -878,6 +888,7 @@ test("does not restart an encore after its timer reaches the minimum", async () 
 
 test("handles pointer controls, cancellation, blur, and hidden documents", async () => {
   const harness = await mount();
+  fire(harness.window, "pointerdown");
   const contextMenu = fire(harness.prototype, "contextmenu");
   expect(contextMenu.defaultPrevented).toBe(true);
   const left = harness.buttons[0]!;
