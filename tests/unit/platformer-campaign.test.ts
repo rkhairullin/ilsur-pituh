@@ -227,10 +227,11 @@ test("defines six themed campaign chapters with long normal routes", () => {
   ).toBe(true);
   expect(LEVELS[4]!.bonusCoins.length).toBeGreaterThan(0);
   expect(LEVELS[2]!.movingPlatforms).toEqual([]);
+  expect(LEVELS[0]!.movingPlatforms).toHaveLength(3);
+  expect(LEVELS[1]!.movingPlatforms).toHaveLength(3);
+  expect(LEVELS[3]!.movingPlatforms).toHaveLength(3);
   expect(
-    LEVELS.filter((level) => level.palette !== "water").every(
-      (level) => level.movingPlatforms.length === 0,
-    ),
+    LEVELS.slice(2, 3).every((level) => level.movingPlatforms.length === 0),
   ).toBe(true);
   expect(LEVELS[5]!.worldWidth).toBeGreaterThanOrEqual(14000);
   expect(
@@ -508,8 +509,16 @@ test("caps pits at the movement that can reach them", () => {
     LEVELS.filter(
       (level) => level.palette !== "water" && level.palette !== "sky",
     )
-      .flatMap((level) => level.pits.map(({ width }) => width))
-      .every((width) => width <= 128),
+      .flatMap((level) =>
+        level.pits.map((pit) => ({
+          pit,
+          hasBoatRoute: level.movingPlatforms.some(
+            (boat) =>
+              boat.x >= pit.x && boat.x + boat.width <= pit.x + pit.width,
+          ),
+        })),
+      )
+      .every(({ pit, hasBoatRoute }) => pit.width <= 128 || hasBoatRoute),
   ).toBe(true);
   expect(
     LEVELS.filter((level) => level.palette === "water")
@@ -522,16 +531,70 @@ test("caps pits at the movement that can reach them", () => {
     LEVELS[0]!.pits
       .filter(({ width }) => width < 430)
       .map(({ width }) => width),
-  ).toEqual([128, 128, 128, 128, 128, 128, 128]);
+  ).toEqual([128, 128, 128, 128, 128, 128]);
 });
 
-test("lifts brick clusters while preserving clearance above the meadow pit", () => {
+test("restores themed boat routes with clear gaps across the campaign", () => {
+  for (const [levelIndex, theme, pitX] of [
+    [0, "meadow", 10100],
+    [1, "dungeon", 7550],
+    [3, "mountains", 5850],
+    [5, "boss", 10600],
+  ] as const) {
+    const level = LEVELS[levelIndex]!;
+    const pit = level.pits.find((item) => item.x === pitX)!;
+    const boats = level.movingPlatforms
+      .filter((boat) => boat.id.startsWith(`${theme}-pit-${pitX}-`))
+      .sort((left, right) => left.x - right.x);
+
+    expect(pit.width).toBeGreaterThanOrEqual(600);
+    expect(boats).toHaveLength(3);
+    expect(boats.every((boat) => boat.theme === theme)).toBe(true);
+    expect(
+      boats.every(
+        (boat, index) =>
+          boat.speed > 0 &&
+          boat.initialDirection === (index % 2 === 0 ? 1 : -1) &&
+          boat.fromX < boat.x &&
+          boat.x < boat.toX &&
+          boat.fromX >= pit.x &&
+          boat.toX + boat.width <= pit.x + pit.width,
+      ),
+    ).toBe(true);
+    expect(
+      boats.every(
+        (boat) => boat.x >= pit.x && boat.x + boat.width <= pit.x + pit.width,
+      ),
+    ).toBe(true);
+    expect(boats.every((boat) => boat.y === level.groundY - 48)).toBe(true);
+    expect(
+      boats.slice(1).every((boat, index) => {
+        const gap = boat.x - (boats[index]!.x + boats[index]!.width);
+        return gap >= 60 && gap <= 90;
+      }),
+    ).toBe(true);
+    expect(
+      level.bricks.some(
+        (brick) => brick.x < pit.x + pit.width && brick.x + brick.width > pit.x,
+      ),
+    ).toBe(false);
+    expect(
+      level.platforms.some(
+        (platform) =>
+          Math.abs(platform.y - level.groundY) <= 2 &&
+          platform.x < pit.x + pit.width &&
+          platform.x + platform.width > pit.x,
+      ),
+    ).toBe(false);
+  }
+});
+
+test("removes the old brick cluster from the restored meadow boat pit", () => {
   const meadow = LEVELS[0]!;
   const pitEdgeCluster = meadow.bricks.find((brick) => brick.x === 8900);
-  const liftedCluster = meadow.bricks.find((brick) => brick.x === 9800);
 
   expect(pitEdgeCluster?.y).toBe(meadow.groundY - 120);
-  expect(liftedCluster?.y).toBe(meadow.groundY - 136);
+  expect(meadow.bricks.find((brick) => brick.x === 9800)).toBeUndefined();
 });
 
 test("removes every brick from the meadow boss arena", () => {

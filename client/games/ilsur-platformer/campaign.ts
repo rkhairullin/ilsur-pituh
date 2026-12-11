@@ -60,6 +60,8 @@ export interface RotatingFireHazard {
 
 export interface MovingPlatformDefinition {
   id: string;
+  theme?: "meadow" | "dungeon" | "mountains" | "boss";
+  initialDirection?: -1 | 1;
   x: number;
   fromX: number;
   toX: number;
@@ -436,8 +438,14 @@ export function createLevel(options: {
   location: string;
   palette: LevelDefinition["palette"];
   durationSeconds: number;
+  boatPit?: {
+    x: number;
+    width: number;
+    theme: NonNullable<MovingPlatformDefinition["theme"]>;
+  };
   pits?: Array<[number, number]>;
   platforms?: Platform[];
+  movingPlatforms?: MovingPlatformDefinition[];
   solidObstacles?: Platform[];
   bricks?: Array<{ x: number; y: number; coins?: number }>;
   pickupX?: number;
@@ -483,7 +491,14 @@ export function createLevel(options: {
   const pitDefinitions = [...(options.pits ?? [])]
     .sort(([left], [right]) => left - right)
     .map(
-      ([x, width]) => [x, Math.min(width, maxJumpPitWidth)] as [number, number],
+      ([x, width]) =>
+        [
+          x,
+          Math.min(
+            width,
+            x === options.boatPit?.x ? options.boatPit.width : maxJumpPitWidth,
+          ),
+        ] as [number, number],
     );
   const pits = pitDefinitions.filter(
     ([x, width]) =>
@@ -590,7 +605,27 @@ export function createLevel(options: {
         ),
     )
     .filter((brick) => !overlapsBossArena(brick.x, brick.width));
-  const movingPlatforms: MovingPlatformDefinition[] = [];
+  const movingPlatforms = (
+    options.movingPlatforms ??
+    (options.boatPit
+      ? pitBoatRoute(
+          options.boatPit.theme,
+          options.boatPit.x,
+          options.boatPit.width,
+        )
+      : [])
+  ).filter(
+    (platform) =>
+      platform.width > 0 &&
+      platform.fromX >= 0 &&
+      platform.toX + platform.width <= worldWidth &&
+      !overlapsBossArena(platform.fromX, platform.width) &&
+      pits.some(
+        ([pitX, width]) =>
+          platform.fromX >= pitX &&
+          platform.toX + platform.width <= pitX + width,
+      ),
+  );
   const obstacles = options.solidObstacles ?? [];
   const flowerPipeIndexes = new Set(options.flowerPipeIndexes ?? []);
   const firebarPipeIndexes = new Set(options.firebarPipeIndexes ?? []);
@@ -1184,6 +1219,33 @@ export function createLevel(options: {
   };
 }
 
+function pitBoatRoute(
+  theme: MovingPlatformDefinition["theme"],
+  pitX: number,
+  pitWidth: number,
+): MovingPlatformDefinition[] {
+  const boatWidth = 110;
+  const gap = 75;
+  const travel = 18;
+  const count = 3;
+  const routeWidth = count * boatWidth + (count - 1) * gap;
+  const inset = (pitWidth - routeWidth) / 2;
+  return Array.from({ length: count }, (_, index) => {
+    const x = pitX + inset + index * (boatWidth + gap);
+    return {
+      id: `${theme}-pit-${pitX}-boat-${index + 1}`,
+      theme,
+      initialDirection: index % 2 === 0 ? 1 : -1,
+      x,
+      fromX: x - travel,
+      toX: x + travel,
+      y: groundY - 48,
+      width: boatWidth,
+      speed: 20 + index * 4,
+    };
+  });
+}
+
 const CAMPAIGN_LEVELS: LevelDefinition[] = [
   createLevel({
     name: "Луга",
@@ -1191,6 +1253,7 @@ const CAMPAIGN_LEVELS: LevelDefinition[] = [
     palette: "meadow",
     bossType: "meadow",
     durationSeconds: NORMAL_LEVEL_SECONDS,
+    boatPit: { x: 10100, width: 600, theme: "meadow" },
     pits: [
       [1700, 152],
       [2700, 176],
@@ -1223,8 +1286,8 @@ const CAMPAIGN_LEVELS: LevelDefinition[] = [
     // the jump from the adjacent pit before the player can clear its far edge.
     bricks: brickClusters(
       [
-        240, 650, 1020, 1700, 2200, 3000, 4300, 5200, 6400, 7600, 8900, 9800,
-        10900, 11900, 12300, 13350,
+        240, 650, 1020, 1700, 2200, 3000, 4300, 5200, 6400, 7600, 8900, 10900,
+        11900, 12300, 13350,
       ],
       [8900],
     ),
@@ -1264,6 +1327,7 @@ const CAMPAIGN_LEVELS: LevelDefinition[] = [
     palette: "dungeon",
     bossType: "dungeon",
     durationSeconds: NORMAL_LEVEL_SECONDS,
+    boatPit: { x: 7550, width: 600, theme: "dungeon" },
     // Let the hero reach the tips of the shortest stalactites.
     jumpCeilingY: 80,
     pits: [
@@ -1298,8 +1362,8 @@ const CAMPAIGN_LEVELS: LevelDefinition[] = [
       { x: 10700, y: 300, width: 240, height: 22 },
     ],
     bricks: brickClusters([
-      240, 700, 1500, 2400, 3100, 4200, 4650, 6400, 7300, 8600, 9800, 10800,
-      12300, 13400,
+      240, 700, 1500, 2400, 3100, 4200, 4650, 6400, 8600, 9800, 10800, 12300,
+      13400,
     ]),
     pickupX: 500,
     pickupXs: [6450, 9100],
@@ -1420,6 +1484,7 @@ const CAMPAIGN_LEVELS: LevelDefinition[] = [
     palette: "mountains",
     bossType: "mountains",
     durationSeconds: NORMAL_LEVEL_SECONDS,
+    boatPit: { x: 5850, width: 615, theme: "mountains" },
     pits: [
       [1600, 184],
       [2500, 168],
@@ -1450,8 +1515,8 @@ const CAMPAIGN_LEVELS: LevelDefinition[] = [
       { x: 11000, y: 300, width: 240, height: 22 },
     ],
     bricks: brickClusters([
-      300, 950, 1600, 2400, 3150, 4200, 4800, 5500, 7000, 7900, 9150, 10000,
-      10900, 11900, 12600, 13500,
+      300, 950, 1600, 2400, 3150, 4200, 4800, 7000, 7900, 9150, 10000, 10900,
+      11900, 12600, 13500,
     ]),
     pickupX: 500,
     pickupXs: [4900, 9250],
@@ -1561,6 +1626,7 @@ const CAMPAIGN_LEVELS: LevelDefinition[] = [
     palette: "boss",
     bossType: "final",
     durationSeconds: BOSS_ARENA_SECONDS,
+    boatPit: { x: 10600, width: 600, theme: "boss" },
     pits: [
       [1250, 176],
       [2050, 176],

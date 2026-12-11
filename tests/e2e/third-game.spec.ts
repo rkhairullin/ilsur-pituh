@@ -2,6 +2,16 @@ import { expect, test } from "@playwright/test";
 
 const pagesWithGameClock = new WeakSet<import("@playwright/test").Page>();
 
+async function seedVisualRandom(page: import("@playwright/test").Page) {
+  await page.addInitScript(() => {
+    let seed = 43;
+    Math.random = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  });
+}
+
 async function driveRouteUntil(
   page: import("@playwright/test").Page,
   state: import("@playwright/test").Locator,
@@ -87,6 +97,7 @@ async function driveRouteUntil(
         obstacleX,
         obstacleWidth,
         obstacleY,
+        movingPlatformCount,
       } = await state.evaluate((element) => {
         const { dataset } = element as HTMLElement;
         return {
@@ -120,6 +131,7 @@ async function driveRouteUntil(
           obstacleX: dataset.nextObstacleX,
           obstacleWidth: dataset.nextObstacleWidth,
           obstacleY: dataset.nextObstacleY,
+          movingPlatformCount: dataset.movingPlatformCount,
         };
       });
       if (enemyId !== lastEnemyId) {
@@ -330,7 +342,7 @@ async function driveRouteUntil(
         level !== "3" &&
         (!pitX ||
           Number(x) < Number(pitX) - 250 ||
-          Number(x) > Number(pitX) + Number(pitWidth)) &&
+          Number(x) > Number(pitX) + Number(pitWidth) + 180) &&
         playerX >= Number(enemyX) - 180 &&
         playerX < Number(enemyX) + 42
       ) {
@@ -475,9 +487,9 @@ async function driveRouteUntil(
         jumpsUsed === "1" &&
         !usedSecondJump &&
         pitJumpStartedAt !== null &&
-        now - pitJumpStartedAt >= 150 &&
+        now - pitJumpStartedAt >= 100 &&
         playerX >= nextPit - 220 &&
-        playerX < nextPit + nextPitWidth + 24
+        playerX < nextPit + nextPitWidth + 180
       ) {
         handledPit = pitKey;
         usedSecondJump = true;
@@ -598,7 +610,7 @@ async function driveRouteUntil(
         level !== "3" &&
         onBoat !== "true" &&
         grounded === "true" &&
-        playerX >= nextPit - 80 &&
+        playerX >= nextPit - 150 &&
         playerX < nextPit + 24 &&
         handledPit !== pitKey
       ) {
@@ -624,6 +636,7 @@ async function driveRouteUntil(
         usedSecondJump = false;
       } else if (
         widePit &&
+        Number(movingPlatformCount) === 0 &&
         level !== "3" &&
         onBoat !== "true" &&
         grounded === "false" &&
@@ -885,14 +898,17 @@ test("@visual shows detailed flags and dungeon scenery", async ({ page }) => {
       `${image.name} must have a transparent cutout background`,
     ).toEqual([0, 0, 0, 0]);
   }
+  await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-dungeon-decor.png",
   );
   await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, true, 4100));
+  await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-checkpoint-flag.png",
   );
   await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, true, 20_000));
+  await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-finish-flag.png",
   );
@@ -923,10 +939,127 @@ for (const [levelIndex, biome] of [
       (index) => window.__ilsurE2E?.startAtLevel(index, true, 20_000),
       levelIndex,
     );
+    await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
     await expect(page.locator("#scene")).toHaveScreenshot(
       `third-game-finish-zone-${biome}.png`,
     );
   });
+}
+
+for (const [levelIndex, levelName, theme, pitX] of [
+  [0, "Луга", "meadow", 10100],
+  [1, "Подземелье", "dungeon", 7550],
+  [3, "Горы", "mountains", 5850],
+  [5, "Логово босса", "boss", 10600],
+] as const) {
+  test(`crosses the separated ${levelName} boat route by jumping between boats`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.request.post("/login", {
+      form: {
+        nickname: "Проверка лодок",
+        password: "browser-test-password",
+      },
+    });
+    await page.clock.install();
+    await page.goto("/ilsur-platformer/");
+    await page.evaluate((selectedLevel) => {
+      return window.__ilsurE2E?.startOnBoat(selectedLevel, 0);
+    }, levelIndex);
+
+    const state = page.locator("#game-state");
+    const startingLives = Number(await state.getAttribute("data-lives"));
+    const jumpTo = async (targetBoat: string) => {
+      await page.keyboard.down("ArrowRight");
+      await page.keyboard.down("Space");
+      await page.clock.runFor(80);
+      await page.keyboard.up("Space");
+      try {
+        const horizontalRun =
+          targetBoat.endsWith("boat-3") && levelName === "Горы"
+            ? 420
+            : targetBoat.endsWith("boat-3")
+              ? 600
+              : 280;
+        await page.clock.runFor(horizontalRun);
+      } finally {
+        await page.keyboard.up("ArrowRight");
+      }
+      let landed = false;
+      for (let frame = 0; frame < 36; frame += 1) {
+        await page.clock.runFor(50);
+        if ((await state.getAttribute("data-on-boat-id")) === targetBoat) {
+          landed = true;
+          break;
+        }
+      }
+      expect(landed, `${levelName}: landed on ${targetBoat}`).toBe(true);
+    };
+
+    await expect(state).toHaveAttribute(
+      "data-on-boat-id",
+      `${theme}-pit-${pitX}-boat-1`,
+    );
+    await jumpTo(`${theme}-pit-${pitX}-boat-2`);
+    if (levelName === "Горы") {
+      await page.evaluate((selectedLevel) => {
+        return window.__ilsurE2E?.startOnBoat(selectedLevel, 1);
+      }, levelIndex);
+    }
+    await jumpTo(`${theme}-pit-${pitX}-boat-3`);
+    await expect(state).toHaveAttribute(
+      "data-on-boat-id",
+      `${theme}-pit-${pitX}-boat-3`,
+    );
+    expect(Number(await state.getAttribute("data-lives"))).toBe(startingLives);
+    await expect(state).toHaveAttribute("data-status", "playing");
+  });
+}
+
+for (const [viewportName, width, height] of [
+  ["desktop", 1280, 720],
+  ["landscape-phone", 844, 390],
+] as const) {
+  for (const [levelIndex, levelName, pitX] of [
+    [0, "meadow", 10100],
+    [1, "dungeon", 7550],
+    [3, "mountains", 5850],
+    [5, "boss", 10600],
+  ] as const) {
+    test(`@visual shows spaced ${levelName} boats on ${viewportName}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await seedVisualRandom(page);
+      await page.request.post("/login", {
+        form: {
+          nickname: "Проверка лодок",
+          password: "browser-test-password",
+        },
+      });
+      await page.clock.install();
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/ilsur-platformer/");
+      await page.addStyleTag({
+        content: "#campaign-overlay { display: none !important; }",
+      });
+      await page.evaluate(
+        ({ selectedLevel, cameraX }) =>
+          window.__ilsurE2E?.startAtLevel(selectedLevel, true, cameraX, false),
+        { selectedLevel: levelIndex, cameraX: pitX - 450 },
+      );
+      await expect(page.locator("#game-state")).toHaveAttribute(
+        "data-status",
+        "paused",
+      );
+      await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
+      await expect(page.locator("#scene")).toHaveScreenshot(
+        `third-game-${levelName}-pit-boats-${viewportName}.png`,
+        { animations: "disabled" },
+      );
+    });
+  }
 }
 
 test("@visual renders the winter range and grounded trees", async ({
@@ -950,6 +1083,7 @@ test("@visual renders the winter range and grounded trees", async ({
     "data-status",
     "paused",
   );
+  await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-winter-range.png",
   );
@@ -1183,6 +1317,7 @@ test("a dungeon single jump matches the normal jump height", async ({
 
 test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 540 });
+  await seedVisualRandom(page);
   await page.request.post("/login", {
     form: {
       nickname: "Игрок боссов",
@@ -1190,6 +1325,7 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
     },
   });
   await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/ilsur-platformer/");
   const trimmedBossArt = await page.evaluate(async () => {
     const urls = window.__ilsurE2E?.bossArtUrls();
@@ -1673,6 +1809,7 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     const hidePausedOverlay = await page.addStyleTag({
       content: "#campaign-overlay { display: none !important; }",
     });
+    await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
     await expect(page).toHaveScreenshot("third-game-castle-entry.png", {
       clip: { x: 975, y: 320, width: 270, height: 285 },
       maxDiffPixels: 60,

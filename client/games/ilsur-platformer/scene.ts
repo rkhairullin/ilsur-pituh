@@ -2386,6 +2386,153 @@ export function drawTerrainTile(
   }
 }
 
+export const PIT_LIQUID_SURFACE_OFFSET = 6;
+
+type PitLiquidStyle = {
+  depth: string;
+  surface: string;
+  highlight: string;
+  effect: "ripples" | "lava-bubbles" | "ice-shards" | "acid-bubbles";
+};
+
+const pitLiquidStyles: Partial<Record<LevelPalette, PitLiquidStyle>> = {
+  meadow: {
+    depth: "#07516d",
+    surface: "#38bfc1",
+    highlight: "#c4f5e5",
+    effect: "ripples",
+  },
+  dungeon: {
+    depth: "#601c2b",
+    surface: "#e84b2d",
+    highlight: "#ffc34d",
+    effect: "lava-bubbles",
+  },
+  mountains: {
+    depth: "#154c78",
+    surface: "#48b9df",
+    highlight: "#e5fbff",
+    effect: "ice-shards",
+  },
+  boss: {
+    depth: "#1e522f",
+    surface: "#52bd43",
+    highlight: "#c9f66b",
+    effect: "acid-bubbles",
+  },
+};
+
+export function drawPitLiquids(
+  context: CanvasRenderingContext2D,
+  level: ReturnType<typeof currentLevel>,
+  cameraX: number,
+  cameraY: number,
+  worldTime: number,
+  reducedMotion: boolean,
+) {
+  const style = pitLiquidStyles[level.palette];
+  if (!style) return;
+  const surfaceY = level.groundY + PIT_LIQUID_SURFACE_OFFSET;
+  const bodyY = surfaceY - 2;
+  const animationTime = reducedMotion ? 0 : worldTime;
+
+  for (const [pitIndex, pit] of level.pits.entries()) {
+    if (pit.width <= 128) continue;
+    const left = Math.max(pit.x, cameraX - 8);
+    const right = Math.min(pit.x + pit.width, cameraX + VIEW_WIDTH + 8);
+    if (left >= right) continue;
+
+    context.fillStyle = style.depth;
+    context.fillRect(left, bodyY, right - left, VIEW_HEIGHT + cameraY - bodyY);
+
+    const segmentWidth = 72;
+    for (
+      let segmentX = Math.floor(left / segmentWidth) * segmentWidth;
+      segmentX < right;
+      segmentX += segmentWidth
+    ) {
+      const wave = reducedMotion
+        ? 0
+        : Math.round(
+            Math.sin(animationTime * 2.2 + segmentX * 0.035 + pitIndex) * 2,
+          );
+      const visibleX = Math.max(left, segmentX);
+      const visibleRight = Math.min(right, segmentX + segmentWidth - 3);
+      if (visibleRight <= visibleX) continue;
+      context.fillStyle = style.surface;
+      context.fillRect(visibleX, surfaceY + wave, visibleRight - visibleX, 3);
+      context.fillStyle = style.highlight;
+      context.fillRect(
+        visibleX + Math.min(8, visibleRight - visibleX - 1),
+        surfaceY + wave + 3,
+        Math.max(1, Math.min(18, visibleRight - visibleX - 9)),
+        2,
+      );
+    }
+
+    if (style.effect === "ripples") {
+      for (let ripple = 0; ripple < 3; ripple += 1) {
+        const drift = reducedMotion
+          ? 0
+          : animationTime * 34 + ripple * (pit.width / 3);
+        const rippleX = pit.x + (drift % pit.width);
+        if (rippleX < left || rippleX + 24 > right) continue;
+        context.fillStyle = style.highlight;
+        context.fillRect(rippleX, surfaceY + 16 + ripple * 13, 24, 2);
+      }
+    } else if (style.effect === "ice-shards") {
+      for (let shard = 0; shard < 3; shard += 1) {
+        const drift = reducedMotion
+          ? shard * 84
+          : (animationTime * 22 + shard * (pit.width / 3)) % pit.width;
+        const centerX = pit.x + drift;
+        const shardY = surfaceY + 18 + shard * 22;
+        if (centerX < left + 8 || centerX > right - 8) continue;
+        polygon(
+          context,
+          [
+            [centerX - 8, shardY + 4],
+            [centerX - 3, shardY - 3],
+            [centerX + 2, shardY],
+            [centerX + 8, shardY + 5],
+          ],
+          style.highlight,
+        );
+      }
+    } else {
+      for (let bubble = 0; bubble < 4; bubble += 1) {
+        const verticalRange = VIEW_HEIGHT - surfaceY - 24;
+        const rise = reducedMotion
+          ? bubble * 42
+          : (animationTime * (style.effect === "lava-bubbles" ? 30 : 40) +
+              bubble * (verticalRange / 4)) %
+            verticalRange;
+        const bubbleY = VIEW_HEIGHT - 12 - rise;
+        const drift = reducedMotion
+          ? bubble * 72
+          : (animationTime * 13 + bubble * (pit.width / 4)) % pit.width;
+        const bubbleX = pit.x + drift;
+        if (bubbleY < surfaceY + 8 || bubbleX < left || bubbleX > right - 6)
+          continue;
+        context.fillStyle = style.surface;
+        context.beginPath();
+        context.ellipse(
+          bubbleX,
+          bubbleY,
+          4 + (bubble % 2),
+          3 + (bubble % 2),
+          0,
+          0,
+          Math.PI * 2,
+        );
+        context.fill();
+        context.fillStyle = style.highlight;
+        context.fillRect(bubbleX - 1, bubbleY - 2, 2, 2);
+      }
+    }
+  }
+}
+
 function drawTerrainPlatform(
   context: CanvasRenderingContext2D,
   platform: { x: number; y: number; width: number; height: number },
@@ -3195,6 +3342,14 @@ export function drawPlatformerScene(
       state.cameraX,
     );
   }
+  drawPitLiquids(
+    context,
+    level,
+    state.cameraX,
+    state.cameraY,
+    state.worldTime,
+    state.reducedMotion,
+  );
   for (const cloud of level.bounceClouds) {
     if (cloud.id === state.disruptedCloudId) continue;
     if (
@@ -3224,7 +3379,7 @@ export function drawPlatformerScene(
     drawPipe(context, pipe, level.palette === "mountains");
 
   for (const boat of state.movingPlatforms) {
-    if (
+    const drewBoat =
       drawStandaloneSprite(
         context,
         "boat",
@@ -3244,17 +3399,45 @@ export function drawPlatformerScene(
         boat.y - 8,
         boat.width,
         32,
-      )
-    ) {
-      continue;
+      );
+    if (!drewBoat) {
+      context.fillStyle = "#9e6044";
+      context.fillRect(boat.x, boat.y, boat.width, 14);
+      context.fillStyle = "#e3a45e";
+      context.fillRect(boat.x + 8, boat.y + 3, boat.width - 16, 4);
+      context.fillStyle = "#5d4565";
+      context.fillRect(boat.x + 18, boat.y + 14, 8, 8);
+      context.fillRect(boat.x + boat.width - 26, boat.y + 14, 8, 8);
     }
-    context.fillStyle = "#9e6044";
-    context.fillRect(boat.x, boat.y, boat.width, 14);
-    context.fillStyle = "#e3a45e";
-    context.fillRect(boat.x + 8, boat.y + 3, boat.width - 16, 4);
-    context.fillStyle = "#5d4565";
-    context.fillRect(boat.x + 18, boat.y + 14, 8, 8);
-    context.fillRect(boat.x + boat.width - 26, boat.y + 14, 8, 8);
+    if (boat.theme === "meadow") {
+      context.fillStyle = "#f6d65b";
+      context.fillRect(boat.x + 25, boat.y + 4, 8, 8);
+      context.fillRect(boat.x + boat.width - 33, boat.y + 4, 8, 8);
+      context.fillStyle = "#4b9a54";
+      context.fillRect(boat.x + 28, boat.y + 11, 3, 8);
+      context.fillRect(boat.x + boat.width - 30, boat.y + 11, 3, 8);
+    } else if (boat.theme === "dungeon") {
+      context.fillStyle = "#b887e8";
+      context.fillRect(boat.x + boat.width / 2 - 5, boat.y + 2, 10, 5);
+      context.fillRect(boat.x + boat.width / 2 - 7, boat.y + 7, 14, 5);
+      context.fillStyle = "#704d97";
+      context.fillRect(boat.x + boat.width / 2 - 5, boat.y + 12, 10, 8);
+    } else if (boat.theme === "mountains") {
+      context.fillStyle = "#eef7ff";
+      context.fillRect(boat.x + 12, boat.y + 2, boat.width - 24, 6);
+      context.fillRect(boat.x + 30, boat.y + 8, 15, 4);
+      context.fillRect(boat.x + boat.width - 48, boat.y + 8, 10, 3);
+    } else if (boat.theme === "boss") {
+      const center = boat.x + boat.width / 2;
+      context.fillStyle = "#292638";
+      context.fillRect(boat.x + 14, boat.y + 3, boat.width - 28, 9);
+      context.fillStyle = "#9c344e";
+      context.fillRect(center - 12, boat.y + 2, 24, 11);
+      context.fillStyle = "#ff9f55";
+      context.fillRect(center - 3, boat.y + 4, 6, 5);
+      context.fillRect(boat.x + 25, boat.y + 5, 5, 3);
+      context.fillRect(boat.x + boat.width - 30, boat.y + 5, 5, 3);
+    }
   }
 
   for (const hazard of level.fireHazards) {

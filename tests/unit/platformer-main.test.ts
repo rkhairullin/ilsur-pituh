@@ -270,6 +270,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
         cameraX?: number,
         includeBoss?: boolean,
       ): Promise<void>;
+      startOnBoat(levelIndex: number, boatIndex: number): Promise<void>;
       showJellyfishBubbleAtSurface(): void;
       startAtBossCheckpoint(
         levelIndex: number,
@@ -301,6 +302,14 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(biomeArtUrls["snow-mountain-a"]).toContain("snow-mountain-a.webp");
   expect(biomeArtUrls["boss-skull"]).toContain("boss-skull.webp");
   await e2eWindow.__ilsurE2E!.startAtLevel(0, true);
+  await expect(e2eWindow.__ilsurE2E!.startOnBoat(0, 99)).rejects.toThrow(
+    "Лодка для теста не найдена",
+  );
+  await e2eWindow.__ilsurE2E!.startOnBoat(0, 0);
+  harness.advance(0);
+  expect(e2eWindow.__ilsurE2E).toBeDefined();
+  expect(harness.output.dataset.status).toBe("playing");
+  expect(Number(harness.output.dataset.playerX)).toBeGreaterThan(0);
   expect(() => e2eWindow.__ilsurE2E!.showJellyfishBubbleAtSurface()).toThrow(
     "Тестовый пузырь доступен только на водном уровне",
   );

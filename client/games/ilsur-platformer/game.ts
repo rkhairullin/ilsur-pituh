@@ -359,7 +359,7 @@ export function getSubmersion(player: Player, level = LEVELS[0]!) {
 function createMovingPlatforms(definitions: MovingPlatformDefinition[]) {
   return definitions.map((platform) => ({
     ...platform,
-    direction: 1 as const,
+    direction: platform.initialDirection ?? (1 as const),
   }));
 }
 

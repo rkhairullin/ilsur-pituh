@@ -51,6 +51,7 @@ declare global {
         cameraX?: number,
         includeBoss?: boolean,
       ): Promise<void>;
+      startOnBoat(levelIndex: number, boatIndex: number): Promise<void>;
       showJellyfishBubbleAtSurface(): void;
       showSnowmanSnowball(): void;
       showBossPose(
@@ -232,6 +233,28 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       );
       game.player.x = game.cameraX + 140;
       if (paused) game.campaign.status = "paused";
+      previousFrameTime = null;
+      updateStatus();
+    },
+    async startOnBoat(levelIndex, boatIndex) {
+      const level = LEVELS[levelIndex];
+      const boat = level?.movingPlatforms[boatIndex];
+      if (!level || !boat) throw new Error("Лодка для теста не найдена");
+      await preloadSceneArtwork();
+      game = createGameState(0, { levelIndex, checkpointIndex: 0 });
+      game.enemies = game.enemies.filter((enemy) => enemy.kind !== "boss");
+      game.cameraX = Math.floor(
+        Math.max(
+          0,
+          Math.min(boat.x - VIEW_WIDTH / 2, level.worldWidth - VIEW_WIDTH),
+        ),
+      );
+      const currentBoat = game.movingPlatforms[boatIndex]!;
+      game.player.x =
+        currentBoat.x + currentBoat.width - game.player.width - 15;
+      game.player.y = currentBoat.y - game.player.height;
+      game.player.grounded = true;
+      game.campaign.status = "playing";
       previousFrameTime = null;
       updateStatus();
     },
