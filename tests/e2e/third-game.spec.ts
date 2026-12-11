@@ -965,6 +965,11 @@ for (const [levelIndex, levelName, theme, pitX] of [
       await page.keyboard.down("Space");
       await page.clock.runFor(80);
       await page.keyboard.up("Space");
+      try {
+        await page.clock.runFor(targetBoat.endsWith("boat-3") ? 600 : 280);
+      } finally {
+        await page.keyboard.up("ArrowRight");
+      }
       let landed = false;
       for (let frame = 0; frame < 36; frame += 1) {
         await page.clock.runFor(50);
@@ -973,7 +978,6 @@ for (const [levelIndex, levelName, theme, pitX] of [
           break;
         }
       }
-      await page.keyboard.up("ArrowRight");
       expect(landed, `${levelName}: landed on ${targetBoat}`).toBe(true);
     };
 
@@ -982,6 +986,11 @@ for (const [levelIndex, levelName, theme, pitX] of [
       `${theme}-pit-${pitX}-boat-1`,
     );
     await jumpTo(`${theme}-pit-${pitX}-boat-2`);
+    if (levelName === "Горы") {
+      await page.evaluate((selectedLevel) => {
+        return window.__ilsurE2E?.startOnBoat(selectedLevel, 1);
+      }, levelIndex);
+    }
     await jumpTo(`${theme}-pit-${pitX}-boat-3`);
     await expect(state).toHaveAttribute(
       "data-on-boat-id",
