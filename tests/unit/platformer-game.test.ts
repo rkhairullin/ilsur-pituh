@@ -1845,6 +1845,16 @@ test("only fireballs can defeat a visible pipe flower", () => {
 
   expect(fireState.enemies).not.toContain(fireFlower);
   expect(fireState.enemyDefeats).toBe(1);
+  expect(fireState.defeatedEnemies).toHaveLength(1);
+  expect(fireState.defeatedEnemies[0]).toMatchObject({
+    kind: "pipe-flower",
+    defeatTimeRemaining: 0.72,
+    defeatVelocityX: 190,
+  });
+  for (let frame = 0; frame < 15; frame += 1)
+    stepGame(fireState, neutral, 0.05);
+  expect(fireState.defeatedEnemies).toHaveLength(0);
+  expect(fireState.enemyDefeats).toBe(1);
 });
 
 test("damage downgrades fire to large and large to small; small damage costs a life", () => {
@@ -1949,6 +1959,8 @@ test("mountain snowmen stand on solid surfaces and throw arcing snowballs toward
   );
   expect(snowmen).toHaveLength(4);
   for (const snowman of snowmen) {
+    expect(snowman.width).toBe(58);
+    expect(snowman.height).toBe(68);
     expect(snowman.patrolDistance).toBe(0);
     expect(
       mountainLevel.platforms.some(
@@ -2010,12 +2022,14 @@ test("keeps a snowman spawn unchanged when a mountainous level has no usable pla
     enemyKinds: ["snowman"],
   });
   expect(
-    level.platforms.filter((platform) => platform.width >= 48),
+    level.platforms.filter((platform) => platform.width >= 58),
   ).toHaveLength(0);
   expect(level.enemies.find((enemy) => enemy.kind === "snowman")).toMatchObject(
     {
       x: 500,
-      y: level.groundY - 42,
+      y: level.groundY - 68,
+      width: 58,
+      height: 68,
     },
   );
 });

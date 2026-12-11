@@ -29,6 +29,7 @@ class Canvas extends Element {
     save: vi.fn(),
     translate: vi.fn(),
     scale: vi.fn(),
+    rotate: vi.fn(),
     setTransform: vi.fn(),
     beginPath: vi.fn(),
     moveTo: vi.fn(),
@@ -282,6 +283,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
       ): void;
       freezeSceneAnimations(): void;
       showSnowmanSnowball(): void;
+      showPipeFlowerDefeatAtEdge(): void;
       bossArenaContents(): { visibleBricks: number; visiblePipes: number };
     };
   };
@@ -302,6 +304,9 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(biomeArtUrls["snow-mountain-a"]).toContain("snow-mountain-a.webp");
   expect(biomeArtUrls["boss-skull"]).toContain("boss-skull.webp");
   await e2eWindow.__ilsurE2E!.startAtLevel(0, true);
+  expect(() =>
+    e2eWindow.__ilsurE2E!.showPipeFlowerDefeatAtEdge(),
+  ).not.toThrow();
   await expect(e2eWindow.__ilsurE2E!.startOnBoat(0, 99)).rejects.toThrow(
     "Лодка для теста не найдена",
   );

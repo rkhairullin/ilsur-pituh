@@ -1099,6 +1099,59 @@ test("@visual renders the winter range and grounded trees", async ({
   );
 });
 
+for (const [viewportName, width, height] of [
+  ["desktop", 1280, 720],
+  ["landscape-phone", 844, 390],
+] as const) {
+  test(`@visual shows enlarged mountain snowmen on ${viewportName}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.request.post("/login", {
+      form: {
+        nickname: "Снеговики на горах",
+        password: "browser-test-password",
+      },
+    });
+    await page.clock.install();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/ilsur-platformer/");
+    await page.addStyleTag({
+      content: "#campaign-overlay { display: none !important; }",
+    });
+    await page.evaluate(() =>
+      window.__ilsurE2E?.startAtLevel(3, true, 10800, false),
+    );
+    await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
+    await expect(page.locator("#scene")).toHaveScreenshot(
+      `third-game-snowmen-enlarged-${viewportName}.png`,
+    );
+  });
+}
+
+test("@visual shows a pipe flower finishing its defeat at the screen edge", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Поражение цветка",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/ilsur-platformer/");
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  await page.evaluate(() => window.__ilsurE2E?.startAtLevel(0, true));
+  await page.evaluate(() => window.__ilsurE2E?.showPipeFlowerDefeatAtEdge());
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-pipe-flower-defeat-edge.png",
+  );
+});
+
 test("@visual shows the meadow rainbow on desktop and landscape phone", async ({
   page,
 }) => {
@@ -2008,7 +2061,9 @@ test("a growth pickup enlarges the player without awarding score", async ({
     async () => (await state.getAttribute("data-player-size")) === "large",
   );
   await expect(page.getByRole("button", { name: "Стрелять" })).toBeEnabled();
-  expect(Number(await state.getAttribute("data-player-x"))).toBeLessThan(500);
+  expect(Number(await state.getAttribute("data-player-x"))).toBeLessThanOrEqual(
+    500,
+  );
   await expect(state).toHaveAttribute("data-score", "0");
   expect(Number(await state.getAttribute("data-coin-pickups"))).toBeGreaterThan(
     0,

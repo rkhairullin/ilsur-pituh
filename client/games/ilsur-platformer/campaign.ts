@@ -634,7 +634,7 @@ export function createLevel(options: {
     const kind = options.enemyKinds?.[index];
     const patrolDistance = kind === "snowman" ? 0 : 100 + (index % 3) * 28;
     const isPipeFlower = options.enemyKinds?.[index] === "pipe-flower";
-    const enemyWidth = kind === "snowman" ? 48 : 42;
+    const enemyWidth = kind === "snowman" ? 58 : 42;
     const isSafe = (candidate: number) =>
       candidate >= 100 &&
       candidate < worldWidth - 100 &&
@@ -835,9 +835,11 @@ export function createLevel(options: {
                     ? 160
                     : kind === "jellyfish"
                       ? 190
-                      : 42),
-          width: kind === "snowman" ? 48 : 42,
-          height: kind === "snowman" ? 56 : 42,
+                      : kind === "snowman"
+                        ? 68
+                        : 42),
+          width: kind === "snowman" ? 58 : 42,
+          height: kind === "snowman" ? 68 : 42,
           patrolDistance: kind === "snowman" ? 0 : 100 + (index % 3) * 28,
           speed:
             kind === "snowman"

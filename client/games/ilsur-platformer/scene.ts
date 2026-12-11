@@ -1,5 +1,6 @@
 import {
   FLAGPOLE_HEIGHT,
+  PIPE_FLOWER_DEFEAT_ANIMATION_SECONDS,
   VIEW_HEIGHT,
   VIEW_WIDTH,
   type GameState,
@@ -1542,7 +1543,17 @@ function drawSnowman(
   enemy: Enemy,
   reducedMotion: boolean,
 ) {
-  const { x, y, width, height } = enemy;
+  const scale = Math.min(enemy.width / 48, enemy.height / 56);
+  context.save();
+  context.translate(
+    enemy.x + (enemy.width - 48 * scale) / 2,
+    enemy.y + enemy.height - 56 * scale,
+  );
+  context.scale(scale, scale);
+  const x = 0;
+  const y = 0;
+  const width = 48;
+  const height = 56;
   const snow = enemy.flashSeconds > 0 ? "#ffffff" : "#f4fbff";
   const shade = enemy.flashSeconds > 0 ? "#ffffff" : "#b8d7e8";
   const outline = "#263852";
@@ -1605,6 +1616,56 @@ function drawSnowman(
       "#83cde2",
     );
   }
+  context.restore();
+}
+
+function drawDefeatedPipeFlower(
+  context: CanvasRenderingContext2D,
+  enemy: Enemy & { defeatTimeRemaining: unknown },
+) {
+  const remaining = Number(enemy.defeatTimeRemaining);
+  const duration = PIPE_FLOWER_DEFEAT_ANIMATION_SECONDS;
+  const progress = Math.max(0, Math.min(1, 1 - remaining / duration));
+  const width = enemy.width + 12;
+  const height = enemy.height + 10;
+  const centerX = enemy.x + enemy.width / 2;
+  const centerY = enemy.y + enemy.height / 2;
+
+  context.save();
+  context.globalAlpha = 1 - progress;
+  context.translate(centerX, centerY);
+  context.rotate(progress * Math.PI * 2.1);
+  const drewFlower = drawStandaloneSprite(
+    context,
+    "pipe-flower",
+    -width / 2,
+    -height / 2,
+    width,
+    height,
+    "bottom",
+  );
+  if (!drewFlower) {
+    context.fillStyle = "#238443";
+    context.fillRect(-3, 0, 6, 20);
+    context.fillStyle = "#ef668e";
+    context.fillRect(-20, -12, 14, 14);
+    context.fillRect(6, -12, 14, 14);
+    context.fillRect(-12, -22, 24, 18);
+    context.fillStyle = "#f4cb62";
+    context.fillRect(-4, -17, 8, 9);
+  }
+  context.restore();
+
+  const sparkleFade = Math.max(0, 1 - progress * 1.35);
+  if (sparkleFade <= 0) return;
+  context.save();
+  context.globalAlpha = sparkleFade;
+  context.fillStyle = "#f4cb62";
+  const drift = progress * 20;
+  context.fillRect(centerX - 20 - drift, centerY - 18 - drift, 5, 5);
+  context.fillRect(centerX + 14 + drift, centerY - 26 - drift * 0.4, 4, 4);
+  context.fillRect(centerX + 22 + drift * 0.5, centerY + 8 + drift, 5, 5);
+  context.restore();
 }
 
 function drawSnowball(context: CanvasRenderingContext2D, x: number, y: number) {
@@ -3666,6 +3727,10 @@ export function drawPlatformerScene(
       if (enemy.flashSeconds > 0) context.filter = "brightness(1.8)";
       drawSnowman(context, enemy, state.reducedMotion);
       context.restore();
+      continue;
+    }
+    if (enemy.kind === "pipe-flower" && "defeatTimeRemaining" in enemy) {
+      drawDefeatedPipeFlower(context, enemy);
       continue;
     }
     if (enemy.kind === "boss") {

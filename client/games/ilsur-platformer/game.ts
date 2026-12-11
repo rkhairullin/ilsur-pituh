@@ -47,6 +47,7 @@ const PLAYER_HURT_COOLDOWN_SECONDS = 4.5;
 const PIPE_FLOWER_CYCLE_SECONDS = 4.8;
 const PIPE_FLOWER_TRANSITION_SECONDS = 0.75;
 const ENEMY_DEFEAT_ANIMATION_SECONDS = 0.48;
+export const PIPE_FLOWER_DEFEAT_ANIMATION_SECONDS = 0.72;
 export const SCORE_VALUES = {
   coin: 100,
   enemy: 200,
@@ -703,9 +704,13 @@ function damageEnemy(
   state.enemies = state.enemies.filter((item) => item.id !== enemy.id);
   state.defeatedEnemies.push({
     ...enemy,
-    defeatTimeRemaining: ENEMY_DEFEAT_ANIMATION_SECONDS,
-    defeatVelocityX: knockbackDirection * 220,
-    defeatVelocityY: -250,
+    defeatTimeRemaining:
+      enemy.kind === "pipe-flower"
+        ? PIPE_FLOWER_DEFEAT_ANIMATION_SECONDS
+        : ENEMY_DEFEAT_ANIMATION_SECONDS,
+    defeatVelocityX:
+      knockbackDirection * (enemy.kind === "pipe-flower" ? 190 : 220),
+    defeatVelocityY: enemy.kind === "pipe-flower" ? -205 : -250,
   });
   state.enemyDefeats += 1;
   state.score += SCORE_VALUES.enemy;

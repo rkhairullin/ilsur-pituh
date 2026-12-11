@@ -1971,15 +1971,119 @@ test("renders a crisp, grounded snowman silhouette inside its hitbox", () => {
 
   drawPlatformerScene(context, 960, 540, state);
 
-  expect(fillRect).toHaveBeenCalledWith(308, 402, 32, 3);
+  expect(context.translate).toHaveBeenCalledWith(
+    snowman.x,
+    expect.closeTo(snowman.y + 1 / 3),
+  );
+  expect(context.scale).toHaveBeenCalledWith(58 / 48, 58 / 48);
   const silhouetteRects = fillRect.mock.calls.filter(
     ([x, y, width, height]) =>
-      x >= snowman.x &&
-      x + width <= snowman.x + snowman.width &&
-      y >= snowman.y &&
-      y + height <= snowman.y + snowman.height,
+      x >= 0 && x + width <= 48 && y >= 0 && y + height <= 56,
   );
   expect(silhouetteRects.length).toBeGreaterThan(20);
+  expect(snowman.width).toBe(58);
+  expect(snowman.height).toBe(68);
+});
+
+test("animates a defeated pipe flower beyond the pipe and screen edge", () => {
+  const context = makeContext();
+  Object.defineProperty(context, "drawImage", { value: undefined });
+  const state = createGameState();
+  const flower = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "pipe-flower")!,
+  );
+  flower.x = 930;
+  flower.y = 180;
+  state.enemies = [];
+  state.defeatedEnemies = [
+    {
+      ...flower,
+      defeatTimeRemaining: 0.45,
+      defeatVelocityX: 190,
+      defeatVelocityY: -205,
+    },
+  ];
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.rotate).toHaveBeenCalledWith(
+    expect.closeTo((1 - 0.45 / 0.72) * Math.PI * 2.1),
+  );
+  expect(context.fillRect).toHaveBeenCalledWith(
+    expect.closeTo(923.5),
+    expect.closeTo(175.5),
+    5,
+    5,
+  );
+});
+
+test("fades the pipe flower sparkles before removing the defeated sprite", () => {
+  const context = makeContext();
+  Object.defineProperty(context, "drawImage", { value: undefined });
+  const state = createGameState();
+  const flower = runtimeEnemy(
+    LEVELS[0]!.enemies.find((enemy) => enemy.kind === "pipe-flower")!,
+  );
+  state.enemies = [];
+  state.defeatedEnemies = [
+    {
+      ...flower,
+      defeatTimeRemaining: 0.1,
+      defeatVelocityX: 190,
+      defeatVelocityY: -205,
+    },
+  ];
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.rotate).toHaveBeenCalled();
+  expect(context.save).toHaveBeenCalled();
+});
+
+test("falls back to an axis-aligned firebar when canvas rotation is unavailable", () => {
+  const context = makeContext();
+  Object.defineProperty(context, "rotate", { value: undefined });
+
+  drawPlatformerScene(context, 960, 540, createGameState());
+
+  expect(context.fillRect).toHaveBeenCalled();
+});
+
+test("draws the loaded pipe flower sprite during its defeat animation", async () => {
+  vi.resetModules();
+  vi.stubGlobal(
+    "Image",
+    class {
+      complete = true;
+      naturalWidth = 128;
+      naturalHeight = 128;
+      set src(_value: string) {}
+    },
+  );
+  try {
+    const { drawPlatformerScene: drawLoadedScene } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    const context = makeContext();
+    const state = createGameState();
+    const flower = runtimeEnemy(
+      LEVELS[0]!.enemies.find((enemy) => enemy.kind === "pipe-flower")!,
+    );
+    state.enemies = [];
+    state.defeatedEnemies = [
+      {
+        ...flower,
+        defeatTimeRemaining: 0.45,
+        defeatVelocityX: 190,
+        defeatVelocityY: -205,
+      },
+    ];
+
+    drawLoadedScene(context, 960, 540, state);
+
+    expect(context.drawImage).toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 test("shows the boss taunt and the active lightning strike lane", () => {
