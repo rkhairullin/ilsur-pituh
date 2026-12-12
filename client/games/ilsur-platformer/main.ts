@@ -88,6 +88,7 @@ declare global {
       enemyCounts(): Record<string, number>;
       prepareRatPitFall(): void;
       prepareGolemSlam(): void;
+      stabilizeDungeonSlamScreenshot(): void;
       dungeonCombatState(): {
         cameraX: number;
         enemies: Array<{
@@ -299,6 +300,25 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       game.player.grounded = true;
       golem.attackCooldown = 0;
       golem.windupSeconds = 0.01;
+    },
+    stabilizeDungeonSlamScreenshot() {
+      const golem = game.enemies.find((enemy) => enemy.kind === "golem");
+      if (!golem) throw new Error("Dungeon golem is unavailable");
+      sceneAnimationsFrozen = true;
+      game.campaign.status = "paused";
+      game.campaign.remainingSeconds = 420;
+      game.worldTime = 0;
+      golem.age = 0;
+      golem.specialAttackSeconds = 0.21;
+      game.enemies = [golem];
+      game.enemyProjectiles = [150, 480, 810].map((offset) => ({
+        x: game.cameraX + offset,
+        y: 250,
+        velocityX: 0,
+        velocityY: 0,
+        kind: "stalactite" as const,
+      }));
+      drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
     },
     dungeonCombatState() {
       return {
@@ -568,6 +588,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
     },
     freezeSceneAnimations() {
+      sceneAnimationsFrozen = true;
       game.campaign.status = "paused";
       game.worldTime = 0;
       for (const enemy of [...game.enemies, ...game.defeatedEnemies])
@@ -758,6 +779,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 let previousFrameTime: number | null = null;
+let sceneAnimationsFrozen = false;
 
 function updateStatus() {
   const musicTrack = platformerTrackForLevel(
@@ -847,7 +869,7 @@ function renderFrame(now: number) {
   const speedScale = getTouchSpeedScale(touchActive);
   const controls = readControls(input);
   const previousAudioFrame = platformerSoundFrame(game);
-  if (!storyIntro.isActive)
+  if (!storyIntro.isActive && !sceneAnimationsFrozen)
     stepGame(game, controls, elapsedSeconds, speedScale);
   const currentAudioFrame = platformerSoundFrame(game);
   const musicTransition = platformerMusicTransition(

@@ -60,6 +60,7 @@ class Canvas extends Element {
     fillStyle: "",
     fillRect: vi.fn(),
     fillText: vi.fn(),
+    drawImage: vi.fn(),
     restore: vi.fn(),
   };
 
@@ -254,6 +255,28 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   expect(harness.buttons[1]?.getAttribute("aria-pressed")).toBe("false");
   harness.advance(1000);
   expect(harness.requestAnimationFrame).toHaveBeenCalledTimes(6);
+});
+
+test("stabilizes the dungeon golem screenshot with three stalactites", async () => {
+  const harness = await mount({ e2eTest: true });
+  const e2eWindow = harness.window as EventTarget & {
+    __ilsurE2E?: {
+      startAtLevel(levelIndex: number, paused?: boolean): Promise<void>;
+      prepareGolemSlam(): void;
+      stabilizeDungeonSlamScreenshot(): void;
+      clearEnemies(): void;
+    };
+  };
+  await e2eWindow.__ilsurE2E!.startAtLevel(1, true);
+  e2eWindow.__ilsurE2E!.prepareGolemSlam();
+  expect(() =>
+    e2eWindow.__ilsurE2E!.stabilizeDungeonSlamScreenshot(),
+  ).not.toThrow();
+  expect(harness.canvas.context.fillRect).toHaveBeenCalled();
+  e2eWindow.__ilsurE2E!.clearEnemies();
+  expect(() => e2eWindow.__ilsurE2E!.stabilizeDungeonSlamScreenshot()).toThrow(
+    "Dungeon golem is unavailable",
+  );
 });
 
 test("uses a 2x backing store on Retina without changing game coordinates", async () => {

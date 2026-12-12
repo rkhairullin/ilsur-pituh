@@ -1116,6 +1116,7 @@ test("dungeon rats fall into pits and golem slams drop three local stalactites",
     },
   });
   await page.clock.install();
+  await seedVisualRandom(page);
   await page.goto("/ilsur-platformer/");
   await page.addStyleTag({
     content: "#campaign-overlay { display: none !important; }",
@@ -1143,7 +1144,9 @@ test("dungeon rats fall into pits and golem slams drop three local stalactites",
     expect(stalactite.x).toBeGreaterThanOrEqual(slam!.cameraX + 16);
     expect(stalactite.x).toBeLessThan(slam!.cameraX + 960 - 16);
   }
-  await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
+  await page.evaluate(() =>
+    window.__ilsurE2E?.stabilizeDungeonSlamScreenshot(),
+  );
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-dungeon-golem-slam.png",
   );
