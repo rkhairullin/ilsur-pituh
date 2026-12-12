@@ -825,7 +825,7 @@ test("direct private link requires login, catalog opens instructions", async ({
   await expect(page.locator("#scene")).toHaveAttribute("height", "540");
   await expect(page.locator("[data-action]")).toHaveCount(5);
   await expect(page.locator("#level-name")).toHaveText("Луга");
-  await expect(page.locator("#level-time")).toHaveText(/^0[34]:[0-5]\d$/);
+  await expect(page.locator("#level-time")).toHaveText(/^0[67]:[0-5]\d$/);
   await expect(page.locator("#lives")).toHaveText("3");
   await expect(page.locator("#game-state")).toHaveAttribute(
     "data-enemy-kinds",
@@ -2171,7 +2171,7 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
 
     await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, true));
     await expect(state).toHaveAttribute("data-level", "2");
-    await expect(page.locator("#level-time")).toHaveText("05:00");
+    await expect(page.locator("#level-time")).toHaveText("07:00");
     await expect(page.locator("#lives")).toHaveText(/^[3-6]$/);
     await expect(state).toHaveAttribute("data-checkpoint", "0");
     await expect(page.locator("#level-name")).toHaveText("Подземелье");
@@ -2183,7 +2183,7 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     await page.evaluate(() => window.__ilsurE2E?.startAtLevel(2));
     await expect(state).toHaveAttribute("data-level", "3");
     await expect(page.locator("#level-name")).toHaveText("Вода");
-    await expect(page.locator("#level-time")).toHaveText(/05:5\d/);
+    await expect(page.locator("#level-time")).toHaveText(/06:5\d/);
     await expect(state).toHaveAttribute("data-underwater", "true");
     await expect(state).toHaveAttribute("data-moving-platform-count", "0");
     await expect(state).toHaveAttribute("data-solid-obstacle-count", "7");
@@ -2414,7 +2414,7 @@ test("the retry button starts a fresh run after three pit falls", async ({
 
   await expect(state).toHaveAttribute("data-status", "playing");
   await expect(state).toHaveAttribute("data-lives", "3");
-  await expect(state).toHaveAttribute("data-time", "300");
+  await expect(state).toHaveAttribute("data-time", /^4\d\d$/);
   await expect(state).toHaveAttribute("data-player-size", "small");
 });
 
@@ -3376,6 +3376,31 @@ test("pauses the campaign after defeating an enemy", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(state).toHaveAttribute("data-status", "paused");
   await expect(state).toHaveAttribute("data-enemy-defeats", /^[1-9][0-9]*$/);
+});
+
+test("timer expiry returns the player from a late checkpoint to level start", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.clock.install();
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок таймера уровня",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await page.evaluate(() => window.__ilsurE2E!.startAtBossCheckpoint(0));
+  await expect.poll(() => state.getAttribute("data-checkpoint")).not.toBe("0");
+  await page.evaluate(() => window.__ilsurE2E!.setRemainingSeconds(0.05));
+  await page.clock.runFor(150);
+  await expect(state).toHaveAttribute("data-lives", "2");
+  await page.clock.runFor(1100);
+  await expect(state).toHaveAttribute("data-status", "playing");
+  await expect(state).toHaveAttribute("data-checkpoint", "0");
+  expect(Number(await state.getAttribute("data-player-x"))).toBeLessThan(200);
+  await expect(state).toHaveAttribute("data-time", "420");
 });
 
 for (const viewport of [

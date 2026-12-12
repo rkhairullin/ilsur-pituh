@@ -61,6 +61,7 @@ declare global {
       ): Promise<void>;
       setPlayerSize(size: "small" | "large" | "fire"): void;
       setPlayerPosition(x: number): void;
+      setRemainingSeconds(seconds: number): void;
       clearEnemies(): void;
       showBurrowerEmergence(ageSeconds: number): void;
       startOnBoat(levelIndex: number, boatIndex: number): Promise<void>;
@@ -299,6 +300,10 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       previousFrameTime = null;
       updateStatus();
       drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
+    },
+    setRemainingSeconds(seconds) {
+      game.campaign.remainingSeconds = seconds;
+      updateStatus();
     },
     clearEnemies() {
       game.enemies = [];

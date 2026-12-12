@@ -1,8 +1,8 @@
 import type { Platform } from "./game.js";
 
 export const INITIAL_LIVES = 3;
-export const NORMAL_LEVEL_SECONDS = 300;
-export const BOSS_ARENA_SECONDS = 480;
+export const NORMAL_LEVEL_SECONDS = 420;
+export const BOSS_ARENA_SECONDS = 540;
 export const ENCORE_TIME_PENALTY_SECONDS = 20;
 export const ENCORE_SPEED_INCREMENT = 0.1;
 export const ENCORE_SPEED_CAP = 2;
@@ -1596,7 +1596,7 @@ const CAMPAIGN_LEVELS: LevelDefinition[] = [
     location: "Вода",
     palette: "water",
     bossType: "water",
-    durationSeconds: 360,
+    durationSeconds: NORMAL_LEVEL_SECONDS,
     pits: [
       [1850, 160],
       [3900, 600],
@@ -2123,6 +2123,7 @@ export function advanceCampaignTime(
   if (campaign.remainingSeconds > 0) return "none";
   loseLife(campaign);
   if (campaign.status === "playing") {
+    campaign.checkpointIndex = 0;
     campaign.remainingSeconds = levelDurationSeconds(
       currentLevel(campaign),
       campaign.encoreLevel,

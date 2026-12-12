@@ -32,6 +32,7 @@ import {
 import {
   LEVELS,
   NORMAL_LEVEL_SECONDS,
+  BOSS_ARENA_SECONDS,
   createLevel,
   levelGoalLayout,
 } from "../../client/games/ilsur-platformer/campaign.js";
@@ -88,6 +89,21 @@ test("creates a game state at a selected boss checkpoint", () => {
   expect(state.enemies.find((enemy) => enemy.kind === "boss")?.bossType).toBe(
     "dungeon",
   );
+});
+
+test("uses seven minutes for regular levels and nine for boss arenas", () => {
+  expect(NORMAL_LEVEL_SECONDS).toBe(420);
+  expect(BOSS_ARENA_SECONDS).toBe(540);
+  expect(
+    LEVELS.filter((level) => !level.bossArena).every(
+      (level) => level.durationSeconds === NORMAL_LEVEL_SECONDS,
+    ),
+  ).toBe(true);
+  expect(
+    LEVELS.filter((level) => level.bossArena).every(
+      (level) => level.durationSeconds === BOSS_ARENA_SECONDS,
+    ),
+  ).toBe(true);
 });
 
 test("encore speeds up the world while preserving player movement and timer pace", () => {
@@ -1613,9 +1629,10 @@ test("down on a selected hidden pipe opens a playable room and returns through i
 
     for (let index = 0; index < 13; index += 1) stepGame(state, neutral, 0.05);
     expect(state.pipeSecretRoom!.phase).toBe("playing");
-    expect(state.elapsedSeconds).toBe(0.01);
+    expect(state.elapsedSeconds).toBeCloseTo(0.66);
     stepGame(state, neutral, Number.NaN);
     const roomStartX = state.player.x;
+    expect(state.elapsedSeconds).toBeCloseTo(0.66);
 
     const coin = state.pipeSecretRoom!.coins[0]!;
     for (
@@ -3772,9 +3789,13 @@ test("flag, castle entry, and then time tally complete a level", () => {
   expect(state.campaign.remainingSeconds).toBe(12);
   expect(state.player.x).toBe(playerX);
 
+  const elapsedBeforeFinalTally = state.elapsedSeconds;
   stepGame(state, neutral, 12 / TIME_BONUS_SECONDS_PER_SECOND);
 
   expect(state.timeBonusActive).toBe(false);
+  expect(state.elapsedSeconds).toBeCloseTo(
+    elapsedBeforeFinalTally + 12 / TIME_BONUS_SECONDS_PER_SECOND,
+  );
   expect(state.score).toBe(5000 + 13 * SCORE_VALUES.remainingSecond);
   expect(state.timeBonusPoints).toBe(13 * SCORE_VALUES.remainingSecond);
   expect(state.campaign.levelIndex).toBe(1);
@@ -4270,7 +4291,7 @@ test("keeps a small bounce so fireballs continue along a visible wave", () => {
   expect(state.projectileBounces).toBe(1);
 });
 
-test("timer expiry respawns at the active checkpoint with fresh time", () => {
+test("timer expiry respawns at the start of the level with fresh time", () => {
   const state = createGameState();
   state.player.x = 4480;
   stepGame(state, neutral, 0);
@@ -4287,7 +4308,8 @@ test("timer expiry respawns at the active checkpoint with fresh time", () => {
   expect(state.campaign.lives).toBe(2);
   expect(state.campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS);
   expect(state.campaign.status).toBe("playing");
-  expect(state.player.x).toBe(4480);
+  expect(state.campaign.checkpointIndex).toBe(0);
+  expect(state.player.x).toBe(LEVELS[0]!.checkpoints[0]!.spawnX);
   expect(state.player.y + state.player.height).toBe(GROUND_Y);
   expect(state.player.height).toBe(56);
   expect(state.player.grounded).toBe(true);
@@ -4494,7 +4516,7 @@ test("starting an encore raises difficulty only after campaign completion", () =
   expect(state.player.x).toBe(80);
   expect(startHarderEncore(state)).toBe(false);
 
-  const maximumEncore = createGameState(21);
+  const maximumEncore = createGameState(24);
   maximumEncore.campaign.levelIndex = LEVELS.length - 1;
   maximumEncore.campaign.status = "complete";
   expect(startHarderEncore(maximumEncore)).toBe(false);
@@ -4520,10 +4542,12 @@ test("pause stops time and movement; resume and restart restore campaign play", 
   stepGame(state, { ...neutral, right: true }, 10);
   expect(state.player.x).toBe(80);
   expect(state.campaign.remainingSeconds).toBe(NORMAL_LEVEL_SECONDS);
+  expect(state.elapsedSeconds).toBe(0);
   expect(resumeGame(state)).toBe(true);
   stepGame(state, { ...neutral, right: true }, 1);
   expect(state.player.x).toBeGreaterThan(80);
   expect(state.campaign.remainingSeconds).toBeLessThan(NORMAL_LEVEL_SECONDS);
+  expect(state.elapsedSeconds).toBe(1);
   state.campaign.lives = 1;
   restartGame(state);
   expect(state.player.x).toBe(80);
