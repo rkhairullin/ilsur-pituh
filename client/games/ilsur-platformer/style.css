@@ -229,6 +229,458 @@ canvas {
   image-rendering: pixelated;
 }
 
+.story-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  isolation: isolate;
+  background: #6ebfe4;
+  color: #33223f;
+  transition:
+    filter 1.4s ease,
+    background 1.4s ease;
+}
+
+.story-intro[hidden] {
+  display: none;
+}
+
+.intro-background,
+.intro-wedding-guests,
+.intro-cast {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transition:
+    opacity 1.2s ease,
+    filter 1.4s ease;
+}
+
+.intro-background {
+  z-index: 0;
+}
+.intro-background img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: opacity 1s ease;
+}
+.intro-background__meadow {
+  opacity: 1;
+}
+.intro-background__wedding {
+  opacity: 0;
+}
+.story-intro[data-scene="wedding"] .intro-background__meadow {
+  opacity: 0;
+}
+.story-intro[data-scene="wedding"] .intro-background__wedding {
+  opacity: 1;
+}
+
+.intro-wedding-guests {
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+}
+.story-intro[data-scene="wedding"] .intro-wedding-guests {
+  opacity: 1;
+}
+.wedding-guest {
+  position: absolute;
+  bottom: 3%;
+  height: clamp(132px, 30vh, 260px);
+  width: auto;
+  max-width: clamp(82px, 14vw, 174px);
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 8px 5px #31233e66);
+}
+.wedding-guest--pastor {
+  left: 25%;
+}
+.wedding-guest--rainbow {
+  left: 1%;
+}
+.wedding-guest--trans {
+  left: 14%;
+}
+.wedding-guest--pride {
+  right: 14%;
+}
+.wedding-guest--bi {
+  right: 1%;
+}
+
+.intro-cast {
+  z-index: 3;
+}
+.intro-hero,
+.intro-villain,
+.intro-fallen {
+  position: absolute;
+  bottom: 7%;
+  display: grid;
+  width: clamp(82px, 14vw, 174px);
+  height: clamp(132px, 30vh, 260px);
+  place-items: end center;
+  transition:
+    transform 1s ease,
+    opacity 0.8s ease,
+    filter 1.2s ease;
+}
+
+.intro-hero img,
+.intro-villain img,
+.intro-fallen img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(0 9px 4px #40274855);
+}
+.intro-hero--ilsur {
+  left: 34%;
+}
+.intro-hero--bride {
+  left: 53%;
+  width: clamp(90px, 15vw, 190px);
+}
+.intro-mouth {
+  position: absolute;
+  top: 42%;
+  right: 23%;
+  width: 10px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4f263c;
+  box-shadow: 0 0 0 2px #fff9;
+}
+.intro-hero--bride .intro-mouth {
+  display: none;
+}
+.intro-villain {
+  right: 8%;
+  bottom: 13%;
+  z-index: 3;
+  width: clamp(120px, 21vw, 260px);
+  height: clamp(180px, 45vh, 350px);
+  opacity: 0;
+  transform: translateY(40px) scale(0.8);
+}
+.intro-villain .intro-mouth {
+  top: 24%;
+  right: 30%;
+  width: 16px;
+  height: 10px;
+}
+.intro-fallen {
+  left: 34%;
+  opacity: 0;
+  transform: rotate(90deg) scale(0.9);
+}
+
+.intro-dialogue {
+  position: absolute;
+  z-index: 4;
+  top: 17%;
+  left: 21%;
+  width: min(58%, 560px);
+  min-height: 108px;
+  padding: 14px 20px 48px;
+  border: 3px solid #fff;
+  border-radius: 22px;
+  background: #fffdf2f5;
+  box-shadow:
+    0 8px 0 #d68ab4,
+    0 12px 30px #301b4655;
+  transition:
+    left 0.35s ease,
+    right 0.35s ease,
+    top 0.35s ease;
+}
+
+.intro-dialogue::after {
+  position: absolute;
+  bottom: -19px;
+  left: 28%;
+  width: 28px;
+  height: 28px;
+  border-right: 3px solid #fff;
+  border-bottom: 3px solid #fff;
+  background: #fffdf2;
+  content: "";
+  transform: skew(24deg) rotate(45deg);
+}
+
+.intro-speaker {
+  margin: 0 0 4px;
+  color: #bd3d80;
+  font-size: 0.78rem;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.intro-line {
+  min-height: 2.5em;
+  margin: 0;
+  color: #35253f;
+  font-size: clamp(1rem, 2.4vw, 1.45rem);
+  font-weight: 720;
+  line-height: 1.3;
+}
+.intro-next {
+  position: absolute;
+  right: 11px;
+  bottom: 8px;
+  min-height: 36px;
+  padding: 5px 13px;
+  border: 0;
+  border-radius: 999px;
+  background: #60275b;
+  color: white;
+  font: inherit;
+  font-weight: 750;
+  touch-action: manipulation;
+}
+.intro-next:focus-visible,
+.intro-skip:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.intro-skip {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 6;
+  min-height: 42px;
+  padding: 8px 20px;
+  border: 2px solid #fff7fc;
+  border-radius: 999px;
+  background: #321744db;
+  color: #fff7fc;
+  font: inherit;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #dc4c9b;
+  touch-action: manipulation;
+}
+
+.intro-lightning {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: #f5fbff;
+}
+.intro-lightning img {
+  position: absolute;
+  top: 0;
+  left: 46%;
+  width: clamp(46px, 9vw, 104px);
+  height: 100%;
+  object-fit: fill;
+  filter: drop-shadow(0 0 14px #ffed77);
+}
+
+.story-intro[data-scene="meadow"] .intro-hero--ilsur {
+  animation: intro-walk 0.52s ease-in-out infinite alternate;
+}
+.story-intro[data-scene="meadow"] .intro-hero--bride {
+  animation: intro-walk 0.64s ease-in-out infinite alternate-reverse;
+}
+.story-intro[data-scene="wedding"] .intro-hero--ilsur {
+  left: 38%;
+}
+.story-intro[data-scene="wedding"] .intro-hero--bride {
+  left: 53%;
+}
+.story-intro[data-scene="wedding"] .intro-dialogue[data-speaker="bride"] {
+  left: 47%;
+}
+.story-intro[data-scene="wedding"] .intro-dialogue[data-speaker="pastor"] {
+  left: 28%;
+}
+.story-intro[data-scene="wedding"] .intro-dialogue[data-speaker="friend"] {
+  left: 13%;
+}
+.story-intro[data-scene="threat"] {
+  background: linear-gradient(#3b3865 0%, #655272 46%, #534052 100%);
+  filter: saturate(0.62);
+}
+.story-intro[data-scene="threat"] .intro-background {
+  filter: brightness(0.45) saturate(0.5);
+}
+.story-intro[data-scene="threat"] .intro-wedding-guests {
+  filter: brightness(0.44) saturate(0.6);
+  opacity: 0.72;
+}
+.story-intro[data-scene="threat"] .intro-hero--ilsur,
+.story-intro[data-scene="threat"] .intro-hero--bride {
+  filter: brightness(0.6) saturate(0.55);
+}
+.story-intro[data-scene="threat"] .intro-villain {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.story-intro[data-scene="threat"] .intro-dialogue[data-speaker="villain"] {
+  right: 12%;
+  left: auto;
+}
+.story-intro[data-scene="threat"]
+  .intro-dialogue[data-speaker="villain"]::after {
+  right: 22%;
+  left: auto;
+}
+.story-intro[data-scene="storm"] {
+  background: linear-gradient(#19172d 0%, #30243e 55%, #453346 100%);
+}
+.story-intro[data-scene="storm"] .intro-background {
+  filter: brightness(0.18) saturate(0.4);
+}
+.story-intro[data-scene="storm"] .intro-wedding-guests {
+  filter: brightness(0.2) saturate(0.35);
+  opacity: 0.65;
+}
+.story-intro[data-scene="storm"] .intro-hero--ilsur,
+.story-intro[data-scene="storm"] .intro-hero--bride {
+  opacity: 0;
+}
+.story-intro[data-scene="storm"] .intro-fallen {
+  opacity: 1;
+  transform: rotate(90deg) scale(0.9);
+}
+.story-intro[data-scene="storm"] .intro-villain {
+  opacity: 0.86;
+}
+.story-intro[data-scene="storm"] .intro-lightning {
+  animation: intro-strike 0.8s steps(1, end) 1;
+}
+.story-intro[data-scene="storm"] .intro-dialogue[data-speaker="ilsur"] {
+  top: 12%;
+  left: 14%;
+}
+
+@keyframes intro-walk {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 4px -6px;
+  }
+}
+@keyframes intro-strike {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  18%,
+  36% {
+    opacity: 0.92;
+  }
+  28%,
+  50% {
+    opacity: 0.12;
+  }
+  63% {
+    opacity: 0.78;
+  }
+}
+
+.prototype[data-intro-active="true"] {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.prototype[data-intro-active="true"] .controls {
+  display: none;
+}
+
+@media (max-width: 700px), (max-height: 460px) {
+  .wedding-guest,
+  .intro-hero,
+  .intro-villain,
+  .intro-fallen {
+    height: clamp(100px, 27vh, 180px);
+  }
+  .intro-dialogue {
+    top: 8%;
+    left: 10%;
+    width: min(68%, 440px);
+    min-height: 84px;
+    padding: 9px 13px 40px;
+    border-radius: 16px;
+  }
+  .intro-dialogue[data-speaker="villain"] {
+    top: 8%;
+  }
+  .intro-line {
+    font-size: clamp(0.9rem, 3.1vw, 1.15rem);
+  }
+  .intro-speaker {
+    font-size: 0.68rem;
+  }
+  .intro-next {
+    right: 7px;
+    bottom: 5px;
+    min-height: 32px;
+  }
+  .story-intro[data-scene="wedding"] .intro-dialogue[data-speaker="bride"] {
+    left: 30%;
+  }
+  .story-intro[data-scene="threat"] .intro-dialogue[data-speaker="villain"] {
+    right: 8%;
+    left: auto;
+    width: 65%;
+  }
+  .intro-hero {
+    bottom: 9%;
+  }
+  .intro-hero--ilsur {
+    left: 27%;
+  }
+  .intro-hero--bride {
+    left: 48%;
+  }
+  .intro-villain {
+    right: 2%;
+    bottom: 9%;
+  }
+  .intro-fallen {
+    left: 23%;
+    bottom: 9%;
+  }
+  .intro-skip {
+    min-height: 38px;
+    padding: 6px 15px;
+    font-size: 0.9rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-intro[data-scene="meadow"] .intro-hero--ilsur,
+  .story-intro[data-scene="meadow"] .intro-hero--bride {
+    animation: none;
+  }
+  .intro-lightning {
+    animation-duration: 0.1s !important;
+  }
+  .story-intro,
+  .intro-background,
+  .intro-wedding-guests,
+  .intro-cast,
+  .intro-hero,
+  .intro-villain,
+  .intro-fallen,
+  .intro-dialogue {
+    transition-duration: 0.01ms;
+  }
+}
+
 .controls {
   display: flex;
   align-items: center;

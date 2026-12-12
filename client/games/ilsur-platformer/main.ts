@@ -34,6 +34,7 @@ import { currentLevel, encoreSpeedMultiplier, LEVELS } from "./campaign.js";
 import { BOSS_DESIGNS } from "./bosses.js";
 import { PlatformerSound } from "./sound.js";
 import { PlatformerMusic, platformerTrackForLevel } from "./music.js";
+import { createPlatformerIntro } from "./intro.js";
 import {
   createPlatformerSoundEventTracker,
   platformerMusicTransition,
@@ -219,6 +220,20 @@ const statusElements = {
 const input = createInputState();
 const touchPointers = new Set<number>();
 let game = createGameState();
+const introRoot = document.querySelector<HTMLElement>("#story-intro");
+const storyIntro = introRoot
+  ? createPlatformerIntro(
+      introRoot,
+      (track) => platformerMusic.setTrack(track),
+      () => clearHeldInput(),
+    )
+  : { isActive: false, skip: () => undefined };
+if (
+  import.meta.env.VITE_E2E_TEST === "1" &&
+  new URLSearchParams(window.location?.search ?? "").get("intro") !== "1"
+) {
+  storyIntro.skip();
+}
 if (import.meta.env.VITE_E2E_TEST === "1") {
   window.__ilsurE2E = {
     bossArtUrls() {
@@ -602,7 +617,7 @@ function clearHeldInput() {
 }
 
 function pause() {
-  if (!pauseGame(game)) return;
+  if (storyIntro.isActive || !pauseGame(game)) return;
   platformerMusic.pauseMusic();
   clearHeldInput();
   previousFrameTime = null;
@@ -657,6 +672,7 @@ restartControl.addEventListener("click", () => {
 });
 
 window.addEventListener("keydown", (event) => {
+  if (storyIntro.isActive) return;
   platformerMusic.startMusic();
   if (event.code !== "Escape" || event.repeat) return;
   event.preventDefault();
@@ -694,8 +710,8 @@ function updateStatus() {
     game.campaign.levelIndex,
     game.bossArenaCameraX !== null,
   );
-  platformerMusic.setTrack(musicTrack);
-  statusOutput.dataset.musicTrack = musicTrack;
+  if (!storyIntro.isActive) platformerMusic.setTrack(musicTrack);
+  statusOutput.dataset.musicTrack = platformerMusic.currentTrackId;
   renderCampaignStatus(game.campaign, statusElements, statusOutput);
   scoreLabel.textContent = String(game.score);
   statusOutput.dataset.score = String(game.score);
@@ -777,7 +793,8 @@ function renderFrame(now: number) {
   const speedScale = getTouchSpeedScale(touchActive);
   const controls = readControls(input);
   const previousAudioFrame = platformerSoundFrame(game);
-  stepGame(game, controls, elapsedSeconds, speedScale);
+  if (!storyIntro.isActive)
+    stepGame(game, controls, elapsedSeconds, speedScale);
   const currentAudioFrame = platformerSoundFrame(game);
   const musicTransition = platformerMusicTransition(
     previousAudioFrame,

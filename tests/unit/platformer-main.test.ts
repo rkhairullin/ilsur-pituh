@@ -9,6 +9,7 @@ class Element extends EventTarget {
   hidden = false;
   disabled = false;
   textContent = "";
+  children = new Map<string, Element>();
 
   setAttribute(name: string, value: string) {
     this.attributes.set(name, value);
@@ -16,6 +17,18 @@ class Element extends EventTarget {
 
   getAttribute(name: string) {
     return this.attributes.get(name) ?? null;
+  }
+
+  querySelector(selector: string) {
+    return this.children.get(selector) ?? null;
+  }
+
+  querySelectorAll(_selector: string) {
+    return [];
+  }
+
+  closest(_selector: string): Element | null {
+    return null;
   }
 }
 
@@ -78,6 +91,7 @@ async function mount(
     prototype?: Element | null;
     buttons?: Button[];
     e2eTest?: boolean;
+    intro?: boolean;
     devicePixelRatio?: number;
   } = {},
 ) {
@@ -85,6 +99,19 @@ async function mount(
   const output = options.output === undefined ? new Element() : options.output;
   const prototype =
     options.prototype === undefined ? new Element() : options.prototype;
+  const introRoot = options.intro ? new Element() : null;
+  if (introRoot) {
+    for (const selector of [
+      "#intro-speaker",
+      "#intro-line",
+      ".intro-dialogue",
+      "#intro-next",
+      "#intro-skip",
+    ]) {
+      introRoot.children.set(selector, new Element());
+    }
+    introRoot.closest = () => prototype;
+  }
   const elements = new Map<string, Element>([
     ["#level-name", new Element()],
     ["#level-time", new Element()],
@@ -107,6 +134,7 @@ async function mount(
     ["#resume", new Button("resume")],
     ["#restart", new Button("restart")],
     ["#catalog", new Element()],
+    ...(introRoot ? ([["#story-intro", introRoot]] as const) : []),
   ] as const);
   const buttons =
     options.buttons ?? GAME_ACTIONS.map((action) => new Button(action));
@@ -476,6 +504,26 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(() => e2eWindow.__ilsurE2E!.showBossPose(99, "attack")).toThrow(
     "Босс не найден на текущем чекпоинте",
   );
+});
+
+test("wires intro music changes and completion back into the game", async () => {
+  const harness = await mount({ intro: true });
+  const root = harness.elements.get("#story-intro")!;
+  const next = root.children.get("#intro-next")!;
+  const skip = root.children.get("#intro-skip")!;
+
+  harness.advance(0);
+  fire(harness.window, "keydown", { code: "Escape", repeat: false });
+
+  for (let beat = 0; beat < 6; beat += 1) {
+    next.dispatchEvent(new Event("click"));
+    next.dispatchEvent(new Event("click"));
+  }
+
+  expect(root.dataset.scene).toBe("threat");
+  skip.dispatchEvent(new Event("click"));
+  expect(root.hidden).toBe(true);
+  expect(harness.prototype.getAttribute("data-intro-active")).toBe("false");
 });
 
 test("shows the introduced boss name, health, attack, and vulnerability in the HUD", async () => {
