@@ -588,7 +588,6 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
     },
     freezeSceneAnimations() {
-      sceneAnimationsFrozen = true;
       game.campaign.status = "paused";
       game.worldTime = 0;
       for (const enemy of [...game.enemies, ...game.defeatedEnemies])
