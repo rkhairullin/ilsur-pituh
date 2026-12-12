@@ -429,12 +429,20 @@ function scheduleBossAttack(enemy: Enemy, player: Player) {
   enemy.windupSeconds = enemy.bossAttackMode === "lightning" ? 1.1 : 0.8;
 }
 
-function spawnGolemStalactites(state: GameState) {
+export const GOLEM_SLAM_SECONDS = 0.42;
+
+function spawnGolemStalactites(state: GameState, golem: Enemy) {
+  const golemVisible =
+    golem.x + golem.width > state.cameraX &&
+    golem.x < state.cameraX + VIEW_WIDTH;
+  if (!golemVisible) return;
   const seed = state.worldTime * 19.7 + state.enemyProjectiles.length * 0.91;
+  const margin = 16;
+  const span = VIEW_WIDTH - margin * 2;
   for (let index = 0; index < 3; index += 1) {
     const random = Math.abs(Math.sin(seed + index * 41.3) * 43758.5453) % 1;
     state.enemyProjectiles.push({
-      x: state.cameraX + (index + random) * (VIEW_WIDTH / 3),
+      x: state.cameraX + margin + ((index + random) / 3) * span,
       y: -24,
       velocityX: 0,
       velocityY: 0,
@@ -890,6 +898,11 @@ function updateEnemies(
       continue;
     }
     enemy.age += delta;
+    if (enemy.kind === "golem")
+      enemy.specialAttackSeconds = Math.max(
+        0,
+        enemy.specialAttackSeconds - delta,
+      );
     enemy.flashSeconds = Math.max(0, enemy.flashSeconds - delta);
     enemy.vulnerableSeconds = Math.max(0, enemy.vulnerableSeconds - delta);
     if (enemy.kind === "burrower") {
@@ -1133,6 +1146,25 @@ function updateEnemies(
           enemy.grounded = true;
         }
       }
+    } else if (enemy.kind === "rat") {
+      const level = currentLevel(state.campaign);
+      const centerX = enemy.x + enemy.width / 2;
+      const inPit = level.pits.some(
+        ({ x, width }) => centerX >= x && centerX <= x + width,
+      );
+      if (
+        enemy.grounded &&
+        inPit &&
+        enemy.y + enemy.height >= level.groundY - 2
+      ) {
+        enemy.grounded = false;
+        enemy.velocityY = 0;
+      }
+      if (!enemy.grounded) {
+        enemy.velocityY += GRAVITY * delta;
+        enemy.y += enemy.velocityY * delta;
+        if (enemy.y > level.groundY + enemy.height + 24) enemy.visible = false;
+      }
     }
 
     const ranged =
@@ -1156,7 +1188,8 @@ function updateEnemies(
           )
             enemy.direction = directionToPlayer;
           if (enemy.kind === "golem") {
-            spawnGolemStalactites(state);
+            spawnGolemStalactites(state, enemy);
+            enemy.specialAttackSeconds = GOLEM_SLAM_SECONDS;
             enemy.attackCooldown = 3.2;
             continue;
           }

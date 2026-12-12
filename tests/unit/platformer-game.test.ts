@@ -2063,13 +2063,35 @@ test("rats chase toward the hero and keep running past after being jumped over",
   expect(rat.x).toBeLessThan(passedX);
 });
 
+test("rats fall into dungeon pits and disappear below the ground", () => {
+  const level = LEVELS[1]!;
+  const state = createGameState(0, { levelIndex: 1, checkpointIndex: 0 });
+  const rat = runtimeEnemy(
+    level.enemies.find((enemy) => enemy.kind === "rat")!,
+  );
+  state.enemies = [rat];
+  state.player.x = 300;
+  rat.x = 1500;
+  rat.speed = 0;
+  rat.grounded = true;
+  rat.y = level.groundY - rat.height;
+
+  stepGame(state, neutral, 0.12);
+
+  expect(rat.grounded).toBe(false);
+  expect(rat.velocityY).toBeGreaterThan(0);
+  expect(rat.y).toBeGreaterThan(level.groundY - rat.height);
+  for (let frame = 0; frame < 12; frame += 1) stepGame(state, neutral, 0.1);
+  expect(rat.visible).toBe(false);
+});
+
 test("golems call three deterministic falling stalactites with player gravity", () => {
   const state = createGameState(0, { levelIndex: 1, checkpointIndex: 0 });
   const golem = runtimeEnemy(
     LEVELS[1]!.enemies.find((enemy) => enemy.kind === "golem")!,
   );
   state.enemies = [golem];
-  state.player.x = 4200;
+  state.player.x = 4500;
   state.cameraX = state.player.x - VIEW_WIDTH * 0.36;
   golem.attackCooldown = 0;
   golem.windupSeconds = 0.01;
@@ -2088,6 +2110,7 @@ test("golems call three deterministic falling stalactites with player gravity", 
         spike.x >= state.cameraX && spike.x < state.cameraX + VIEW_WIDTH,
     ),
   ).toBe(true);
+  expect(golem.specialAttackSeconds).toBeGreaterThan(0);
   expect(state.enemyProjectiles[0]!.velocityY).toBeCloseTo(GRAVITY * 0.05);
 
   state.enemyProjectiles = [
@@ -2103,6 +2126,24 @@ test("golems call three deterministic falling stalactites with player gravity", 
   stepGame(state, neutral, 0.05);
   expect(state.enemyProjectiles).toHaveLength(0);
   expect(state.particles).toHaveLength(3);
+});
+
+test("an off-screen golem cannot drop stalactites into another screen", () => {
+  const state = createGameState(0, { levelIndex: 1, checkpointIndex: 0 });
+  const golem = runtimeEnemy(
+    LEVELS[1]!.enemies.find((enemy) => enemy.kind === "golem")!,
+  );
+  state.enemies = [golem];
+  state.cameraX = 0;
+  state.player.x = 200;
+  golem.x = 4200;
+  golem.attackCooldown = 0;
+  golem.windupSeconds = 0.01;
+
+  stepGame(state, neutral, 0.05);
+
+  expect(state.enemyProjectiles).toHaveLength(0);
+  expect(golem.specialAttackSeconds).toBeGreaterThan(0);
 });
 
 test("snowballs roll toward the hero and fall when they roll into a pit", () => {
