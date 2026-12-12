@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { GAME_ACTIONS } from "../../client/games/ilsur-platformer/input.js";
 import { LEVELS } from "../../client/games/ilsur-platformer/campaign.js";
+import { BOSS_POSE_URLS } from "../../client/games/ilsur-platformer/scene.js";
 
 class Element extends EventTarget {
   dataset: Record<string, string | undefined> = {};
@@ -267,6 +268,8 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
       bossArtUrls(): Record<string, string>;
       environmentArtUrls(): Record<string, string>;
       biomeArtUrls(): Record<string, string>;
+      themedEnemyArtUrls(): Record<string, string>;
+      enemyCounts(): Record<string, number>;
       startAtLevel(
         levelIndex: number,
         paused?: boolean,
@@ -274,6 +277,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
         includeBoss?: boolean,
       ): Promise<void>;
       setPlayerSize(size: "small" | "large" | "fire"): void;
+      setPlayerPosition(x: number): void;
       clearEnemies(): void;
       showBurrowerEmergence(ageSeconds: number): void;
       startOnBoat(levelIndex: number, boatIndex: number): Promise<void>;
@@ -308,7 +312,29 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(biomeArtUrls["water-seaweed-a"]).toContain("water-seaweed-a.webp");
   expect(biomeArtUrls["snow-mountain-a"]).toContain("snow-mountain-a.webp");
   expect(biomeArtUrls["boss-skull"]).toContain("boss-skull.webp");
+  const themedEnemyArtUrls = e2eWindow.__ilsurE2E!.themedEnemyArtUrls();
+  expect(themedEnemyArtUrls.rat).toContain("rat.webp");
+  expect(themedEnemyArtUrls.golem).toContain("dungeon-golem.webp");
+  expect(themedEnemyArtUrls.cannon).toContain("sky-cannon.webp");
+  expect(themedEnemyArtUrls.spider).toContain("cave-spider.webp");
+  expect(themedEnemyArtUrls.bat).toContain("cave-bat.webp");
+  expect(themedEnemyArtUrls.dragon).toContain("fire-dragon.webp");
+  await e2eWindow.__ilsurE2E!.startAtLevel(1, true);
+  expect(e2eWindow.__ilsurE2E!.enemyCounts()).toMatchObject({
+    rat: 3,
+    golem: 2,
+  });
+  await e2eWindow.__ilsurE2E!.startAtLevel(5, true);
+  expect(e2eWindow.__ilsurE2E!.enemyCounts()).toMatchObject({
+    spider: 5,
+    bat: 5,
+    dragon: 2,
+  });
   await e2eWindow.__ilsurE2E!.startAtLevel(0, true);
+  e2eWindow.__ilsurE2E!.setPlayerPosition(1200);
+  harness.advance(0);
+  expect(harness.output.dataset.playerX).toBe("1200");
+  expect(harness.output.dataset.status).toBe("playing");
   e2eWindow.__ilsurE2E!.setPlayerSize("fire");
   expect(harness.output.dataset.playerSize).toBe("fire");
   e2eWindow.__ilsurE2E!.setPlayerSize("small");
@@ -395,7 +421,11 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   }
   vi.stubGlobal("Image", TestImage);
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
-  expect(decodedImages).toBe(4);
+  const bossPoseCount = Object.values(BOSS_POSE_URLS).reduce(
+    (count, poses) => count + Object.keys(poses).length,
+    0,
+  );
+  expect(decodedImages).toBe(4 + bossPoseCount);
   const loadedImageCount = decodedImages;
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
   expect(decodedImages).toBe(loadedImageCount * 2);

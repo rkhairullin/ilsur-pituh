@@ -28,6 +28,7 @@ import {
   BOSS_SPRITE_URLS,
   DUNGEON_ART_URLS,
   BIOME_ART_URLS,
+  THEMED_ENEMY_ART_URLS,
 } from "./scene.js";
 import { currentLevel, encoreSpeedMultiplier, LEVELS } from "./campaign.js";
 import { BOSS_DESIGNS } from "./bosses.js";
@@ -59,6 +60,7 @@ declare global {
         includeBoss?: boolean,
       ): Promise<void>;
       setPlayerSize(size: "small" | "large" | "fire"): void;
+      setPlayerPosition(x: number): void;
       clearEnemies(): void;
       showBurrowerEmergence(ageSeconds: number): void;
       startOnBoat(levelIndex: number, boatIndex: number): Promise<void>;
@@ -80,6 +82,8 @@ declare global {
       bossArtUrls(): Record<string, string>;
       environmentArtUrls(): Record<string, string>;
       biomeArtUrls(): Record<string, string>;
+      themedEnemyArtUrls(): Record<string, string>;
+      enemyCounts(): Record<string, number>;
     };
   }
 }
@@ -234,6 +238,17 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
     biomeArtUrls() {
       return BIOME_ART_URLS;
     },
+    themedEnemyArtUrls() {
+      return THEMED_ENEMY_ART_URLS;
+    },
+    enemyCounts() {
+      return Object.fromEntries(
+        [...new Set(game.enemies.map(({ kind }) => kind))].map((kind) => [
+          kind,
+          game.enemies.filter((enemy) => enemy.kind === kind).length,
+        ]),
+      );
+    },
     async startAtLevel(
       levelIndex,
       paused = false,
@@ -261,6 +276,29 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       game.player.grounded = true;
       previousFrameTime = null;
       updateStatus();
+    },
+    setPlayerPosition(x) {
+      const level = currentLevel(game.campaign);
+      game.player.x = x;
+      game.player.y = level.groundY - game.player.height;
+      game.player.velocityX = 0;
+      game.player.velocityY = 0;
+      game.player.grounded = true;
+      game.player.crouched = false;
+      game.player.jumpsUsed = 0;
+      game.hurtCooldown = 0;
+      game.knockbackSeconds = 0;
+      game.stompProtectionSeconds = 0;
+      game.cameraX = Math.max(
+        0,
+        Math.min(x - VIEW_WIDTH * 0.36, level.worldWidth - VIEW_WIDTH),
+      );
+      game.campaign.status = "playing";
+      game.ending = "none";
+      game.endingSeconds = 0;
+      previousFrameTime = null;
+      updateStatus();
+      drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
     },
     clearEnemies() {
       game.enemies = [];
@@ -420,7 +458,10 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
           defeatVelocityY: 0,
         });
       } else if (pose === "hurt") {
-        boss.flashSeconds = 0.2;
+        // Use the steady vulnerable pose in screenshots; hit-flash opacity
+        // intentionally blinks during normal play and is timing sensitive.
+        boss.flashSeconds = 0;
+        boss.vulnerableSeconds = 5;
         boss.specialAttackSeconds = 0;
         boss.windupSeconds = 0;
       } else if (pose === "rest") {
@@ -433,7 +474,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       } else {
         boss.flashSeconds = 0;
         boss.windupSeconds = 0;
-        boss.specialAttackSeconds = 0.5;
+        boss.specialAttackSeconds = 5;
         boss.bossAttackMode =
           pose === "dive"
             ? "dive"

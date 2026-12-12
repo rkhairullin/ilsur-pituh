@@ -94,6 +94,8 @@ export interface Enemy extends EnemySpawn {
   homeX: number;
   homeY: number;
   age: number;
+  velocityY: number;
+  grounded: boolean;
   attackCooldown: number;
   windupSeconds: number;
   vulnerableSeconds: number;
@@ -130,7 +132,14 @@ export interface EnemyProjectile {
   y: number;
   velocityX: number;
   velocityY: number;
-  kind: "paper" | "bubble" | "fire" | "snow" | "electric";
+  kind:
+    | "paper"
+    | "bubble"
+    | "fire"
+    | "snow"
+    | "electric"
+    | "cannonball"
+    | "stalactite";
 }
 
 export interface BrickParticle {
@@ -374,6 +383,8 @@ function createEnemies(definitions: EnemySpawn[]): Enemy[] {
     homeX: enemy.x,
     homeY: enemy.y,
     age: 0,
+    velocityY: 0,
+    grounded: true,
     attackCooldown: enemy.kind === "boss" ? 1.2 : 2.8,
     windupSeconds: 0,
     vulnerableSeconds: 0,
@@ -416,6 +427,20 @@ function scheduleBossAttack(enemy: Enemy, player: Player) {
           ? "lightning"
           : "fire";
   enemy.windupSeconds = enemy.bossAttackMode === "lightning" ? 1.1 : 0.8;
+}
+
+function spawnGolemStalactites(state: GameState) {
+  const seed = state.worldTime * 19.7 + state.enemyProjectiles.length * 0.91;
+  for (let index = 0; index < 3; index += 1) {
+    const random = Math.abs(Math.sin(seed + index * 41.3) * 43758.5453) % 1;
+    state.enemyProjectiles.push({
+      x: state.cameraX + (index + random) * (VIEW_WIDTH / 3),
+      y: -24,
+      velocityX: 0,
+      velocityY: 0,
+      kind: "stalactite",
+    });
+  }
 }
 
 function openBossRecovery(enemy: Enemy) {
@@ -881,7 +906,11 @@ function updateEnemies(
     const stationary =
       enemy.kind === "pipe-flower" ||
       enemy.kind === "jellyfish" ||
-      enemy.kind === "snowman";
+      enemy.kind === "snowman" ||
+      enemy.kind === "golem" ||
+      enemy.kind === "cannon" ||
+      enemy.kind === "spider" ||
+      enemy.kind === "dragon";
     if (enemy.kind === "boss") {
       if (enemy.specialAttackSeconds <= 0)
         enemy.direction =
@@ -1027,13 +1056,27 @@ function updateEnemies(
     ) {
       updateBossMinion(enemy, player, delta);
     } else {
+      if (enemy.kind === "rat" && enemy.age <= delta)
+        enemy.direction = enemy.x > player.x ? -1 : 1;
+      if (enemy.kind === "snowball")
+        enemy.direction =
+          enemy.x + enemy.width / 2 > player.x + player.width / 2 ? -1 : 1;
+      if (
+        enemy.kind === "cannon" ||
+        enemy.kind === "golem" ||
+        enemy.kind === "dragon"
+      )
+        enemy.direction =
+          enemy.x + enemy.width / 2 > player.x + player.width / 2 ? -1 : 1;
       if (!stationary) enemy.x += enemy.speed * enemy.direction * delta;
-      const leftBound = enemy.homeX - enemy.patrolDistance / 2;
-      const rightBound = enemy.homeX + enemy.patrolDistance / 2;
-      if (enemy.x < leftBound) enemy.direction = 1;
-      if (enemy.x > rightBound) enemy.direction = -1;
-      if (enemy.x < leftBound) enemy.x = leftBound;
-      if (enemy.x > rightBound) enemy.x = rightBound;
+      if (enemy.kind !== "rat" && enemy.kind !== "snowball") {
+        const leftBound = enemy.homeX - enemy.patrolDistance / 2;
+        const rightBound = enemy.homeX + enemy.patrolDistance / 2;
+        if (enemy.x < leftBound) enemy.direction = 1;
+        if (enemy.x > rightBound) enemy.direction = -1;
+        if (enemy.x < leftBound) enemy.x = leftBound;
+        if (enemy.x > rightBound) enemy.x = rightBound;
+      }
     }
     if (enemy.kind === "flyer") {
       enemy.y = enemy.homeY + Math.sin(enemy.age * 2.2) * 36;
@@ -1047,6 +1090,49 @@ function updateEnemies(
       enemy.y = enemy.homeY + Math.sin(enemy.age * 2.1) * 26;
     } else if (enemy.kind === "cloud-ray") {
       enemy.y = enemy.homeY + Math.sin(enemy.age * 2.8) * 46;
+    } else if (enemy.kind === "spider") {
+      const phase = (enemy.age % 4.2) / 4.2;
+      enemy.y = enemy.homeY + Math.sin(phase * Math.PI) * 190;
+    } else if (enemy.kind === "bat") {
+      const phase = (enemy.age % 4) / 4;
+      const progress = phase <= 0.5 ? phase * 2 : (1 - phase) * 2;
+      enemy.direction = phase < 0.5 ? 1 : -1;
+      enemy.x =
+        enemy.homeX -
+        enemy.patrolDistance / 2 +
+        progress * enemy.patrolDistance;
+      enemy.y = enemy.homeY + 4 * 138 * progress * (1 - progress);
+    } else if (enemy.kind === "snowball") {
+      const level = currentLevel(state.campaign);
+      const centerX = enemy.x + enemy.width / 2;
+      const inPit = level.pits.some(
+        ({ x, width }) => centerX >= x && centerX <= x + width,
+      );
+      if (enemy.grounded && inPit) enemy.grounded = false;
+      if (!enemy.grounded) {
+        const previousBottom = enemy.y + enemy.height;
+        enemy.velocityY += GRAVITY * delta;
+        enemy.y += enemy.velocityY * delta;
+        const surfaces = [
+          ...level.platforms,
+          ...state.movingPlatforms,
+          ...(!inPit
+            ? [{ x: centerX - 1, y: level.groundY, width: 2, height: 0 }]
+            : []),
+        ];
+        const landing = surfaces.find(
+          (surface) =>
+            centerX >= surface.x &&
+            centerX <= surface.x + surface.width &&
+            previousBottom <= surface.y &&
+            enemy.y + enemy.height >= surface.y,
+        );
+        if (landing) {
+          enemy.y = landing.y - enemy.height;
+          enemy.velocityY = 0;
+          enemy.grounded = true;
+        }
+      }
     }
 
     const ranged =
@@ -1054,13 +1140,26 @@ function updateEnemies(
       enemy.kind === "snowman" ||
       enemy.kind === "jellyfish" ||
       enemy.kind === "storm-orb" ||
+      enemy.kind === "cannon" ||
+      enemy.kind === "golem" ||
+      enemy.kind === "dragon" ||
       enemy.kind === "boss";
     if (ranged && enemy.visible) {
       if (enemy.windupSeconds > 0) {
         enemy.windupSeconds = Math.max(0, enemy.windupSeconds - delta);
         if (enemy.windupSeconds === 0) {
           const directionToPlayer = player.x < enemy.x ? -1 : 1;
-          if (enemy.kind === "snowman") enemy.direction = directionToPlayer;
+          if (
+            enemy.kind === "snowman" ||
+            enemy.kind === "cannon" ||
+            enemy.kind === "dragon"
+          )
+            enemy.direction = directionToPlayer;
+          if (enemy.kind === "golem") {
+            spawnGolemStalactites(state);
+            enemy.attackCooldown = 3.2;
+            continue;
+          }
           const bossShot = enemy.kind === "boss";
           if (bossShot && enemy.bossAttackMode === "charge") {
             enemy.direction = directionToPlayer;
@@ -1109,17 +1208,21 @@ function updateEnemies(
             const snowmanShot = enemy.kind === "snowman";
             const projectileKind = snowmanShot
               ? "snow"
-              : bossShot
-                ? enemy.bossAttackMode === "snow"
-                  ? "snow"
-                  : enemy.bossAttackMode === "electric"
-                    ? "electric"
-                    : "fire"
-                : enemy.kind === "jellyfish"
-                  ? "bubble"
-                  : enemy.kind === "storm-orb"
-                    ? "electric"
-                    : "paper";
+              : enemy.kind === "cannon"
+                ? "cannonball"
+                : enemy.kind === "dragon"
+                  ? "fire"
+                  : bossShot
+                    ? enemy.bossAttackMode === "snow"
+                      ? "snow"
+                      : enemy.bossAttackMode === "electric"
+                        ? "electric"
+                        : "fire"
+                    : enemy.kind === "jellyfish"
+                      ? "bubble"
+                      : enemy.kind === "storm-orb"
+                        ? "electric"
+                        : "paper";
             const direction = directionToPlayer;
             const targetOffset =
               player.x + player.width / 2 - (enemy.x + enemy.width / 2);
@@ -1152,25 +1255,39 @@ function updateEnemies(
                 ? (enemy.attackTargetX - projectileX) / bossShotFlightSeconds
                 : snowmanShot
                   ? direction * snowballSpeed
-                  : enemy.kind === "jellyfish"
-                    ? 0
-                    : directionToPlayer *
-                      (projectileKind === "electric" ? 440 : 190),
+                  : enemy.kind === "cannon"
+                    ? directionToPlayer * 165
+                    : enemy.kind === "dragon"
+                      ? directionToPlayer * 225
+                      : enemy.kind === "jellyfish"
+                        ? 0
+                        : directionToPlayer *
+                          (projectileKind === "electric" ? 440 : 190),
               velocityY: snowmanShot
                 ? -360
-                : enemy.kind === "jellyfish"
-                  ? 110
-                  : projectileKind === "electric"
-                    ? 0
-                    : bossShot
-                      ? bossShotVelocityY
-                      : -190,
+                : enemy.kind === "cannon" || enemy.kind === "dragon"
+                  ? 0
+                  : enemy.kind === "jellyfish"
+                    ? 110
+                    : projectileKind === "electric"
+                      ? 0
+                      : bossShot
+                        ? bossShotVelocityY
+                        : -190,
               kind: projectileKind,
             });
             if (bossShot) {
               enemy.bossAttackMode = "none";
             }
-            enemy.attackCooldown = snowmanShot ? 2.35 : bossShot ? 1.8 : 2.8;
+            enemy.attackCooldown = snowmanShot
+              ? 2.35
+              : enemy.kind === "cannon"
+                ? 2.4
+                : enemy.kind === "dragon"
+                  ? 2.2
+                  : bossShot
+                    ? 1.8
+                    : 2.8;
           }
         }
       } else if (enemy.kind !== "boss" || enemy.bossAttackMode === "none") {
@@ -2132,14 +2249,56 @@ export function stepGame(
   }
 
   state.enemyProjectiles = state.enemyProjectiles.filter((projectile) => {
+    const halfWidth =
+      projectile.kind === "stalactite" || projectile.kind === "cannonball"
+        ? 10
+        : PROJECTILE_HALF_WIDTH;
+    const halfHeight =
+      projectile.kind === "stalactite"
+        ? 20
+        : projectile.kind === "cannonball"
+          ? 10
+          : PROJECTILE_HALF_HEIGHT;
+    const previousProjectileBottom = projectile.y + halfHeight;
     projectile.x += projectile.velocityX * worldDelta;
     projectile.velocityY +=
-      (projectile.kind === "bubble"
-        ? -40
-        : projectile.kind === "electric"
-          ? 0
-          : PROJECTILE_GRAVITY * 0.55) * worldDelta;
-    projectile.y += projectile.velocityY * worldDelta;
+      (projectile.kind === "stalactite"
+        ? GRAVITY
+        : projectile.kind === "bubble"
+          ? -40
+          : projectile.kind === "electric" ||
+              projectile.kind === "cannonball" ||
+              (projectile.kind === "fire" && projectile.velocityY === 0)
+            ? 0
+            : PROJECTILE_GRAVITY * 0.55) * delta;
+    projectile.y += projectile.velocityY * delta;
+    if (projectile.kind === "stalactite") {
+      const platform = [
+        ...level.platforms,
+        ...level.solidObstacles,
+        ...state.movingPlatforms,
+      ].find(
+        (surface) =>
+          surface.y > 0 &&
+          projectile.x >= surface.x &&
+          projectile.x <= surface.x + surface.width &&
+          previousProjectileBottom <= surface.y &&
+          projectile.y + halfHeight >= surface.y,
+      );
+      if (platform) {
+        const impactY = platform.y;
+        for (let shard = 0; shard < 3; shard += 1) {
+          state.particles.push({
+            x: projectile.x + (shard - 1) * 7,
+            y: impactY - 5,
+            velocityX: (shard - 1) * 70,
+            velocityY: -100 - shard * 18,
+            remainingSeconds: 0.2,
+          });
+        }
+        return false;
+      }
+    }
     if (
       projectile.kind === "bubble" &&
       level.palette === "water" &&
@@ -2148,11 +2307,25 @@ export function stepGame(
     ) {
       return false;
     }
+    const stompedCannonball =
+      projectile.kind === "cannonball" &&
+      player.velocityY > 0 &&
+      previousBottom <= projectile.y - halfHeight + 8 &&
+      player.x + player.width > projectile.x - halfWidth &&
+      player.x < projectile.x + halfWidth &&
+      player.y + player.height >= projectile.y - halfHeight;
+    if (stompedCannonball) {
+      player.velocityY = -JUMP_SPEED * 0.55;
+      player.grounded = false;
+      player.jumpsUsed = 1;
+      state.stompProtectionSeconds = 0.22;
+      return false;
+    }
     const hitPlayer =
-      projectile.x + PROJECTILE_HALF_WIDTH > player.x &&
-      projectile.x - PROJECTILE_HALF_WIDTH < player.x + player.width &&
-      projectile.y + PROJECTILE_HALF_HEIGHT > player.y &&
-      projectile.y - PROJECTILE_HALF_HEIGHT < player.y + player.height;
+      projectile.x + halfWidth > player.x &&
+      projectile.x - halfWidth < player.x + player.width &&
+      projectile.y + halfHeight > player.y &&
+      projectile.y - halfHeight < player.y + player.height;
     if (hitPlayer) {
       damagePlayer(state, projectile.x);
       return false;
@@ -2161,7 +2334,7 @@ export function stepGame(
       projectile.x >= state.cameraX - 100 &&
       projectile.x <= state.cameraX + VIEW_WIDTH + 100 &&
       projectile.y < level.groundY + 160 &&
-      projectile.y > 0
+      projectile.y > (projectile.kind === "stalactite" ? -80 : 0)
     );
   });
   if (state.ending !== "none" || state.campaign.status !== "playing") return;

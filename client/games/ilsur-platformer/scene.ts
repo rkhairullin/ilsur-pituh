@@ -38,6 +38,12 @@ type StandaloneSprite =
   | "flyer"
   | "burrower"
   | "armored"
+  | "enemy-rat"
+  | "dungeon-golem"
+  | "sky-cannon"
+  | "cave-spider"
+  | "cave-bat"
+  | "fire-dragon"
   | "fish"
   | "jellyfish"
   | "sky-gust"
@@ -261,6 +267,23 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
   burrower: new URL("./assets/art/enemies/burrower.webp", import.meta.url).href,
   armored: new URL("./assets/art/enemies/armored-beetle.webp", import.meta.url)
     .href,
+  "enemy-rat": new URL("./assets/art/enemies/rat.webp", import.meta.url).href,
+  "dungeon-golem": new URL(
+    "./assets/art/enemies/dungeon-golem.webp",
+    import.meta.url,
+  ).href,
+  "sky-cannon": new URL("./assets/art/enemies/sky-cannon.webp", import.meta.url)
+    .href,
+  "cave-spider": new URL(
+    "./assets/art/enemies/cave-spider.webp",
+    import.meta.url,
+  ).href,
+  "cave-bat": new URL("./assets/art/enemies/cave-bat.webp", import.meta.url)
+    .href,
+  "fire-dragon": new URL(
+    "./assets/art/enemies/fire-dragon.webp",
+    import.meta.url,
+  ).href,
   fish: new URL("./assets/art/enemies/fish.webp", import.meta.url).href,
   jellyfish: new URL("./assets/art/enemies/jellyfish.webp", import.meta.url)
     .href,
@@ -421,6 +444,15 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
     .href,
   "castle-sky": new URL("./assets/art/castles/sky.webp", import.meta.url).href,
 };
+
+export const THEMED_ENEMY_ART_URLS = {
+  rat: standaloneSpriteUrls["enemy-rat"],
+  golem: standaloneSpriteUrls["dungeon-golem"],
+  cannon: standaloneSpriteUrls["sky-cannon"],
+  spider: standaloneSpriteUrls["cave-spider"],
+  bat: standaloneSpriteUrls["cave-bat"],
+  dragon: standaloneSpriteUrls["fire-dragon"],
+} as const;
 export const BIOME_ART_URLS: Record<string, string> = Object.fromEntries(
   [
     "meadow-flowers",
@@ -539,12 +571,15 @@ async function preloadArtworkGroup<Name extends string>(
 
 export async function preloadSceneArtwork() {
   if (typeof Image === "undefined") return;
-  await preloadArtworkGroup(atlasCache, {
-    player: atlasUrls.player,
-    enemies: atlasUrls.enemies,
-    items: atlasUrls.items,
-    castles: atlasUrls.castles,
-  });
+  await Promise.all([
+    preloadArtworkGroup(atlasCache, {
+      player: atlasUrls.player,
+      enemies: atlasUrls.enemies,
+      items: atlasUrls.items,
+      castles: atlasUrls.castles,
+    }),
+    preloadArtworkGroup(bossPoseSpriteCache, bossPoseSpriteUrls),
+  ]);
 }
 
 export function mobileCanvasCameraY(
@@ -1666,9 +1701,15 @@ function drawDefeatedPipeFlower(
   context.restore();
 }
 
-function drawSnowball(context: CanvasRenderingContext2D, x: number, y: number) {
-  const left = Math.round(x - 12);
-  const top = Math.round(y - 12);
+function drawSnowball(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size = 24,
+) {
+  const scale = size / 24;
+  const left = Math.round(x - size / 2);
+  const top = Math.round(y - size / 2);
   const rows = [
     { y: 0, x: 8, width: 8, color: "#56728e" },
     { y: 4, x: 4, width: 16, color: "#56728e" },
@@ -1678,12 +1719,54 @@ function drawSnowball(context: CanvasRenderingContext2D, x: number, y: number) {
     { y: 20, x: 8, width: 8, color: "#56728e" },
   ];
   for (const row of rows)
-    pixel(context, left + row.x, top + row.y, row.width, 4, row.color);
-  pixel(context, left + 8, top + 4, 8, 4, "#e6f6ff");
-  pixel(context, left + 4, top + 8, 16, 8, "#c4e7f6");
-  pixel(context, left + 8, top + 16, 8, 4, "#91c9e2");
-  pixel(context, left + 6, top + 6, 5, 4, "#ffffff");
-  pixel(context, left + 15, top + 13, 3, 3, "#f8fdff");
+    pixel(
+      context,
+      left + row.x * scale,
+      top + row.y * scale,
+      row.width * scale,
+      4 * scale,
+      row.color,
+    );
+  pixel(
+    context,
+    left + 8 * scale,
+    top + 4 * scale,
+    8 * scale,
+    4 * scale,
+    "#e6f6ff",
+  );
+  pixel(
+    context,
+    left + 4 * scale,
+    top + 8 * scale,
+    16 * scale,
+    8 * scale,
+    "#c4e7f6",
+  );
+  pixel(
+    context,
+    left + 8 * scale,
+    top + 16 * scale,
+    8 * scale,
+    4 * scale,
+    "#91c9e2",
+  );
+  pixel(
+    context,
+    left + 6 * scale,
+    top + 6 * scale,
+    5 * scale,
+    4 * scale,
+    "#ffffff",
+  );
+  pixel(
+    context,
+    left + 15 * scale,
+    top + 13 * scale,
+    3 * scale,
+    3 * scale,
+    "#f8fdff",
+  );
 }
 
 export function polygon(
@@ -3798,6 +3881,101 @@ export function drawPlatformerScene(
       continue;
     }
     if (
+      enemy.kind === "rat" ||
+      enemy.kind === "golem" ||
+      enemy.kind === "snowball" ||
+      enemy.kind === "cannon" ||
+      enemy.kind === "spider" ||
+      enemy.kind === "bat" ||
+      enemy.kind === "dragon"
+    ) {
+      if (enemy.kind === "snowball") {
+        context.save();
+        if (enemy.flashSeconds > 0) context.filter = "brightness(1.8)";
+        drawSnowball(
+          context,
+          enemy.x + enemy.width / 2,
+          enemy.y + enemy.height / 2,
+          60,
+        );
+        context.restore();
+        continue;
+      }
+      const sprite: Record<
+        "rat" | "golem" | "cannon" | "spider" | "bat" | "dragon",
+        StandaloneSprite
+      > = {
+        rat: "enemy-rat",
+        golem: "dungeon-golem",
+        cannon: "sky-cannon",
+        spider: "cave-spider",
+        bat: "cave-bat",
+        dragon: "fire-dragon",
+      };
+      const sizes = {
+        rat: [46, 30],
+        golem: [82, 80],
+        cannon: [64, 56],
+        spider: [50, 42],
+        bat: [56, 30],
+        dragon: [86, 72],
+      } as const;
+      const [spriteWidth, spriteHeight] = sizes[enemy.kind];
+      if (enemy.kind === "spider") {
+        context.strokeStyle = "#e5d9ef";
+        context.lineWidth = 2;
+        context.beginPath();
+        context.moveTo(enemy.x + enemy.width / 2, 42);
+        context.lineTo(enemy.x + enemy.width / 2, enemy.y + 4);
+        context.stroke();
+      }
+      if (enemy.kind === "golem" && enemy.windupSeconds > 0) {
+        context.strokeStyle = `rgba(255, 177, 74, ${0.35 + Math.sin(enemy.age * 24) * 0.2})`;
+        context.lineWidth = 3;
+        context.beginPath();
+        context.ellipse(
+          enemy.x + enemy.width / 2,
+          enemy.y + enemy.height - 2,
+          38 + Math.sin(enemy.age * 24) * 5,
+          8,
+          0,
+          0,
+          Math.PI * 2,
+        );
+        context.stroke();
+      }
+      context.save();
+      if (enemy.flashSeconds > 0) context.filter = "brightness(2.4)";
+      const facesRight = enemy.kind === "bat" ? enemy.direction > 0 : true;
+      const mirror = facesRight ? enemy.direction < 0 : enemy.direction > 0;
+      if (mirror) {
+        context.translate(enemy.x * 2 + enemy.width, 0);
+        context.scale(-1, 1);
+      }
+      drawStandaloneSprite(
+        context,
+        sprite[enemy.kind],
+        enemy.x + enemy.width / 2 - spriteWidth / 2,
+        enemy.y + enemy.height - spriteHeight,
+        spriteWidth,
+        spriteHeight,
+        "bottom",
+      );
+      context.restore();
+      if (enemy.health > 1) {
+        context.fillStyle = "#251137";
+        context.fillRect(enemy.x + 2, enemy.y - 8, enemy.width - 4, 4);
+        context.fillStyle = enemy.kind === "dragon" ? "#ef7954" : "#e5b45f";
+        context.fillRect(
+          enemy.x + 3,
+          enemy.y - 7,
+          (enemy.width - 6) * (enemy.health / enemy.maxHealth),
+          2,
+        );
+      }
+      continue;
+    }
+    if (
       enemy.kind === "gust" ||
       enemy.kind === "cloud-ray" ||
       enemy.kind === "storm-orb"
@@ -4285,6 +4463,29 @@ export function drawPlatformerScene(
   }
 
   for (const projectile of showLevelActors ? state.enemyProjectiles : []) {
+    if (projectile.kind === "stalactite") {
+      context.fillStyle = "#514d59";
+      context.beginPath();
+      context.moveTo(projectile.x, projectile.y + 20);
+      context.lineTo(projectile.x - 10, projectile.y - 13);
+      context.lineTo(projectile.x + 10, projectile.y - 13);
+      context.closePath();
+      context.fill();
+      context.fillStyle = "#9b96a0";
+      context.fillRect(projectile.x - 3, projectile.y - 9, 3, 18);
+      continue;
+    }
+    if (projectile.kind === "cannonball") {
+      context.fillStyle = "#343a4b";
+      context.beginPath();
+      context.arc(projectile.x, projectile.y, 10, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = "#9ca8bb";
+      context.beginPath();
+      context.arc(projectile.x - 3, projectile.y - 4, 3, 0, Math.PI * 2);
+      context.fill();
+      continue;
+    }
     if (projectile.kind === "snow") {
       drawSnowball(context, projectile.x, projectile.y);
       continue;

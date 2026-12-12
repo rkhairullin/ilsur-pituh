@@ -343,6 +343,8 @@ function runtimeEnemy(
     homeX: enemy.x,
     homeY: enemy.y,
     age: 0,
+    velocityY: 0,
+    grounded: true,
     attackCooldown: enemy.kind === "boss" ? 1.2 : 1.5,
     windupSeconds: 0,
     vulnerableSeconds: 0,
@@ -545,6 +547,8 @@ test("route pits require a jump but fit within the double-jump range", () => {
       ).toBe(false);
       const enemyCrossesPit = level.enemies.some(
         (enemy) =>
+          enemy.kind !== "snowball" &&
+          enemy.kind !== "bat" &&
           enemy.x + enemy.width + enemy.patrolDistance / 2 > pit.x &&
           enemy.x - enemy.patrolDistance / 2 < pit.x + pit.width,
       );
@@ -2020,6 +2024,236 @@ test("mountain snowmen stand on solid surfaces and throw arcing snowballs toward
   stepGame(state, neutral, 0.05);
   expect(state.enemyProjectiles).toHaveLength(2);
   expect(state.enemyProjectiles[1]!.velocityX).toBeLessThan(0);
+});
+
+test("rats chase toward the hero and keep running past after being jumped over", () => {
+  const level = LEVELS[1]!;
+  const state = createGameState(0, { levelIndex: 1, checkpointIndex: 0 });
+  const rat = runtimeEnemy(
+    level.enemies.find((enemy) => enemy.kind === "rat")!,
+  );
+  state.enemies = [rat];
+  state.player.x = 80;
+  const startX = rat.x;
+
+  stepGame(state, neutral, 0.05);
+  expect(rat.direction).toBe(-1);
+  expect(rat.x).toBeLessThan(startX);
+  const passedX = rat.x;
+  state.player.x = rat.x + 200;
+  stepGame(state, neutral, 0.05);
+  expect(rat.direction).toBe(-1);
+  expect(rat.x).toBeLessThan(passedX);
+});
+
+test("golems call three deterministic falling stalactites with player gravity", () => {
+  const state = createGameState(0, { levelIndex: 1, checkpointIndex: 0 });
+  const golem = runtimeEnemy(
+    LEVELS[1]!.enemies.find((enemy) => enemy.kind === "golem")!,
+  );
+  state.enemies = [golem];
+  state.player.x = 4200;
+  state.cameraX = state.player.x - VIEW_WIDTH * 0.36;
+  golem.attackCooldown = 0;
+  golem.windupSeconds = 0.01;
+
+  stepGame(state, neutral, 0.05);
+
+  expect(state.enemyProjectiles).toHaveLength(3);
+  expect(state.enemyProjectiles.map(({ kind }) => kind)).toEqual([
+    "stalactite",
+    "stalactite",
+    "stalactite",
+  ]);
+  expect(
+    state.enemyProjectiles.every(
+      (spike) =>
+        spike.x >= state.cameraX && spike.x < state.cameraX + VIEW_WIDTH,
+    ),
+  ).toBe(true);
+  expect(state.enemyProjectiles[0]!.velocityY).toBeCloseTo(GRAVITY * 0.05);
+
+  state.enemyProjectiles = [
+    {
+      x: 200,
+      y: LEVELS[1]!.groundY - 22,
+      velocityX: 0,
+      velocityY: 1000,
+      kind: "stalactite",
+    },
+  ];
+  state.player.x = 700;
+  stepGame(state, neutral, 0.05);
+  expect(state.enemyProjectiles).toHaveLength(0);
+  expect(state.particles).toHaveLength(3);
+});
+
+test("snowballs roll toward the hero and fall when they roll into a pit", () => {
+  const state = createGameState(0, { levelIndex: 3, checkpointIndex: 0 });
+  const snowball = runtimeEnemy(
+    LEVELS[3]!.enemies.find((enemy) => enemy.kind === "snowball")!,
+  );
+  state.enemies = [snowball];
+  state.player.x = snowball.x + 400;
+  snowball.x = 1580;
+  snowball.direction = 1;
+  snowball.homeX = snowball.x;
+  snowball.patrolDistance = 0;
+  const initialX = snowball.x;
+  const initialY = snowball.y;
+
+  stepGame(state, neutral, 0.05);
+
+  expect(snowball.x).toBeGreaterThan(initialX);
+  expect(snowball.grounded).toBe(false);
+  expect(snowball.y).toBeGreaterThan(initialY);
+
+  snowball.x = 5000;
+  snowball.y = LEVELS[3]!.groundY - snowball.height - 1;
+  snowball.velocityY = 40;
+  snowball.grounded = false;
+  state.player.x = 800;
+  stepGame(state, neutral, 0.05);
+  expect(snowball.grounded).toBe(true);
+  expect(snowball.y + snowball.height).toBe(LEVELS[3]!.groundY);
+});
+
+test("the large mountain snowball can still be defeated with a stomp", () => {
+  const state = createGameState(0, { levelIndex: 3, checkpointIndex: 0 });
+  const snowball = runtimeEnemy(
+    LEVELS[3]!.enemies.find((enemy) => enemy.kind === "snowball")!,
+  );
+  state.enemies = [snowball];
+  state.player.x = snowball.x + snowball.width / 2 - state.player.width / 2;
+  state.player.y = snowball.y - state.player.height - 3;
+  state.player.velocityY = 60;
+  state.player.grounded = false;
+
+  stepGame(state, neutral, 0.05);
+
+  expect(
+    state.defeatedEnemies.some((defeated) => defeated.id === snowball.id),
+  ).toBe(true);
+  expect(state.player.velocityY).toBeLessThan(0);
+});
+
+test("a falling cannonball can be stomped without touching a nearby enemy", () => {
+  const state = createGameState(0, { levelIndex: 4, checkpointIndex: 0 });
+  const cannonball = {
+    x: 400,
+    y: 300,
+    velocityX: 0,
+    velocityY: 0,
+    kind: "cannonball" as const,
+  };
+  state.enemies = [];
+  state.enemyProjectiles = [cannonball];
+  state.player.x = cannonball.x - state.player.width / 2;
+  state.player.y = cannonball.y - 10 - state.player.height - 1;
+  state.player.velocityY = 100;
+  state.player.grounded = false;
+
+  stepGame(state, neutral, 0.05);
+
+  expect(state.enemyProjectiles).toEqual([]);
+  expect(state.player.velocityY).toBeLessThan(0);
+  expect(state.player.jumpsUsed).toBe(1);
+  expect(state.stompProtectionSeconds).toBeGreaterThan(0);
+});
+
+test("cannons fire slow stompable cannonballs while dragon fire remains dangerous", () => {
+  const sky = createGameState(0, { levelIndex: 4, checkpointIndex: 0 });
+  const cannon = runtimeEnemy(
+    LEVELS[4]!.enemies.find((enemy) => enemy.kind === "cannon")!,
+  );
+  sky.enemies = [cannon];
+  sky.player.x = cannon.x + 320;
+  sky.cameraX = sky.player.x - VIEW_WIDTH * 0.36;
+  cannon.attackCooldown = 0;
+  cannon.windupSeconds = 0.01;
+  stepGame(sky, neutral, 0.05);
+  expect(sky.enemyProjectiles[0]).toMatchObject({
+    kind: "cannonball",
+    velocityY: 0,
+  });
+  expect(Math.abs(sky.enemyProjectiles[0]!.velocityX)).toBeLessThanOrEqual(170);
+
+  const cannonball = sky.enemyProjectiles[0]!;
+  sky.player.x = cannonball.x - sky.player.width / 2;
+  sky.player.y = cannonball.y - 10 - sky.player.height - 2;
+  sky.player.velocityY = 100;
+  sky.player.grounded = false;
+  stepGame(sky, neutral, 0.05);
+  expect(sky.enemyProjectiles).toHaveLength(0);
+  expect(sky.player.velocityY).toBeLessThan(0);
+
+  const lair = createGameState(0, { levelIndex: 5, checkpointIndex: 0 });
+  const dragon = runtimeEnemy(
+    LEVELS[5]!.enemies.find((enemy) => enemy.kind === "dragon")!,
+  );
+  lair.enemies = [dragon];
+  lair.player.x = dragon.x + 300;
+  lair.cameraX = lair.player.x - VIEW_WIDTH * 0.36;
+  dragon.attackCooldown = 0;
+  dragon.windupSeconds = 0.01;
+  stepGame(lair, neutral, 0.05);
+  expect(dragon.health).toBe(3);
+  expect(lair.enemyProjectiles[0]).toMatchObject({
+    kind: "fire",
+    velocityY: 0,
+  });
+  const fire = lair.enemyProjectiles[0]!;
+  lair.player.x = fire.x - lair.player.width / 2;
+  lair.player.y = fire.y - 20;
+  lair.player.grounded = false;
+  lair.hurtCooldown = 0;
+  stepGame(lair, neutral, 0.01);
+  expect(lair.enemyProjectiles).toHaveLength(0);
+  expect(lair.hurtCooldown).toBeGreaterThan(0);
+  lair.enemyProjectiles = [];
+  lair.player.x = 80;
+  lair.player.y = LEVELS[5]!.groundY - lair.player.height;
+  lair.player.velocityX = 0;
+  lair.player.velocityY = 0;
+  lair.hurtCooldown = 2;
+  lair.ending = "none";
+  lair.endingSeconds = 0;
+  lair.campaign.status = "playing";
+  for (let hit = 0; hit < 3; hit += 1) {
+    lair.projectiles = [
+      {
+        x: dragon.x + dragon.width / 2,
+        y: dragon.y + dragon.height / 2,
+        velocityX: 0,
+        velocityY: 0,
+      },
+    ];
+    stepGame(lair, neutral, 0.01);
+  }
+  expect(lair.enemies.some((enemy) => enemy.kind === "dragon")).toBe(false);
+  expect(lair.defeatedEnemies.at(-1)?.kind).toBe("dragon");
+});
+
+test("spiders descend vertically and bats fly a repeatable ceiling-to-ceiling arc", () => {
+  const state = createGameState(0, { levelIndex: 5, checkpointIndex: 0 });
+  const spider = runtimeEnemy(
+    LEVELS[5]!.enemies.find((enemy) => enemy.kind === "spider")!,
+  );
+  const bat = runtimeEnemy(
+    LEVELS[5]!.enemies.find((enemy) => enemy.kind === "bat")!,
+  );
+  state.enemies = [spider, bat];
+  spider.age = 1;
+  bat.age = 1;
+  const spiderHomeY = spider.homeY;
+  const batStartX = bat.x;
+
+  stepGame(state, neutral, 0.05);
+
+  expect(spider.y).toBeGreaterThan(spiderHomeY);
+  expect(bat.x).not.toBe(batStartX);
+  expect(bat.y).toBeGreaterThan(bat.homeY);
+  expect(bat.patrolDistance).toBeGreaterThan(0);
 });
 
 test("keeps a snowman spawn unchanged when a mountainous level has no usable platform", () => {
