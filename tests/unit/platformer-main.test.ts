@@ -93,6 +93,8 @@ async function mount(
     buttons?: Button[];
     e2eTest?: boolean;
     intro?: boolean;
+    finale?: boolean;
+    finalePreview?: boolean;
     devicePixelRatio?: number;
   } = {},
 ) {
@@ -112,6 +114,19 @@ async function mount(
       introRoot.children.set(selector, new Element());
     }
     introRoot.closest = () => prototype;
+  }
+  const finaleRoot = options.finale ? new Element() : null;
+  if (finaleRoot) {
+    for (const selector of [
+      "#finale-speaker",
+      "#finale-line",
+      "#finale-score",
+      "#finale-catches",
+      "#finale-time",
+    ]) {
+      finaleRoot.children.set(selector, new Element());
+    }
+    finaleRoot.closest = () => prototype;
   }
   const elements = new Map<string, Element>([
     ["#level-name", new Element()],
@@ -136,6 +151,7 @@ async function mount(
     ["#restart", new Button("restart")],
     ["#catalog", new Element()],
     ...(introRoot ? ([["#story-intro", introRoot]] as const) : []),
+    ...(finaleRoot ? ([["#platformer-finale", finaleRoot]] as const) : []),
   ] as const);
   const buttons =
     options.buttons ?? GAME_ACTIONS.map((action) => new Button(action));
@@ -158,6 +174,9 @@ async function mount(
   const window = Object.assign(new EventTarget(), {
     devicePixelRatio: options.devicePixelRatio ?? 1,
     matchMedia: vi.fn(() => resolutionQuery),
+    ...(options.finalePreview
+      ? { location: { search: "?finale-preview=1" } }
+      : {}),
   });
   const frames: FrameRequestCallback[] = [];
   const requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
@@ -255,6 +274,25 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   expect(harness.buttons[1]?.getAttribute("aria-pressed")).toBe("false");
   harness.advance(1000);
   expect(harness.requestAnimationFrame).toHaveBeenCalledTimes(6);
+});
+
+test("opens the dedicated finale preview without gameplay", async () => {
+  vi.useFakeTimers();
+  const harness = await mount({
+    finale: true,
+    finalePreview: true,
+    intro: true,
+  });
+  expect(harness.output.dataset.status).toBe("complete");
+  expect(harness.output.dataset.score).toBe("12345");
+  expect(harness.elements.get("#platformer-finale")?.hidden).toBe(false);
+  expect(harness.elements.get("#campaign-overlay")?.hidden).toBe(true);
+  expect(harness.elements.get("#restart")?.hidden).toBe(true);
+  expect(harness.elements.get("#story-intro")?.hidden).toBe(true);
+  vi.advanceTimersByTime(18300);
+  expect(harness.elements.get("#platformer-finale")?.hidden).toBe(true);
+  expect(harness.elements.get("#campaign-overlay")?.hidden).toBe(false);
+  expect(harness.elements.get("#restart")?.hidden).toBe(false);
 });
 
 test("stabilizes the dungeon golem screenshot with three stalactites", async () => {

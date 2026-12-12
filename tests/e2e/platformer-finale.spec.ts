@@ -1,0 +1,135 @@
+import { expect, test } from "@playwright/test";
+
+async function openFinalePreview(
+  page: import("@playwright/test").Page,
+  viewport: { width: number; height: number },
+) {
+  await page.clock.install();
+  await page.setViewportSize(viewport);
+  await page.request.post("/login", {
+    form: {
+      nickname: "Проверка финальной сцены",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/?finale-preview=1");
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-status",
+    "complete",
+  );
+  await expect(page.locator("#platformer-finale")).toBeVisible();
+}
+
+test("shows the wedding, spoken lines, results, a pause, then the existing encore button", async ({
+  page,
+}) => {
+  await openFinalePreview(page, { width: 844, height: 390 });
+  const finale = page.locator("#platformer-finale");
+  await expect
+    .poll(() =>
+      finale
+        .locator("img")
+        .evaluateAll(
+          (images) =>
+            images.filter(
+              (image) =>
+                image instanceof HTMLImageElement && image.naturalWidth > 0,
+            ).length,
+        ),
+    )
+    .toBe(7);
+
+  expect(await finale.getAttribute("data-phase")).toBe("castle");
+  await page.clock.fastForward(2500);
+  expect(await finale.getAttribute("data-phase")).toBe("reunion");
+  expect(await finale.getAttribute("data-speaker")).toBe("groom");
+  await expect(
+    finale.locator(".finale-character--groom .finale-mouth"),
+  ).toHaveCSS("opacity", "1");
+  await page.clock.fastForward(2300);
+  expect(await finale.getAttribute("data-phase")).toBe("kiss");
+  await expect(finale.locator(".finale-hearts")).toHaveCSS("opacity", "1");
+  await page.clock.fastForward(1900);
+  expect(await finale.locator("#finale-line").textContent()).toBe("Я петух!");
+  expect(await finale.getAttribute("data-speaker")).toBe("ilsur");
+  await expect(
+    finale.locator(".finale-character--ilsur .finale-mouth"),
+  ).toHaveCSS("opacity", "1");
+  await page.clock.fastForward(1900);
+  expect(await finale.locator("#finale-line").textContent()).toBe(
+    "Я твой глиномес, кукареку!",
+  );
+  expect(await finale.getAttribute("data-speaker")).toBe("groom");
+  await page.clock.fastForward(2300);
+  expect(await finale.getAttribute("data-phase")).toBe("cheer");
+  expect(await finale.locator("#finale-speaker").textContent()).toBe(
+    "Гости-петухи",
+  );
+  await expect(finale.locator(".finale-guest")).toHaveCount(4);
+  await expect(finale.locator(".finale-guest").first()).toHaveCSS(
+    "opacity",
+    "1",
+  );
+  expect(await finale.locator("#finale-line").textContent()).toContain(
+    "Ильсур гей",
+  );
+  await page.clock.fastForward(3200);
+
+  await expect(finale.locator(".finale-results")).toBeVisible();
+  await expect(finale.locator("#finale-score")).toHaveText("12345");
+  await expect(finale.locator("#finale-catches")).toHaveText("27");
+  await expect(finale.locator("#finale-time")).toHaveText("06:58");
+  await expect(
+    page.getByRole("button", { name: "На бис: сложнее!" }),
+  ).toBeHidden();
+  await page.clock.fastForward(3000);
+  await expect(
+    page.getByRole("button", { name: "На бис: сложнее!" }),
+  ).toBeHidden();
+  await page.clock.fastForward(1200);
+  await expect(finale).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "На бис: сложнее!" }),
+  ).toBeVisible();
+});
+
+for (const viewport of [
+  { width: 1280, height: 720, suffix: "desktop" },
+  { width: 844, height: 390, suffix: "landscape" },
+]) {
+  test(`@visual stages the finale celebration at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
+    await openFinalePreview(page, viewport);
+    await page.clock.runFor(11500);
+    await expect(page.locator("#platformer-finale")).toHaveAttribute(
+      "data-phase",
+      "cheer",
+    );
+    await expect(page.locator(".finale-guest").first()).toHaveCSS(
+      "opacity",
+      "1",
+    );
+    await page.addStyleTag({
+      content:
+        "#platformer-finale *, #platformer-finale *::before, #platformer-finale *::after { animation: none !important; transition: none !important; }",
+    });
+    await expect
+      .poll(() =>
+        page
+          .locator(".finale-character--ilsur img")
+          .evaluate((image) => (image as HTMLImageElement).naturalWidth),
+      )
+      .toBeGreaterThan(0);
+    const finale = page.locator("#platformer-finale");
+    const bounds = await finale.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(Math.round(bounds!.width)).toBe(viewport.width);
+    expect(Math.round(bounds!.height)).toBe(viewport.height);
+    await expect(finale).toHaveScreenshot(`finale-${viewport.suffix}.png`, {
+      animations: "disabled",
+      caret: "hide",
+      scale: "css",
+    });
+  });
+}

@@ -154,6 +154,83 @@
             Пропустить
           </button>
         </section>
+        <section
+          id="platformer-finale"
+          class="platformer-finale"
+          aria-label="Финальная свадебная сцена"
+          aria-live="off"
+          hidden
+        >
+          <div class="finale-backdrop" aria-hidden="true">
+            <img data-finale-src="./assets/art/finale/wedding.webp" alt="" />
+            <div class="finale-castle">
+              <span>✦</span><span>♛</span><span>✦</span>
+            </div>
+          </div>
+          <div class="finale-guests" aria-hidden="true">
+            <img
+              class="finale-guest finale-guest--one"
+              data-finale-src="./assets/art/finale/guest-rainbow.webp"
+              alt=""
+            />
+            <img
+              class="finale-guest finale-guest--two"
+              data-finale-src="./assets/art/finale/guest-trans.webp"
+              alt=""
+            />
+            <img
+              class="finale-guest finale-guest--three"
+              data-finale-src="./assets/art/finale/guest-pride.webp"
+              alt=""
+            />
+            <img
+              class="finale-guest finale-guest--four"
+              data-finale-src="./assets/art/finale/guest-bi.webp"
+              alt=""
+            />
+          </div>
+          <div class="finale-couple" aria-hidden="true">
+            <div class="finale-character finale-character--ilsur">
+              <img src="./assets/art/player/large-right.webp" alt="" />
+              <span class="finale-mouth"></span>
+            </div>
+            <div class="finale-character finale-character--groom">
+              <img
+                data-finale-src="./assets/art/finale/groom-bride.webp"
+                alt=""
+              />
+              <span class="finale-mouth"></span>
+            </div>
+          </div>
+          <div class="finale-hearts" aria-hidden="true">♥　♥　♥</div>
+          <div
+            class="finale-dialogue"
+            role="group"
+            aria-label="Реплика финальной сцены"
+          >
+            <p id="finale-speaker" class="finale-speaker"></p>
+            <p id="finale-line" class="finale-line" aria-live="polite"></p>
+          </div>
+          <section class="finale-results" aria-label="Результаты кампании">
+            <p>КАМПАНИЯ ПРОЙДЕНА</p>
+            <h1>Слава любви! 🌈</h1>
+            <dl>
+              <div>
+                <dt>Очки</dt>
+                <dd id="finale-score">0</dd>
+              </div>
+              <div>
+                <dt>Побеждено врагов</dt>
+                <dd id="finale-catches">0</dd>
+              </div>
+              <div>
+                <dt>Время</dt>
+                <dd id="finale-time">00:00</dd>
+              </div>
+            </dl>
+            <span>Ильсур и жених — вместе навсегда</span>
+          </section>
+        </section>
       </section>
       <section id="campaign-overlay" class="campaign-overlay" hidden>
         <div
