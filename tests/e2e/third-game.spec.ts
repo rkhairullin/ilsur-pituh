@@ -1167,6 +1167,29 @@ test("dungeon rats fall into pits and golem slams drop three local stalactites",
   });
 });
 
+test("@visual shows mushroom and flower after the first dungeon checkpoint", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await seedVisualRandom(page);
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок усилений Подземелья",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, true, 4300));
+  await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-dungeon-checkpoint-powerups.png",
+  );
+});
+
 test("@visual shows the new themed enemies at their ground and ceiling anchors", async ({
   page,
 }) => {
