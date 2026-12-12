@@ -37,7 +37,7 @@ for (const viewport of [
       page.getByText("стрелки или WASD", { exact: false }),
     ).toBeAttached();
     await expect(
-      page.getByRole("link", { name: "Начать пИтушить" }),
+      page.getByRole("link", { name: "Начать петушить" }),
     ).toBeInViewport();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -51,14 +51,14 @@ for (const viewport of [
       window.scrollTo(0, document.documentElement.scrollHeight);
     });
     await expect(
-      page.getByRole("link", { name: "Начать пИтушить" }),
+      page.getByRole("link", { name: "Начать петушить" }),
     ).toBeInViewport({
       ratio: 1,
     });
     await expect(page).toHaveScreenshot(
       `packman-instructions-bottom-${viewport.width}x${viewport.height}.png`,
     );
-    await page.getByRole("link", { name: "Начать пИтушить" }).click();
+    await page.getByRole("link", { name: "Начать петушить" }).click();
     await expect(page).toHaveURL(/\/packman\/$/);
     await expect(page.locator("#field .tile")).toHaveCount(165);
   });

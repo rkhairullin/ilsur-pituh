@@ -122,11 +122,7 @@ test("plays the walk, wedding, storm and rescue dialogue in order", async ({
       await guest.evaluate((image) => (image as HTMLImageElement).naturalWidth),
     ).toBeGreaterThan(0);
   }
-  expect(
-    await page
-      .locator(".intro-hero--bride img")
-      .evaluate((image) => (image as HTMLImageElement).naturalWidth),
-  ).toBeGreaterThan(0);
+  await expect(page.locator("#intro-speaker")).toContainText("Петух-жених");
 
   for (let beat = 0; beat < 4; beat += 1) {
     await next.click();

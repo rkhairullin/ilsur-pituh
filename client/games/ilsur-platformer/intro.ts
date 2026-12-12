@@ -1,7 +1,7 @@
 import type { PlatformerTrackId } from "./music.js";
 
 type IntroScene = "meadow" | "wedding" | "threat" | "storm";
-type IntroSpeaker = "ilsur" | "bride" | "pastor" | "friend" | "villain";
+type IntroSpeaker = "ilsur" | "groom" | "pastor" | "friend" | "villain";
 
 type IntroBeat = {
   scene: IntroScene;
@@ -47,8 +47,8 @@ const INTRO_BEATS: readonly IntroBeat[] = [
   },
   {
     scene: "meadow",
-    speaker: "bride",
-    name: "Петух-невеста",
+    speaker: "groom",
+    name: "Петух-жених",
     line: "Тогда пойдём вместе. Самые красивые места впереди!",
   },
   {
@@ -65,8 +65,8 @@ const INTRO_BEATS: readonly IntroBeat[] = [
   },
   {
     scene: "wedding",
-    speaker: "bride",
-    name: "Петух-невеста",
+    speaker: "groom",
+    name: "Петух-жених",
     line: "Ильсур, я выбираю тебя — сегодня и каждый день!",
   },
   {

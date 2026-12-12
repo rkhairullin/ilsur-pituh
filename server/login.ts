@@ -32,7 +32,6 @@ const packmanPath = "/packman/";
 const packmanInstructionsPath = `${packmanPath}instructions`;
 const platformerPath = "/ilsur-platformer/";
 const platformerInstructionsPath = `${platformerPath}instructions`;
-const platformerStoryPath = `${platformerPath}story`;
 const platformerBossPreviewPath = `${platformerPath}boss-preview`;
 
 function safeReturnTo(value: unknown) {
@@ -42,7 +41,6 @@ function safeReturnTo(value: unknown) {
     value === packmanInstructionsPath ||
     value === platformerPath ||
     value === platformerInstructionsPath ||
-    value === platformerStoryPath ||
     value === platformerBossPreviewPath
     ? value
     : "/";
@@ -80,7 +78,7 @@ ${message ? `<p role="alert">${message}</p>` : ""}
 <input type="hidden" name="returnTo" value="${returnTo}">
 <label>Имя свое скажи, если ты мущщщщина <input name="nickname" autocomplete="username" required maxlength="32"></label>
 <label>Пароль (знают все четкие пацаны) <input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
-<button>В пИтушарню</button>
+<button>Войти</button>
 </form>
 </div>
 </div>
@@ -164,7 +162,6 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
       path === packmanInstructionsPath ||
       path === platformerPath ||
       path === platformerInstructionsPath ||
-      path === platformerStoryPath ||
       api
     ) {
       reply.header("Cache-Control", "no-store");
@@ -250,18 +247,6 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
         "../client/games/ilsur-platformer/instructions.html",
         import.meta.url,
       ),
-      "utf8",
-    );
-    return reply.type("text/html; charset=utf-8").send(template);
-  });
-  app.get(platformerStoryPath, async (request, reply) => {
-    if (!findSession.get(sessionHash(request), Date.now())) {
-      return reply.redirect(
-        `/login?returnTo=${encodeURIComponent(platformerStoryPath)}`,
-      );
-    }
-    const template = await readFile(
-      new URL("../client/games/ilsur-platformer/story.html", import.meta.url),
       "utf8",
     );
     return reply.type("text/html; charset=utf-8").send(template);

@@ -18,7 +18,7 @@ for (const [name, selector] of [
     await openCatalog(page);
     await page.getByRole("link", { name: selector }).first().click();
     await expect(page).toHaveURL(/\/ilsur-lovit-chleny\/instructions$/);
-    await page.getByRole("link", { name: "Начать пИтушить" }).click();
+    await page.getByRole("link", { name: "Начать петушить" }).click();
     await expect(page).toHaveURL(/\/ilsur-lovit-chleny\/$/);
     await expect(page.getByRole("button", { name: "Пауза" })).toBeVisible();
     expect(await (await page.request.get("/api/session")).json()).toMatchObject(
@@ -49,12 +49,12 @@ test("catalog opens the second game's instructions and then Packman", async ({
     .getByRole("link", { name: "К игре" })
     .click();
   await expect(page).toHaveURL(/\/packman\/instructions$/);
-  await page.getByRole("link", { name: "Начать пИтушить" }).click();
+  await page.getByRole("link", { name: "Начать петушить" }).click();
   await expect(page).toHaveURL(/\/packman\/$/);
   await expect(page.locator("#field .tile")).toHaveCount(165);
 });
 
-test("catalog opens platformer instructions before play or story", async ({
+test("catalog opens platformer instructions before the in-game intro and play", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -66,14 +66,10 @@ test("catalog opens platformer instructions before play or story", async ({
   await expect(
     page.getByRole("heading", { name: "Ильсур — Питушарио" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Посмотреть предысторию" }).click();
-  await expect(page).toHaveURL(/\/ilsur-platformer\/story$/);
-  await page.getByRole("radio", { name: "3 · Похищение" }).check();
   await expect(
-    page.getByRole("heading", { name: "Громослав наносит удар" }),
-  ).toBeVisible();
-  await page.getByRole("radio", { name: "4 · Спасение" }).check();
-  await page.getByRole("link", { name: "Начать спасение" }).click();
+    page.getByRole("link", { name: "Посмотреть предысторию" }),
+  ).toHaveCount(0);
+  await page.getByRole("link", { name: "Начать петушить" }).click();
   await expect(page).toHaveURL(/\/ilsur-platformer\/$/);
   await expect(page.getByRole("button", { name: "Пауза" })).toBeVisible();
 });

@@ -103,7 +103,7 @@ test("types each line, advances through the wedding and switches to ominous musi
     "Смотри, наша тропинка уходит прямо за радугу!",
   );
   view.next.dispatchEvent(new Event("click"));
-  expect(view.speaker.textContent).toBe("Петух-невеста");
+  expect(view.speaker.textContent).toBe("Петух-жених");
 
   for (let beat = 1; beat < 6; beat += 1) {
     view.next.dispatchEvent(new Event("click"));
@@ -137,7 +137,7 @@ test("finishes a line from the typewriter timer", () => {
   expect(view.next.textContent).toBe("Дальше →");
   expect(vi.getTimerCount()).toBe(0);
   view.next.dispatchEvent(new Event("click"));
-  expect(view.speaker.textContent).toBe("Петух-невеста");
+  expect(view.speaker.textContent).toBe("Петух-жених");
 });
 
 test("plays the lightning aftermath and starts the game after the last typed line", () => {

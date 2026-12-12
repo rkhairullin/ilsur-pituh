@@ -327,7 +327,7 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
     "./assets/art/enemies/pipe-flower.webp",
     import.meta.url,
   ).href,
-  boss: new URL("./assets/art/enemies/final-boss.webp", import.meta.url).href,
+  boss: BOSS_SPRITE_URLS.final,
   "boss-meadow": BOSS_SPRITE_URLS.meadow,
   "boss-dungeon": BOSS_SPRITE_URLS.dungeon,
   "boss-water": BOSS_SPRITE_URLS.water,

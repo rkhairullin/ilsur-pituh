@@ -815,7 +815,7 @@ test("direct private link requires login, catalog opens instructions", async ({
   await page
     .getByLabel("Пароль (знают все четкие пацаны)")
     .fill("browser-test-password");
-  await page.getByRole("button", { name: "В пИтушарню" }).click();
+  await page.getByRole("button", { name: "Войти" }).click();
 
   await expect(page).toHaveURL(/\/ilsur-platformer\/$/);
   await expect(page.locator("header")).toHaveCount(0);
