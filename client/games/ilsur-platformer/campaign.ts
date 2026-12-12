@@ -1560,8 +1560,8 @@ const CAMPAIGN_LEVELS: LevelDefinition[] = [
       13400,
     ]),
     pickupX: 500,
-    pickupXs: [6450, 9100],
-    fireFlowerXs: [650, 2100, 4050, 9200],
+    pickupXs: [4750, 6450, 9100],
+    fireFlowerXs: [650, 2100, 4050, 4870, 9200],
     enemyXs: [1180, 1380, 2600, 5000, 6100, 8600, 10100, 11300, 11550],
     enemyKinds: [
       "walker",

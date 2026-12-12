@@ -291,6 +291,24 @@ test("places the requested themed enemies on their campaign levels", () => {
   const dungeon = LEVELS[1]!;
   const rats = dungeon.enemies.filter((enemy) => enemy.kind === "rat");
   expect(rats.every((enemy) => enemy.width < 42)).toBe(true);
+  const firstDungeonCheckpoint = dungeon.checkpoints[1]!;
+  const secondDungeonCheckpoint = dungeon.checkpoints[2]!;
+  const dungeonPowerupsAfterFirstCheckpoint = [
+    ...dungeon.growthPickups.map((pickup) => ({ ...pickup, kind: "mushroom" })),
+    ...dungeon.fireFlowerPickups.map((pickup) => ({
+      ...pickup,
+      kind: "flower",
+    })),
+  ].filter(
+    (pickup) =>
+      pickup.x > firstDungeonCheckpoint.x &&
+      pickup.x < firstDungeonCheckpoint.x + 500 &&
+      pickup.x < secondDungeonCheckpoint.x,
+  );
+  expect(dungeonPowerupsAfterFirstCheckpoint).toEqual([
+    expect.objectContaining({ x: 4750, kind: "mushroom" }),
+    expect.objectContaining({ x: 4870, kind: "flower" }),
+  ]);
   const snowballs = LEVELS[3]!.enemies.filter(
     (enemy) => enemy.kind === "snowball",
   );
@@ -300,8 +318,8 @@ test("places the requested themed enemies on their campaign levels", () => {
   expect(
     dungeon.enemies
       .filter((enemy) => enemy.kind === "golem")
-      .every((enemy) => enemy.health === 3),
-  ).toBe(true);
+      .map((enemy) => enemy.health),
+  ).toEqual([3, 3]);
 
   for (const [levelIndex, kind] of [
     [1, "rat"],
