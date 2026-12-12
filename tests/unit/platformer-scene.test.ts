@@ -906,6 +906,7 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
     drawScene(context, 960, 540, state);
 
     const urls = images.map(({ src }) => src);
+    expect(urls.some((src) => src.includes("enemies/final-boss"))).toBe(false);
     for (const asset of [
       "round-stomper.webp",
       "thrower.webp",

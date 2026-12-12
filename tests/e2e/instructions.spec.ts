@@ -31,7 +31,7 @@ for (const viewport of [
       page.getByText("У Ильсура есть право сказать «нет».", { exact: false }),
     ).toBeAttached();
 
-    const start = page.getByRole("link", { name: "Начать пИтушить" });
+    const start = page.getByRole("link", { name: "Начать петушить" });
     await expect(start).toBeInViewport({ ratio: 1 });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -96,15 +96,14 @@ test("touch starts the game after scrolling the instructions on a phone", async 
       form: { nickname: "Игрок", password: "browser-test-password" },
     });
     await page.goto(path);
-    const start = page.getByRole("link", { name: "Начать пИтушить" });
+    const start = page.getByRole("link", { name: "Начать петушить" });
     await expect(start).toBeInViewport({ ratio: 1 });
     const beforeScroll = await start.boundingBox();
-    const instructions = page.getByRole("main");
-    await instructions.evaluate((element) => {
-      element.scrollTop = element.scrollHeight;
-    });
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    );
     await expect
-      .poll(() => instructions.evaluate((element) => element.scrollTop))
+      .poll(() => page.evaluate(() => window.scrollY))
       .toBeGreaterThan(0);
     expect(await start.boundingBox()).toEqual(beforeScroll);
     await start.tap();

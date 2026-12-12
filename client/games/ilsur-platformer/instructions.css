@@ -16,9 +16,9 @@
   box-sizing: border-box;
 }
 body {
-  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
-  padding: clamp(1rem, 3vw, 2.5rem);
+  padding: clamp(1rem, 3vw, 2.5rem) 0 6.5rem;
   color: #fff8ff;
   background: radial-gradient(
     ellipse at 50% 0%,
@@ -30,6 +30,7 @@ body {
 .guide {
   width: min(100%, 70rem);
   margin: 0 auto;
+  padding-inline: clamp(0.75rem, 3vw, 2.5rem);
 }
 .guide__hero {
   position: relative;
@@ -195,7 +196,7 @@ kbd {
 }
 .enemies {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.65rem;
   margin: 0;
 }
@@ -206,12 +207,52 @@ kbd {
   background: #ffffff08;
 }
 .enemies dt {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.55rem;
   margin-bottom: 0.3rem;
   color: #ffd76e;
   font-weight: 900;
 }
+.enemies img,
+.bosses img {
+  display: block;
+  flex: 0 0 3.25rem;
+  width: 3.25rem;
+  height: 3.25rem;
+  object-fit: contain;
+  image-rendering: auto;
+}
 .enemies dd {
   font-size: 0.94rem;
+}
+.bosses {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 0;
+}
+.bosses div {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid #ff64c966;
+  border-radius: 0.8rem;
+  background: #ff4db210;
+}
+.bosses dt {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.3rem;
+  color: #ffb8e9;
+  font-weight: 900;
+}
+.bosses dd {
+  margin: 0;
+  color: #ebddf3;
+  line-height: 1.5;
 }
 .enemies .enemy-boss {
   border-color: #ff64c999;
@@ -221,13 +262,23 @@ kbd {
   color: #ff9cdd;
 }
 .guide-footer {
+  position: fixed;
+  z-index: 5;
+  inset: auto 0 0;
   display: flex;
-  width: min(100%, 70rem);
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 1rem;
-  margin: 1rem auto 0;
-  padding: 0.4rem;
+  padding: 0.65rem max(1rem, env(safe-area-inset-right))
+    max(0.65rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+  border-top: 1px solid #ffffff24;
+  background: #160a24ed;
+  backdrop-filter: blur(12px);
+}
+.guide-footer .button--play {
+  width: min(100%, 22rem);
+  min-height: 44px;
 }
 :focus-visible {
   outline: 3px solid #fff179;
@@ -235,7 +286,7 @@ kbd {
 }
 @media (max-width: 680px) {
   body {
-    padding: 0.75rem;
+    padding: 0.75rem 0 6.5rem;
   }
   .guide__grid {
     grid-template-columns: 1fr;
@@ -246,13 +297,17 @@ kbd {
   .enemies {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .bosses {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .hero-actions {
     display: grid;
     grid-template-columns: 1fr;
   }
 }
 @media (max-width: 390px) {
-  .enemies {
+  .enemies,
+  .bosses {
     grid-template-columns: 1fr;
   }
   .keys div {

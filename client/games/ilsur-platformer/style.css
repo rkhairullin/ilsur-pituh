@@ -347,7 +347,7 @@ canvas {
 .intro-hero--ilsur {
   left: 34%;
 }
-.intro-hero--bride {
+.intro-hero--groom {
   left: 53%;
   width: clamp(90px, 15vw, 190px);
 }
@@ -361,7 +361,7 @@ canvas {
   background: #4f263c;
   box-shadow: 0 0 0 2px #fff9;
 }
-.intro-hero--bride .intro-mouth {
+.intro-hero--groom .intro-mouth {
   display: none;
 }
 .intro-villain {
@@ -491,16 +491,16 @@ canvas {
 .story-intro[data-scene="meadow"] .intro-hero--ilsur {
   animation: intro-walk 0.52s ease-in-out infinite alternate;
 }
-.story-intro[data-scene="meadow"] .intro-hero--bride {
+.story-intro[data-scene="meadow"] .intro-hero--groom {
   animation: intro-walk 0.64s ease-in-out infinite alternate-reverse;
 }
 .story-intro[data-scene="wedding"] .intro-hero--ilsur {
   left: 38%;
 }
-.story-intro[data-scene="wedding"] .intro-hero--bride {
+.story-intro[data-scene="wedding"] .intro-hero--groom {
   left: 53%;
 }
-.story-intro[data-scene="wedding"] .intro-dialogue[data-speaker="bride"] {
+.story-intro[data-scene="wedding"] .intro-dialogue[data-speaker="groom"] {
   left: 47%;
 }
 .story-intro[data-scene="wedding"] .intro-dialogue[data-speaker="pastor"] {
@@ -521,7 +521,7 @@ canvas {
   opacity: 0.72;
 }
 .story-intro[data-scene="threat"] .intro-hero--ilsur,
-.story-intro[data-scene="threat"] .intro-hero--bride {
+.story-intro[data-scene="threat"] .intro-hero--groom {
   filter: brightness(0.6) saturate(0.55);
 }
 .story-intro[data-scene="threat"] .intro-villain {
@@ -548,7 +548,7 @@ canvas {
   opacity: 0.65;
 }
 .story-intro[data-scene="storm"] .intro-hero--ilsur,
-.story-intro[data-scene="storm"] .intro-hero--bride {
+.story-intro[data-scene="storm"] .intro-hero--groom {
   opacity: 0;
 }
 .story-intro[data-scene="storm"] .intro-fallen {
@@ -1084,7 +1084,7 @@ canvas {
     bottom: 5px;
     min-height: 32px;
   }
-  .story-intro[data-scene="wedding"] .intro-dialogue[data-speaker="bride"] {
+  .story-intro[data-scene="wedding"] .intro-dialogue[data-speaker="groom"] {
     left: 30%;
   }
   .story-intro[data-scene="threat"] .intro-dialogue[data-speaker="villain"] {
@@ -1098,7 +1098,7 @@ canvas {
   .intro-hero--ilsur {
     left: 27%;
   }
-  .intro-hero--bride {
+  .intro-hero--groom {
     left: 48%;
   }
   .intro-villain {
@@ -1118,7 +1118,7 @@ canvas {
 
 @media (prefers-reduced-motion: reduce) {
   .story-intro[data-scene="meadow"] .intro-hero--ilsur,
-  .story-intro[data-scene="meadow"] .intro-hero--bride {
+  .story-intro[data-scene="meadow"] .intro-hero--groom {
     animation: none;
   }
   .intro-lightning {

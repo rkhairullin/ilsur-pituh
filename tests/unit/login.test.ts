@@ -732,7 +732,7 @@ test("opens Packman and its instructions after shared login", async () => {
     headers: { cookie: `${cookie.name}=${cookie.value}` },
   });
   expect(instructions.statusCode).toBe(200);
-  expect(instructions.body).toContain('href="/packman/">Начать пИтушить</a>');
+  expect(instructions.body).toContain('href="/packman/">Начать петушить</a>');
   expect(instructions.body).toContain("Дилдо");
   const directLogin = await app.inject({
     method: "POST",
@@ -793,17 +793,16 @@ test("opens the third game by private direct link after shared login", async () 
   ).toBe(404);
 });
 
-test("protects platformer instructions and story behind the shared login", async () => {
+test("protects the current platformer guide and removes the standalone prehistory", async () => {
   const app = makeApp();
-  const paths = ["/ilsur-platformer/instructions", "/ilsur-platformer/story"];
-  for (const path of paths) {
-    const guest = await app.inject(path);
-    expect(guest.statusCode).toBe(302);
-    expect(guest.headers.location).toBe(
-      `/login?returnTo=${encodeURIComponent(path)}`,
-    );
-    expect(guest.headers["cache-control"]).toBe("no-store");
-  }
+  const path = "/ilsur-platformer/instructions";
+  const guest = await app.inject(path);
+  expect(guest.statusCode).toBe(302);
+  expect(guest.headers.location).toBe(
+    `/login?returnTo=${encodeURIComponent(path)}`,
+  );
+  expect(guest.headers["cache-control"]).toBe("no-store");
+  expect((await app.inject("/ilsur-platformer/story")).statusCode).toBe(404);
   const login = await app.inject({
     method: "POST",
     url: "/login",
@@ -811,27 +810,31 @@ test("protects platformer instructions and story behind the shared login", async
     payload: new URLSearchParams({
       nickname: "История платформера",
       password: options.password,
-      returnTo: paths[0]!,
+      returnTo: path,
     }).toString(),
   });
   expect(login.statusCode).toBe(303);
-  expect(login.headers.location).toBe(paths[0]);
+  expect(login.headers.location).toBe(path);
   const cookie = login.cookies[0]!;
   const instructions = await app.inject({
-    url: paths[0],
+    url: path,
     headers: { cookie: `${cookie.name}=${cookie.value}` },
   });
   expect(instructions.statusCode).toBe(200);
   expect(instructions.body).toContain("Управление");
-  expect(instructions.body).toContain('href="/ilsur-platformer/story"');
+  expect(instructions.body).not.toContain("Посмотреть предысторию");
   expect(instructions.body).toContain('href="/ilsur-platformer/"');
   expect(instructions.body).toContain("Начать петушить");
-  const story = await app.inject({
-    url: paths[1],
-    headers: { cookie: `${cookie.name}=${cookie.value}` },
-  });
-  expect(story.statusCode).toBe(200);
-  expect(story.body).toContain("Громослав наносит удар");
-  expect(story.body).toContain("вернёт свою невесту");
-  expect(story.body).toContain("Начать спасение →");
+  expect(instructions.body).toContain("жениха Ильсура");
+  expect(instructions.body).toContain("Секретные комнаты");
+  expect(instructions.body).toContain("10&nbsp;000 бонусных очков");
+  expect(instructions.body).toContain("9 минут");
+  expect(
+    (
+      await app.inject({
+        url: "/ilsur-platformer/story",
+        headers: { cookie: `${cookie.name}=${cookie.value}` },
+      })
+    ).statusCode,
+  ).toBe(404);
 });

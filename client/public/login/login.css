@@ -7,8 +7,8 @@ html {
   font:
     100% system-ui,
     sans-serif;
-  color: #fff7ff;
-  background: #130820;
+  color: #f4f6f8;
+  background: #111820;
 }
 
 * {
@@ -22,8 +22,8 @@ body {
   place-items: center;
   padding: clamp(1rem, 4vw, 3rem);
   background:
-    radial-gradient(ellipse at 16% 52%, #a61d7755, transparent 48%),
-    radial-gradient(ellipse at 85% 82%, #293bbb66, transparent 50%), #130820;
+    radial-gradient(ellipse at 16% 52%, #28765b33, transparent 48%),
+    radial-gradient(ellipse at 85% 82%, #35516c44, transparent 50%), #111820;
 }
 
 .login {
@@ -38,8 +38,8 @@ body {
   line-height: 1.02;
   letter-spacing: -0.055em;
   text-shadow:
-    0 0 2.5rem #f754cb88,
-    0 0.07em #73135f;
+    0 0 2.5rem #4aa17c44,
+    0 0.07em #1a4a38;
 }
 
 .login-stage {
@@ -62,16 +62,16 @@ body {
   height: auto;
   max-height: 52dvh;
   object-fit: contain;
-  filter: drop-shadow(0 0 1.5rem #fa47707d);
+  filter: drop-shadow(0 0 1.5rem #56a17c55);
 }
 
 .login-panel {
   min-width: 0;
   text-align: left;
   padding: clamp(1rem, 3vw, 2rem);
-  border: 1px solid #a37acf;
+  border: 1px solid #536b63;
   border-radius: 1.25rem;
-  background: #21112f;
+  background: #1a252b;
   box-shadow: 0 1rem 3rem #08030e80;
 }
 
@@ -81,15 +81,7 @@ body {
   height: 0.32rem;
   margin-bottom: 1.3rem;
   border-radius: 1rem;
-  background: linear-gradient(
-    90deg,
-    #ff486b 16.66%,
-    #ff9849 16.66% 33.33%,
-    #ffdd57 33.33% 50%,
-    #5de389 50% 66.66%,
-    #53b9ff 66.66% 83.33%,
-    #ba70ff 83.33%
-  );
+  background: #4f8a70;
 }
 
 form,
@@ -124,8 +116,8 @@ input {
 
 button {
   border: 0;
-  background: linear-gradient(110deg, #ffc370, #ff76ce 56%, #cda2ff);
-  color: #210b2f;
+  background: #8bc6a8;
+  color: #10251a;
   font-weight: 850;
   cursor: pointer;
 }
