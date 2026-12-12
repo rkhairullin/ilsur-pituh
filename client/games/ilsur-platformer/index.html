@@ -77,6 +77,83 @@
         >
           Для игры нужен браузер с поддержкой Canvas.
         </canvas>
+        <section
+          id="story-intro"
+          class="story-intro"
+          aria-label="Вступительная история"
+          aria-live="off"
+        >
+          <div class="intro-background" aria-hidden="true">
+            <img
+              class="intro-background__meadow"
+              src="./assets/art/intro/meadow.webp"
+              fetchpriority="high"
+              alt=""
+            />
+            <img
+              class="intro-background__wedding"
+              data-intro-src="./assets/art/intro/wedding.webp"
+              alt=""
+            />
+          </div>
+          <div class="intro-wedding-guests" aria-hidden="true">
+            <img
+              class="wedding-guest wedding-guest--friend wedding-guest--rainbow"
+              data-intro-src="./assets/art/intro/guest-rainbow.webp"
+              alt=""
+            />
+            <img
+              class="wedding-guest wedding-guest--friend wedding-guest--trans"
+              data-intro-src="./assets/art/intro/guest-trans.webp"
+              alt=""
+            />
+            <img
+              class="wedding-guest wedding-guest--pastor"
+              data-intro-src="./assets/art/intro/pastor.webp"
+              alt=""
+            />
+            <img
+              class="wedding-guest wedding-guest--friend wedding-guest--pride"
+              data-intro-src="./assets/art/intro/guest-pride.webp"
+              alt=""
+            />
+            <img
+              class="wedding-guest wedding-guest--friend wedding-guest--bi"
+              data-intro-src="./assets/art/intro/guest-bi.webp"
+              alt=""
+            />
+          </div>
+          <div class="intro-cast" aria-hidden="true">
+            <div class="intro-hero intro-hero--ilsur">
+              <img src="./assets/art/player/large-right.webp" alt="" />
+              <span class="intro-mouth"></span>
+            </div>
+            <div class="intro-hero intro-hero--bride">
+              <img src="./assets/art/intro/groom-bride.webp" alt="" />
+              <span class="intro-mouth"></span>
+            </div>
+            <div class="intro-villain">
+              <img src="./assets/art/bosses/final.webp" alt="" />
+              <span class="intro-mouth"></span>
+            </div>
+            <div class="intro-fallen">
+              <img src="./assets/art/player/story-ilsur-fallen.webp" alt="" />
+            </div>
+          </div>
+          <span class="intro-lightning" aria-hidden="true">
+            <img src="./assets/art/bosses/lightning-strike.webp" alt="" />
+          </span>
+          <div class="intro-dialogue" role="group" aria-label="Реплика героя">
+            <p id="intro-speaker" class="intro-speaker"></p>
+            <p id="intro-line" class="intro-line" aria-live="polite"></p>
+            <button id="intro-next" class="intro-next" type="button">
+              Дальше <span aria-hidden="true">→</span>
+            </button>
+          </div>
+          <button id="intro-skip" class="intro-skip" type="button">
+            Пропустить
+          </button>
+        </section>
       </section>
       <section id="campaign-overlay" class="campaign-overlay" hidden>
         <div
