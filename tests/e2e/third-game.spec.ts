@@ -2370,73 +2370,30 @@ test("the retry button starts a fresh run after three pit falls", async ({
   });
   await page.goto("/ilsur-platformer/");
   const state = page.locator("#game-state");
-  for (let fall = 0; fall < 10; fall += 1) {
-    const pitX = Number(await state.getAttribute("data-next-pit-x"));
-    expect(Number.isFinite(pitX)).toBe(true);
-    await driveRouteUntil(
-      page,
-      state,
-      async () =>
-        (await state.getAttribute("data-status")) === "game-over" ||
-        (Number(await state.getAttribute("data-player-x")) >= pitX - 50 &&
-          (await state.getAttribute("data-grounded")) === "true"),
-      pitX,
+  await page.evaluate(() => window.__ilsurE2E?.clearEnemies());
+  const pitX = Number(await state.getAttribute("data-next-pit-x"));
+  expect(Number.isFinite(pitX)).toBe(true);
+  for (let fall = 0; fall < 3; fall += 1) {
+    const livesBeforeFall = Number(await state.getAttribute("data-lives"));
+    await page.evaluate(
+      (x) => window.__ilsurE2E?.setPlayerPosition(x),
+      pitX - 40,
     );
-    if ((await state.getAttribute("data-status")) === "game-over") break;
-    const playerXBeforeFall = Number(await state.getAttribute("data-player-x"));
     await page.keyboard.down("ArrowRight");
-    for (let frame = 0; frame < 120; frame += 1) {
+    for (let frame = 0; frame < 80; frame += 1) {
       await page.clock.runFor(50);
       if (
         (await state.getAttribute("data-status")) === "game-over" ||
-        (await state.getAttribute("data-ending")) === "death" ||
-        Number(await state.getAttribute("data-player-x")) <
-          playerXBeforeFall - 100
+        Number(await state.getAttribute("data-lives")) < livesBeforeFall
       ) {
         break;
-      }
-    }
-    if (
-      (await state.getAttribute("data-status")) !== "game-over" &&
-      (await state.getAttribute("data-ending")) !== "death" &&
-      Math.abs(
-        Number(await state.getAttribute("data-player-x")) - playerXBeforeFall,
-      ) < 10
-    ) {
-      await page.keyboard.down("Space");
-      await page.clock.runFor(100);
-      await page.keyboard.up("Space");
-      for (let frame = 0; frame < 120; frame += 1) {
-        await page.clock.runFor(50);
-        if (
-          (await state.getAttribute("data-status")) === "game-over" ||
-          (await state.getAttribute("data-ending")) === "death" ||
-          Number(await state.getAttribute("data-player-x")) <
-            playerXBeforeFall - 100
-        ) {
-          break;
-        }
       }
     }
     await page.keyboard.up("ArrowRight");
-    if ((await state.getAttribute("data-status")) === "game-over") break;
-    await expect
-      .poll(
-        async () =>
-          (await state.getAttribute("data-ending")) === "death" ||
-          Number(await state.getAttribute("data-player-x")) <
-            playerXBeforeFall - 100,
-      )
-      .toBe(true);
-    for (let frame = 0; frame < 100; frame += 1) {
-      await page.clock.runFor(50);
-      if (
-        (await state.getAttribute("data-ending")) === "none" ||
-        (await state.getAttribute("data-status")) === "game-over"
-      ) {
-        break;
-      }
-    }
+    await expect(state).not.toHaveAttribute(
+      "data-lives",
+      String(livesBeforeFall),
+    );
   }
   await expect(state).toHaveAttribute("data-status", "game-over");
 

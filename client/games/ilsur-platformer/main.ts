@@ -60,6 +60,7 @@ declare global {
         includeBoss?: boolean,
       ): Promise<void>;
       setPlayerSize(size: "small" | "large" | "fire"): void;
+      setPlayerPosition(x: number): void;
       clearEnemies(): void;
       showBurrowerEmergence(ageSeconds: number): void;
       startOnBoat(levelIndex: number, boatIndex: number): Promise<void>;
@@ -275,6 +276,29 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       game.player.grounded = true;
       previousFrameTime = null;
       updateStatus();
+    },
+    setPlayerPosition(x) {
+      const level = currentLevel(game.campaign);
+      game.player.x = x;
+      game.player.y = level.groundY - game.player.height;
+      game.player.velocityX = 0;
+      game.player.velocityY = 0;
+      game.player.grounded = true;
+      game.player.crouched = false;
+      game.player.jumpsUsed = 0;
+      game.hurtCooldown = 0;
+      game.knockbackSeconds = 0;
+      game.stompProtectionSeconds = 0;
+      game.cameraX = Math.max(
+        0,
+        Math.min(x - VIEW_WIDTH * 0.36, level.worldWidth - VIEW_WIDTH),
+      );
+      game.campaign.status = "playing";
+      game.ending = "none";
+      game.endingSeconds = 0;
+      previousFrameTime = null;
+      updateStatus();
+      drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
     },
     clearEnemies() {
       game.enemies = [];

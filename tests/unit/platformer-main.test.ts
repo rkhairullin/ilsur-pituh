@@ -276,6 +276,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
         includeBoss?: boolean,
       ): Promise<void>;
       setPlayerSize(size: "small" | "large" | "fire"): void;
+      setPlayerPosition(x: number): void;
       clearEnemies(): void;
       showBurrowerEmergence(ageSeconds: number): void;
       startOnBoat(levelIndex: number, boatIndex: number): Promise<void>;
@@ -329,6 +330,10 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
     dragon: 2,
   });
   await e2eWindow.__ilsurE2E!.startAtLevel(0, true);
+  e2eWindow.__ilsurE2E!.setPlayerPosition(1200);
+  harness.advance(0);
+  expect(harness.output.dataset.playerX).toBe("1200");
+  expect(harness.output.dataset.status).toBe("playing");
   e2eWindow.__ilsurE2E!.setPlayerSize("fire");
   expect(harness.output.dataset.playerSize).toBe("fire");
   e2eWindow.__ilsurE2E!.setPlayerSize("small");
