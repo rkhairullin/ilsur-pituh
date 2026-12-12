@@ -51,7 +51,7 @@ test("defines six themed campaign chapters with long normal routes", () => {
       (level) => level.durationSeconds === NORMAL_LEVEL_SECONDS,
     ),
   ).toBe(true);
-  expect(LEVELS[2]?.durationSeconds).toBe(360);
+  expect(LEVELS[2]?.durationSeconds).toBe(NORMAL_LEVEL_SECONDS);
   expect(LEVELS.slice(0, 5).map((level) => level.bossType)).toEqual([
     "meadow",
     "dungeon",
@@ -372,7 +372,7 @@ test("places a themed, mandatory boss with the two power-ups before each castle"
     expect(level.exitX).toBeGreaterThan(boss!.x);
   }
   expect(LEVELS[0]!.durationSeconds).toBe(NORMAL_LEVEL_SECONDS);
-  expect(LEVELS[2]!.durationSeconds).toBe(NORMAL_LEVEL_SECONDS + 60);
+  expect(LEVELS[2]!.durationSeconds).toBe(NORMAL_LEVEL_SECONDS);
   expect(LEVELS[5]!.durationSeconds).toBe(BOSS_ARENA_SECONDS);
   expect(LEVELS[5]!.bossShelters).toHaveLength(2);
 });

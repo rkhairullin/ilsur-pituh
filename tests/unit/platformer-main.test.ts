@@ -185,7 +185,7 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   expect(harness.output.dataset.bossX).not.toBe("");
   expect(harness.output.dataset.score).toBe("0");
   expect(harness.output.dataset.flagBonus).toBe("0");
-  expect(harness.elements.get("#level-time")?.textContent).toBe("05:00");
+  expect(harness.elements.get("#level-time")?.textContent).toBe("07:00");
   expect(harness.canvas?.context.fillRect).toHaveBeenCalled();
   expect(harness.requestAnimationFrame).toHaveBeenCalledTimes(2);
   fire(harness.elements.get("#resume")!, "click");
@@ -278,6 +278,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
       ): Promise<void>;
       setPlayerSize(size: "small" | "large" | "fire"): void;
       setPlayerPosition(x: number): void;
+      setRemainingSeconds(seconds: number): void;
       clearEnemies(): void;
       showBurrowerEmergence(ageSeconds: number): void;
       startOnBoat(levelIndex: number, boatIndex: number): Promise<void>;
@@ -297,6 +298,8 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
     };
   };
   expect(e2eWindow.__ilsurE2E).toBeDefined();
+  e2eWindow.__ilsurE2E!.setRemainingSeconds(17);
+  expect(harness.output.dataset.time).toBe("17");
   const artUrls = e2eWindow.__ilsurE2E!.bossArtUrls();
   expect(artUrls["meadow-attack"]).toContain("meadow-attack.webp");
   expect(artUrls["final-attack-fire"]).toContain("final-attack-fire.webp");
@@ -742,7 +745,7 @@ test("pauses the timer with Escape or the pause control and resumes explicitly",
   const harness = await mount();
   harness.advance(0);
   harness.advance(1000);
-  expect(harness.output.dataset.time).toBe("299");
+  expect(harness.output.dataset.time).toBe("419");
 
   fire(harness.window, "keydown", { code: "Escape" });
   expect(harness.output.dataset.status).toBe("paused");
@@ -751,13 +754,13 @@ test("pauses the timer with Escape or the pause control and resumes explicitly",
   );
   expect(harness.elements.get("#catalog")?.hidden).toBe(false);
   harness.advance(5000);
-  expect(harness.output.dataset.time).toBe("299");
+  expect(harness.output.dataset.time).toBe("419");
 
   fire(harness.elements.get("#resume")!, "click");
   expect(harness.output.dataset.status).toBe("playing");
   harness.advance(5000);
   harness.advance(6000);
-  expect(harness.output.dataset.time).toBe("298");
+  expect(harness.output.dataset.time).toBe("418");
 
   fire(harness.elements.get("#pause")!, "click");
   expect(harness.output.dataset.status).toBe("paused");
@@ -898,13 +901,13 @@ test("restarts a completed campaign as a harder encore", async () => {
 
   expect(harness.output.dataset.status).toBe("playing");
   expect(harness.output.dataset.encore).toBe("1");
-  expect(harness.output.dataset.time).toBe("280");
+  expect(harness.output.dataset.time).toBe("400");
 });
 
 test("does not restart an encore after its timer reaches the minimum", async () => {
   const gameModulePath = "../../client/games/ilsur-platformer/game.js";
   const gameModule = await import(gameModulePath);
-  const completedGame = gameModule.createGameState(21);
+  const completedGame = gameModule.createGameState(24);
   completedGame.campaign.levelIndex = LEVELS.length - 1;
   completedGame.campaign.status = "complete";
   vi.doMock(gameModulePath, async (importOriginal) => {
@@ -920,7 +923,7 @@ test("does not restart an encore after its timer reaches the minimum", async () 
   fire(harness.elements.get("#restart")!, "click");
 
   expect(harness.output.dataset.status).toBe("complete");
-  expect(harness.output.dataset.encore).toBe("21");
+  expect(harness.output.dataset.encore).toBe("24");
 });
 
 test("handles pointer controls, cancellation, blur, and hidden documents", async () => {

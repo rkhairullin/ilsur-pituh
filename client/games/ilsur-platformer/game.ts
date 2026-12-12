@@ -1780,6 +1780,8 @@ export function stepGame(
   speedScale = 1,
 ) {
   if (state.campaign.status !== "playing") return;
+  if (Number.isFinite(deltaSeconds) && deltaSeconds > 0)
+    state.elapsedSeconds += deltaSeconds;
   if (state.bossIntroSeconds > 0) {
     state.bossIntroSeconds = Math.max(0, state.bossIntroSeconds - deltaSeconds);
     return;
@@ -1822,12 +1824,6 @@ export function stepGame(
     state.bossIntroSeconds = 1.9;
     return;
   }
-  if (
-    !state.pipeSecretRoom &&
-    Number.isFinite(deltaSeconds) &&
-    deltaSeconds > 0
-  )
-    state.elapsedSeconds += deltaSeconds;
   if (state.timeBonusActive) {
     updateTimeBonus(state, deltaSeconds);
     return;

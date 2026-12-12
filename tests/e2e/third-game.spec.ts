@@ -3378,6 +3378,31 @@ test("pauses the campaign after defeating an enemy", async ({ page }) => {
   await expect(state).toHaveAttribute("data-enemy-defeats", /^[1-9][0-9]*$/);
 });
 
+test("timer expiry returns the player from a late checkpoint to level start", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.clock.install();
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок таймера уровня",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await page.evaluate(() => window.__ilsurE2E!.startAtBossCheckpoint(0));
+  await expect.poll(() => state.getAttribute("data-checkpoint")).not.toBe("0");
+  await page.evaluate(() => window.__ilsurE2E!.setRemainingSeconds(0.05));
+  await page.clock.runFor(150);
+  await expect(state).toHaveAttribute("data-lives", "2");
+  await page.clock.runFor(1100);
+  await expect(state).toHaveAttribute("data-status", "playing");
+  await expect(state).toHaveAttribute("data-checkpoint", "0");
+  expect(Number(await state.getAttribute("data-player-x"))).toBeLessThan(200);
+  await expect(state).toHaveAttribute("data-time", "420");
+});
+
 for (const viewport of [
   { width: 1280, height: 720 },
   { width: 844, height: 390 },

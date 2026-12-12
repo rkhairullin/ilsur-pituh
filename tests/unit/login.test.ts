@@ -625,6 +625,46 @@ test("saves and ranks platformer campaigns separately by score and time", async 
   }
 });
 
+test("persists total platformer time and uses it to break score ties", async () => {
+  const app = makeApp();
+  const login = async (nickname: string) =>
+    String((await enter(app, nickname)).headers["set-cookie"]).split(";")[0]!;
+  const fastPlayer = await login("Быстрый по времени");
+  const slowPlayer = await login("Медленный по времени");
+  const round = (id: string) =>
+    `/api/games/ilsur-platformer/rounds/00000000-0000-4000-8000-${id}`;
+  const save = async (cookie: string, id: string, elapsedMs: number) => {
+    const url = round(id);
+    await app.inject({
+      method: "POST",
+      url,
+      headers: { cookie },
+      payload: { encoreLevel: 0 },
+    });
+    return app.inject({
+      method: "POST",
+      url,
+      headers: { cookie },
+      payload: { score: 500, caught: 1, elapsedMs, encoreLevel: 0 },
+    });
+  };
+
+  expect((await save(fastPlayer, "000000000011", 60_000)).statusCode).toBe(204);
+  expect((await save(slowPlayer, "000000000012", 120_000)).statusCode).toBe(
+    204,
+  );
+
+  const rating = await app.inject({
+    url: "/ilsur-platformer/rating",
+    headers: { cookie: fastPlayer },
+  });
+  expect(
+    rating.body.indexOf("Быстрый по времени · Очков: 500 · Время: 01:00"),
+  ).toBeLessThan(
+    rating.body.indexOf("Медленный по времени · Очков: 500 · Время: 02:00"),
+  );
+});
+
 test("requires login for instructions and returns to them after login", async () => {
   const app = makeApp();
   const url = "/ilsur-lovit-chleny/instructions";
