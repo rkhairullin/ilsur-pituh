@@ -434,7 +434,10 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
           defeatVelocityY: 0,
         });
       } else if (pose === "hurt") {
-        boss.flashSeconds = 0.2;
+        // Use the steady vulnerable pose in screenshots; hit-flash opacity
+        // intentionally blinks during normal play and is timing sensitive.
+        boss.flashSeconds = 0;
+        boss.vulnerableSeconds = 5;
         boss.specialAttackSeconds = 0;
         boss.windupSeconds = 0;
       } else if (pose === "rest") {
@@ -447,7 +450,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       } else {
         boss.flashSeconds = 0;
         boss.windupSeconds = 0;
-        boss.specialAttackSeconds = 0.5;
+        boss.specialAttackSeconds = 5;
         boss.bossAttackMode =
           pose === "dive"
             ? "dive"
