@@ -36,6 +36,7 @@ import { BOSS_DESIGNS } from "./bosses.js";
 import { PlatformerSound } from "./sound.js";
 import { PlatformerMusic, platformerTrackForLevel } from "./music.js";
 import { createPlatformerIntro } from "./intro.js";
+import { createPlatformerFinale } from "./finale.js";
 import {
   createPlatformerSoundEventTracker,
   platformerMusicTransition,
@@ -236,14 +237,44 @@ const statusElements = {
 const input = createInputState();
 const touchPointers = new Set<number>();
 let game = createGameState();
+const finalePreviewRequested = new URLSearchParams(
+  window.location?.search ?? "",
+).has("finale-preview");
 const introRoot = document.querySelector<HTMLElement>("#story-intro");
-const storyIntro = introRoot
-  ? createPlatformerIntro(
-      introRoot,
+if (finalePreviewRequested && introRoot) introRoot.hidden = true;
+const storyIntro =
+  introRoot && !finalePreviewRequested
+    ? createPlatformerIntro(
+        introRoot,
+        (track) => platformerMusic.setTrack(track),
+        () => clearHeldInput(),
+      )
+    : { isActive: false, skip: () => undefined };
+const finaleRoot = document.querySelector<HTMLElement>("#platformer-finale");
+const platformerFinale = finaleRoot
+  ? createPlatformerFinale(
+      finaleRoot,
       (track) => platformerMusic.setTrack(track),
-      () => clearHeldInput(),
+      () => platformerSound.play("victory"),
+      () => updateStatus(),
     )
-  : { isActive: false, skip: () => undefined };
+  : { isActive: false, hasPlayed: false, start: () => false };
+
+function startFinalePreview() {
+  game.campaign.levelIndex = LEVELS.length - 1;
+  game.campaign.status = "complete";
+  game.score = 12345;
+  game.enemyDefeats = 27;
+  game.elapsedSeconds = 418;
+  platformerFinale.start({
+    score: game.score,
+    catches: game.enemyDefeats,
+    elapsedSeconds: game.elapsedSeconds,
+  });
+  previousFrameTime = null;
+  updateStatus();
+}
+
 if (import.meta.env.VITE_E2E_TEST === "1") {
   window.__ilsurE2E = {
     bossArtUrls() {
@@ -693,7 +724,8 @@ function clearHeldInput() {
 }
 
 function pause() {
-  if (storyIntro.isActive || !pauseGame(game)) return;
+  if (storyIntro.isActive || platformerFinale.isActive || !pauseGame(game))
+    return;
   platformerMusic.pauseMusic();
   clearHeldInput();
   previousFrameTime = null;
@@ -748,7 +780,7 @@ restartControl.addEventListener("click", () => {
 });
 
 window.addEventListener("keydown", (event) => {
-  if (storyIntro.isActive) return;
+  if (storyIntro.isActive || platformerFinale.isActive) return;
   platformerMusic.startMusic();
   if (event.code !== "Escape" || event.repeat) return;
   event.preventDefault();
@@ -787,9 +819,14 @@ function updateStatus() {
     game.campaign.levelIndex,
     game.bossArenaCameraX !== null,
   );
-  if (!storyIntro.isActive) platformerMusic.setTrack(musicTrack);
+  if (!storyIntro.isActive && !platformerFinale.isActive)
+    platformerMusic.setTrack(musicTrack);
   statusOutput.dataset.musicTrack = platformerMusic.currentTrackId;
   renderCampaignStatus(game.campaign, statusElements, statusOutput);
+  if (platformerFinale.isActive) {
+    overlay.hidden = true;
+    restartControl.hidden = true;
+  }
   scoreLabel.textContent = String(game.score);
   statusOutput.dataset.score = String(game.score);
   statusOutput.dataset.elapsedSeconds = String(game.elapsedSeconds);
@@ -912,6 +949,13 @@ function renderFrame(now: number) {
     previousStatus === "complete" || previousStatus === "game-over";
   if (!wasFinished && finished && !savedCampaignResult) {
     savedCampaignResult = true;
+    if (game.campaign.status === "complete" && !platformerFinale.hasPlayed) {
+      platformerFinale.start({
+        score: game.score,
+        catches: game.enemyDefeats,
+        elapsedSeconds: game.elapsedSeconds,
+      });
+    }
     void saveCampaignResult();
   }
   drawPlatformerScene(gameContext, VIEW_WIDTH, VIEW_HEIGHT, game);
@@ -1053,5 +1097,7 @@ if (
 ) {
   storyIntro.skip();
 }
+
+if (finalePreviewRequested) startFinalePreview();
 
 requestAnimationFrame(renderFrame);
