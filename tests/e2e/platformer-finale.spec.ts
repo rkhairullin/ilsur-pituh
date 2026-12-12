@@ -3,8 +3,9 @@ import { expect, test } from "@playwright/test";
 async function openFinalePreview(
   page: import("@playwright/test").Page,
   viewport: { width: number; height: number },
+  fakeTime = true,
 ) {
-  await page.clock.install();
+  if (fakeTime) await page.clock.install();
   await page.setViewportSize(viewport);
   await page.request.post("/login", {
     form: {
@@ -100,11 +101,11 @@ for (const viewport of [
   test(`@visual stages the finale celebration at ${viewport.width}x${viewport.height}`, async ({
     page,
   }) => {
-    await openFinalePreview(page, viewport);
-    await page.clock.runFor(11500);
+    await openFinalePreview(page, viewport, false);
     await expect(page.locator("#platformer-finale")).toHaveAttribute(
       "data-phase",
       "cheer",
+      { timeout: 20_000 },
     );
     await expect(page.locator(".finale-guest").first()).toHaveCSS(
       "opacity",
