@@ -571,12 +571,15 @@ async function preloadArtworkGroup<Name extends string>(
 
 export async function preloadSceneArtwork() {
   if (typeof Image === "undefined") return;
-  await preloadArtworkGroup(atlasCache, {
-    player: atlasUrls.player,
-    enemies: atlasUrls.enemies,
-    items: atlasUrls.items,
-    castles: atlasUrls.castles,
-  });
+  await Promise.all([
+    preloadArtworkGroup(atlasCache, {
+      player: atlasUrls.player,
+      enemies: atlasUrls.enemies,
+      items: atlasUrls.items,
+      castles: atlasUrls.castles,
+    }),
+    preloadArtworkGroup(bossPoseSpriteCache, bossPoseSpriteUrls),
+  ]);
 }
 
 export function mobileCanvasCameraY(

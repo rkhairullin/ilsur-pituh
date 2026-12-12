@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { GAME_ACTIONS } from "../../client/games/ilsur-platformer/input.js";
 import { LEVELS } from "../../client/games/ilsur-platformer/campaign.js";
+import { BOSS_POSE_URLS } from "../../client/games/ilsur-platformer/scene.js";
 
 class Element extends EventTarget {
   dataset: Record<string, string | undefined> = {};
@@ -420,7 +421,11 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   }
   vi.stubGlobal("Image", TestImage);
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
-  expect(decodedImages).toBe(4);
+  const bossPoseCount = Object.values(BOSS_POSE_URLS).reduce(
+    (count, poses) => count + Object.keys(poses).length,
+    0,
+  );
+  expect(decodedImages).toBe(4 + bossPoseCount);
   const loadedImageCount = decodedImages;
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
   expect(decodedImages).toBe(loadedImageCount * 2);
