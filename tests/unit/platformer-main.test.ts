@@ -267,6 +267,8 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
       bossArtUrls(): Record<string, string>;
       environmentArtUrls(): Record<string, string>;
       biomeArtUrls(): Record<string, string>;
+      themedEnemyArtUrls(): Record<string, string>;
+      enemyCounts(): Record<string, number>;
       startAtLevel(
         levelIndex: number,
         paused?: boolean,
@@ -308,6 +310,24 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(biomeArtUrls["water-seaweed-a"]).toContain("water-seaweed-a.webp");
   expect(biomeArtUrls["snow-mountain-a"]).toContain("snow-mountain-a.webp");
   expect(biomeArtUrls["boss-skull"]).toContain("boss-skull.webp");
+  const themedEnemyArtUrls = e2eWindow.__ilsurE2E!.themedEnemyArtUrls();
+  expect(themedEnemyArtUrls.rat).toContain("rat.webp");
+  expect(themedEnemyArtUrls.golem).toContain("dungeon-golem.webp");
+  expect(themedEnemyArtUrls.cannon).toContain("sky-cannon.webp");
+  expect(themedEnemyArtUrls.spider).toContain("cave-spider.webp");
+  expect(themedEnemyArtUrls.bat).toContain("cave-bat.webp");
+  expect(themedEnemyArtUrls.dragon).toContain("fire-dragon.webp");
+  await e2eWindow.__ilsurE2E!.startAtLevel(1, true);
+  expect(e2eWindow.__ilsurE2E!.enemyCounts()).toMatchObject({
+    rat: 3,
+    golem: 2,
+  });
+  await e2eWindow.__ilsurE2E!.startAtLevel(5, true);
+  expect(e2eWindow.__ilsurE2E!.enemyCounts()).toMatchObject({
+    spider: 5,
+    bat: 5,
+    dragon: 2,
+  });
   await e2eWindow.__ilsurE2E!.startAtLevel(0, true);
   e2eWindow.__ilsurE2E!.setPlayerSize("fire");
   expect(harness.output.dataset.playerSize).toBe("fire");

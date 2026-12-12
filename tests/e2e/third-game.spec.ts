@@ -1017,6 +1017,127 @@ test("@visual shows detailed flags and dungeon scenery", async ({ page }) => {
   );
 });
 
+test("loads compact cutout art and places the themed enemies in their biomes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок тематических врагов",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  const expectedByLevel = [
+    { index: 1, expected: { rat: 3, golem: 2 } },
+    { index: 3, expected: { snowball: 3 } },
+    { index: 4, expected: { cannon: 3 } },
+    { index: 5, expected: { spider: 5, bat: 5, dragon: 2 } },
+  ];
+  for (const { index, expected } of expectedByLevel) {
+    await page.evaluate(
+      (levelIndex) => window.__ilsurE2E?.startAtLevel(levelIndex, true),
+      index,
+    );
+    const counts = await page.evaluate(() => window.__ilsurE2E?.enemyCounts());
+    for (const [kind, count] of Object.entries(expected)) {
+      expect(counts?.[kind], `${kind} count in level ${index}`).toBe(count);
+    }
+  }
+
+  const art = await page.evaluate(async () => {
+    const urls = window.__ilsurE2E?.themedEnemyArtUrls();
+    if (!urls) throw new Error("Themed enemy artwork URLs are unavailable");
+    return Promise.all(
+      Object.entries(urls).map(async ([name, url]) => {
+        const [response, image] = await Promise.all([
+          fetch(url),
+          (async () => {
+            const loaded = new Image();
+            loaded.src = url;
+            await loaded.decode();
+            return loaded;
+          })(),
+        ]);
+        if (!response.ok) throw new Error(`${name} artwork did not load`);
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error(`Canvas unavailable for ${name}`);
+        context.drawImage(image, 0, 0);
+        const { data } = context.getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+        return {
+          name,
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+          bytes: (await response.arrayBuffer()).byteLength,
+          transparentCorners: [
+            data[3],
+            data[(canvas.width - 1) * 4 + 3],
+            data[canvas.width * (canvas.height - 1) * 4 + 3],
+            data[(canvas.width * canvas.height - 1) * 4 + 3],
+          ],
+        };
+      }),
+    );
+  });
+  expect(art).toHaveLength(6);
+  expect(art.reduce((total, image) => total + image.bytes, 0)).toBeLessThan(
+    200 * 1024,
+  );
+  for (const image of art) {
+    expect(image.width, `${image.name} width`).toBeLessThanOrEqual(400);
+    expect(image.height, `${image.name} height`).toBeLessThanOrEqual(400);
+    expect(image.bytes, `${image.name} mobile download size`).toBeLessThan(
+      50 * 1024,
+    );
+    expect(
+      image.transparentCorners,
+      `${image.name} must have a transparent cutout background`,
+    ).toEqual([0, 0, 0, 0]);
+  }
+});
+
+test("@visual shows the new themed enemies at their ground and ceiling anchors", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок новых врагов",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  for (const [levelIndex, cameraX, snapshot] of [
+    [1, 1500, "third-game-new-rats.png"],
+    [1, 4600, "third-game-new-golem.png"],
+    [3, 1500, "third-game-new-snowball.png"],
+    [4, 1500, "third-game-new-cannon.png"],
+    [5, 1350, "third-game-new-spider.png"],
+    [5, 2100, "third-game-new-bat.png"],
+    [5, 2500, "third-game-new-dragon.png"],
+  ] as const) {
+    await page.evaluate(
+      ({ index, x }) => window.__ilsurE2E?.startAtLevel(index, true, x),
+      { index: levelIndex, x: cameraX },
+    );
+    await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
+    await expect(page.locator("#scene")).toHaveScreenshot(snapshot);
+  }
+});
+
 for (const [levelIndex, biome] of [
   "meadow",
   "dungeon",

@@ -87,6 +87,13 @@ export interface EnemySpawn {
     | "boss-air-minion"
     | "boss-ground-minion"
     | "pipe-flower"
+    | "rat"
+    | "golem"
+    | "snowball"
+    | "cannon"
+    | "spider"
+    | "bat"
+    | "dragon"
     | "boss";
   x: number;
   y: number;
@@ -431,6 +438,185 @@ function brickClusters(
       }),
     ),
   );
+}
+
+export function createThemeEnemySpawns(
+  palette: LevelDefinition["palette"],
+  surfaces: Platform[],
+  pits: Array<[number, number]>,
+  overlapsBossArena: (x: number, width?: number) => boolean,
+): EnemySpawn[] {
+  const spawnOnSurface = (
+    id: string,
+    kind: EnemySpawn["kind"],
+    x: number,
+    width: number,
+    height: number,
+    speed: number,
+    health = 1,
+    patrolDistance = 0,
+  ): EnemySpawn | undefined => {
+    if (overlapsBossArena(x, width)) return undefined;
+    const center = x + width / 2;
+    const surface = surfaces.find(
+      (candidate) =>
+        candidate.width >= width &&
+        center >= candidate.x &&
+        center <= candidate.x + candidate.width &&
+        (candidate.y < groundY ||
+          !pits.some(
+            ([pitX, pitWidth]) => center >= pitX && center <= pitX + pitWidth,
+          )),
+    );
+    if (!surface) return undefined;
+    const safeX = Math.max(
+      surface.x,
+      Math.min(x, surface.x + surface.width - width),
+    );
+    return {
+      id,
+      kind,
+      x: safeX,
+      y: surface.y - height,
+      width,
+      height,
+      patrolDistance: Math.min(
+        patrolDistance,
+        Math.max(0, surface.width - width),
+      ),
+      speed,
+      health,
+    };
+  };
+  const airborne = (
+    id: string,
+    kind: EnemySpawn["kind"],
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    speed: number,
+    patrolDistance: number,
+    health = 1,
+  ): EnemySpawn | undefined =>
+    overlapsBossArena(x, width)
+      ? undefined
+      : {
+          id,
+          kind,
+          x,
+          y,
+          width,
+          height,
+          patrolDistance,
+          speed,
+          health,
+        };
+  const ground = (
+    id: string,
+    kind: EnemySpawn["kind"],
+    x: number,
+    width: number,
+    height: number,
+    speed: number,
+    health = 1,
+    patrolDistance = 0,
+  ) =>
+    spawnOnSurface(id, kind, x, width, height, speed, health, patrolDistance);
+
+  if (palette === "dungeon") {
+    return [
+      ...[1750, 3900, 8400].flatMap((x, index) => {
+        const rat = ground(`dungeon-rat-${index + 1}`, "rat", x, 30, 24, 190);
+        return rat ? [rat] : [];
+      }),
+      ...[5000, 10400].flatMap((x, index) => {
+        const golem = ground(
+          `dungeon-golem-${index + 1}`,
+          "golem",
+          x,
+          72,
+          70,
+          0,
+          3,
+        );
+        return golem ? [golem] : [];
+      }),
+    ];
+  }
+  if (palette === "mountains") {
+    return [
+      ...[1900, 7000, 10800].flatMap((x, index) => {
+        const snowball = ground(
+          `mountains-snowball-${index + 1}`,
+          "snowball",
+          x,
+          60,
+          60,
+          170,
+        );
+        return snowball ? [snowball] : [];
+      }),
+    ];
+  }
+  if (palette === "sky") {
+    return [
+      ...[1810, 4510, 9910].flatMap((x, index) => {
+        const cannon = ground(
+          `sky-cannon-${index + 1}`,
+          "cannon",
+          x,
+          54,
+          48,
+          0,
+        );
+        return cannon ? [cannon] : [];
+      }),
+    ];
+  }
+  if (palette === "boss") {
+    return [
+      ...[1650, 3700, 5600, 7600, 9700].flatMap((x, index) => {
+        const spider = airborne(
+          `boss-spider-${index + 1}`,
+          "spider",
+          x,
+          78,
+          42,
+          38,
+          0,
+          0,
+        );
+        return spider ? [spider] : [];
+      }),
+      ...[2300, 4300, 6300, 8300, 10100].flatMap((x, index) => {
+        const bat = airborne(
+          `boss-bat-${index + 1}`,
+          "bat",
+          x,
+          145,
+          44,
+          32,
+          0,
+          360,
+        );
+        return bat ? [bat] : [];
+      }),
+      ...[2800, 9400].flatMap((x, index) => {
+        const dragon = ground(
+          `boss-dragon-${index + 1}`,
+          "dragon",
+          x,
+          72,
+          56,
+          0,
+          3,
+        );
+        return dragon ? [dragon] : [];
+      }),
+    ];
+  }
+  return [];
 }
 
 export function createLevel(options: {
@@ -814,6 +1000,12 @@ export function createLevel(options: {
         health: kind === "armored" ? 3 : 1,
       };
     }),
+    ...createThemeEnemySpawns(
+      options.palette,
+      hardPlatforms,
+      pits,
+      overlapsBossArena,
+    ),
     ...specialEnemyXs.flatMap((x, index) => {
       const kind = options.enemyKinds?.[index] ?? "walker";
       if (kind === "pipe-flower") return [];

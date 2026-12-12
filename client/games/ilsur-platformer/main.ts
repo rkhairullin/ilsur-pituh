@@ -28,6 +28,7 @@ import {
   BOSS_SPRITE_URLS,
   DUNGEON_ART_URLS,
   BIOME_ART_URLS,
+  THEMED_ENEMY_ART_URLS,
 } from "./scene.js";
 import { currentLevel, encoreSpeedMultiplier, LEVELS } from "./campaign.js";
 import { BOSS_DESIGNS } from "./bosses.js";
@@ -80,6 +81,8 @@ declare global {
       bossArtUrls(): Record<string, string>;
       environmentArtUrls(): Record<string, string>;
       biomeArtUrls(): Record<string, string>;
+      themedEnemyArtUrls(): Record<string, string>;
+      enemyCounts(): Record<string, number>;
     };
   }
 }
@@ -233,6 +236,17 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
     },
     biomeArtUrls() {
       return BIOME_ART_URLS;
+    },
+    themedEnemyArtUrls() {
+      return THEMED_ENEMY_ART_URLS;
+    },
+    enemyCounts() {
+      return Object.fromEntries(
+        [...new Set(game.enemies.map(({ kind }) => kind))].map((kind) => [
+          kind,
+          game.enemies.filter((enemy) => enemy.kind === kind).length,
+        ]),
+      );
     },
     async startAtLevel(
       levelIndex,

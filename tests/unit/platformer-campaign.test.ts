@@ -16,6 +16,7 @@ import {
   clearFinishZone,
   createCampaignState,
   createLevel,
+  createThemeEnemySpawns,
   currentLevel,
   encoreSpeedMultiplier,
   levelGoalLayout,
@@ -269,6 +270,69 @@ test("defines six themed campaign chapters with long normal routes", () => {
       ).toBe(true);
     }
   }
+});
+
+test("places the requested themed enemies on their campaign levels", () => {
+  const expected = [
+    [1, "rat", 3],
+    [1, "golem", 2],
+    [3, "snowball", 3],
+    [4, "cannon", 3],
+    [5, "spider", 5],
+    [5, "bat", 5],
+    [5, "dragon", 2],
+  ] as const;
+  for (const [levelIndex, kind, count] of expected) {
+    expect(
+      LEVELS[levelIndex]!.enemies.filter((enemy) => enemy.kind === kind),
+    ).toHaveLength(count);
+  }
+
+  const dungeon = LEVELS[1]!;
+  const rats = dungeon.enemies.filter((enemy) => enemy.kind === "rat");
+  expect(rats.every((enemy) => enemy.width < 42)).toBe(true);
+  const snowballs = LEVELS[3]!.enemies.filter(
+    (enemy) => enemy.kind === "snowball",
+  );
+  expect(
+    snowballs.every((enemy) => enemy.width === 60 && enemy.height === 60),
+  ).toBe(true);
+  expect(
+    dungeon.enemies
+      .filter((enemy) => enemy.kind === "golem")
+      .every((enemy) => enemy.health === 3),
+  ).toBe(true);
+
+  for (const [levelIndex, kind] of [
+    [1, "rat"],
+    [1, "golem"],
+    [3, "snowball"],
+    [4, "cannon"],
+    [5, "dragon"],
+  ] as const) {
+    const level = LEVELS[levelIndex]!;
+    for (const enemy of level.enemies.filter(
+      (candidate) => candidate.kind === kind,
+    )) {
+      expect(
+        level.platforms.some(
+          (surface) =>
+            Math.abs(enemy.y + enemy.height - surface.y) < 0.01 &&
+            enemy.x >= surface.x &&
+            enemy.x + enemy.width <= surface.x + surface.width,
+        ),
+      ).toBe(true);
+    }
+  }
+});
+
+test("skips themed spawns without a valid hard surface or inside a boss arena", () => {
+  expect(createThemeEnemySpawns("dungeon", [], [], () => false)).toEqual([]);
+  expect(createThemeEnemySpawns("mountains", [], [], () => false)).toEqual([]);
+  expect(createThemeEnemySpawns("sky", [], [], () => false)).toEqual([]);
+  expect(createThemeEnemySpawns("boss", [], [], () => false)).toHaveLength(10);
+  expect(createThemeEnemySpawns("boss", [], [], () => true)).toEqual([]);
+  expect(createThemeEnemySpawns("dungeon", [], [], () => true)).toEqual([]);
 });
 
 test("places a themed, mandatory boss with the two power-ups before each castle", () => {

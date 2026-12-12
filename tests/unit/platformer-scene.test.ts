@@ -34,6 +34,8 @@ function runtimeEnemy(
     homeX: enemy.x,
     homeY: enemy.y,
     age: 0,
+    velocityY: 0,
+    grounded: true,
     attackCooldown: enemy.kind === "boss" ? 1.2 : 1.5,
     windupSeconds: 0,
     vulnerableSeconds: 0,
@@ -146,6 +148,58 @@ test("draws the world, platforms, player, and projectiles in the camera view", (
   expect(context.restore).toHaveBeenCalledTimes(
     vi.mocked(context.save).mock.calls.length,
   );
+});
+
+test("draws every themed enemy, its ceiling and slam cues, and new projectiles", () => {
+  class ReadyImage {
+    complete = true;
+    naturalWidth = 320;
+    naturalHeight = 240;
+    src = "";
+  }
+  vi.stubGlobal("Image", ReadyImage);
+  try {
+    const context = makeContext();
+    const state = createGameState(0, { levelIndex: 1, checkpointIndex: 0 });
+    state.reducedMotion = true;
+    const themed = [
+      "rat",
+      "golem",
+      "snowball",
+      "cannon",
+      "spider",
+      "bat",
+      "dragon",
+    ] as const;
+    state.enemies = themed.map((kind, index) => {
+      const spawn = LEVELS.flatMap((level) => level.enemies).find(
+        (enemy) => enemy.kind === kind,
+      );
+      if (!spawn) throw new Error(`Missing ${kind} test spawn`);
+      const enemy = runtimeEnemy(spawn);
+      enemy.x = 80 + index * 100;
+      enemy.y = kind === "spider" || kind === "bat" ? 120 : 350 - enemy.height;
+      enemy.homeY = enemy.y;
+      enemy.direction = index % 2 === 0 ? -1 : 1;
+      if (kind === "golem") enemy.windupSeconds = 0.2;
+      if (kind === "snowball" || kind === "dragon") enemy.flashSeconds = 0.1;
+      return enemy;
+    });
+    state.enemyProjectiles = [
+      { kind: "stalactite", x: 500, y: 160, velocityX: 0, velocityY: 40 },
+      { kind: "cannonball", x: 540, y: 180, velocityX: -120, velocityY: 0 },
+    ];
+
+    drawPlatformerScene(context, 960, 540, state);
+
+    expect(context.drawImage).toHaveBeenCalled();
+    expect(context.ellipse).toHaveBeenCalled();
+    expect(context.stroke).toHaveBeenCalled();
+    expect(context.arc).toHaveBeenCalled();
+    expect(context.fill).toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 test("fills each wide route pit with a moving liquid just below the ground", () => {
