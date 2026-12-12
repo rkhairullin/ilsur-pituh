@@ -19,6 +19,7 @@ import {
   isSafeGroundForDecoration,
   mobileCanvasCameraY,
   polygon,
+  preloadSceneArtwork,
   resetSceneArtworkCache,
 } from "../../client/games/ilsur-platformer/scene.js";
 import type {
@@ -456,6 +457,7 @@ test("removes rectangular placeholder flecks from the sky background", () => {
 
 test("uses the full cell for an atlas sprite without trim bounds", () => {
   class FakeImage {
+    static instances: FakeImage[] = [];
     complete = true;
     naturalWidth = 768;
     naturalHeight = 512;
@@ -878,33 +880,6 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
       drawScene(context, 960, 540, state);
     }
 
-    state.campaign.levelIndex = LEVELS.length - 1;
-    state.enemies = [
-      runtimeEnemy({
-        id: "test-air-helper",
-        kind: "boss-air-minion",
-        x: 140,
-        y: 180,
-        width: 48,
-        height: 48,
-        patrolDistance: 200,
-        speed: 90,
-        health: 2,
-      }),
-      runtimeEnemy({
-        id: "test-ground-helper",
-        kind: "boss-ground-minion",
-        x: 740,
-        y: 402,
-        width: 48,
-        height: 48,
-        patrolDistance: 200,
-        speed: 115,
-        health: 1,
-      }),
-    ];
-    drawScene(context, 960, 540, state);
-
     const urls = images.map(({ src }) => src);
     expect(urls.some((src) => src.includes("enemies/final-boss"))).toBe(false);
     for (const asset of [
@@ -917,8 +892,6 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
       "jellyfish.webp",
       "pipe-flower.webp",
       "bosses/final.webp",
-      "bosses/helper-air.svg",
-      "bosses/helper-ground.svg",
       "boat.webp",
       "brick.webp",
       "bubble.webp",
@@ -1469,7 +1442,7 @@ test("keeps a boss taunt visible in a speech bubble when the boss is offscreen",
   const state = createGameState();
   state.enemies = [];
   state.cameraY = 90;
-  state.bossIntroSeconds = 1;
+  state.bossIntroSeconds = 0.1;
   state.bossIntroText = "Добро пожаловать!";
 
   drawPlatformerScene(context, 960, 540, state);
@@ -2232,7 +2205,7 @@ test("shows the boss taunt and the active lightning strike lane", () => {
   boss.specialAttackSeconds = 0.2;
   boss.attackTargetX = 420;
   state.enemies = [boss];
-  state.bossIntroSeconds = 1.2;
+  state.bossIntroSeconds = 0.1;
   state.bossIntroText = "Ильсур, берегись!";
 
   drawPlatformerScene(context, 960, 540, state);
@@ -2257,6 +2230,75 @@ test("shows the boss taunt and the active lightning strike lane", () => {
   expect(speechX).toBeLessThan(948);
   expect(speechY).toBeGreaterThanOrEqual(52);
   expect(speechY).toBeLessThan(440);
+});
+
+test("types boss taunts at the same pace as the story intro", () => {
+  const context = makeContext();
+  const state = createGameState();
+  state.enemies = [];
+  state.bossIntroText = "Пока, босс!";
+  state.bossIntroSeconds = state.bossIntroText.length * 0.03 + 0.55 - 0.09;
+
+  drawPlatformerScene(context, 960, 540, state);
+
+  expect(context.fillText).toHaveBeenCalledWith(
+    state.bossIntroText.slice(0, 3),
+    480,
+    expect.any(Number),
+    expect.any(Number),
+  );
+});
+
+test("preloads approved large-player sprites and never shows the old atlas while they load", async () => {
+  const images: Array<{ src: string }> = [];
+  class FakeImage {
+    complete = true;
+    naturalWidth = 128;
+    naturalHeight = 128;
+    private source = "";
+    get src() {
+      return this.source;
+    }
+    set src(value: string) {
+      this.source = value;
+      if (value.endsWith("large-idle-right.webp")) {
+        this.complete = false;
+        this.naturalWidth = 0;
+      }
+    }
+    decode = async () => {};
+    constructor() {
+      images.push(this);
+    }
+  }
+  vi.stubGlobal("Image", FakeImage);
+  resetSceneArtworkCache();
+  try {
+    await preloadSceneArtwork();
+    const context = makeContext();
+    const state = createGameState();
+    state.player.size = "large";
+    state.player.height = 88;
+    state.player.y = LEVELS[0]!.groundY - state.player.height;
+
+    drawPlatformerScene(context, 960, 540, state);
+
+    expect(
+      images.some((image) => image.src.endsWith("large-idle-left.webp")),
+    ).toBe(true);
+    expect(
+      vi
+        .mocked(context.drawImage)
+        .mock.calls.some(([image]) =>
+          String((image as unknown as FakeImage).src).endsWith(
+            "player-atlas.webp",
+          ),
+        ),
+    ).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+    resetSceneArtworkCache();
+  }
 });
 
 test("draws every boss wind-up telegraph and the fallen animation", () => {

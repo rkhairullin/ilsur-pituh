@@ -1914,6 +1914,43 @@ test("spawns every boss at the right side of its arena", async ({ page }) => {
   }
 });
 
+test("types the final boss taunt and keeps its fight free of helpers", async ({
+  page,
+}) => {
+  await page.request.post("/login", {
+    form: {
+      nickname: "Проверка финального босса",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await page.evaluate(() => window.__ilsurE2E!.startAtBossCheckpoint(5, true));
+  const enemyCounts = await page.evaluate(() =>
+    window.__ilsurE2E!.enemyCounts(),
+  );
+  expect(enemyCounts.boss).toBe(1);
+  expect(
+    Object.keys(enemyCounts).some((kind) => /minion|helper/.test(kind)),
+  ).toBe(false);
+
+  await expect(state).toHaveAttribute("data-status", "paused");
+  await page.locator("#resume").click();
+  await expect(state).toHaveAttribute("data-status", "playing");
+  await page.clock.runFor(180);
+  const partialTaunt = await state.getAttribute("data-boss-intro-visible-text");
+  expect(partialTaunt?.length).toBeGreaterThan(0);
+  expect(partialTaunt?.length).toBeLessThan(
+    "Ильсур, я прикончу твой выход!".length,
+  );
+  await page.clock.runFor(1000);
+  await expect(state).toHaveAttribute(
+    "data-boss-intro-visible-text",
+    "Ильсур, я прикончу твой выход!",
+  );
+});
+
 test("renders a changing rest animation for every boss", async ({ page }) => {
   await page.request.post("/login", {
     form: {
@@ -3451,13 +3488,14 @@ test("pauses the campaign after defeating an enemy", async ({ page }) => {
   await driveRouteUntil(
     page,
     state,
-    async () => Number(await state.getAttribute("data-enemy-defeats")) > 0,
+    async () => Number(await state.getAttribute("data-enemy-defeats")) >= 3,
   );
   await page.keyboard.up("ArrowRight");
   await page.keyboard.up("KeyX");
   await page.keyboard.press("Escape");
   await expect(state).toHaveAttribute("data-status", "paused");
-  await expect(state).toHaveAttribute("data-enemy-defeats", /^[1-9][0-9]*$/);
+  await expect(state).toHaveAttribute("data-enemy-defeats", /^[3-9][0-9]*$/);
+  await expect(state).toHaveAttribute("data-lives", "3");
 });
 
 test("timer expiry returns the player from a late checkpoint to level start", async ({

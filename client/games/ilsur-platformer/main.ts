@@ -32,7 +32,11 @@ import {
   THEMED_ENEMY_ART_URLS,
 } from "./scene.js";
 import { currentLevel, encoreSpeedMultiplier, LEVELS } from "./campaign.js";
-import { BOSS_DESIGNS } from "./bosses.js";
+import {
+  BOSS_DESIGNS,
+  bossIntroDuration,
+  bossIntroVisibleText,
+} from "./bosses.js";
 import { PlatformerSound } from "./sound.js";
 import { PlatformerMusic, platformerTrackForLevel } from "./music.js";
 import { createPlatformerIntro } from "./intro.js";
@@ -524,8 +528,8 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       );
       if (paused) {
         game.campaign.status = "paused";
-        game.bossIntroSeconds = 1.9;
         game.bossIntroText = BOSS_DESIGNS[level.bossType].taunt;
+        game.bossIntroSeconds = bossIntroDuration(game.bossIntroText);
       }
       previousFrameTime = null;
     },
@@ -866,6 +870,10 @@ function updateStatus() {
   statusOutput.dataset.bossType = boss?.bossType ?? "";
   statusOutput.dataset.bossAttack = boss?.bossAttackMode ?? "";
   statusOutput.dataset.bossIntroSeconds = String(game.bossIntroSeconds);
+  statusOutput.dataset.bossIntroVisibleText = bossIntroVisibleText(
+    game.bossIntroText,
+    game.bossIntroSeconds,
+  );
   statusOutput.dataset.bossVisible = String(Boolean(boss?.visible));
   statusOutput.dataset.bossHealth = String(boss?.health ?? 0);
   statusOutput.dataset.bossX = boss ? String(Math.round(boss.x)) : "";

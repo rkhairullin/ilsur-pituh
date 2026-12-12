@@ -15,6 +15,7 @@ import {
 } from "./campaign.js";
 import type { BossType } from "./campaign.js";
 import type { Enemy } from "./game.js";
+import { bossIntroVisibleText } from "./bosses.js";
 
 type ArtAtlas = "player" | "player-walk" | "enemies" | "items" | "castles";
 type MeadowSprite = "tree-a" | "tree-b" | "cloud-a" | "cloud-b";
@@ -56,8 +57,6 @@ type StandaloneSprite =
   | "sky-cloud-platform"
   | "sky-cloud-mountain"
   | "sky-cloudstone-surface"
-  | "boss-air-minion"
-  | "boss-ground-minion"
   | "pipe-flower"
   | "boss"
   | "boss-meadow"
@@ -313,14 +312,6 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
   ).href,
   "sky-cloudstone-surface": new URL(
     "./assets/art/environment/biomes/sky-cloudstone-surface.webp",
-    import.meta.url,
-  ).href,
-  "boss-air-minion": new URL(
-    "./assets/art/bosses/helper-air.svg",
-    import.meta.url,
-  ).href,
-  "boss-ground-minion": new URL(
-    "./assets/art/bosses/helper-ground.svg",
     import.meta.url,
   ).href,
   "pipe-flower": new URL(
@@ -587,6 +578,13 @@ export async function preloadSceneArtwork() {
       enemies: atlasUrls.enemies,
       items: atlasUrls.items,
       castles: atlasUrls.castles,
+    }),
+    preloadArtworkGroup(standaloneSpriteCache, {
+      "player-large-idle-left": standaloneSpriteUrls["player-large-idle-left"],
+      "player-large-idle-right":
+        standaloneSpriteUrls["player-large-idle-right"],
+      "player-large-walk-1": standaloneSpriteUrls["player-large-walk-1"],
+      "player-large-walk-2": standaloneSpriteUrls["player-large-walk-2"],
     }),
     preloadArtworkGroup(bossPoseSpriteCache, bossPoseSpriteUrls),
   ]);
@@ -1134,7 +1132,7 @@ function drawPlayer(
     context.restore();
     if (drewLargePlayer) return;
   }
-  if (walking && getAtlas("player-walk")) {
+  if (player.size !== "large" && walking && getAtlas("player-walk")) {
     const walkFrame = Math.floor((state.worldTime * 14) / Math.PI) % 2;
     context.save();
     if (player.facing === -1) {
@@ -1157,6 +1155,7 @@ function drawPlayer(
     if (drewWalkingPlayer) return;
   }
   if (
+    player.size !== "large" &&
     drawAtlasCell(
       context,
       "player",
@@ -4037,29 +4036,6 @@ export function drawPlatformerScene(
       context.restore();
       continue;
     }
-    if (
-      enemy.kind === "boss-air-minion" ||
-      enemy.kind === "boss-ground-minion"
-    ) {
-      drawStandaloneSprite(
-        context,
-        enemy.kind,
-        enemy.x - 8,
-        enemy.y - 8,
-        enemy.width + 16,
-        enemy.height + 16,
-      );
-      context.fillStyle = "#251137";
-      context.fillRect(enemy.x + 2, enemy.y - 8, enemy.width - 4, 4);
-      context.fillStyle = "#ef8f4e";
-      context.fillRect(
-        enemy.x + 3,
-        enemy.y - 7,
-        (enemy.width - 6) * (enemy.health / enemy.maxHealth),
-        2,
-      );
-      continue;
-    }
     const enemyCell = {
       walker: 0,
       thrower: 1,
@@ -4281,6 +4257,10 @@ export function drawPlatformerScene(
   }
 
   if (state.bossIntroSeconds > 0 && state.bossIntroText) {
+    const visibleIntroText = bossIntroVisibleText(
+      state.bossIntroText,
+      state.bossIntroSeconds,
+    );
     const boss = state.enemies.find((enemy) => enemy.kind === "boss");
     const rawMouthX = boss
       ? boss.x + boss.width / 2
@@ -4300,7 +4280,7 @@ export function drawPlatformerScene(
       : state.cameraY + VIEW_HEIGHT * 0.4;
     const bubbleWidth = Math.min(
       274,
-      Math.max(164, state.bossIntroText.length * 9 + 28),
+      Math.max(164, visibleIntroText.length * 9 + 28),
     );
     const left = Math.max(
       state.cameraX + 12,
@@ -4353,7 +4333,7 @@ export function drawPlatformerScene(
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(
-      state.bossIntroText,
+      visibleIntroText,
       left + bubbleWidth / 2,
       top + 28,
       bubbleWidth - 18,
