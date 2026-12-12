@@ -19,6 +19,7 @@ import {
   isSafeGroundForDecoration,
   mobileCanvasCameraY,
   polygon,
+  resetSceneArtworkCache,
 } from "../../client/games/ilsur-platformer/scene.js";
 import type {
   DefeatedEnemy,
@@ -48,6 +49,7 @@ function runtimeEnemy(
     attackTargetX: enemy.x,
     attackTargetY: enemy.y,
     attackStartX: enemy.x,
+    slamImpactSeconds: 0,
     specialAttackSeconds: 0,
     attackHit: false,
     introPlayed: true,
@@ -159,9 +161,10 @@ test("draws every themed enemy, its ceiling and slam cues, and new projectiles",
   }
   vi.stubGlobal("Image", ReadyImage);
   try {
+    resetSceneArtworkCache();
     const context = makeContext();
     const state = createGameState(0, { levelIndex: 1, checkpointIndex: 0 });
-    state.reducedMotion = true;
+    state.reducedMotion = false;
     const themed = [
       "rat",
       "golem",
@@ -181,7 +184,10 @@ test("draws every themed enemy, its ceiling and slam cues, and new projectiles",
       enemy.y = kind === "spider" || kind === "bat" ? 120 : 350 - enemy.height;
       enemy.homeY = enemy.y;
       enemy.direction = index % 2 === 0 ? -1 : 1;
-      if (kind === "golem") enemy.windupSeconds = 0.2;
+      if (kind === "golem") {
+        enemy.windupSeconds = 0.2;
+        enemy.specialAttackSeconds = 0.2;
+      }
       if (kind === "snowball" || kind === "dragon") enemy.flashSeconds = 0.1;
       return enemy;
     });
@@ -193,6 +199,17 @@ test("draws every themed enemy, its ceiling and slam cues, and new projectiles",
     drawPlatformerScene(context, 960, 540, state);
 
     expect(context.drawImage).toHaveBeenCalled();
+    expect(context.drawImage).toHaveBeenCalledWith(
+      expect.any(ReadyImage),
+      38,
+      18,
+      82,
+      190,
+      488,
+      133,
+      24,
+      54,
+    );
     expect(context.ellipse).toHaveBeenCalled();
     expect(context.stroke).toHaveBeenCalled();
     expect(context.arc).toHaveBeenCalled();

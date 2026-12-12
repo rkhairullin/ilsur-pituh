@@ -1,5 +1,6 @@
 import {
   createGameState,
+  GOLEM_SLAM_IMPACT_SECONDS,
   pauseGame,
   restartGame,
   resumeGame,
@@ -86,6 +87,21 @@ declare global {
       biomeArtUrls(): Record<string, string>;
       themedEnemyArtUrls(): Record<string, string>;
       enemyCounts(): Record<string, number>;
+      prepareRatPitFall(): void;
+      prepareGolemSlam(): void;
+      stabilizeDungeonSlamScreenshot(): void;
+      dungeonCombatState(): {
+        cameraX: number;
+        enemies: Array<{
+          kind: string;
+          x: number;
+          y: number;
+          visible: boolean;
+          grounded: boolean;
+          specialAttackSeconds: number;
+        }>;
+        stalactites: Array<{ x: number; y: number }>;
+      };
     };
   }
 }
@@ -258,6 +274,71 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
           game.enemies.filter((enemy) => enemy.kind === kind).length,
         ]),
       );
+    },
+    prepareRatPitFall() {
+      const level = LEVELS[1]!;
+      const pit = level.pits[0]!;
+      const rat = game.enemies.find((enemy) => enemy.kind === "rat");
+      if (!rat) throw new Error("Dungeon rat is unavailable");
+      game.cameraX = pit.x - 120;
+      game.player.x = 300;
+      game.player.y = level.groundY - game.player.height;
+      game.player.velocityY = 0;
+      game.player.grounded = true;
+      rat.x = pit.x + pit.width / 2 - rat.width / 2;
+      rat.y = level.groundY - rat.height;
+      rat.speed = 0;
+      rat.grounded = true;
+      rat.velocityY = 0;
+    },
+    prepareGolemSlam() {
+      const golem = game.enemies.find((enemy) => enemy.kind === "golem");
+      if (!golem) throw new Error("Dungeon golem is unavailable");
+      game.cameraX = Math.max(0, golem.x + golem.width / 2 - VIEW_WIDTH / 2);
+      game.player.x = game.cameraX + VIEW_WIDTH * 0.36;
+      game.player.y = currentLevel(game.campaign).groundY - game.player.height;
+      game.player.velocityY = 0;
+      game.player.grounded = true;
+      golem.attackCooldown = 0;
+      golem.windupSeconds = 0.01;
+    },
+    stabilizeDungeonSlamScreenshot() {
+      const golem = game.enemies.find((enemy) => enemy.kind === "golem");
+      if (!golem) throw new Error("Dungeon golem is unavailable");
+      sceneAnimationsFrozen = true;
+      game.campaign.status = "paused";
+      game.campaign.remainingSeconds = 420;
+      game.worldTime = 0;
+      golem.age = 0;
+      golem.specialAttackSeconds = 0;
+      golem.slamImpactSeconds = GOLEM_SLAM_IMPACT_SECONDS * 0.75;
+      game.enemies = [golem];
+      game.enemyProjectiles = [150, 480, 810].map((offset) => ({
+        x: game.cameraX + offset,
+        y: 250,
+        velocityX: 0,
+        velocityY: 0,
+        kind: "stalactite" as const,
+      }));
+      drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
+    },
+    dungeonCombatState() {
+      return {
+        cameraX: game.cameraX,
+        enemies: game.enemies
+          .filter((enemy) => enemy.kind === "rat" || enemy.kind === "golem")
+          .map(({ kind, x, y, visible, grounded, specialAttackSeconds }) => ({
+            kind,
+            x,
+            y,
+            visible,
+            grounded,
+            specialAttackSeconds,
+          })),
+        stalactites: game.enemyProjectiles
+          .filter(({ kind }) => kind === "stalactite")
+          .map(({ x, y }) => ({ x, y })),
+      };
     },
     async startAtLevel(
       levelIndex,
@@ -509,6 +590,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
     },
     freezeSceneAnimations() {
+      game.campaign.status = "paused";
       game.worldTime = 0;
       for (const enemy of [...game.enemies, ...game.defeatedEnemies])
         enemy.age = 0;
@@ -698,6 +780,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 let previousFrameTime: number | null = null;
+let sceneAnimationsFrozen = false;
 
 function updateStatus() {
   const musicTrack = platformerTrackForLevel(
@@ -787,7 +870,7 @@ function renderFrame(now: number) {
   const speedScale = getTouchSpeedScale(touchActive);
   const controls = readControls(input);
   const previousAudioFrame = platformerSoundFrame(game);
-  if (!storyIntro.isActive)
+  if (!storyIntro.isActive && !sceneAnimationsFrozen)
     stepGame(game, controls, elapsedSeconds, speedScale);
   const currentAudioFrame = platformerSoundFrame(game);
   const musicTransition = platformerMusicTransition(

@@ -1105,6 +1105,68 @@ test("loads compact cutout art and places the themed enemies in their biomes", a
   }
 });
 
+test("dungeon rats fall into pits and golem slams drop three local stalactites", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок подземелья",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await seedVisualRandom(page);
+  await page.goto("/ilsur-platformer/");
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1));
+
+  await page.evaluate(() => window.__ilsurE2E?.prepareRatPitFall());
+  await page.clock.runFor(900);
+  const afterRatFall = await page.evaluate(() =>
+    window.__ilsurE2E?.dungeonCombatState(),
+  );
+  expect(
+    afterRatFall?.enemies.find(({ kind }) => kind === "rat")?.visible,
+  ).toBe(false);
+
+  await page.evaluate(() => window.__ilsurE2E?.prepareGolemSlam());
+  await page.clock.runFor(220);
+  const airborneSlam = await page.evaluate(() =>
+    window.__ilsurE2E?.dungeonCombatState(),
+  );
+  const airborneGolem = airborneSlam?.enemies.find(
+    ({ kind }) => kind === "golem",
+  );
+  expect(airborneGolem?.specialAttackSeconds).toBeGreaterThan(0);
+  expect(airborneSlam?.stalactites).toHaveLength(0);
+
+  await page.clock.runFor(300);
+  const slam = await page.evaluate(() =>
+    window.__ilsurE2E?.dungeonCombatState(),
+  );
+  const golem = slam?.enemies.find(({ kind }) => kind === "golem");
+  expect(golem?.specialAttackSeconds).toBe(0);
+  expect(slam?.stalactites).toHaveLength(3);
+  for (const stalactite of slam?.stalactites ?? []) {
+    expect(stalactite.x).toBeGreaterThanOrEqual(slam!.cameraX + 16);
+    expect(stalactite.x).toBeLessThan(slam!.cameraX + 960 - 16);
+  }
+  await page.evaluate(() =>
+    window.__ilsurE2E?.stabilizeDungeonSlamScreenshot(),
+  );
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-dungeon-golem-slam.png",
+  );
+  await page.locator("#scene").screenshot({
+    path: testInfo.outputPath(
+      `dungeon-golem-slam-${testInfo.project.name}.png`,
+    ),
+  });
+});
+
 test("@visual shows the new themed enemies at their ground and ceiling anchors", async ({
   page,
 }) => {

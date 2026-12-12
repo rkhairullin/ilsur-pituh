@@ -60,6 +60,7 @@ class Canvas extends Element {
     fillStyle: "",
     fillRect: vi.fn(),
     fillText: vi.fn(),
+    drawImage: vi.fn(),
     restore: vi.fn(),
   };
 
@@ -256,6 +257,28 @@ test("runs the frame loop and maps keyboard movement to game state", async () =>
   expect(harness.requestAnimationFrame).toHaveBeenCalledTimes(6);
 });
 
+test("stabilizes the dungeon golem screenshot with three stalactites", async () => {
+  const harness = await mount({ e2eTest: true });
+  const e2eWindow = harness.window as EventTarget & {
+    __ilsurE2E?: {
+      startAtLevel(levelIndex: number, paused?: boolean): Promise<void>;
+      prepareGolemSlam(): void;
+      stabilizeDungeonSlamScreenshot(): void;
+      clearEnemies(): void;
+    };
+  };
+  await e2eWindow.__ilsurE2E!.startAtLevel(1, true);
+  e2eWindow.__ilsurE2E!.prepareGolemSlam();
+  expect(() =>
+    e2eWindow.__ilsurE2E!.stabilizeDungeonSlamScreenshot(),
+  ).not.toThrow();
+  expect(harness.canvas.context.fillRect).toHaveBeenCalled();
+  e2eWindow.__ilsurE2E!.clearEnemies();
+  expect(() => e2eWindow.__ilsurE2E!.stabilizeDungeonSlamScreenshot()).toThrow(
+    "Dungeon golem is unavailable",
+  );
+});
+
 test("uses a 2x backing store on Retina without changing game coordinates", async () => {
   const harness = await mount({ devicePixelRatio: 2 });
 
@@ -298,6 +321,20 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
       biomeArtUrls(): Record<string, string>;
       themedEnemyArtUrls(): Record<string, string>;
       enemyCounts(): Record<string, number>;
+      prepareRatPitFall(): void;
+      prepareGolemSlam(): void;
+      dungeonCombatState(): {
+        cameraX: number;
+        enemies: Array<{
+          kind: string;
+          x: number;
+          y: number;
+          visible: boolean;
+          grounded: boolean;
+          specialAttackSeconds: number;
+        }>;
+        stalactites: Array<{ x: number; y: number }>;
+      };
       startAtLevel(
         levelIndex: number,
         paused?: boolean,
@@ -355,6 +392,21 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
     rat: 3,
     golem: 2,
   });
+  e2eWindow.__ilsurE2E!.prepareRatPitFall();
+  expect(
+    e2eWindow
+      .__ilsurE2E!.dungeonCombatState()
+      .enemies.find(({ kind }) => kind === "rat"),
+  ).toMatchObject({ visible: true, grounded: true });
+  e2eWindow.__ilsurE2E!.prepareGolemSlam();
+  expect(
+    e2eWindow
+      .__ilsurE2E!.dungeonCombatState()
+      .enemies.find(({ kind }) => kind === "golem")?.specialAttackSeconds,
+  ).toBe(0);
+  expect(e2eWindow.__ilsurE2E!.dungeonCombatState().stalactites).toHaveLength(
+    0,
+  );
   await e2eWindow.__ilsurE2E!.startAtLevel(5, true);
   expect(e2eWindow.__ilsurE2E!.enemyCounts()).toMatchObject({
     spider: 5,
@@ -378,6 +430,12 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(harness.output.dataset.enemyCount).toBe("1");
   e2eWindow.__ilsurE2E!.clearEnemies();
   expect(harness.output.dataset.enemyCount).toBe("0");
+  expect(() => e2eWindow.__ilsurE2E!.prepareRatPitFall()).toThrow(
+    "Dungeon rat is unavailable",
+  );
+  expect(() => e2eWindow.__ilsurE2E!.prepareGolemSlam()).toThrow(
+    "Dungeon golem is unavailable",
+  );
   expect(() => e2eWindow.__ilsurE2E!.showBurrowerEmergence(0.85)).toThrow(
     "Крот не найден",
   );
@@ -412,6 +470,12 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   harness.advance(0);
   expect(harness.output.dataset.status).toBe("playing");
   expect(harness.output.dataset.bossType).toBe("dungeon");
+  e2eWindow.__ilsurE2E!.prepareGolemSlam();
+  harness.advance(80);
+  for (let frame = 0; frame < 9; frame += 1) harness.advance(130 + frame * 50);
+  expect(e2eWindow.__ilsurE2E!.dungeonCombatState().stalactites).toHaveLength(
+    3,
+  );
   await e2eWindow.__ilsurE2E!.startAtLevel(0, true, 12_600, false);
   harness.advance(0);
   expect(harness.output.dataset.bossType).toBe("");

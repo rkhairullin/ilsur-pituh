@@ -1,5 +1,7 @@
 import {
   FLAGPOLE_HEIGHT,
+  GOLEM_SLAM_IMPACT_SECONDS,
+  GOLEM_SLAM_SECONDS,
   PIPE_FLOWER_DEFEAT_ANIMATION_SECONDS,
   VIEW_HEIGHT,
   VIEW_WIDTH,
@@ -550,6 +552,14 @@ const pipePartUrls: Record<PipePart, string> = {
 };
 const pipePartCache = new Map<PipePart, HTMLImageElement>();
 export const MOBILE_CANVAS_OBJECT_POSITION_Y = 0.6;
+
+export function resetSceneArtworkCache() {
+  atlasCache.clear();
+  standaloneSpriteCache.clear();
+  bossPoseSpriteCache.clear();
+  meadowSpriteCache.clear();
+  pipePartCache.clear();
+}
 
 async function preloadArtworkGroup<Name extends string>(
   cache: Map<Name, HTMLImageElement>,
@@ -3944,6 +3954,31 @@ export function drawPlatformerScene(
         );
         context.stroke();
       }
+      const slamProgress =
+        enemy.kind === "golem" && enemy.specialAttackSeconds > 0
+          ? 1 - enemy.specialAttackSeconds / GOLEM_SLAM_SECONDS
+          : 0;
+      const slamLift =
+        !state.reducedMotion && enemy.specialAttackSeconds > 0
+          ? Math.sin(Math.max(0, Math.min(1, slamProgress)) * Math.PI) * 30
+          : 0;
+      if (enemy.kind === "golem" && enemy.slamImpactSeconds > 0) {
+        const impactProgress =
+          1 - enemy.slamImpactSeconds / GOLEM_SLAM_IMPACT_SECONDS;
+        context.strokeStyle = `rgba(255, 177, 74, ${0.75 - impactProgress * 0.45})`;
+        context.lineWidth = 4;
+        context.beginPath();
+        context.ellipse(
+          enemy.x + enemy.width / 2,
+          enemy.y + enemy.height - 2,
+          42 + impactProgress * 18,
+          9 + impactProgress * 3,
+          0,
+          0,
+          Math.PI * 2,
+        );
+        context.stroke();
+      }
       context.save();
       if (enemy.flashSeconds > 0) context.filter = "brightness(2.4)";
       const facesRight = enemy.kind === "bat" ? enemy.direction > 0 : true;
@@ -3956,7 +3991,7 @@ export function drawPlatformerScene(
         context,
         sprite[enemy.kind],
         enemy.x + enemy.width / 2 - spriteWidth / 2,
-        enemy.y + enemy.height - spriteHeight,
+        enemy.y + enemy.height - spriteHeight - slamLift,
         spriteWidth,
         spriteHeight,
         "bottom",
@@ -4464,15 +4499,23 @@ export function drawPlatformerScene(
 
   for (const projectile of showLevelActors ? state.enemyProjectiles : []) {
     if (projectile.kind === "stalactite") {
-      context.fillStyle = "#514d59";
-      context.beginPath();
-      context.moveTo(projectile.x, projectile.y + 20);
-      context.lineTo(projectile.x - 10, projectile.y - 13);
-      context.lineTo(projectile.x + 10, projectile.y - 13);
-      context.closePath();
-      context.fill();
-      context.fillStyle = "#9b96a0";
-      context.fillRect(projectile.x - 3, projectile.y - 9, 3, 18);
+      const stalactites = getStandaloneSprite("stalactites");
+      if (stalactites && typeof context.drawImage === "function") {
+        const previousSmoothing = context.imageSmoothingEnabled;
+        context.imageSmoothingEnabled = false;
+        context.drawImage(
+          stalactites,
+          38,
+          18,
+          82,
+          190,
+          projectile.x - 12,
+          projectile.y - 27,
+          24,
+          54,
+        );
+        context.imageSmoothingEnabled = previousSmoothing;
+      }
       continue;
     }
     if (projectile.kind === "cannonball") {
