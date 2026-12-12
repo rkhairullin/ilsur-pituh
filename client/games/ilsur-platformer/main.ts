@@ -228,12 +228,6 @@ const storyIntro = introRoot
       () => clearHeldInput(),
     )
   : { isActive: false, skip: () => undefined };
-if (
-  import.meta.env.VITE_E2E_TEST === "1" &&
-  new URLSearchParams(window.location?.search ?? "").get("intro") !== "1"
-) {
-  storyIntro.skip();
-}
 if (import.meta.env.VITE_E2E_TEST === "1") {
   window.__ilsurE2E = {
     bossArtUrls() {
@@ -969,5 +963,12 @@ async function saveCampaignResult() {
 }
 
 retryResultControl.addEventListener("click", () => void saveCampaignResult());
+
+if (
+  import.meta.env.VITE_E2E_TEST === "1" &&
+  new URLSearchParams(window.location?.search ?? "").get("intro") !== "1"
+) {
+  storyIntro.skip();
+}
 
 requestAnimationFrame(renderFrame);
