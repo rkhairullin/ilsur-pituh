@@ -1,5 +1,6 @@
 import {
   createGameState,
+  GOLEM_SLAM_IMPACT_SECONDS,
   pauseGame,
   restartGame,
   resumeGame,
@@ -309,7 +310,8 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       game.campaign.remainingSeconds = 420;
       game.worldTime = 0;
       golem.age = 0;
-      golem.specialAttackSeconds = 0.21;
+      golem.specialAttackSeconds = 0;
+      golem.slamImpactSeconds = GOLEM_SLAM_IMPACT_SECONDS * 0.75;
       game.enemies = [golem];
       game.enemyProjectiles = [150, 480, 810].map((offset) => ({
         x: game.cameraX + offset,

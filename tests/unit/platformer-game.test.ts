@@ -373,6 +373,7 @@ function runtimeEnemy(
     attackTargetX: enemy.x,
     attackTargetY: enemy.y,
     attackStartX: enemy.x,
+    slamImpactSeconds: 0,
     specialAttackSeconds: 0,
     attackHit: false,
     introPlayed: true,
@@ -2098,6 +2099,13 @@ test("golems call three deterministic falling stalactites with player gravity", 
 
   stepGame(state, neutral, 0.05);
 
+  expect(state.enemyProjectiles).toHaveLength(0);
+  expect(golem.specialAttackSeconds).toBeGreaterThan(0);
+  for (let frame = 0; frame < 8; frame += 1) stepGame(state, neutral, 0.05);
+  expect(state.enemyProjectiles).toHaveLength(0);
+  expect(golem.specialAttackSeconds).toBeGreaterThan(0);
+  stepGame(state, neutral, 0.05);
+
   expect(state.enemyProjectiles).toHaveLength(3);
   expect(state.enemyProjectiles.map(({ kind }) => kind)).toEqual([
     "stalactite",
@@ -2110,7 +2118,8 @@ test("golems call three deterministic falling stalactites with player gravity", 
         spike.x >= state.cameraX && spike.x < state.cameraX + VIEW_WIDTH,
     ),
   ).toBe(true);
-  expect(golem.specialAttackSeconds).toBeGreaterThan(0);
+  expect(golem.specialAttackSeconds).toBe(0);
+  expect(golem.slamImpactSeconds).toBeGreaterThan(0);
   expect(state.enemyProjectiles[0]!.velocityY).toBeCloseTo(GRAVITY * 0.05);
 
   state.enemyProjectiles = [
@@ -2144,6 +2153,9 @@ test("an off-screen golem cannot drop stalactites into another screen", () => {
 
   expect(state.enemyProjectiles).toHaveLength(0);
   expect(golem.specialAttackSeconds).toBeGreaterThan(0);
+  for (let frame = 0; frame < 9; frame += 1) stepGame(state, neutral, 0.05);
+  expect(golem.specialAttackSeconds).toBe(0);
+  expect(state.enemyProjectiles).toHaveLength(0);
 });
 
 test("snowballs roll toward the hero and fall when they roll into a pit", () => {

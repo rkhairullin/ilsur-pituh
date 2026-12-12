@@ -472,6 +472,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(harness.output.dataset.bossType).toBe("dungeon");
   e2eWindow.__ilsurE2E!.prepareGolemSlam();
   harness.advance(80);
+  for (let frame = 0; frame < 9; frame += 1) harness.advance(130 + frame * 50);
   expect(e2eWindow.__ilsurE2E!.dungeonCombatState().stalactites).toHaveLength(
     3,
   );

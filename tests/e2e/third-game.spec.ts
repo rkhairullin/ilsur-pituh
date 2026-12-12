@@ -1134,11 +1134,21 @@ test("dungeon rats fall into pits and golem slams drop three local stalactites",
 
   await page.evaluate(() => window.__ilsurE2E?.prepareGolemSlam());
   await page.clock.runFor(220);
+  const airborneSlam = await page.evaluate(() =>
+    window.__ilsurE2E?.dungeonCombatState(),
+  );
+  const airborneGolem = airborneSlam?.enemies.find(
+    ({ kind }) => kind === "golem",
+  );
+  expect(airborneGolem?.specialAttackSeconds).toBeGreaterThan(0);
+  expect(airborneSlam?.stalactites).toHaveLength(0);
+
+  await page.clock.runFor(300);
   const slam = await page.evaluate(() =>
     window.__ilsurE2E?.dungeonCombatState(),
   );
   const golem = slam?.enemies.find(({ kind }) => kind === "golem");
-  expect(golem?.specialAttackSeconds).toBeGreaterThan(0);
+  expect(golem?.specialAttackSeconds).toBe(0);
   expect(slam?.stalactites).toHaveLength(3);
   for (const stalactite of slam?.stalactites ?? []) {
     expect(stalactite.x).toBeGreaterThanOrEqual(slam!.cameraX + 16);

@@ -49,6 +49,7 @@ function runtimeEnemy(
     attackTargetX: enemy.x,
     attackTargetY: enemy.y,
     attackStartX: enemy.x,
+    slamImpactSeconds: 0,
     specialAttackSeconds: 0,
     attackHit: false,
     introPlayed: true,

@@ -1,5 +1,6 @@
 import {
   FLAGPOLE_HEIGHT,
+  GOLEM_SLAM_IMPACT_SECONDS,
   GOLEM_SLAM_SECONDS,
   PIPE_FLOWER_DEFEAT_ANIMATION_SECONDS,
   VIEW_HEIGHT,
@@ -3961,15 +3962,17 @@ export function drawPlatformerScene(
         !state.reducedMotion && enemy.specialAttackSeconds > 0
           ? Math.sin(Math.max(0, Math.min(1, slamProgress)) * Math.PI) * 30
           : 0;
-      if (enemy.kind === "golem" && enemy.specialAttackSeconds > 0) {
-        context.strokeStyle = `rgba(255, 177, 74, ${0.5 + Math.sin(enemy.age * 32) * 0.25})`;
+      if (enemy.kind === "golem" && enemy.slamImpactSeconds > 0) {
+        const impactProgress =
+          1 - enemy.slamImpactSeconds / GOLEM_SLAM_IMPACT_SECONDS;
+        context.strokeStyle = `rgba(255, 177, 74, ${0.75 - impactProgress * 0.45})`;
         context.lineWidth = 4;
         context.beginPath();
         context.ellipse(
           enemy.x + enemy.width / 2,
           enemy.y + enemy.height - 2,
-          42 + Math.sin(enemy.age * 32) * 7,
-          9,
+          42 + impactProgress * 18,
+          9 + impactProgress * 3,
           0,
           0,
           Math.PI * 2,

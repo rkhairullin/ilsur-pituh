@@ -117,6 +117,7 @@ export interface Enemy extends EnemySpawn {
   attackTargetY: number;
   attackStartX: number;
   specialAttackSeconds: number;
+  slamImpactSeconds: number;
   attackHit: boolean;
   introPlayed: boolean;
 }
@@ -398,6 +399,7 @@ function createEnemies(definitions: EnemySpawn[]): Enemy[] {
     attackTargetY: enemy.y,
     attackStartX: enemy.x,
     specialAttackSeconds: 0,
+    slamImpactSeconds: 0,
     attackHit: false,
     introPlayed: false,
   }));
@@ -430,6 +432,7 @@ function scheduleBossAttack(enemy: Enemy, player: Player) {
 }
 
 export const GOLEM_SLAM_SECONDS = 0.42;
+export const GOLEM_SLAM_IMPACT_SECONDS = 0.24;
 
 function spawnGolemStalactites(state: GameState, golem: Enemy) {
   const golemVisible =
@@ -898,11 +901,19 @@ function updateEnemies(
       continue;
     }
     enemy.age += delta;
-    if (enemy.kind === "golem")
+    if (enemy.kind === "golem") {
+      enemy.slamImpactSeconds = Math.max(0, enemy.slamImpactSeconds - delta);
+      const slamLands =
+        enemy.specialAttackSeconds > 0 && enemy.specialAttackSeconds <= delta;
       enemy.specialAttackSeconds = Math.max(
         0,
         enemy.specialAttackSeconds - delta,
       );
+      if (slamLands) {
+        spawnGolemStalactites(state, enemy);
+        enemy.slamImpactSeconds = GOLEM_SLAM_IMPACT_SECONDS;
+      }
+    }
     enemy.flashSeconds = Math.max(0, enemy.flashSeconds - delta);
     enemy.vulnerableSeconds = Math.max(0, enemy.vulnerableSeconds - delta);
     if (enemy.kind === "burrower") {
@@ -1188,7 +1199,6 @@ function updateEnemies(
           )
             enemy.direction = directionToPlayer;
           if (enemy.kind === "golem") {
-            spawnGolemStalactites(state, enemy);
             enemy.specialAttackSeconds = GOLEM_SLAM_SECONDS;
             enemy.attackCooldown = 3.2;
             continue;
