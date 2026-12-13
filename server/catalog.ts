@@ -31,8 +31,9 @@ export const games: GameCard[] = [
   {
     title: "Ильсур — Питушарио",
     href: "/ilsur-platformer/",
-    image: "/catalog/platformer-preview.png",
-    imageAlt: "Ильсур проходит платформенный уровень",
+    image: "/catalog/platformer-cover.webp",
+    imageAlt:
+      "Обложка «Питушарио»: Ильсур и Жених перед королём-волком и врагами",
     description:
       "Ильсур — Питушарио: радуга здесь не фон, а маршрут прайд-парада. Трубы делают каминг-аут, грибы выходят из шкафа, а финальный босс всё ещё не понял, что уровень давно стал инклюзивным",
     id: "ilsur-platformer",

@@ -74,6 +74,22 @@ test("catalog opens platformer instructions before the in-game intro and play", 
   await expect(page.getByRole("button", { name: "Пауза" })).toBeVisible();
 });
 
+test("mobile catalog loads the optimized Pitushario cover", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openCatalog(page);
+  const cover = page.getByRole("img", {
+    name: "Обложка «Питушарио»: Ильсур и Жених перед королём-волком и врагами",
+  });
+  await cover.scrollIntoViewIfNeeded();
+  await expect(cover).toHaveJSProperty("naturalWidth", 1200);
+  await expect(cover).toHaveJSProperty("naturalHeight", 675);
+  const response = await page.request.get("/catalog/platformer-cover.webp");
+  expect(response.ok()).toBe(true);
+  expect(response.headers()["content-type"]).toContain("image/webp");
+});
+
 for (const viewport of [
   { width: 1280, height: 720 },
   { width: 844, height: 390 },
@@ -116,9 +132,14 @@ for (const viewport of [
       ).toHaveJSProperty("naturalWidth", 1200);
       await expect(
         page.getByRole("img", {
-          name: "Ильсур проходит платформенный уровень",
+          name: "Обложка «Питушарио»: Ильсур и Жених перед королём-волком и врагами",
         }),
-      ).toHaveJSProperty("naturalWidth", 1280);
+      ).toHaveJSProperty("naturalWidth", 1200);
+      await expect(
+        page.getByRole("img", {
+          name: "Обложка «Питушарио»: Ильсур и Жених перед королём-волком и врагами",
+        }),
+      ).toHaveJSProperty("naturalHeight", 675);
       await expect(
         page.locator(".game-card").first().getByText("Пока нет результатов"),
       ).toBeVisible();
