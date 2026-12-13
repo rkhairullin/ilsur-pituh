@@ -1645,6 +1645,34 @@ test("@visual shows a sky checkpoint flag on solid ground", async ({
   );
 });
 
+test("@visual shows the sky approach gap at a phone landscape size", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок подхода к облачной арене",
+      password: "browser-test-password",
+    },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  await page.addStyleTag({
+    content: "#campaign-overlay { display: none !important; }",
+  });
+  await page.evaluate(() =>
+    window.__ilsurE2E?.startAtLevel(4, true, 10600, false),
+  );
+  await expect(page.locator("#level-name")).toHaveText("Небо");
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-status",
+    "paused",
+  );
+  await expect(page.locator("#scene")).toHaveScreenshot(
+    "third-game-sky-preboss-gap-phone-landscape.png",
+  );
+});
+
 test("a dungeon single jump matches the normal jump height", async ({
   page,
 }) => {
@@ -1811,6 +1839,7 @@ test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
         window.__ilsurE2E?.startAtBossCheckpoint(levelIndex, true),
       index,
     );
+    await page.evaluate(() => window.__ilsurE2E?.showCompletedBossTaunt());
     await page.clock.runFor(16);
     await expect(state).toHaveAttribute("data-status", "paused");
     // Keep timed attack poses steady across browser scheduling differences.
@@ -2047,6 +2076,7 @@ test("@visual shows the continuous cloud under the sky boss", async ({
     }
   };
   await page.evaluate(() => window.__ilsurE2E?.startAtBossCheckpoint(4, true));
+  await page.evaluate(() => window.__ilsurE2E?.showCompletedBossTaunt());
   await expect(state).toHaveAttribute("data-boss-type", "sky");
   await captureSkyBossScreenshot("third-game-boss-sky.png");
   const screenshotBossPose = async (pose: "attack" | "hurt" | "defeated") => {

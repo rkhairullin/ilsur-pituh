@@ -34,6 +34,7 @@ import {
 import { currentLevel, encoreSpeedMultiplier, LEVELS } from "./campaign.js";
 import {
   BOSS_DESIGNS,
+  BOSS_INTRO_HOLD_SECONDS,
   bossIntroDuration,
   bossIntroVisibleText,
 } from "./bosses.js";
@@ -60,6 +61,7 @@ declare global {
         levelIndex: number,
         paused?: boolean,
       ): Promise<void>;
+      showCompletedBossTaunt(): void;
       startAtLevel(
         levelIndex: number,
         paused?: boolean,
@@ -532,6 +534,12 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
         game.bossIntroSeconds = bossIntroDuration(game.bossIntroText);
       }
       previousFrameTime = null;
+    },
+    showCompletedBossTaunt() {
+      if (!game.bossIntroText) return;
+      game.bossIntroSeconds = BOSS_INTRO_HOLD_SECONDS / 2;
+      updateStatus();
+      drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);
     },
     showSnowmanSnowball() {
       const snowman = game.enemies.find(
