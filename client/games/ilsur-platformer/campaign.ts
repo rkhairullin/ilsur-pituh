@@ -84,8 +84,6 @@ export interface EnemySpawn {
     | "gust"
     | "cloud-ray"
     | "storm-orb"
-    | "boss-air-minion"
-    | "boss-ground-minion"
     | "pipe-flower"
     | "rat"
     | "golem"
@@ -712,8 +710,16 @@ export function createLevel(options: {
   );
   if (bossType === "sky") {
     const arenaCloudX = skyArenaCloudX!;
+    const approachClouds = bounceClouds.filter(
+      (cloud) => cloud.x + cloud.width <= arenaCloudX,
+    );
+    const lastApproachCloud = approachClouds.at(-1);
+    if (lastApproachCloud) {
+      const gap = arenaCloudX - (lastApproachCloud.x + lastApproachCloud.width);
+      if (gap > 32 && gap < 164) lastApproachCloud.width += gap - 32;
+    }
     bounceClouds = [
-      ...bounceClouds.filter((cloud) => cloud.x + cloud.width <= arenaCloudX),
+      ...approachClouds,
       {
         id: "sky-boss-arena-cloud",
         x: arenaCloudX,

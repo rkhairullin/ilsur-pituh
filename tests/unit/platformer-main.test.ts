@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { GAME_ACTIONS } from "../../client/games/ilsur-platformer/input.js";
 import { LEVELS } from "../../client/games/ilsur-platformer/campaign.js";
 import { BOSS_POSE_URLS } from "../../client/games/ilsur-platformer/scene.js";
+import { BOSS_DESIGNS } from "../../client/games/ilsur-platformer/bosses.js";
 
 class Element extends EventTarget {
   dataset: Record<string, string | undefined> = {};
@@ -390,6 +391,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
         levelIndex: number,
         paused?: boolean,
       ): Promise<void>;
+      showCompletedBossTaunt(): void;
       showBossPose(
         levelIndex: number,
         pose: "attack" | "dive" | "fire" | "hurt" | "rest" | "defeated",
@@ -483,6 +485,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   await e2eWindow.__ilsurE2E!.startOnBoat(0, 0);
   harness.advance(0);
   expect(e2eWindow.__ilsurE2E).toBeDefined();
+  e2eWindow.__ilsurE2E!.showCompletedBossTaunt();
   expect(harness.output.dataset.status).toBe("playing");
   expect(Number(harness.output.dataset.playerX)).toBeGreaterThan(0);
   expect(() => e2eWindow.__ilsurE2E!.showJellyfishBubbleAtSurface()).toThrow(
@@ -530,8 +533,12 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(Number(harness.output.dataset.playerX)).toBeGreaterThan(10000);
   expect(harness.output.dataset.status).toBe("playing");
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
+  e2eWindow.__ilsurE2E!.showCompletedBossTaunt();
   harness.advance(0);
   expect(harness.output.dataset.status).toBe("paused");
+  expect(harness.output.dataset.bossIntroVisibleText).toBe(
+    BOSS_DESIGNS.dungeon.taunt,
+  );
   await e2eWindow.__ilsurE2E!.startAtLevel(2, true, Number.MAX_SAFE_INTEGER);
   harness.advance(0);
   e2eWindow.__ilsurE2E!.showJellyfishBubbleAtSurface();
@@ -558,7 +565,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
     (count, poses) => count + Object.keys(poses).length,
     0,
   );
-  expect(decodedImages).toBe(4 + bossPoseCount);
+  expect(decodedImages).toBe(8 + bossPoseCount);
   const loadedImageCount = decodedImages;
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
   expect(decodedImages).toBe(loadedImageCount * 2);

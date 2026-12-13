@@ -8,7 +8,6 @@ import {
   MAX_JUMP_HEIGHT,
   MOVE_SPEED,
   BOSS_VULNERABLE_SECONDS,
-  BOSS_AIR_MINION_ATTACK_SECONDS,
   PLATFORMS,
   PROJECTILE_BOUNCE,
   PROJECTILE_GRAVITY,
@@ -37,6 +36,10 @@ import {
   levelGoalLayout,
 } from "../../client/games/ilsur-platformer/campaign.js";
 import type { Enemy } from "../../client/games/ilsur-platformer/game.js";
+import {
+  BOSS_DESIGNS,
+  bossIntroDuration,
+} from "../../client/games/ilsur-platformer/bosses.js";
 import type { GameControls } from "../../client/games/ilsur-platformer/input.js";
 import { touchSpeedScale } from "../../client/games/ilsur-platformer/input.js";
 
@@ -1082,79 +1085,6 @@ test("respawning in the boss level restores the full-health boss", () => {
   expect(respawnedBoss!.health).toBe(bossDefinition.health);
   expect(respawnedBoss!.x).toBe(bossDefinition.x);
   expect(respawnedBoss!.visible).toBe(false);
-});
-
-test("a final boss retry clears surviving helpers and summons a new one", () => {
-  const level = LEVELS[FINAL_LEVEL_INDEX]!;
-  const checkpointIndex = level.checkpoints.length - 1;
-  const bossDefinition = level.enemies.find((enemy) => enemy.kind === "boss")!;
-  const state = createGameState(0, {
-    levelIndex: FINAL_LEVEL_INDEX,
-    checkpointIndex,
-  });
-  const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
-  boss.visible = true;
-  boss.introPlayed = true;
-  boss.health -= 2;
-  state.bossArenaCameraX = boss.x - VIEW_WIDTH / 2;
-  state.bossMinionSerial = 4;
-  state.bossMinionSpawnSeconds = 0.3;
-  const staleHelper = {
-    ...runtimeEnemy(level.enemies.find((enemy) => enemy.kind !== "boss")!),
-    id: "stale-final-helper",
-    kind: "boss-ground-minion" as const,
-    health: 2,
-    maxHealth: 2,
-  };
-  state.enemies.push(staleHelper);
-  state.defeatedEnemies.push({
-    ...staleHelper,
-    defeatTimeRemaining: 5,
-    defeatVelocityX: 0,
-    defeatVelocityY: 0,
-  });
-
-  state.player.x = level.pits[0]!.x;
-  state.player.y = level.groundY + 116;
-  state.player.grounded = false;
-  stepGame(state, neutral, 0.016);
-  expect(state.ending).toBe("death");
-  finishDeathAnimation(state);
-
-  let respawnedBoss = state.enemies.find((enemy) => enemy.kind === "boss")!;
-  expect(respawnedBoss.health).toBe(bossDefinition.health);
-  expect(respawnedBoss.visible).toBe(false);
-  expect(
-    state.enemies.some(
-      (enemy) =>
-        enemy.kind === "boss-air-minion" || enemy.kind === "boss-ground-minion",
-    ),
-  ).toBe(false);
-  expect(
-    state.defeatedEnemies.some(
-      (enemy) =>
-        enemy.kind === "boss-air-minion" || enemy.kind === "boss-ground-minion",
-    ),
-  ).toBe(false);
-  expect(state.bossMinionSerial).toBe(0);
-
-  state.enemies = [respawnedBoss];
-  state.player.x = level.checkpoints[checkpointIndex]!.spawnX;
-  state.cameraX = level.checkpoints[checkpointIndex]!.x + 41;
-  state.campaign.lives = 100;
-  state.hurtCooldown = 100;
-  stepGame(state, neutral, 0.01);
-  expect(state.bossMinionSpawnSeconds).toBe(1.5);
-  stepGame(state, neutral, 1.9);
-  for (let frame = 0; frame < 32; frame += 1) stepGame(state, neutral, 0.05);
-
-  respawnedBoss = state.enemies.find((enemy) => enemy.kind === "boss")!;
-  const newHelper = state.enemies.find(
-    (enemy) =>
-      enemy.kind === "boss-air-minion" || enemy.kind === "boss-ground-minion",
-  );
-  expect(respawnedBoss.introPlayed).toBe(true);
-  expect(newHelper).toMatchObject({ id: "final-helper-1", health: 2 });
 });
 
 test("respawning in a chapter without a boss leaves its enemy list intact", () => {
@@ -2324,6 +2254,11 @@ test("spiders descend vertically and bats fly a repeatable ceiling-to-ceiling ar
   expect(bat.x).not.toBe(batStartX);
   expect(bat.y).toBeGreaterThan(bat.homeY);
   expect(bat.patrolDistance).toBeGreaterThan(0);
+
+  bat.age = 3;
+  stepGame(state, neutral, 0.05);
+  expect(bat.direction).toBe(-1);
+  expect(bat.y).toBeGreaterThan(bat.homeY);
 });
 
 test("keeps a snowman spawn unchanged when a mountainous level has no usable platform", () => {
@@ -2784,7 +2719,9 @@ test("boss entrances pause the hero and the level clock for the taunt", () => {
   const startTime = state.campaign.remainingSeconds;
   stepGame(state, neutral, 0.01);
 
-  expect(state.bossIntroSeconds).toBe(1.9);
+  expect(state.bossIntroSeconds).toBe(
+    bossIntroDuration(BOSS_DESIGNS.dungeon.taunt),
+  );
   expect(state.bossIntroText).toContain("Приготовься");
   expect(boss.introPlayed).toBe(true);
   expect(state.player.x).toBe(startX);
@@ -2829,7 +2766,9 @@ test.each(LEVELS.map((level, levelIndex) => [level.name, levelIndex] as const))(
 
     state.cameraX = lastCheckpoint.x + 41;
     stepGame(state, neutral, 0.01);
-    expect(state.bossIntroSeconds).toBe(1.9);
+    expect(state.bossIntroSeconds).toBe(
+      bossIntroDuration(BOSS_DESIGNS[level.bossType!]!.taunt),
+    );
     expect(boss.visible).toBe(true);
     expect(state.bossArenaCameraX).toBe(state.cameraX);
     expect(state.enemies).not.toContain(arenaIntruder);
@@ -3083,7 +3022,6 @@ test.each(LEVELS.map((_, index) => index))(
     state.enemies = [boss];
     state.player.x = 80;
     state.bossArenaCameraX = 0;
-    state.bossMinionSpawnSeconds = 100;
 
     stepGame(state, neutral, 0.1);
 
@@ -3774,14 +3712,59 @@ test("enemy points are awarded only when an enemy is defeated", () => {
   expect(state.enemies).not.toContain(enemy);
   expect(state.score).toBe(SCORE_VALUES.enemy);
   expect(state.enemyDefeats).toBe(3);
-  expect(state.campaign.lives).toBe(4);
+  expect(state.campaign.lives).toBe(3);
 });
 
-test("enemy extra lives stop at the campaign life cap", () => {
+test("extra lives are awarded at each 25,000-point score threshold", () => {
+  const state = createGameState();
+  const defeatEnemy = (x: number) => {
+    const enemy = runtimeEnemy(LEVELS[0]!.enemies[0]!);
+    enemy.health = 1;
+    enemy.x = enemy.homeX = x;
+    enemy.y = LEVELS[0]!.groundY - enemy.height;
+    state.enemies = [enemy];
+    state.projectiles = [
+      { x: enemy.x + 10, y: enemy.y + 10, velocityX: 0, velocityY: 0 },
+    ];
+    stepGame(state, neutral, 0);
+  };
+
+  state.score = 24_800;
+  defeatEnemy(500);
+  expect(state.score).toBe(25_000);
+  expect(state.campaign.lives).toBe(4);
+
+  state.score = 49_800;
+  defeatEnemy(600);
+  expect(state.score).toBe(50_000);
+  expect(state.campaign.lives).toBe(5);
+});
+
+test("a large score award grants every crossed life threshold up to the cap", () => {
+  const state = createGameState(0, {
+    levelIndex: FINAL_LEVEL_INDEX,
+    checkpointIndex: 0,
+  });
+  const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
+  boss.visible = true;
+  boss.introPlayed = true;
+  boss.health = 1;
+  boss.vulnerableSeconds = 1;
+  state.projectiles = [
+    { x: boss.x + 10, y: boss.y + 20, velocityX: 0, velocityY: 0 },
+  ];
+
+  stepGame(state, neutral, 0);
+
+  expect(state.score).toBe(SCORE_VALUES.finalBoss + SCORE_VALUES.enemy);
+  expect(state.campaign.lives).toBe(5);
+});
+
+test("score-based extra lives stop at the campaign life cap", () => {
   const state = createGameState();
   const enemy = state.enemies[0]!;
   state.enemies = [enemy];
-  state.enemyDefeats = 2;
+  state.score = 24_800;
   state.campaign.lives = 6;
   enemy.x = 500;
   enemy.homeX = enemy.x;
@@ -3791,7 +3774,7 @@ test("enemy extra lives stop at the campaign life cap", () => {
 
   stepGame(state, neutral, 0);
 
-  expect(state.enemyDefeats).toBe(3);
+  expect(state.score).toBe(25_000);
   expect(state.campaign.lives).toBe(6);
 });
 
@@ -3915,21 +3898,20 @@ test("sky boss entrance clears enemies just outside the arena that can wander in
     state.enemies.some(
       (enemy) =>
         enemy.kind !== "boss" &&
-        enemy.kind !== "boss-air-minion" &&
-        enemy.kind !== "boss-ground-minion" &&
         enemy.x < arenaLeft + VIEW_WIDTH &&
         enemy.x + enemy.width > arenaLeft,
     ),
   ).toBe(false);
 });
 
-test("final boss keeps one alternating two-hit helper and respawns it", () => {
+test("final boss remains alone throughout its fight", () => {
   const level = LEVELS[FINAL_LEVEL_INDEX]!;
   const state = createGameState(0, {
     levelIndex: FINAL_LEVEL_INDEX,
     checkpointIndex: level.checkpoints.length - 1,
   });
   const boss = state.enemies.find((enemy) => enemy.kind === "boss")!;
+  state.enemies = [boss];
   boss.visible = true;
   boss.introPlayed = true;
   state.bossArenaCameraX = boss.x - VIEW_WIDTH / 2;
@@ -3945,100 +3927,8 @@ test("final boss keeps one alternating two-hit helper and respawns it", () => {
       stepGame(state, neutral, 0.05);
   };
 
-  state.bossMinionSpawnSeconds = 1.5;
-  advance(1.6);
-  const air = state.enemies.find((enemy) => enemy.kind === "boss-air-minion")!;
-  expect(air).toMatchObject({ health: 2, maxHealth: 2 });
-  expect(air.x - state.bossArenaCameraX!).toBeLessThan(10);
-  expect(air.direction).toBe(1);
-  expect(air.attackCooldown).toBeGreaterThanOrEqual(3);
-  air.x = air.homeX - air.patrolDistance / 2 - 1;
-  air.attackCooldown = 0;
-  stepGame(state, neutral, 0.01);
-  expect(air.direction).toBe(1);
-  expect(air.specialAttackSeconds).toBeGreaterThan(0);
-  advance(0.73);
-  expect(air.specialAttackSeconds).toBeGreaterThan(0);
-  expect(BOSS_AIR_MINION_ATTACK_SECONDS).toBeGreaterThan(0.72);
-  advance(0.5);
-  expect(air.specialAttackSeconds).toBe(0);
-  expect(air.attackCooldown).toBeCloseTo(2.35);
-  air.x = air.homeX + air.patrolDistance / 2 + 1;
-  air.attackCooldown = 10;
-  stepGame(state, neutral, 0.01);
-  expect(air.direction).toBe(-1);
-
-  state.projectiles = [];
-  state.player.y = -1000;
-  state.player.grounded = false;
-  advance(4);
-  expect(
-    state.enemies.filter(
-      (enemy) =>
-        enemy.kind === "boss-air-minion" || enemy.kind === "boss-ground-minion",
-    ),
-  ).toHaveLength(1);
-  state.enemies = state.enemies.filter((enemy) => enemy !== air);
-  advance(2.5);
-  const ground = state.enemies.find(
-    (enemy) => enemy.kind === "boss-ground-minion",
-  )!;
-  expect(ground).toMatchObject({ health: 2, maxHealth: 2 });
-  expect(ground.x - state.bossArenaCameraX!).toBeLessThan(10);
-  expect(ground.direction).toBe(1);
-  expect(ground.attackCooldown).toBeGreaterThanOrEqual(3);
-  ground.x = ground.homeX - ground.patrolDistance / 2 - 20;
-  ground.attackCooldown = 10;
-  stepGame(state, neutral, 0.01);
-  expect(ground.direction).toBe(1);
-  ground.x = ground.homeX + ground.patrolDistance / 2 + 200;
-  ground.attackCooldown = 10;
-  stepGame(state, neutral, 0.01);
-  expect(ground.direction).toBe(-1);
-  ground.attackCooldown = 0;
-  state.player.x = ground.x - 100;
-  stepGame(state, neutral, 0.01);
-  expect(ground.direction).toBe(-1);
-  expect(ground.specialAttackSeconds).toBeGreaterThan(0);
-  ground.specialAttackSeconds = 0;
-  ground.attackCooldown = 0;
-  state.player.x = ground.x + 100;
-  stepGame(state, neutral, 0.01);
-  expect(ground.direction).toBe(1);
-  expect(ground.specialAttackSeconds).toBeGreaterThan(0);
-  advance(0.63);
-  expect(ground.attackCooldown).toBe(2.4);
-  ground.x = ground.homeX = state.cameraX + 80;
-
-  state.projectiles = [
-    { x: ground.x + 10, y: ground.y + 20, velocityX: 0, velocityY: 0 },
-  ];
-  stepGame(state, neutral, 0);
-  expect(ground.health).toBe(1);
-  state.projectiles = [
-    { x: ground.x + 10, y: ground.y + 20, velocityX: 0, velocityY: 0 },
-  ];
-  stepGame(state, neutral, 0);
-  expect(state.enemies).not.toContain(ground);
-
-  advance(4);
-  expect(
-    state.enemies.filter(
-      (enemy) =>
-        enemy.kind === "boss-air-minion" || enemy.kind === "boss-ground-minion",
-    ),
-  ).toHaveLength(1);
-  expect(
-    state.enemies.filter((enemy) => enemy.kind === "boss-air-minion"),
-  ).toHaveLength(1);
-  state.enemies = state.enemies.filter((enemy) => enemy !== ground);
-  advance(2.5);
-  expect(
-    state.enemies.filter(
-      (enemy) =>
-        enemy.kind === "boss-air-minion" || enemy.kind === "boss-ground-minion",
-    ),
-  ).toHaveLength(1);
+  advance(10);
+  expect(state.enemies).toEqual([boss]);
 });
 
 test("pausing a time bonus pauses the countdown and score animation", () => {

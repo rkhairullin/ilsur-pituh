@@ -521,6 +521,12 @@ test("keeps sky pipes accessible and reduces ranged enemies with cloud rays", ()
   expect(arenaCloud!.x + arenaCloud!.width).toBe(sky.worldWidth);
   expect(arenaCloud!.width).toBeGreaterThan(1500);
   expect(arenaCloud!.y).toBe(sky.groundY);
+  const lastApproachCloud = sky.bounceClouds
+    .filter((cloud) => cloud.id !== "sky-boss-arena-cloud")
+    .at(-1)!;
+  expect(arenaCloud!.x - (lastApproachCloud.x + lastApproachCloud.width)).toBe(
+    32,
+  );
   expect(bossMushroom.x).toBeGreaterThan(finalCheckpoint.x);
   expect(bossFlower.x).toBeGreaterThan(finalCheckpoint.x);
   expect(bossMushroom.x).toBeGreaterThanOrEqual(bossArenaLeft);
@@ -542,6 +548,24 @@ test("keeps sky pipes accessible and reduces ranged enemies with cloud rays", ()
   expect(arenaEdge.platforms.some((surface) => surface.x === 12300)).toBe(
     false,
   );
+
+  for (const [gap, x] of [
+    [32, 11290 - 32 - 164],
+    [164, 11290 - 164 - 164],
+  ] as const) {
+    const boundaryCloud = createLevel({
+      name: `Граница разрыва ${gap}`,
+      location: "Тест",
+      palette: "sky",
+      durationSeconds: 30,
+      bossType: "sky",
+      bounceClouds: [{ x, y: 390, width: 164, height: 30 }],
+    });
+    const lastCloud = boundaryCloud.bounceClouds.at(-2)!;
+    const boundaryArena = boundaryCloud.bounceClouds.at(-1)!;
+    expect(boundaryArena.x - (lastCloud.x + lastCloud.width)).toBe(gap);
+    expect(lastCloud.width).toBe(164);
+  }
 });
 
 test("separates mountain growth mushrooms from fire flowers", () => {

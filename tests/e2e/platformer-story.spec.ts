@@ -43,7 +43,7 @@ for (const viewport of [
         name: "Боссы: шесть свиданий с громким финалом",
       }),
     ).toBeVisible();
-    await expect(page.locator(".enemies img")).toHaveCount(21);
+    await expect(page.locator(".enemies img")).toHaveCount(19);
     await expect(page.locator(".bosses img")).toHaveCount(6);
     for (const icon of await page.locator(".enemies img, .bosses img").all()) {
       await expect
@@ -114,7 +114,10 @@ test("the platformer guide matches the live levels, rewards, enemies, and bosses
   ]) {
     await expect(score).toContainText(reward);
   }
-  await expect(page.locator(".enemies dt")).toHaveText([
+  const enemyNames = (await page.locator(".enemies dt").allTextContents()).map(
+    (name) => name.replace(/\s+/g, " ").trim(),
+  );
+  expect(enemyNames).toEqual([
     "Топтун",
     "Метатель",
     "Летун",
@@ -134,8 +137,6 @@ test("the platformer guide matches the live levels, rewards, enemies, and bosses
     "Паук логова",
     "Летучая мышь логова",
     "Огненный дракон",
-    "Наземный дружок Громослава",
-    "Воздушный дружок Громослава",
   ]);
   await expect(page.locator(".bosses dt")).toHaveText([
     "Травокруш · Луга",

@@ -22,7 +22,7 @@ import {
   type SecretRoom,
   type BossType,
 } from "./campaign.js";
-import { BOSS_DESIGNS } from "./bosses.js";
+import { BOSS_DESIGNS, bossIntroDuration } from "./bosses.js";
 
 export const VIEW_WIDTH = 960;
 export const VIEW_HEIGHT = 540;
@@ -31,7 +31,6 @@ export const GROUND_Y = LEVELS[0]!.groundY;
 export const GRAVITY = 1800;
 export const MOVE_SPEED = 260;
 export const BOSS_VULNERABLE_SECONDS = 2.5;
-export const BOSS_AIR_MINION_ATTACK_SECONDS = 1.2;
 const SHOOTING_RUN_MULTIPLIER = 1.35;
 export const CROUCH_SPEED = 150;
 export const JUMP_SPEED = 640;
@@ -218,8 +217,6 @@ export interface GameState {
   stompProtectionSeconds: number;
   bossIntroSeconds: number;
   bossIntroText: string;
-  bossMinionSpawnSeconds: number;
-  bossMinionSerial: number;
 }
 
 export interface PipeSecretRoom {
@@ -250,7 +247,7 @@ const PROJECTILE_SPEED = 560;
 const PROJECTILE_HALF_WIDTH = 7;
 const PROJECTILE_HALF_HEIGHT = 4;
 const MAX_FRAME_SECONDS = 0.05;
-const ENEMIES_PER_EXTRA_LIFE = 3;
+export const EXTRA_LIFE_SCORE_INTERVAL = 25_000;
 const MAX_LIVES = 6;
 const WATER_GRAVITY = 520;
 const SWIM_STROKE_SPEED = JUMP_SPEED * 0.68;
@@ -263,6 +260,19 @@ export function flagBonusForHeight(height: number) {
   if (ratio >= 0.4) return 800;
   if (ratio >= 0.2) return 400;
   return 100;
+}
+
+function awardScore(state: GameState, points: number) {
+  const previousThreshold = Math.floor(state.score / EXTRA_LIFE_SCORE_INTERVAL);
+  state.score += points;
+  const nextThreshold = Math.floor(state.score / EXTRA_LIFE_SCORE_INTERVAL);
+  const livesEarned = nextThreshold - previousThreshold;
+  if (livesEarned > 0) {
+    state.campaign.lives = Math.min(
+      state.campaign.lives + livesEarned,
+      MAX_LIVES,
+    );
+  }
 }
 
 export function createGameState(
@@ -354,8 +364,6 @@ export function createGameState(
     stompProtectionSeconds: 0,
     bossIntroSeconds: 0,
     bossIntroText: "",
-    bossMinionSpawnSeconds: 0,
-    bossMinionSerial: 0,
   };
 }
 
@@ -474,89 +482,6 @@ function isUnderLightningShelter(state: GameState, targetX: number) {
   );
 }
 
-function updateBossMinion(enemy: Enemy, player: Player, delta: number) {
-  if (enemy.kind === "boss-air-minion") {
-    if (enemy.specialAttackSeconds > 0) {
-      const duration = BOSS_AIR_MINION_ATTACK_SECONDS;
-      const progress = 1 - enemy.specialAttackSeconds / duration;
-      enemy.x =
-        enemy.attackStartX +
-        (enemy.attackTargetX - enemy.attackStartX) * progress;
-      enemy.y = enemy.homeY + (enemy.attackTargetY - enemy.homeY) * progress;
-      enemy.specialAttackSeconds = Math.max(
-        0,
-        enemy.specialAttackSeconds - delta,
-      );
-      if (enemy.specialAttackSeconds === 0) {
-        enemy.x = enemy.homeX;
-        enemy.y = enemy.homeY;
-        enemy.attackCooldown = 2.4;
-      }
-      return;
-    }
-    enemy.x += enemy.direction * enemy.speed * delta;
-    enemy.y = enemy.homeY + Math.sin(enemy.age * 3) * 18;
-    if (enemy.x < enemy.homeX - enemy.patrolDistance / 2) enemy.direction = 1;
-    if (enemy.x > enemy.homeX + enemy.patrolDistance / 2) enemy.direction = -1;
-    enemy.attackCooldown -= delta;
-    if (enemy.attackCooldown <= 0) {
-      enemy.attackStartX = enemy.x;
-      enemy.attackTargetX = player.x + player.width / 2 - enemy.width / 2;
-      enemy.attackTargetY = player.y + player.height / 2;
-      enemy.specialAttackSeconds = BOSS_AIR_MINION_ATTACK_SECONDS;
-    }
-    return;
-  }
-  if (enemy.specialAttackSeconds > 0) {
-    enemy.x += enemy.direction * enemy.speed * 3.2 * delta;
-    enemy.specialAttackSeconds = Math.max(
-      0,
-      enemy.specialAttackSeconds - delta,
-    );
-    if (enemy.specialAttackSeconds === 0) enemy.attackCooldown = 2.4;
-    return;
-  }
-  enemy.x += enemy.speed * enemy.direction * delta;
-  if (enemy.x < enemy.homeX - enemy.patrolDistance / 2) enemy.direction = 1;
-  if (enemy.x > enemy.homeX + enemy.patrolDistance / 2) enemy.direction = -1;
-  enemy.attackCooldown -= delta;
-  if (enemy.attackCooldown <= 0) {
-    enemy.direction = player.x < enemy.x ? -1 : 1;
-    enemy.specialAttackSeconds = 0.62;
-  }
-}
-
-function spawnFinalBossMinion(state: GameState, boss: Enemy, player: Player) {
-  const air = state.bossMinionSerial % 2 === 0;
-  const kind = air ? "boss-air-minion" : "boss-ground-minion";
-  const id = `final-helper-${state.bossMinionSerial + 1}`;
-  state.bossMinionSerial += 1;
-  const level = currentLevel(state.campaign);
-  const minX = state.bossArenaCameraX ?? boss.homeX - 390;
-  const minionWidth = 48;
-  const maxX = minX + VIEW_WIDTH - minionWidth;
-  const playerIsRightOfCenter =
-    player.x + player.width / 2 >= minX + VIEW_WIDTH / 2;
-  const spawnAtLeft = playerIsRightOfCenter;
-  const spawnX = spawnAtLeft ? minX : maxX;
-  const definition: EnemySpawn = {
-    id,
-    kind,
-    x: spawnX,
-    y: air ? level.groundY - 230 : level.groundY - 48,
-    width: minionWidth,
-    height: 48,
-    patrolDistance: 300,
-    speed: air ? 90 : 115,
-    health: 2,
-  };
-  const [minion] = createEnemies([definition]);
-  minion!.direction = spawnAtLeft ? 1 : -1;
-  minion!.attackCooldown = 3.2;
-  state.enemies.push(minion!);
-  state.bossMinionSpawnSeconds = 2.4;
-}
-
 export function chooseSecretPipe(pipes: PipeDefinition[]) {
   const orderedPipes = [...pipes].sort((left, right) => left.x - right.x);
   if (orderedPipes.length === 0) return null;
@@ -572,22 +497,12 @@ function resetAtCheckpoint(state: GameState) {
   const checkpoint = level.checkpoints[state.campaign.checkpointIndex]!;
   const bossDefinition = level.enemies.find((enemy) => enemy.kind === "boss");
   state.bossArenaCameraX = null;
-  state.bossMinionSpawnSeconds = 0;
-  state.bossMinionSerial = 0;
   if (bossDefinition) {
-    state.enemies = state.enemies.filter(
-      (enemy) =>
-        enemy.kind !== "boss" &&
-        enemy.kind !== "boss-air-minion" &&
-        enemy.kind !== "boss-ground-minion",
-    );
+    state.enemies = state.enemies.filter((enemy) => enemy.kind !== "boss");
     state.enemies.push(...createEnemies([bossDefinition]));
     state.enemies.find((enemy) => enemy.kind === "boss")!.visible = false;
     state.defeatedEnemies = state.defeatedEnemies.filter(
-      (enemy) =>
-        enemy.kind !== "boss" &&
-        enemy.kind !== "boss-air-minion" &&
-        enemy.kind !== "boss-ground-minion",
+      (enemy) => enemy.kind !== "boss",
     );
   }
   state.player.x = checkpoint.spawnX;
@@ -685,8 +600,6 @@ function resetForNextLevel(state: GameState) {
   state.stompProtectionSeconds = 0;
   state.bossIntroSeconds = 0;
   state.bossIntroText = "";
-  state.bossMinionSpawnSeconds = 0;
-  state.bossMinionSerial = 0;
 }
 
 function breakBrick(state: GameState, brick: Brick) {
@@ -732,14 +645,10 @@ function damageEnemy(
   if (enemy.health > 0) return;
   if (enemy.kind === "boss") {
     state.bossArenaCameraX = null;
-    state.score +=
-      enemy.bossType === "final" ? SCORE_VALUES.finalBoss : SCORE_VALUES.boss;
-    if (enemy.bossType === "final") {
-      state.enemies = state.enemies.filter(
-        (item) =>
-          item.kind !== "boss-air-minion" && item.kind !== "boss-ground-minion",
-      );
-    }
+    awardScore(
+      state,
+      enemy.bossType === "final" ? SCORE_VALUES.finalBoss : SCORE_VALUES.boss,
+    );
   }
   state.enemies = state.enemies.filter((item) => item.id !== enemy.id);
   state.defeatedEnemies.push({
@@ -753,10 +662,7 @@ function damageEnemy(
     defeatVelocityY: enemy.kind === "pipe-flower" ? -205 : -250,
   });
   state.enemyDefeats += 1;
-  state.score += SCORE_VALUES.enemy;
-  if (state.enemyDefeats % ENEMIES_PER_EXTRA_LIFE === 0) {
-    state.campaign.lives = Math.min(state.campaign.lives + 1, MAX_LIVES);
-  }
+  awardScore(state, SCORE_VALUES.enemy);
 }
 
 function updatePipeFlower(enemy: Enemy) {
@@ -869,27 +775,6 @@ function updateEnemies(
   state.defeatedEnemies = state.defeatedEnemies.filter(
     (enemy) => enemy.defeatTimeRemaining > 0,
   );
-  const finalBoss = state.enemies.find(
-    (enemy) =>
-      enemy.kind === "boss" && enemy.bossType === "final" && enemy.visible,
-  );
-  if (finalBoss && finalBoss.health > 0 && finalBoss.introPlayed) {
-    const minionCount = state.enemies.filter(
-      (enemy) =>
-        enemy.kind === "boss-air-minion" || enemy.kind === "boss-ground-minion",
-    ).length;
-    if (minionCount === 0) {
-      if (state.bossMinionSpawnSeconds <= 0)
-        spawnFinalBossMinion(state, finalBoss, player);
-      else
-        state.bossMinionSpawnSeconds = Math.max(
-          0,
-          state.bossMinionSpawnSeconds - delta,
-        );
-    }
-  } else {
-    state.bossMinionSpawnSeconds = 0;
-  }
   for (const enemy of [...state.enemies]) {
     if (enemy.kind === "boss" && enemy.health <= 0) continue;
     if (enemy.kind === "boss" && !enemy.visible) continue;
@@ -1074,11 +959,6 @@ function updateEnemies(
         const rightBound = enemy.homeX + enemy.patrolDistance / 2;
         enemy.x = Math.max(leftBound, Math.min(rightBound, enemy.x));
       }
-    } else if (
-      enemy.kind === "boss-air-minion" ||
-      enemy.kind === "boss-ground-minion"
-    ) {
-      updateBossMinion(enemy, player, delta);
     } else {
       if (enemy.kind === "rat" && enemy.age <= delta)
         enemy.direction = enemy.x > player.x ? -1 : 1;
@@ -1348,16 +1228,6 @@ function updateEnemies(
         Math.min(enemy.x, state.bossArenaCameraX + VIEW_WIDTH - enemy.width),
       );
     }
-    if (
-      (enemy.kind === "boss-air-minion" ||
-        enemy.kind === "boss-ground-minion") &&
-      state.bossArenaCameraX !== null
-    ) {
-      enemy.x = Math.max(
-        state.bossArenaCameraX,
-        Math.min(enemy.x, state.bossArenaCameraX + VIEW_WIDTH - enemy.width),
-      );
-    }
     const collisionInset =
       enemy.kind === "boss" &&
       player.velocityY > 0 &&
@@ -1478,7 +1348,7 @@ function beginLevelEnding(state: GameState) {
     Math.max(0, level.groundY - (state.player.y + state.player.height)),
   );
   state.flagBonusPoints = flagBonusForHeight(state.flagHeight);
-  state.score += state.flagBonusPoints;
+  awardScore(state, state.flagBonusPoints);
   state.player.x = goal.flagX - state.player.width / 2;
   state.player.y = level.groundY - state.player.height - state.flagHeight;
   state.ending = "flag";
@@ -1570,7 +1440,7 @@ function updateTimeBonus(state: GameState, elapsedSeconds: number) {
     state.timeBonusProgress -= 1;
     state.campaign.remainingSeconds -= 1;
     state.timeBonusPoints += SCORE_VALUES.remainingSecond;
-    state.score += SCORE_VALUES.remainingSecond;
+    awardScore(state, SCORE_VALUES.remainingSecond);
   }
   if (state.campaign.remainingSeconds === 0) {
     state.timeBonusActive = false;
@@ -1787,7 +1657,7 @@ function stepPipeSecretRoom(
       player.y + player.height > coin.y &&
       player.y < coin.y + 24;
     if (collected) {
-      state.score += SCORE_VALUES.coin;
+      awardScore(state, SCORE_VALUES.coin);
       state.collectedSecretCoins.push(coin.id);
     }
     return !collected;
@@ -1861,10 +1731,8 @@ export function stepGame(
     approachingBoss.introPlayed = true;
     approachingBoss.visible = true;
     state.bossArenaCameraX = state.cameraX;
-    state.bossMinionSpawnSeconds =
-      approachingBoss.bossType === "final" ? 1.5 : 0;
     state.bossIntroText = BOSS_DESIGNS[approachingBoss.bossType].taunt;
-    state.bossIntroSeconds = 1.9;
+    state.bossIntroSeconds = bossIntroDuration(state.bossIntroText);
     return;
   }
   if (state.timeBonusActive) {
@@ -2252,7 +2120,7 @@ export function stepGame(
     )
       continue;
     collectedCoins.add(coin.id);
-    state.score += SCORE_VALUES.coin;
+    awardScore(state, SCORE_VALUES.coin);
   }
   state.coinPickups = state.coinPickups.filter(
     (coin) => !collectedCoins.has(coin.id),

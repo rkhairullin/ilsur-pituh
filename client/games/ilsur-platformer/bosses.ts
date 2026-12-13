@@ -53,3 +53,23 @@ export const BOSS_DESIGNS: Record<
     highlight: "#f4cb62",
   },
 };
+
+export const BOSS_INTRO_CHARACTER_SECONDS = 0.03;
+export const BOSS_INTRO_HOLD_SECONDS = 0.55;
+
+export function bossIntroDuration(text: string) {
+  return text.length * BOSS_INTRO_CHARACTER_SECONDS + BOSS_INTRO_HOLD_SECONDS;
+}
+
+export function bossIntroVisibleText(text: string, secondsRemaining: number) {
+  if (!text || secondsRemaining <= 0) return "";
+  const elapsed = bossIntroDuration(text) - secondsRemaining;
+  const visibleCharacters = Math.max(
+    0,
+    Math.min(
+      text.length,
+      Math.floor((elapsed + Number.EPSILON) / BOSS_INTRO_CHARACTER_SECONDS),
+    ),
+  );
+  return text.slice(0, visibleCharacters);
+}
