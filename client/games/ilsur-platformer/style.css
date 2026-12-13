@@ -865,7 +865,6 @@ canvas {
   background: #fffdf2;
   content: "";
   transform: skew(24deg) rotate(45deg);
-  transition: left 200ms ease;
 }
 
 .platformer-finale[data-speaker="groom"] .finale-dialogue::after {
