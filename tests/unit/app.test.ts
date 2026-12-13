@@ -1,4 +1,3 @@
-import { stat } from "node:fs/promises";
 import { afterEach, expect, test } from "vitest";
 import { createApp } from "../../server/app.js";
 
@@ -21,16 +20,12 @@ test("serves health, page and stylesheet; rejects missing routes", async () => {
   const page = await app.inject("/login");
   expect(page.statusCode).toBe(200);
   expect(page.headers["content-type"]).toContain("text/html");
-  expect(page.body).toContain("Ильсур - пИтух");
+  expect(page.body).toContain("<title>Ильсур</title>");
   expect(page.body).toContain("<button>Войти</button>");
-  expect(page.body).toContain("Имя свое скажи, если ты мущщщщина");
-  expect(page.body).toContain("Пароль (знают все четкие пацаны)");
-  const characterPath = "/login/login-character.webp";
-  expect(page.body).toContain(`src="${characterPath}"`);
-  const character = await stat(
-    new URL(`../../client/public${characterPath}`, import.meta.url),
-  );
-  expect(character.size).toBeLessThan(1_100_000);
+  expect(page.body).toContain('<label>Логин <input name="nickname"');
+  expect(page.body).toContain('<label>Пароль <input name="password"');
+  expect(page.body).not.toContain("<h1");
+  expect(page.body).not.toContain("<img");
   const css = await app.inject("/games/ilsur-lovit-chleny/style.css");
   expect(css.statusCode).toBe(200);
   expect(css.headers["content-type"]).toContain("text/css");

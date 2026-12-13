@@ -61,27 +61,18 @@ function loginPage(
 <link rel="manifest" href="/icons/manifest.webmanifest">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Ильсур - пИтух</title>
+<title>Ильсур</title>
 <link rel="stylesheet" href="/login/login.css">
 </head>
 <body>
 <main class="login">
-<h1>Ильсур - пИтух</h1>
-<div class="login-stage">
-<picture class="login-portrait">
-<source media="(max-width: 900px)" srcset="/login/login-character-mobile.webp">
-<img class="login-character" src="/login/login-character.webp" width="1194" height="1317" alt="Ильсур в образе петуха">
-</picture>
-<div class="login-panel">
 ${message ? `<p role="alert">${message}</p>` : ""}
 <form method="post" action="/login">
 <input type="hidden" name="returnTo" value="${returnTo}">
-<label>Имя свое скажи, если ты мущщщщина <input name="nickname" autocomplete="username" required maxlength="32"></label>
-<label>Пароль (знают все четкие пацаны) <input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+<label>Логин <input name="nickname" autocomplete="username" required maxlength="32"></label>
+<label>Пароль <input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
 <button>Войти</button>
 </form>
-</div>
-</div>
 </main>
 </body>
 </html>`);
@@ -469,7 +460,7 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
     }
     if (!timingSafeEqual(digest(password), expectedPassword)) {
       failures.set(request.ip, failed + 1);
-      return loginPage(reply, 401, "Неверный пароль, натурал чертов", returnTo);
+      return loginPage(reply, 401, "Неверный пароль", returnTo);
     }
     const key = nickname.toLowerCase().normalize("NFC");
     savePlayer.run(nickname, key);
