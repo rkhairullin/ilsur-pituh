@@ -21,11 +21,56 @@ async function openFinalePreview(
   await expect(page.locator("#platformer-finale")).toBeVisible();
 }
 
+async function expectFinaleTailToPointAt(
+  page: import("@playwright/test").Page,
+  targetSelector: string,
+  tolerance: number,
+) {
+  await page.waitForTimeout(250);
+  const positions = await page
+    .locator(".finale-dialogue")
+    .evaluate((dialogue, selector) => {
+      const target = document.querySelector(selector)!.getBoundingClientRect();
+      const tail = getComputedStyle(dialogue, "::after");
+      const marker = document.createElement("span");
+      marker.style.position = "absolute";
+      marker.style.left = tail.left;
+      marker.style.right = tail.right;
+      marker.style.bottom = tail.bottom;
+      marker.style.width = tail.width;
+      marker.style.height = tail.height;
+      marker.style.transform = tail.transform;
+      dialogue.append(marker);
+      const markerBounds = marker.getBoundingClientRect();
+      marker.remove();
+      return {
+        tailCenter: markerBounds.left + markerBounds.width / 2,
+        targetCenter: target.left + target.width / 2,
+      };
+    }, targetSelector);
+  expect(Math.abs(positions.tailCenter - positions.targetCenter)).toBeLessThan(
+    tolerance,
+  );
+}
+
+async function expectCharacterInFrame(
+  character: import("@playwright/test").Locator,
+  viewport: { width: number; height: number },
+) {
+  const bounds = await character.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.y).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
+  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.height);
+}
+
 test("shows the wedding, spoken lines, results, a pause, then the existing encore button", async ({
   page,
 }) => {
   await openFinalePreview(page, { width: 844, height: 390 });
   const finale = page.locator("#platformer-finale");
+  await expect(page.locator("canvas")).toHaveCSS("visibility", "hidden");
   await expect
     .poll(() =>
       finale
@@ -39,11 +84,20 @@ test("shows the wedding, spoken lines, results, a pause, then the existing encor
         ),
     )
     .toBe(7);
-
   expect(await finale.getAttribute("data-phase")).toBe("castle");
+  await expectFinaleTailToPointAt(page, ".finale-character--ilsur", 60);
+  await expectCharacterInFrame(finale.locator(".finale-character--ilsur"), {
+    width: 844,
+    height: 390,
+  });
   await page.clock.fastForward(2500);
   expect(await finale.getAttribute("data-phase")).toBe("reunion");
   expect(await finale.getAttribute("data-speaker")).toBe("groom");
+  await expectFinaleTailToPointAt(page, ".finale-character--groom", 60);
+  await expectCharacterInFrame(finale.locator(".finale-character--groom"), {
+    width: 844,
+    height: 390,
+  });
   await expect(
     finale.locator(".finale-character--groom .finale-mouth"),
   ).toHaveCSS("opacity", "1");
@@ -53,6 +107,11 @@ test("shows the wedding, spoken lines, results, a pause, then the existing encor
   await page.clock.fastForward(1900);
   expect(await finale.locator("#finale-line").textContent()).toBe("Я петух!");
   expect(await finale.getAttribute("data-speaker")).toBe("ilsur");
+  await expectFinaleTailToPointAt(page, ".finale-character--ilsur", 60);
+  await expectCharacterInFrame(finale.locator(".finale-character--ilsur"), {
+    width: 844,
+    height: 390,
+  });
   await expect(
     finale.locator(".finale-character--ilsur .finale-mouth"),
   ).toHaveCSS("opacity", "1");
@@ -61,12 +120,21 @@ test("shows the wedding, spoken lines, results, a pause, then the existing encor
     "Я твой глиномес, кукареку!",
   );
   expect(await finale.getAttribute("data-speaker")).toBe("groom");
+  await expectFinaleTailToPointAt(page, ".finale-character--groom", 60);
+  await expectCharacterInFrame(finale.locator(".finale-character--groom"), {
+    width: 844,
+    height: 390,
+  });
   await page.clock.fastForward(2300);
   expect(await finale.getAttribute("data-phase")).toBe("cheer");
   expect(await finale.locator("#finale-speaker").textContent()).toBe(
     "Гости-петухи",
   );
+  await expectFinaleTailToPointAt(page, ".finale-guests", 60);
   await expect(finale.locator(".finale-guest")).toHaveCount(4);
+  for (const guest of await finale.locator(".finale-guest").all()) {
+    await expectCharacterInFrame(guest, { width: 844, height: 390 });
+  }
   await expect(finale.locator(".finale-guest").first()).toHaveCSS(
     "opacity",
     "1",
@@ -77,6 +145,12 @@ test("shows the wedding, spoken lines, results, a pause, then the existing encor
   await page.clock.fastForward(3200);
 
   await expect(finale.locator(".finale-results")).toBeVisible();
+  await expect(finale).toHaveAttribute("data-speaker", "none");
+  expect(
+    await finale
+      .locator(".finale-dialogue")
+      .evaluate((dialogue) => getComputedStyle(dialogue, "::after").display),
+  ).toBe("none");
   await expect(finale.locator("#finale-score")).toHaveText("12345");
   await expect(finale.locator("#finale-catches")).toHaveText("27");
   await expect(finale.locator("#finale-time")).toHaveText("06:58");
