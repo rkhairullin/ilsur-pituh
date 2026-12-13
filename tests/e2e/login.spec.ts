@@ -10,7 +10,6 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await page.goto("/index.html");
     await expect(page).toHaveURL(/\/login$/);
-    const character = page.locator(".login-character");
     const mobile = viewport.width <= 900;
     const characterUrl = new URL(
       mobile
@@ -18,31 +17,20 @@ for (const viewport of [
         : "/login/login-character.webp",
       page.url(),
     ).href;
-    await expect(character).toHaveJSProperty("currentSrc", characterUrl);
-    await expect(character).toHaveJSProperty(
-      "naturalWidth",
-      mobile ? 640 : 1194,
-    );
     expect((await page.request.get("/api/session")).status()).toBe(401);
     const nickname = `<Лиса> ${test.info().project.name}-${viewport.width}`;
-    await page.getByLabel("Имя свое скажи, если ты мущщщщина").fill(nickname);
-    await page.getByLabel("Пароль (знают все четкие пацаны)").fill("wrong");
+    await page.getByLabel("Логин").fill(nickname);
+    await page.getByLabel("Пароль").fill("wrong");
     await page.getByRole("button", { name: "Войти" }).click();
-    await expect(page.getByRole("alert")).toHaveText(
-      "Неверный пароль, натурал чертов",
-    );
-    await page.getByLabel("Имя свое скажи, если ты мущщщщина").fill(nickname);
-    await page
-      .getByLabel("Пароль (знают все четкие пацаны)")
-      .fill("browser-test-password");
-    await page.getByLabel("Пароль (знают все четкие пацаны)").press("Enter");
+    await expect(page.getByRole("alert")).toHaveText("Неверный пароль");
+    await page.getByLabel("Логин").fill(nickname);
+    await page.getByLabel("Пароль").fill("browser-test-password");
+    await page.getByLabel("Пароль").press("Enter");
     await expect(page).toHaveURL(/\/$/);
     const player = await (await page.request.get("/api/session")).json();
     expect(player.nickname).toBe(nickname);
     await page.reload();
-    await expect(
-      page.getByRole("heading", { name: "Ильсур - пИтух" }),
-    ).toBeVisible();
+    await expect(page).toHaveTitle("Ильсур - пИтух");
     await expect(page.locator("#player-nickname")).toHaveText(
       `Привет, ${nickname}`,
     );
@@ -63,18 +51,10 @@ for (const viewport of [
       player,
     );
     await page.getByRole("button", { name: "Выйти" }).click();
-    await expect(
-      page.getByRole("heading", {
-        name: "Ильсур - пИтух",
-      }),
-    ).toBeVisible();
+    await expect(page).toHaveTitle("Ильсур");
     expect((await page.request.get("/api/session")).status()).toBe(401);
-    await page
-      .getByLabel("Имя свое скажи, если ты мущщщщина")
-      .fill(` ${nickname.toLowerCase()} `);
-    await page
-      .getByLabel("Пароль (знают все четкие пацаны)")
-      .fill("browser-test-password");
+    await page.getByLabel("Логин").fill(` ${nickname.toLowerCase()} `);
+    await page.getByLabel("Пароль").fill("browser-test-password");
     await page.getByRole("button", { name: "Войти" }).click();
     await expect(
       page.getByRole("heading", {
@@ -93,12 +73,8 @@ test("direct game visit without a session asks for login then returns to the gam
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/ilsur-lovit-chleny/");
   await expect(page).toHaveURL(/\/login\?returnTo=%2Filsur-lovit-chleny%2F$/);
-  await page
-    .getByLabel("Имя свое скажи, если ты мущщщщина")
-    .fill("Прямой вход");
-  await page
-    .getByLabel("Пароль (знают все четкие пацаны)")
-    .fill("browser-test-password");
+  await page.getByLabel("Логин").fill("Прямой вход");
+  await page.getByLabel("Пароль").fill("browser-test-password");
   await page.getByRole("button", { name: "Войти" }).click();
   await expect(page).toHaveURL(/\/ilsur-lovit-chleny\/$/);
   await expect(page.getByRole("button", { name: "Пауза" })).toBeVisible();
@@ -117,14 +93,10 @@ for (const viewport of [
   }) => {
     await page.setViewportSize(viewport);
     await page.goto("/login");
-    await expect(
-      page.getByRole("heading", { name: "Ильсур - пИтух" }),
-    ).toBeVisible();
-    const character = page.getByRole("img", { name: "Ильсур в образе петуха" });
-    await expect(character).toHaveJSProperty(
-      "naturalWidth",
-      viewport.width <= 900 ? 640 : 1194,
-    );
+    await expect(page).toHaveTitle("Ильсур");
+    await expect(page.locator("h1, img")).toHaveCount(0);
+    await expect(page.getByLabel("Логин")).toBeVisible();
+    await expect(page.getByLabel("Пароль")).toBeVisible();
 
     await expect(page.getByRole("button", { name: "Войти" })).toBeInViewport({
       ratio: 1,

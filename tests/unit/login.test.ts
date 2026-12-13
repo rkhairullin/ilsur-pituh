@@ -95,7 +95,7 @@ test("validates input and rate-limits incorrect passwords with recovery", async 
   for (let attempt = 0; attempt < 10; attempt++) {
     const result = await enter(app, "Ринат", "пароль");
     expect(result.statusCode).toBe(401);
-    expect(result.body).toContain("Неверный пароль, натурал чертов");
+    expect(result.body).toContain("Неверный пароль");
   }
   const blocked = await enter(app, "Ринат");
   expect(blocked.statusCode).toBe(429);
