@@ -3740,7 +3740,7 @@ test("extra lives are awarded at each 25,000-point score threshold", () => {
   expect(state.campaign.lives).toBe(5);
 });
 
-test("a large score award grants every crossed life threshold up to the cap", () => {
+test("a large score award grants every crossed life threshold", () => {
   const state = createGameState(0, {
     levelIndex: FINAL_LEVEL_INDEX,
     checkpointIndex: 0,
