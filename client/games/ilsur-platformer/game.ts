@@ -248,7 +248,6 @@ const PROJECTILE_HALF_WIDTH = 7;
 const PROJECTILE_HALF_HEIGHT = 4;
 const MAX_FRAME_SECONDS = 0.05;
 export const EXTRA_LIFE_SCORE_INTERVAL = 25_000;
-const MAX_LIVES = 6;
 const WATER_GRAVITY = 520;
 const SWIM_STROKE_SPEED = JUMP_SPEED * 0.68;
 
@@ -268,10 +267,7 @@ function awardScore(state: GameState, points: number) {
   const nextThreshold = Math.floor(state.score / EXTRA_LIFE_SCORE_INTERVAL);
   const livesEarned = nextThreshold - previousThreshold;
   if (livesEarned > 0) {
-    state.campaign.lives = Math.min(
-      state.campaign.lives + livesEarned,
-      MAX_LIVES,
-    );
+    state.campaign.lives += livesEarned;
   }
 }
 

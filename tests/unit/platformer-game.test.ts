@@ -3740,7 +3740,7 @@ test("extra lives are awarded at each 25,000-point score threshold", () => {
   expect(state.campaign.lives).toBe(5);
 });
 
-test("a large score award grants every crossed life threshold up to the cap", () => {
+test("a large score award grants every crossed life threshold", () => {
   const state = createGameState(0, {
     levelIndex: FINAL_LEVEL_INDEX,
     checkpointIndex: 0,
@@ -3760,12 +3760,12 @@ test("a large score award grants every crossed life threshold up to the cap", ()
   expect(state.campaign.lives).toBe(5);
 });
 
-test("score-based extra lives stop at the campaign life cap", () => {
+test("score-based extra lives have no upper limit", () => {
   const state = createGameState();
   const enemy = state.enemies[0]!;
   state.enemies = [enemy];
   state.score = 24_800;
-  state.campaign.lives = 6;
+  state.campaign.lives = 100;
   enemy.x = 500;
   enemy.homeX = enemy.x;
   state.projectiles = [
@@ -3775,7 +3775,7 @@ test("score-based extra lives stop at the campaign life cap", () => {
   stepGame(state, neutral, 0);
 
   expect(state.score).toBe(25_000);
-  expect(state.campaign.lives).toBe(6);
+  expect(state.campaign.lives).toBe(101);
 });
 
 test("flag height sets a bounded classic-style score bonus", () => {
