@@ -15,6 +15,39 @@ async function openIntro(
   await expect(page.locator("#story-intro")).toBeVisible();
 }
 
+async function expectIntroTailToPointAt(
+  page: import("@playwright/test").Page,
+  targetSelector: string,
+  tolerance: number,
+) {
+  await page.waitForTimeout(250);
+  const positions = await page
+    .locator(".intro-dialogue")
+    .evaluate((dialogue, selector) => {
+      const target = document.querySelector(selector)!.getBoundingClientRect();
+      const tail = getComputedStyle(dialogue, "::after");
+      const marker = document.createElement("span");
+      marker.style.position = "absolute";
+      marker.style.left = tail.left;
+      marker.style.right = tail.right;
+      marker.style.bottom = tail.bottom;
+      marker.style.width = tail.width;
+      marker.style.height = tail.height;
+      marker.style.transform = tail.transform;
+      dialogue.append(marker);
+      const markerBounds = marker.getBoundingClientRect();
+      marker.remove();
+      return {
+        tailCenter: markerBounds.left + markerBounds.width / 2,
+        targetCenter: target.left + target.width / 2,
+      };
+    }, targetSelector);
+  expect(
+    Math.abs(positions.tailCenter - positions.targetCenter),
+    `${targetSelector}: ${JSON.stringify(positions)}`,
+  ).toBeLessThan(tolerance);
+}
+
 for (const viewport of [
   { width: 1280, height: 720 },
   { width: 844, height: 390 },
@@ -157,6 +190,64 @@ test("plays the walk, wedding, storm and rescue dialogue in order", async ({
   await expect(intro).toBeHidden();
   await expect(page.getByRole("button", { name: "Пауза" })).toBeVisible();
 });
+
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 844, height: 390 },
+]) {
+  test(`keeps every intro speaker in frame and points the dialogue tail at them at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
+    await openIntro(page, viewport);
+    const intro = page.locator("#story-intro");
+    const next = page.getByRole("button", { name: /Дальше/ });
+    await expect(page.locator("canvas")).toHaveCSS("visibility", "hidden");
+
+    const beats = [
+      { scene: "meadow", speaker: "ilsur", target: ".intro-hero--ilsur" },
+      { scene: "meadow", speaker: "groom", target: ".intro-hero--groom" },
+      { scene: "wedding", speaker: "pastor", target: ".wedding-guest--pastor" },
+      { scene: "wedding", speaker: "friend", target: ".intro-wedding-guests" },
+      { scene: "wedding", speaker: "groom", target: ".intro-hero--groom" },
+      { scene: "wedding", speaker: "ilsur", target: ".intro-hero--ilsur" },
+      { scene: "threat", speaker: "villain", target: ".intro-villain" },
+      { scene: "storm", speaker: "ilsur", target: ".intro-fallen" },
+    ];
+
+    for (const [index, beat] of beats.entries()) {
+      if (index > 0) {
+        await next.click();
+        await next.click();
+      }
+      await expect(intro).toHaveAttribute("data-scene", beat.scene);
+      await expect(intro.locator(".intro-dialogue")).toHaveAttribute(
+        "data-speaker",
+        beat.speaker,
+      );
+      const targetBounds = await page.locator(beat.target).boundingBox();
+      expect(targetBounds).not.toBeNull();
+      expect(targetBounds!.x).toBeGreaterThanOrEqual(0);
+      expect(targetBounds!.y).toBeGreaterThanOrEqual(0);
+      expect(targetBounds!.x + targetBounds!.width).toBeLessThanOrEqual(
+        viewport.width,
+      );
+      expect(targetBounds!.y + targetBounds!.height).toBeLessThanOrEqual(
+        viewport.height,
+      );
+      await expectIntroTailToPointAt(page, beat.target, 60);
+      for (const character of await intro
+        .locator(".intro-hero, .intro-villain, .intro-fallen, .wedding-guest")
+        .all()) {
+        const bounds = await character.boundingBox();
+        expect(bounds).not.toBeNull();
+        expect(bounds!.x).toBeGreaterThanOrEqual(0);
+        expect(bounds!.y).toBeGreaterThanOrEqual(0);
+        expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
+        expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.height);
+      }
+    }
+  });
+}
 
 for (const viewport of [
   { width: 1280, height: 720 },
