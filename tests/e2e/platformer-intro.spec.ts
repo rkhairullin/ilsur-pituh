@@ -80,6 +80,10 @@ for (const viewport of [
 
     await page.getByRole("button", { name: "Пропустить" }).click();
     await expect(intro).toBeHidden();
+    await expect(page.locator("#game-state")).toHaveAttribute(
+      "data-scene-artwork-loaded",
+      "true",
+    );
     await expect(page.getByRole("button", { name: "Прыжок" })).toBeVisible();
     await expect(page.locator("#game-state")).toHaveAttribute(
       "data-status",
@@ -87,6 +91,38 @@ for (const viewport of [
     );
   });
 }
+
+test("preloads boss and player sprites during the opening story", async ({
+  page,
+}) => {
+  const requestedArt: string[] = [];
+  page.on("request", (request) => {
+    requestedArt.push(new URL(request.url()).pathname.split("/").at(-1) ?? "");
+  });
+  await openIntro(page, { width: 1280, height: 720 });
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-scene-artwork-loaded",
+    "true",
+  );
+
+  for (const sprite of [
+    "meadow",
+    "dungeon",
+    "water",
+    "mountains",
+    "sky",
+    "final",
+    "player-atlas",
+    "player-walk-atlas",
+  ]) {
+    expect(
+      requestedArt.some(
+        (path) => path.startsWith(`${sprite}-`) && path.endsWith(".webp"),
+      ),
+      `${sprite} was not requested: ${requestedArt.join(", ")}`,
+    ).toBe(true);
+  }
+});
 
 test("plays the walk, wedding, storm and rescue dialogue in order", async ({
   page,

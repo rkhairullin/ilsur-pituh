@@ -2301,6 +2301,47 @@ test("preloads approved large-player sprites and never shows the old atlas while
   }
 });
 
+test("preloads boss artwork and every player atlas before gameplay", async () => {
+  const sources: string[] = [];
+  class ReadyImage {
+    complete = true;
+    naturalWidth = 128;
+    naturalHeight = 128;
+    decode = async () => {};
+    set src(value: string) {
+      sources.push(value);
+    }
+  }
+  vi.stubGlobal("Image", ReadyImage);
+  resetSceneArtworkCache();
+
+  try {
+    await preloadSceneArtwork();
+
+    for (const boss of [
+      "meadow",
+      "dungeon",
+      "water",
+      "mountains",
+      "sky",
+      "final",
+    ]) {
+      expect(sources.some((source) => source.endsWith(`${boss}.webp`))).toBe(
+        true,
+      );
+    }
+    expect(sources.some((source) => source.endsWith("player-atlas.webp"))).toBe(
+      true,
+    );
+    expect(
+      sources.some((source) => source.endsWith("player-walk-atlas.webp")),
+    ).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+    resetSceneArtworkCache();
+  }
+});
+
 test("draws every boss wind-up telegraph and the fallen animation", () => {
   const cases = [
     [0, "meadow", "charge"],

@@ -207,9 +207,38 @@ async function mount(
 afterEach(() => {
   vi.doUnmock("../../client/games/ilsur-platformer/game.js");
   vi.doUnmock("../../client/games/ilsur-platformer/results.js");
+  vi.doUnmock("../../client/games/ilsur-platformer/scene.js");
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.resetModules();
+});
+
+test("waits for scene artwork before drawing or moving the player", async () => {
+  let resolveArtwork!: () => void;
+  const artworkPending = new Promise<void>((resolve) => {
+    resolveArtwork = resolve;
+  });
+  vi.doMock("../../client/games/ilsur-platformer/scene.js", async () => ({
+    ...(await vi.importActual<
+      typeof import("../../client/games/ilsur-platformer/scene.js")
+    >("../../client/games/ilsur-platformer/scene.js")),
+    preloadSceneArtwork: () => artworkPending,
+  }));
+
+  const harness = await mount();
+  harness.advance(0);
+  expect(harness.output.dataset.sceneArtworkLoaded).toBe("false");
+  expect(harness.canvas.context.clearRect).toHaveBeenCalledWith(0, 0, 960, 540);
+  const initialX = Number(harness.output.dataset.playerX);
+  fire(harness.window, "keydown", { code: "ArrowRight" });
+  harness.advance(100);
+  expect(Number(harness.output.dataset.playerX)).toBe(initialX);
+
+  resolveArtwork();
+  await artworkPending;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  harness.advance(200);
+  expect(harness.output.dataset.sceneArtworkLoaded).toBe("true");
 });
 
 test("runs the frame loop and maps keyboard movement to game state", async () => {
@@ -565,7 +594,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
     (count, poses) => count + Object.keys(poses).length,
     0,
   );
-  expect(decodedImages).toBe(8 + bossPoseCount);
+  expect(decodedImages).toBe(16 + bossPoseCount);
   const loadedImageCount = decodedImages;
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
   expect(decodedImages).toBe(loadedImageCount * 2);
