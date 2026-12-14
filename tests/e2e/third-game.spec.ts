@@ -2657,6 +2657,10 @@ test("@visual anchors the pixel hero to the ground on a phone", async ({
       Math.random = () => 0;
     });
     await page.goto("/ilsur-platformer/");
+    await expect(page.locator("#game-state")).toHaveAttribute(
+      "data-scene-artwork-loaded",
+      "true",
+    );
     await page.getByRole("button", { name: "Пауза" }).click();
     const state = page.locator("#game-state");
     await expect(state).toHaveAttribute("data-status", "paused");
@@ -2877,6 +2881,10 @@ test("lands the mobile hero directly on visible brick surfaces", async ({
     },
   });
   await page.goto("/ilsur-platformer/");
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-scene-artwork-loaded",
+    "true",
+  );
   const state = page.locator("#game-state");
   await expect(state).toHaveAttribute("data-grounded", "true");
 
@@ -3471,6 +3479,10 @@ test("@visual shows the hero's walking cycle", async ({ page }) => {
     },
   });
   await page.goto("/ilsur-platformer/");
+  await expect(page.locator("#game-state")).toHaveAttribute(
+    "data-scene-artwork-loaded",
+    "true",
+  );
   await page.keyboard.down("ArrowRight");
   await page.clock.runFor(350);
   await page.keyboard.up("ArrowRight");
