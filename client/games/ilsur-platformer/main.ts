@@ -243,6 +243,10 @@ const statusElements = {
 const input = createInputState();
 const touchPointers = new Set<number>();
 let game = createGameState();
+let sceneArtworkLoaded = false;
+const sceneArtworkReady = preloadSceneArtwork().then(() => {
+  sceneArtworkLoaded = true;
+});
 const finalePreviewRequested = new URLSearchParams(
   window.location?.search ?? "",
 ).has("finale-preview");
@@ -878,6 +882,7 @@ function updateStatus() {
   statusOutput.dataset.bossType = boss?.bossType ?? "";
   statusOutput.dataset.bossAttack = boss?.bossAttackMode ?? "";
   statusOutput.dataset.bossIntroSeconds = String(game.bossIntroSeconds);
+  statusOutput.dataset.sceneArtworkLoaded = String(sceneArtworkLoaded);
   statusOutput.dataset.bossIntroVisibleText = bossIntroVisibleText(
     game.bossIntroText,
     game.bossIntroSeconds,
@@ -923,7 +928,7 @@ function renderFrame(now: number) {
   const speedScale = getTouchSpeedScale(touchActive);
   const controls = readControls(input);
   const previousAudioFrame = platformerSoundFrame(game);
-  if (!storyIntro.isActive && !sceneAnimationsFrozen)
+  if (!storyIntro.isActive && sceneArtworkLoaded && !sceneAnimationsFrozen)
     stepGame(game, controls, elapsedSeconds, speedScale);
   const currentAudioFrame = platformerSoundFrame(game);
   const musicTransition = platformerMusicTransition(
@@ -974,7 +979,11 @@ function renderFrame(now: number) {
     }
     void saveCampaignResult();
   }
-  drawPlatformerScene(gameContext, VIEW_WIDTH, VIEW_HEIGHT, game);
+  if (sceneArtworkLoaded) {
+    drawPlatformerScene(gameContext, VIEW_WIDTH, VIEW_HEIGHT, game);
+  } else {
+    gameContext.clearRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+  }
   statusOutput.dataset.playerX = String(Math.round(game.player.x));
   statusOutput.dataset.playerY = String(Math.round(game.player.y));
   statusOutput.dataset.playerVelocityX = String(
@@ -1114,6 +1123,6 @@ if (
   storyIntro.skip();
 }
 
-if (finalePreviewRequested) startFinalePreview();
+if (finalePreviewRequested) void sceneArtworkReady.then(startFinalePreview);
 
 requestAnimationFrame(renderFrame);

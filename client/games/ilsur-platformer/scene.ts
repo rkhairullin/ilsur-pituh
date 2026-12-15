@@ -575,11 +575,19 @@ export async function preloadSceneArtwork() {
   await Promise.all([
     preloadArtworkGroup(atlasCache, {
       player: atlasUrls.player,
+      "player-walk": atlasUrls["player-walk"],
       enemies: atlasUrls.enemies,
       items: atlasUrls.items,
       castles: atlasUrls.castles,
     }),
     preloadArtworkGroup(standaloneSpriteCache, {
+      boss: standaloneSpriteUrls.boss,
+      "boss-meadow": standaloneSpriteUrls["boss-meadow"],
+      "boss-dungeon": standaloneSpriteUrls["boss-dungeon"],
+      "boss-water": standaloneSpriteUrls["boss-water"],
+      "boss-mountains": standaloneSpriteUrls["boss-mountains"],
+      "boss-sky": standaloneSpriteUrls["boss-sky"],
+      "boss-final": standaloneSpriteUrls["boss-final"],
       "player-large-idle-left": standaloneSpriteUrls["player-large-idle-left"],
       "player-large-idle-right":
         standaloneSpriteUrls["player-large-idle-right"],
