@@ -125,7 +125,42 @@ test("keeps the full canvas width and anchors mobile play near the floor", () =>
     canvasCameraY(844, 308, 960, 540, 450, 394, 450, 9, false),
   ).toBeCloseTo(20, 0);
   expect(canvasCameraY(1280, 720, 960, 540, 450, 394, 450, 9, false)).toBe(0);
-  expect(canvasCameraY(844, 308, 960, 540, 450, 394, 450, 9, true)).toBe(9);
+  expect(canvasCameraY(844, 308, 960, 540, 450, 244, 300, 9, true)).toBe(9);
+});
+
+test("keeps the entire secret room player visible from the floor through the highest jump", () => {
+  expect(canvasCameraY(0, 0, 960, 540, 720, 300, 388, 260, true)).toBe(260);
+  for (const { secretRoom: room } of LEVELS) {
+    if (!room) continue;
+    const highest = Math.min(...room.platforms.map((p) => p.y));
+    for (const [w, h] of [
+      [1280, 720],
+      [1280, 580],
+      [844, 308],
+      [740, 260],
+    ] as const) {
+      const visible = Math.min(540, (960 * h) / w);
+      const crop = (540 - visible) * 0.6;
+      for (const feet of [room.floorY, highest, highest - 114, highest - 228]) {
+        for (const height of [56, 88]) {
+          const top = feet - height;
+          const camera = canvasCameraY(
+            w,
+            h,
+            960,
+            540,
+            room.floorY,
+            top,
+            feet,
+            260,
+            true,
+          );
+          expect(top - 12 - camera - crop).toBeGreaterThanOrEqual(12);
+          expect(feet - camera - crop).toBeLessThanOrEqual(visible - 12);
+        }
+      }
+    }
+  }
 });
 
 test("draws the world, platforms, player, and projectiles in the camera view", () => {
