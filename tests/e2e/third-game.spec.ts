@@ -3167,6 +3167,38 @@ test("down on the unmarked secret pipe opens its coin room and returns in place"
     .toHaveScreenshot("third-game-secret-pipe-room.png", {
       maxDiffPixelRatio: 0.02,
     });
+  // Double jump from the entry pipe, then resize while near the apex.
+  for (let jump = 0; jump < 2; jump++) {
+    await page.keyboard.down("Space");
+    await page.clock.runFor(300);
+    await page.keyboard.up("Space");
+    await page.clock.runFor(40);
+  }
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.clock.runFor(32);
+    const clearance = await page.locator("#scene").evaluate((canvas) => {
+      const { width, height, top } = canvas.getBoundingClientRect();
+      const hudBottom = document
+        .querySelector(".game-hud")!
+        .getBoundingClientRect().bottom;
+      const scale = Math.max(width / 960, height / 540);
+      const { playerY, cameraY } =
+        document.querySelector<HTMLElement>("#game-state")!.dataset;
+      return (
+        (Number(playerY) - 12 - Number(cameraY)) * scale -
+        (540 * scale - height) * 0.6 +
+        top -
+        hudBottom
+      );
+    });
+    expect(clearance).toBeGreaterThan(0);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.clock.runFor(1000);
   await page.keyboard.down("ArrowRight");
   await page.clock.runFor(300);
   await page.keyboard.up("ArrowRight");

@@ -648,7 +648,29 @@ export function canvasCameraY(
   currentCameraY: number,
   inSecretRoom: boolean,
 ): number {
-  if (inSecretRoom) return currentCameraY;
+  if (inSecretRoom) {
+    if (sceneWidth <= 0 || sceneHeight <= 0) return currentCameraY;
+    // CSS object-fit: cover crops the room above and below the visible scene.
+    const visibleHeight = Math.min(
+      canvasHeight,
+      (sceneHeight * canvasWidth) / sceneWidth,
+    );
+    const cropTop =
+      (canvasHeight - visibleHeight) * MOBILE_CANVAS_OBJECT_POSITION_Y;
+    const spriteTop = playerTop - 12;
+    const margin = Math.max(
+      0,
+      Math.min(32, (visibleHeight - (playerBottom - spriteTop)) / 2),
+    );
+    const minCamera = playerBottom + margin - visibleHeight - cropTop;
+    // Reserve screen pixels for the HUD even when the canvas is scaled down.
+    const hudMargin = Math.min(
+      (48 * visibleHeight) / sceneHeight,
+      visibleHeight - (playerBottom - spriteTop) - margin,
+    );
+    const maxCamera = spriteTop - Math.max(margin, hudMargin) - cropTop;
+    return Math.min(maxCamera, Math.max(minCamera, currentCameraY));
+  }
   return (
     mobileCanvasCameraY(
       sceneWidth,
