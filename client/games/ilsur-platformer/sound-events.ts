@@ -4,6 +4,11 @@ import type { GameState } from "./game.js";
 export type PlatformerSoundCue =
   | "jump"
   | "shot"
+  | "golem-slam"
+  | "stalactite-break"
+  | "dragon-fireball"
+  | "cannon-fire"
+  | "sky-enemy-fire"
   | "hero-hurt"
   | "hero-defeat"
   | "flag"
@@ -45,6 +50,11 @@ export interface PlatformerSoundFrame {
   playerJumpsUsed: number;
   playerHurtCooldown: number;
   shotsFired: number;
+  golemSlamImpacts: number;
+  stalactitesBroken: number;
+  dragonFireballsFired: number;
+  cannonShotsFired: number;
+  skyEnemyShotsFired: number;
   enemyDefeats: number;
   remainingPickups: number;
   mushrooms: number;
@@ -76,6 +86,11 @@ export function platformerSoundFrame(state: GameState): PlatformerSoundFrame {
     playerJumpsUsed: state.player.jumpsUsed,
     playerHurtCooldown: state.hurtCooldown,
     shotsFired: state.shotsFired,
+    golemSlamImpacts: state.golemSlamImpacts,
+    stalactitesBroken: state.stalactitesBroken,
+    dragonFireballsFired: state.dragonFireballsFired,
+    cannonShotsFired: state.cannonShotsFired,
+    skyEnemyShotsFired: state.skyEnemyShotsFired,
     enemyDefeats: state.enemyDefeats,
     remainingPickups:
       state.coinPickups.length + (state.pipeSecretRoom?.coins.length ?? 0),
@@ -139,6 +154,16 @@ export function createPlatformerSoundEventTracker() {
       if (previous) {
         if (current.playerJumpsUsed > previous.playerJumpsUsed)
           events.push("jump");
+        if (current.golemSlamImpacts > previous.golemSlamImpacts)
+          events.push("golem-slam");
+        if (current.stalactitesBroken > previous.stalactitesBroken)
+          events.push("stalactite-break");
+        if (current.dragonFireballsFired > previous.dragonFireballsFired)
+          events.push("dragon-fireball");
+        if (current.cannonShotsFired > previous.cannonShotsFired)
+          events.push("cannon-fire");
+        if (current.skyEnemyShotsFired > previous.skyEnemyShotsFired)
+          events.push("sky-enemy-fire");
 
         if (!controls.shoot) shotSoundedDuringHold = false;
         else if (

@@ -23,6 +23,11 @@ function frame(
     playerJumpsUsed: 0,
     playerHurtCooldown: 0,
     shotsFired: 0,
+    golemSlamImpacts: 0,
+    stalactitesBroken: 0,
+    dragonFireballsFired: 0,
+    cannonShotsFired: 0,
+    skyEnemyShotsFired: 0,
     enemyDefeats: 0,
     remainingPickups: 0,
     mushrooms: 0,
@@ -47,6 +52,11 @@ test("captures boss, defeated boss, and bonus room state from the game", () => {
   expect(initial.bossHealth).toBe(6);
   expect(initial.bossAttack).toBe("none");
   expect(initial.bossSpecialAttackSeconds).toBe(0);
+  expect(initial.golemSlamImpacts).toBe(0);
+  expect(initial.stalactitesBroken).toBe(0);
+  expect(initial.dragonFireballsFired).toBe(0);
+  expect(initial.cannonShotsFired).toBe(0);
+  expect(initial.skyEnemyShotsFired).toBe(0);
   expect(initial.remainingPickups).toBe(game.coinPickups.length);
 
   const boss = game.enemies.find(({ kind }) => kind === "boss")!;
@@ -257,4 +267,29 @@ test("covers brick hits, checkpoints, lives, boss arrival, bonus exits, and UI s
     "hero-defeat",
     "game-over",
   ]);
+});
+
+test("plays distinct dungeon, dragon, cannon, sky enemy, and extra-life cues", () => {
+  const tracker = createPlatformerSoundEventTracker();
+  tracker.update(frame(), controls());
+
+  expect(tracker.update(frame({ golemSlamImpacts: 1 }), controls())).toEqual([
+    "golem-slam",
+  ]);
+  expect(tracker.update(frame({ stalactitesBroken: 2 }), controls())).toEqual([
+    "stalactite-break",
+  ]);
+  expect(
+    tracker.update(frame({ dragonFireballsFired: 1 }), controls()),
+  ).toEqual(["dragon-fireball"]);
+  expect(tracker.update(frame({ cannonShotsFired: 1 }), controls())).toEqual([
+    "cannon-fire",
+  ]);
+  expect(tracker.update(frame({ skyEnemyShotsFired: 1 }), controls())).toEqual([
+    "sky-enemy-fire",
+  ]);
+
+  const thresholdLife = frame({ lives: 4 });
+  expect(tracker.update(thresholdLife, controls())).toEqual(["extra-life"]);
+  expect(tracker.update(thresholdLife, controls())).toEqual([]);
 });

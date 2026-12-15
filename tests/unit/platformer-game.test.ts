@@ -2037,6 +2037,8 @@ test("golems call three deterministic falling stalactites with player gravity", 
   stepGame(state, neutral, 0.05);
 
   expect(state.enemyProjectiles).toHaveLength(3);
+  expect(state.golemSlamImpacts).toBe(1);
+  expect(state.stalactitesBroken).toBe(0);
   expect(state.enemyProjectiles.map(({ kind }) => kind)).toEqual([
     "stalactite",
     "stalactite",
@@ -2065,6 +2067,7 @@ test("golems call three deterministic falling stalactites with player gravity", 
   stepGame(state, neutral, 0.05);
   expect(state.enemyProjectiles).toHaveLength(0);
   expect(state.particles).toHaveLength(3);
+  expect(state.stalactitesBroken).toBe(1);
 });
 
 test("an off-screen golem cannot drop stalactites into another screen", () => {
@@ -2176,6 +2179,8 @@ test("cannons fire slow stompable cannonballs while dragon fire remains dangerou
     kind: "cannonball",
     velocityY: 0,
   });
+  expect(sky.cannonShotsFired).toBe(1);
+  expect(sky.skyEnemyShotsFired).toBe(1);
   expect(Math.abs(sky.enemyProjectiles[0]!.velocityX)).toBeLessThanOrEqual(170);
 
   const cannonball = sky.enemyProjectiles[0]!;
@@ -2202,6 +2207,7 @@ test("cannons fire slow stompable cannonballs while dragon fire remains dangerou
     kind: "fire",
     velocityY: 0,
   });
+  expect(lair.dragonFireballsFired).toBe(1);
   const fire = lair.enemyProjectiles[0]!;
   lair.player.x = fire.x - lair.player.width / 2;
   lair.player.y = fire.y - 20;
