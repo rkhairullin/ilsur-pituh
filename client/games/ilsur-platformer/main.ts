@@ -96,6 +96,10 @@ declare global {
       enemyCounts(): Record<string, number>;
       prepareRatPitFall(): void;
       prepareGolemSlam(): void;
+      prepareStalactiteImpact(): void;
+      prepareRangedEnemyShot(kind: "cannon" | "dragon"): void;
+      prepareExtraLifeAtScoreThreshold(): void;
+      resetSoundCueHistory(): void;
       stabilizeDungeonSlamScreenshot(): void;
       dungeonCombatState(): {
         cameraX: number;
@@ -342,6 +346,64 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       game.player.grounded = true;
       golem.attackCooldown = 0;
       golem.windupSeconds = 0.01;
+    },
+    prepareStalactiteImpact() {
+      const level = currentLevel(game.campaign);
+      const surface = [...level.platforms, ...level.solidObstacles].find(
+        (candidate) =>
+          candidate.y > 0 &&
+          candidate.width >= 60 &&
+          candidate.x > 200 &&
+          candidate.x < level.worldWidth - VIEW_WIDTH / 2,
+      );
+      if (level.palette !== "dungeon" || !surface)
+        throw new Error("Dungeon stalactite target is unavailable");
+      game.enemies = [];
+      game.cameraX = Math.min(
+        Math.max(0, surface.x - 400),
+        level.worldWidth - VIEW_WIDTH,
+      );
+      game.player.x = Math.max(game.cameraX + 140, surface.x - 180);
+      game.player.y = surface.y - game.player.height;
+      game.player.grounded = true;
+      game.enemyProjectiles = [
+        {
+          x: surface.x + Math.min(20, surface.width / 2),
+          y: surface.y - 30,
+          velocityX: 0,
+          velocityY: 1000,
+          kind: "stalactite",
+        },
+      ];
+      previousFrameTime = null;
+    },
+    prepareRangedEnemyShot(kind) {
+      const enemy = game.enemies.find((candidate) => candidate.kind === kind);
+      if (!enemy) throw new Error(`Platformer ${kind} is unavailable`);
+      game.enemies = [enemy];
+      enemy.x = Math.min(
+        700,
+        currentLevel(game.campaign).worldWidth - enemy.width,
+      );
+      enemy.homeX = enemy.x;
+      enemy.y = currentLevel(game.campaign).groundY - enemy.height;
+      enemy.visible = true;
+      enemy.attackCooldown = 0;
+      enemy.windupSeconds = 0.01;
+      game.player.x = 140;
+      game.player.y = currentLevel(game.campaign).groundY - game.player.height;
+      game.cameraX = 0;
+      previousFrameTime = null;
+    },
+    prepareExtraLifeAtScoreThreshold() {
+      game.score = 24_900;
+      game.coinPickups = [
+        { id: "sound-test-extra-life", x: game.player.x, y: game.player.y },
+      ];
+      previousFrameTime = null;
+    },
+    resetSoundCueHistory() {
+      statusOutput.dataset.soundCues = "";
     },
     stabilizeDungeonSlamScreenshot() {
       const golem = game.enemies.find((enemy) => enemy.kind === "golem");
@@ -948,6 +1010,10 @@ function renderFrame(now: number) {
   for (const cue of soundEventTracker.update(currentAudioFrame, controls)) {
     platformerSound.play(cue);
     statusOutput.dataset.lastSoundCue = cue;
+    if (import.meta.env.VITE_E2E_TEST === "1")
+      statusOutput.dataset.soundCues = [statusOutput.dataset.soundCues, cue]
+        .filter(Boolean)
+        .join(",");
     statusOutput.dataset.soundCueCount = String(
       Number(statusOutput.dataset.soundCueCount ?? 0) + 1,
     );

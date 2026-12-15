@@ -105,6 +105,60 @@ test("plays one shot cue while fire is held and remembers sound mute", async ({
     .toBe("on");
 });
 
+test("plays sound cues for dungeon impacts, enemy fire, and 25,000 points", async ({
+  page,
+}) => {
+  await page.request.post("/login", {
+    form: { nickname: "Проверка звуков", password: "browser-test-password" },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+
+  await page.evaluate(() => window.__ilsurE2E!.startAtLevel(0));
+  await page.evaluate(() => window.__ilsurE2E!.resetSoundCueHistory());
+  await page.evaluate(() =>
+    window.__ilsurE2E!.prepareExtraLifeAtScoreThreshold(),
+  );
+  await page.clock.runFor(80);
+  await expect(state).toHaveAttribute("data-score", "25000");
+  await expect
+    .poll(() => state.getAttribute("data-sound-cues"))
+    .toContain("extra-life");
+
+  await page.evaluate(() => window.__ilsurE2E!.startAtLevel(1));
+  await page.evaluate(() => window.__ilsurE2E!.resetSoundCueHistory());
+  await page.evaluate(() => window.__ilsurE2E!.prepareGolemSlam());
+  await page.clock.runFor(900);
+  await expect(state).toHaveAttribute("data-last-sound-cue", "golem-slam");
+
+  await page.evaluate(() => window.__ilsurE2E!.prepareStalactiteImpact());
+  await page.clock.runFor(120);
+  await expect(state).toHaveAttribute(
+    "data-last-sound-cue",
+    "stalactite-break",
+  );
+
+  await page.evaluate(() => window.__ilsurE2E!.startAtLevel(5));
+  await page.evaluate(() => window.__ilsurE2E!.resetSoundCueHistory());
+  await page.evaluate(() =>
+    window.__ilsurE2E!.prepareRangedEnemyShot("dragon"),
+  );
+  await page.clock.runFor(120);
+  await expect(state).toHaveAttribute("data-last-sound-cue", "dragon-fireball");
+
+  await page.evaluate(() => window.__ilsurE2E!.startAtLevel(4));
+  await page.evaluate(() => window.__ilsurE2E!.resetSoundCueHistory());
+  await page.evaluate(() =>
+    window.__ilsurE2E!.prepareRangedEnemyShot("cannon"),
+  );
+  await page.clock.runFor(120);
+  await expect(state).toHaveAttribute("data-last-sound-cue", "sky-enemy-fire");
+  await expect
+    .poll(() => state.getAttribute("data-sound-cues"))
+    .toContain("cannon-fire,sky-enemy-fire");
+});
+
 async function seedVisualRandom(page: import("@playwright/test").Page) {
   await page.addInitScript(() => {
     let seed = 43;

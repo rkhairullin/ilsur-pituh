@@ -391,6 +391,10 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
       enemyCounts(): Record<string, number>;
       prepareRatPitFall(): void;
       prepareGolemSlam(): void;
+      prepareStalactiteImpact(): void;
+      prepareRangedEnemyShot(kind: "cannon" | "dragon"): void;
+      prepareExtraLifeAtScoreThreshold(): void;
+      resetSoundCueHistory(): void;
       dungeonCombatState(): {
         cameraX: number;
         enemies: Array<{
@@ -456,6 +460,29 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   expect(themedEnemyArtUrls.spider).toContain("cave-spider.webp");
   expect(themedEnemyArtUrls.bat).toContain("cave-bat.webp");
   expect(themedEnemyArtUrls.dragon).toContain("fire-dragon.webp");
+  await e2eWindow.__ilsurE2E!.startAtLevel(1, true);
+  expect(() => e2eWindow.__ilsurE2E!.prepareStalactiteImpact()).not.toThrow();
+  expect(harness.output.dataset.soundCues).toBeUndefined();
+  e2eWindow.__ilsurE2E!.resetSoundCueHistory();
+  expect(harness.output.dataset.soundCues).toBe("");
+  await e2eWindow.__ilsurE2E!.startAtLevel(5, true);
+  expect(() =>
+    e2eWindow.__ilsurE2E!.prepareRangedEnemyShot("dragon"),
+  ).not.toThrow();
+  await e2eWindow.__ilsurE2E!.startAtLevel(4, true);
+  expect(() =>
+    e2eWindow.__ilsurE2E!.prepareRangedEnemyShot("cannon"),
+  ).not.toThrow();
+  await e2eWindow.__ilsurE2E!.startAtLevel(0, true);
+  expect(() =>
+    e2eWindow.__ilsurE2E!.prepareExtraLifeAtScoreThreshold(),
+  ).not.toThrow();
+  expect(() => e2eWindow.__ilsurE2E!.prepareRangedEnemyShot("cannon")).toThrow(
+    "Platformer cannon is unavailable",
+  );
+  expect(() => e2eWindow.__ilsurE2E!.prepareStalactiteImpact()).toThrow(
+    "Dungeon stalactite target is unavailable",
+  );
   await e2eWindow.__ilsurE2E!.startAtLevel(1, true);
   expect(e2eWindow.__ilsurE2E!.enemyCounts()).toMatchObject({
     rat: 3,

@@ -170,6 +170,11 @@ export interface GameState {
   bossArenaCameraX: number | null;
   projectiles: Projectile[];
   enemyProjectiles: EnemyProjectile[];
+  golemSlamImpacts: number;
+  stalactitesBroken: number;
+  dragonFireballsFired: number;
+  cannonShotsFired: number;
+  skyEnemyShotsFired: number;
   worldTime: number;
   shotsFired: number;
   projectileBounces: number;
@@ -312,6 +317,11 @@ export function createGameState(
     bossArenaCameraX: null,
     projectiles: [],
     enemyProjectiles: [],
+    golemSlamImpacts: 0,
+    stalactitesBroken: 0,
+    dragonFireballsFired: 0,
+    cannonShotsFired: 0,
+    skyEnemyShotsFired: 0,
     worldTime: 0,
     shotsFired: 0,
     projectileBounces: 0,
@@ -792,6 +802,7 @@ function updateEnemies(
       );
       if (slamLands) {
         spawnGolemStalactites(state, enemy);
+        state.golemSlamImpacts += 1;
         enemy.slamImpactSeconds = GOLEM_SLAM_IMPACT_SECONDS;
       }
     }
@@ -1195,6 +1206,10 @@ function updateEnemies(
                         : -190,
               kind: projectileKind,
             });
+            if (enemy.kind === "dragon") state.dragonFireballsFired += 1;
+            if (enemy.kind === "cannon") state.cannonShotsFired += 1;
+            if (currentLevel(state.campaign).palette === "sky")
+              state.skyEnemyShotsFired += 1;
             if (bossShot) {
               enemy.bossAttackMode = "none";
             }
@@ -2189,6 +2204,7 @@ export function stepGame(
           projectile.y + halfHeight >= surface.y,
       );
       if (platform) {
+        state.stalactitesBroken += 1;
         const impactY = platform.y;
         for (let shard = 0; shard < 3; shard += 1) {
           state.particles.push({
