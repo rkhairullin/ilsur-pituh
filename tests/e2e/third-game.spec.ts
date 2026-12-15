@@ -3407,6 +3407,63 @@ test("supports two simultaneous touch actions and releases a cancelled pointer",
   }
 });
 
+test("long presses suppress browser gestures and recover without pointerup", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  try {
+    const page = await context.newPage();
+    await page.request.post("/login", {
+      form: { nickname: "Игрок удержания", password: "browser-test-password" },
+    });
+    await page.goto("/ilsur-platformer/");
+    await page.clock.install();
+    const buttons = page.locator("[data-action]");
+    await expect(buttons).toHaveCount(5);
+    for (const button of await buttons.all()) {
+      await button.evaluate((target: HTMLElement) => {
+        target.addEventListener(
+          "touchstart",
+          (event) => {
+            target.dataset.gestureBlocked = String(event.defaultPrevented);
+            target.dataset.pressedOnTouch =
+              target.getAttribute("aria-pressed")!;
+          },
+          { once: true },
+        );
+      });
+      await button.tap();
+      await expect(button).toHaveAttribute("data-gesture-blocked", "true");
+      await expect(button).toHaveAttribute("data-pressed-on-touch", "true");
+      await expect(button).toHaveAttribute("aria-pressed", "false");
+
+      // Simulate a browser delivering touchend without pointerup.
+      await button.evaluate((target: HTMLElement) => {
+        target.setPointerCapture = () => {};
+      });
+      await button.dispatchEvent("pointerdown", {
+        pointerId: 3,
+        pointerType: "touch",
+        button: 0,
+      });
+      await page.clock.runFor(700);
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      await page.evaluate(() => {
+        window.dispatchEvent(
+          Object.assign(new Event("touchend"), { touches: [] }),
+        );
+      });
+      await expect(button).toHaveAttribute("aria-pressed", "false");
+    }
+  } finally {
+    await context.close();
+  }
+});
+
 test("the touch shoot control accelerates small and large heroes", async ({
   browser,
 }) => {

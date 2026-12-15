@@ -245,7 +245,7 @@ const statusElements = {
   catalog: catalogControl,
 };
 const input = createInputState();
-const touchPointers = new Set<number>();
+const touchPointers = new Map<number, HTMLButtonElement>();
 let game = createGameState();
 let sceneArtworkLoaded = false;
 const sceneArtworkReady = preloadSceneArtwork().then(() => {
@@ -769,31 +769,46 @@ window.addEventListener("keyup", (event) => {
 });
 
 for (const { button, action } of actionButtons) {
+  // Suppress native long-press selection before the browser opens its loupe.
+  button.addEventListener("touchstart", (event) => event.preventDefault(), {
+    passive: false,
+  });
   button.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
     event.preventDefault();
     button.setPointerCapture(event.pointerId);
     pressPointer(input, event.pointerId, action);
-    if (event.pointerType === "touch") touchPointers.add(event.pointerId);
+    if (event.pointerType === "touch")
+      touchPointers.set(event.pointerId, button);
     syncButtons();
   });
 
-  const release = (event: PointerEvent) => {
-    releasePointer(input, event.pointerId);
-    touchPointers.delete(event.pointerId);
-    syncButtons();
-  };
-  button.addEventListener("pointerup", release);
-  button.addEventListener("pointercancel", release);
-  button.addEventListener("lostpointercapture", release);
+  button.addEventListener("pointerup", releaseCapturedPointer);
+  button.addEventListener("pointercancel", releaseCapturedPointer);
+  button.addEventListener("lostpointercapture", releaseCapturedPointer);
 }
 
 function releaseCapturedPointer(event: PointerEvent) {
   if (releasePointer(input, event.pointerId)) syncButtons();
   touchPointers.delete(event.pointerId);
 }
-window.addEventListener("pointerup", releaseCapturedPointer);
-window.addEventListener("pointercancel", releaseCapturedPointer);
+window.addEventListener("pointerup", releaseCapturedPointer, true);
+window.addEventListener("pointercancel", releaseCapturedPointer, true);
+
+// Touch identifiers and pointer IDs are independent. Touch.target stays on
+// the original button even when a finger slides outside its bounds.
+function reconcileTouches(event: TouchEvent) {
+  const held = new Set(Array.from(event.touches, (touch) => touch.target));
+  for (const [id, button] of touchPointers) {
+    if (held.has(button)) continue;
+    touchPointers.delete(id);
+    releasePointer(input, id);
+  }
+  syncButtons();
+}
+window.addEventListener("touchstart", reconcileTouches, true);
+window.addEventListener("touchend", reconcileTouches, true);
+window.addEventListener("touchcancel", reconcileTouches, true);
 
 function clearHeldInput() {
   clearInput(input);
