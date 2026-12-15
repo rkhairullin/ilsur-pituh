@@ -234,6 +234,9 @@ for (const viewport of [
   test(`keeps every intro speaker in frame and points the dialogue tail at them at ${viewport.width}x${viewport.height}`, async ({
     page,
   }) => {
+    // Keep the typewriter active until the first of the two clicks completes it.
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
     await openIntro(page, viewport);
     const intro = page.locator("#story-intro");
     const next = page.getByRole("button", { name: /Дальше/ });

@@ -1139,6 +1139,28 @@ test("does not restart an encore after its timer reaches the minimum", async () 
   expect(harness.output.dataset.encore).toBe("24");
 });
 
+test("recovers missing pointer releases without interrupting other touches or keys", async () => {
+  const { buttons, window } = await mount();
+  const [left, right, jump] = buttons as [Button, Button, Button];
+  const touch = (pointerId: number) => ({
+    pointerId,
+    pointerType: "touch",
+    button: 0,
+  });
+  fire(window, "keydown", { code: "Space" });
+  fire(left, "pointerdown", touch(7));
+  fire(right, "pointerdown", touch(8));
+  fire(window, "touchend", { touches: [{ target: right }] });
+  expect(left.getAttribute("aria-pressed")).toBe("false");
+  expect(right.getAttribute("aria-pressed")).toBe("true");
+  fire(window, "touchcancel", { touches: [] });
+  expect(right.getAttribute("aria-pressed")).toBe("false");
+  expect(jump.getAttribute("aria-pressed")).toBe("true");
+  for (const button of buttons) {
+    expect(fire(button, "touchstart").defaultPrevented).toBe(true);
+  }
+});
+
 test("handles pointer controls, cancellation, blur, and hidden documents", async () => {
   const harness = await mount();
   fire(harness.window, "pointerdown");
