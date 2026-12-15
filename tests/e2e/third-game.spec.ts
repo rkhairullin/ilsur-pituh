@@ -2287,6 +2287,8 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       },
     });
     await page.clock.install();
+    // Advance the moving boats only by the route's explicit clock steps.
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
     pagesWithGameClock.add(page);
     await page.goto("/ilsur-platformer/");
     const state = page.locator("#game-state");
@@ -2297,6 +2299,7 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       async () => (await state.getAttribute("data-checkpoint")) === "3",
     );
     await expect(state).toHaveAttribute("data-checkpoint", "3");
+    await page.clock.resume();
     await page.evaluate(() =>
       window.__ilsurE2E?.startAtLevel(0, false, 12_600, false),
     );
