@@ -1,3 +1,4 @@
+import { heroFrame, HERO_TOP_OVERHANG, jumpCrownOffset } from "./hero.js";
 import type { GameControls } from "./input.js";
 import {
   INITIAL_LIVES,
@@ -73,6 +74,7 @@ export interface Player {
   facing: -1 | 1;
   grounded: boolean;
   crouched: boolean;
+  crouchSeconds?: number;
   jumpsUsed: number;
   size: "small" | "large" | "fire";
 }
@@ -179,6 +181,7 @@ export interface GameState {
   shotsFired: number;
   projectileBounces: number;
   fireCooldown: number;
+  lastShotTime: number;
   jumpHeld: boolean;
   jumpBufferSeconds: number;
   cloudBounceWindowSeconds: number;
@@ -326,6 +329,7 @@ export function createGameState(
     shotsFired: 0,
     projectileBounces: 0,
     fireCooldown: 0,
+    lastShotTime: -1,
     jumpHeld: false,
     jumpBufferSeconds: 0,
     cloudBounceWindowSeconds: 0,
@@ -525,6 +529,7 @@ function resetAtCheckpoint(state: GameState) {
   state.projectiles = [];
   state.enemyProjectiles = [];
   state.fireCooldown = 0;
+  state.lastShotTime = -1;
   state.jumpHeld = false;
   state.jumpBufferSeconds = 0;
   state.cloudBounceWindowSeconds = 0;
@@ -576,6 +581,7 @@ function resetForNextLevel(state: GameState) {
   state.projectiles = [];
   state.enemyProjectiles = [];
   state.fireCooldown = 0;
+  state.lastShotTime = -1;
   state.jumpHeld = false;
   state.brokenBricks = [];
   state.brickBumps = 0;
@@ -1338,6 +1344,7 @@ export function losePlayerLife(state: GameState) {
     state.projectiles = [];
     state.enemyProjectiles = [];
     state.fireCooldown = 0;
+    state.lastShotTime = -1;
     state.jumpHeld = false;
   }
   return lost;
@@ -1477,6 +1484,7 @@ function damagePlayer(state: GameState, sourceX: number) {
     state.player.height = PLAYER_LARGE_HEIGHT;
     state.projectiles = [];
     state.fireCooldown = 0;
+    state.lastShotTime = -1;
     return;
   }
   if (state.player.size === "large") {
@@ -1536,6 +1544,13 @@ function startSecretRoom(state: GameState, definition: SecretRoom) {
   state.airBubbles = [];
 }
 
+function updateCrouch(player: Player, canCrouch: boolean, delta: number) {
+  player.crouchSeconds = canCrouch
+    ? (player.crouched ? (player.crouchSeconds ?? 0) : 0) + delta
+    : 0;
+  player.crouched = canCrouch;
+}
+
 function stepPipeSecretRoom(
   state: GameState,
   room: PipeSecretRoom,
@@ -1593,7 +1608,7 @@ function stepPipeSecretRoom(
   if (!controls.crouch) room.exitArmed = true;
   const direction = Number(controls.right) - Number(controls.left);
   const canCrouch = controls.crouch && player.grounded;
-  player.crouched = canCrouch;
+  updateCrouch(player, canCrouch, delta);
   player.velocityX =
     direction * (canCrouch ? CROUCH_SPEED : MOVE_SPEED) * speedScale;
   if (direction !== 0) player.facing = direction < 0 ? -1 : 1;
@@ -1865,7 +1880,7 @@ export function stepGame(
     player.y += player.height - nextHeight;
     player.height = nextHeight;
   }
-  player.crouched = canCrouch;
+  updateCrouch(player, canCrouch, delta);
   if (state.knockbackSeconds === 0) {
     if (direction !== 0) {
       const groundSpeed = player.crouched ? CROUCH_SPEED : MOVE_SPEED;
@@ -1926,6 +1941,7 @@ export function stepGame(
   }
   state.jumpHeld = controls.jump;
 
+  const previousX = player.x;
   const previousBottom = player.y + player.height;
   let nextX = Math.min(
     Math.max(player.x + player.velocityX * delta, 0),
@@ -2050,19 +2066,30 @@ export function stepGame(
     }
   }
 
-  const previousTop = previousBottom - player.height;
-  const overlappingBrick = level.bricks.find(
-    (brick: Brick) =>
-      brick.x + brick.width <= flagX &&
-      !state.brokenBricks.includes(brick.id) &&
-      player.x < brick.x + brick.width &&
-      player.x + player.width > brick.x &&
-      player.x + player.width / 2 > brick.x &&
-      player.x + player.width / 2 < brick.x + brick.width &&
-      previousTop >= brick.y + brick.height &&
-      player.y < brick.y + brick.height &&
-      player.velocityY < 0,
-  );
+  const overhang = player.size === "small" ? 0 : HERO_TOP_OVERHANG;
+  const previousTop = previousBottom - player.height - overhang;
+  const top = player.y - overhang;
+  const overlappingBrick =
+    player.velocityY < 0 &&
+    previousTop > top &&
+    level.bricks.find((brick: Brick) => {
+      const bottom = brick.y + brick.height;
+      if (
+        brick.x + brick.width > flagX ||
+        state.brokenBricks.includes(brick.id) ||
+        previousTop < bottom ||
+        top >= bottom
+      )
+        return false;
+      // Sample the horizontal position at contact, even on a long frame.
+      const fraction = (previousTop - bottom) / (previousTop - top);
+      const crownX =
+        previousX +
+        (player.x - previousX) * fraction +
+        player.width / 2 +
+        jumpCrownOffset(player);
+      return crownX > brick.x && crownX < brick.x + brick.width;
+    });
   if (overlappingBrick) {
     if (player.size !== "small") {
       if (
@@ -2073,12 +2100,12 @@ export function stepGame(
         state.brickRowHitY = overlappingBrick.y;
       } else {
         state.brickBumps += 1;
-        player.y = overlappingBrick.y + overlappingBrick.height;
+        player.y = overlappingBrick.y + overlappingBrick.height + overhang;
         player.velocityY = 0;
       }
     } else {
       state.brickBumps += 1;
-      player.y = overlappingBrick.y + overlappingBrick.height;
+      player.y = overlappingBrick.y + overlappingBrick.height + overhang;
       player.velocityY = 0;
     }
   }
@@ -2260,9 +2287,9 @@ export function stepGame(
 
   state.fireCooldown = Math.max(0, state.fireCooldown - delta);
   if (controls.shoot && player.size === "fire" && state.fireCooldown === 0) {
+    state.lastShotTime = state.worldTime;
     state.projectiles.push({
-      x: player.x + (player.facing === 1 ? player.width : 0),
-      y: player.y + player.height * 0.55,
+      ...heroFrame(player, state.worldTime, state.reducedMotion).muzzle,
       velocityX: player.facing * PROJECTILE_SPEED * speedScale,
       velocityY: PROJECTILE_LAUNCH_DOWN_SPEED,
     });

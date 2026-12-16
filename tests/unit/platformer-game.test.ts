@@ -1210,8 +1210,8 @@ test("small characters cannot break bricks; a growth pickup enables breaking", (
   stepGame(grown, neutral, 0.01);
   expect(grown.player.size).toBe("large");
   expect(grown.score).toBe(0);
-  grown.player.x = brick.x;
-  grown.player.y = brick.y + brick.height + 1;
+  grown.player.x = brick.x - 11;
+  grown.player.y = brick.y + brick.height + 13;
   grown.player.height = 88;
   grown.player.grounded = false;
   const jumpStartY = grown.player.y;
@@ -1272,8 +1272,8 @@ test("one jump breaks a single brick row and stops at the next row", () => {
   )!;
   state.player.size = "large";
   state.player.height = 88;
-  state.player.x = lowerRowBrick.x;
-  state.player.y = lowerRowBrick.y + lowerRowBrick.height + 1;
+  state.player.x = lowerRowBrick.x - 11;
+  state.player.y = lowerRowBrick.y + lowerRowBrick.height + 13;
   state.player.grounded = false;
 
   stepGame(state, { ...neutral, jump: true }, 0.05);
@@ -1286,7 +1286,7 @@ test("one jump breaks a single brick row and stops at the next row", () => {
 
   expect(state.brokenBricks).not.toContain(upperRowBrick.id);
   expect(state.player.velocityY).toBe(0);
-  expect(state.player.y).toBe(upperRowBrick.y + upperRowBrick.height);
+  expect(state.player.y).toBe(upperRowBrick.y + upperRowBrick.height + 12);
 });
 
 test("a large player does not break a brick from a side overlap", () => {
@@ -3649,8 +3649,8 @@ test("smashing a brick reveals separate coins without awarding points", () => {
     const brick = level.bricks.find((item) => item.coins > 0 === hasCoins)!;
     state.player.size = "large";
     state.player.height = 88;
-    state.player.x = brick.x;
-    state.player.y = brick.y + brick.height + 1;
+    state.player.x = brick.x - 11;
+    state.player.y = brick.y + brick.height + 13;
     state.player.grounded = false;
 
     stepGame(state, { ...neutral, jump: true }, 0.05);
@@ -3676,8 +3676,8 @@ test("collecting a revealed coin awards points once", () => {
   const brick = LEVELS[0]!.bricks.find((item) => item.coins > 0)!;
   state.player.size = "large";
   state.player.height = 88;
-  state.player.x = brick.x;
-  state.player.y = brick.y + brick.height + 1;
+  state.player.x = brick.x - 11;
+  state.player.y = brick.y + brick.height + 13;
   state.player.grounded = false;
   stepGame(state, { ...neutral, jump: true }, 0.05);
 
@@ -4131,11 +4131,10 @@ test("fires in the facing direction on a repeat interval and removes offscreen s
   expect(state.shotsFired).toBe(0);
   state.player.size = "fire";
   state.player.height = 88;
+  state.player.y = GROUND_Y - 88;
   stepGame(state, { ...neutral, shoot: true }, 0);
   expect(state.shotsFired).toBe(1);
-  expect(state.projectiles[0]?.y).toBe(
-    state.player.y + state.player.height * 0.55,
-  );
+  expect(state.projectiles[0]?.y).toBe(state.player.y - 12 + 100 * (281 / 849));
   expect(state.projectiles[0]?.velocityX).toBeGreaterThan(0);
   expect(state.projectiles[0]?.velocityY).toBe(PROJECTILE_LAUNCH_DOWN_SPEED);
   stepGame(state, { ...neutral, shoot: true }, FIRE_INTERVAL / 2);
@@ -4502,4 +4501,81 @@ test("pause stops time and movement; resume and restart restore campaign play", 
   expect(state.player.x).toBe(80);
   expect(state.campaign.lives).toBe(3);
   expect(state.campaign.status).toBe("playing");
+});
+
+test("shots originate at the mirrored muzzle in every pose", () => {
+  for (const facing of [-1, 1] as const) {
+    for (const [pose, time, width, height, tip] of [
+      ["idle", 0, 760, 849, 281],
+      ["stride", 0, 336, 330, 139],
+      ["stride", 0.24, 321, 330, 132],
+      ["stride", 0.12, 373, 417, 152],
+      ["stride", 0.35, 369, 404, 147],
+      ["half", 0, 398, 387, 150],
+      ["crouch", 0, 325, 281, 129],
+      ["jump", 0, 326, 301, 122],
+    ] as const) {
+      const state = createGameState();
+      Object.assign(state.player, {
+        size: "fire",
+        height: 88,
+        x: 200,
+        y: GROUND_Y - 88,
+        facing,
+        grounded: true,
+      });
+      state.worldTime = time;
+      if (pose === "crouch") {
+        state.player.crouched = true;
+        state.player.crouchSeconds = 0.1;
+      }
+      stepGame(
+        state,
+        {
+          ...neutral,
+          shoot: true,
+          crouch: pose === "crouch" || pose === "half",
+          jump: pose === "jump",
+          left: pose === "stride" && facing === -1,
+          right: pose === "stride" && facing === 1,
+        },
+        0,
+      );
+      const h = pose === "half" ? 68 : pose === "crouch" ? 44 : 100;
+      expect(state.projectiles[0]?.x, pose).toBeCloseTo(
+        221 + (facing * h * width) / height / 2,
+      );
+      expect(state.projectiles[0]?.y, pose).toBeCloseTo(
+        GROUND_Y - h + (h * tip) / height,
+      );
+    }
+  }
+});
+
+test("large forms break bricks at the mirrored crown, before the body reaches them", () => {
+  for (const size of ["large", "fire"] as const)
+    for (const facing of [1, -1] as const) {
+      const brick = LEVELS[0]!.bricks[0]!;
+      for (const hit of [true, false]) {
+        const state = createGameState();
+        state.enemies = [];
+        const offset = size === "large" ? 11 : -8;
+        const edge = offset * facing > 0 ? brick.x + brick.width : brick.x;
+        const center = edge - (hit ? 1.5 : 0.5) * offset * facing;
+        Object.assign(state.player, {
+          size,
+          facing,
+          x: center - 21,
+          y: brick.y + brick.height + 13,
+          height: 88,
+          velocityY: -240,
+          grounded: false,
+        });
+        stepGame(state, neutral, 0.012);
+        expect(
+          state.brokenBricks.includes(brick.id),
+          size + ":" + facing + ":" + hit,
+        ).toBe(hit);
+      }
+    }
 });

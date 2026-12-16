@@ -621,7 +621,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
     (count, poses) => count + Object.keys(poses).length,
     0,
   );
-  expect(decodedImages).toBe(16 + bossPoseCount);
+  expect(decodedImages).toBe(13 + bossPoseCount);
   const loadedImageCount = decodedImages;
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
   expect(decodedImages).toBe(loadedImageCount * 2);

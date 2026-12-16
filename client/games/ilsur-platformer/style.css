@@ -228,6 +228,11 @@ canvas {
   object-position: center 60%;
   image-rendering: pixelated;
 }
+@media (min-resolution: 1.01dppx) {
+  canvas {
+    image-rendering: auto;
+  }
+}
 
 .story-intro {
   position: absolute;

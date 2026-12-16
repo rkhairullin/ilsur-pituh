@@ -932,8 +932,22 @@ test("renders the game canvas at Retina pixel density", async ({ browser }) => {
       },
     });
     await page.goto("/ilsur-platformer/");
+    await page.evaluate(() =>
+      window.__ilsurE2E!.startAtLevel(0, false, 0, false),
+    );
+    const urls = await page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .map((e) => e.name)
+        .filter((name) => /player-(walk-)?atlas-/.test(name)),
+    );
+    expect(urls).toHaveLength(2);
+    expect(urls.every((url) => url.includes("atlas-retina-"))).toBe(true);
     await expect(page.locator("#scene")).toHaveAttribute("width", "1920");
     await expect(page.locator("#scene")).toHaveAttribute("height", "1080");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(page.locator("#scene")).toHaveAttribute("width", "2560");
+    await expect(page.locator("#scene")).toHaveAttribute("height", "1440");
     await expect(page.locator("#game-state")).toHaveAttribute(
       "data-status",
       "playing",
@@ -1328,9 +1342,14 @@ for (const [levelIndex, levelName, theme, pitX] of [
     });
     await page.clock.install();
     await page.goto("/ilsur-platformer/");
+    // Only runFor should move the boats between key presses.
+    await page.clock.pauseAt(
+      new Date(await page.evaluate(() => Date.now() + 1000)),
+    );
     await page.evaluate((selectedLevel) => {
       return window.__ilsurE2E?.startOnBoat(selectedLevel, 0);
     }, levelIndex);
+    await page.clock.runFor(48);
 
     const state = page.locator("#game-state");
     const startingLives = Number(await state.getAttribute("data-lives"));
@@ -2529,6 +2548,16 @@ test("a growth pickup enlarges the player without awarding score", async ({
     },
   });
   await page.goto("/ilsur-platformer/");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          performance
+            .getEntriesByType("resource")
+            .filter((entry) => /\/banana-[^/]+\.webp$/.test(entry.name)).length,
+      ),
+    )
+    .toBe(1);
   const state = page.locator("#game-state");
   await driveRouteUntil(
     page,
@@ -3774,3 +3803,52 @@ for (const viewport of [
     );
   });
 }
+
+test.describe("high density phone", () => {
+  test.use({ hasTouch: true, deviceScaleFactor: 2 });
+  test("mobile hero sheets stay within budget and render all three forms", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.request.post("/login", {
+      form: { nickname: "Проверка героя", password: "browser-test-password" },
+    });
+    await page.goto("/ilsur-platformer/");
+    await page.evaluate(() => {
+      window.__ilsurE2E!.startAtLevel(0, false, 0, false);
+      window.__ilsurE2E!.clearEnemies();
+    });
+    const scene = page.locator("#scene");
+    const images = new Set<string>();
+    for (const size of ["small", "large", "fire"] as const) {
+      await page.evaluate((s) => window.__ilsurE2E!.setPlayerSize(s), size);
+      for (const down of [false, true]) {
+        if (down) await page.keyboard.down("ArrowDown");
+        await expect(page.locator("#game-state")).toHaveAttribute(
+          "data-crouched",
+          String(down),
+        );
+        await page.waitForTimeout(150);
+        images.add(
+          await scene.evaluate((el) =>
+            (el as HTMLCanvasElement)
+              .getContext("2d")!
+              .getImageData(180, 700, 260, 210)
+              .data.join(","),
+          ),
+        );
+        if (down) await page.keyboard.up("ArrowDown");
+      }
+    }
+    expect(images.size).toBe(6);
+    const sheets = await page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .filter((e) => /player-(walk-)?atlas-/.test(e.name))
+        .map((e) => (e as PerformanceResourceTiming).decodedBodySize),
+    );
+    expect(sheets).toHaveLength(2);
+    expect(sheets.every((n) => n > 0)).toBe(true);
+    expect(sheets[0]! + sheets[1]!).toBeLessThan(250000);
+  });
+});
