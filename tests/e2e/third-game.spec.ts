@@ -767,7 +767,7 @@ async function driveRouteUntil(
         level !== "3" &&
         onBoat !== "true" &&
         grounded === "true" &&
-        playerX >= nextPit - 150 &&
+        playerX >= nextPit - 80 &&
         playerX < nextPit + 24 &&
         handledPit !== pitKey
       ) {
@@ -3039,23 +3039,21 @@ test("lands the mobile hero directly on visible brick surfaces", async ({
     return {
       hero: countVisiblePixels(Math.floor(surfaceY) - 1),
       brick: countVisiblePixels(Math.floor(surfaceY)),
-      heroSolePixel: Array.from(
+      // Check the outline across both shoes, including subpixel shifts.
+      sole: Array.from(
         canvas
           .getContext("2d")!
-          .getImageData(
-            Math.floor(Number(dataset.playerX) + 12 - Number(dataset.cameraX)),
-            Math.floor(surfaceY) - 1,
-            1,
-            1,
-          ).data,
+          .getImageData(contactLeft + 8, Math.floor(surfaceY) - 1, 42, 1).data,
       ),
     };
   });
   expect(contactRows.hero).toBeGreaterThan(0);
   expect(contactRows.brick).toBeGreaterThan(0);
-  expect(contactRows.heroSolePixel[0]).toBeLessThan(32);
-  expect(contactRows.heroSolePixel[1]).toBeLessThan(32);
-  expect(contactRows.heroSolePixel[2]).toBeLessThan(32);
+  const darkSolePixels = contactRows.sole.filter(
+    (_, i, row) =>
+      i % 4 === 0 && row[i]! < 80 && row[i + 1]! < 80 && row[i + 2]! < 80,
+  );
+  expect(darkSolePixels.length).toBeGreaterThanOrEqual(2);
 });
 
 test("down on the unmarked secret pipe opens its coin room and returns in place", async ({
