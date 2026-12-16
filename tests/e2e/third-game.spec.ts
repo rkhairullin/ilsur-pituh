@@ -1288,7 +1288,7 @@ test("@visual shows the new themed enemies at their ground and ceiling anchors",
       { index: levelIndex, x: cameraX },
     );
     await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
-    await expect(page.locator("#scene")).toHaveScreenshot(snapshot);
+    await expect.soft(page.locator("#scene")).toHaveScreenshot(snapshot);
   }
 });
 
