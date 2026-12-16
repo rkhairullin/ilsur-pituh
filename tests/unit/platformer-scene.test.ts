@@ -547,13 +547,14 @@ test("skips terrain facets on narrow leftover tiles", () => {
   expect(context.fill).not.toHaveBeenCalled();
 });
 
-test("clips procedural pipe flowers and renders hidden-room coin variants", () => {
+test("clips procedural pipe flowers and renders fallback pickups while the banana loads", () => {
   class PendingImage {
     complete = false;
     naturalWidth = 0;
     naturalHeight = 0;
     set src(_value: string) {}
   }
+  resetSceneArtworkCache();
   vi.stubGlobal("Image", PendingImage);
 
   try {
@@ -628,6 +629,7 @@ test("clips procedural pipe flowers and renders hidden-room coin variants", () =
       Math.PI * 2,
     );
   } finally {
+    resetSceneArtworkCache();
     vi.unstubAllGlobals();
   }
 });
@@ -848,18 +850,28 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
       vi
         .mocked(context.drawImage)
         .mock.calls.some(([source]) =>
-          String((source as { src?: string }).src).includes("coin-front"),
+          String((source as { src?: string }).src).includes("banana.webp"),
         ),
     ).toBe(true);
-    expect(images.some(({ src }) => src.endsWith("coin-front-alt.webp"))).toBe(
-      true,
+    expect(context.rotate).toHaveBeenCalledWith(Math.PI);
+    expect(context.drawImage).toHaveBeenCalledWith(
+      expect.objectContaining({ src: expect.stringContaining("banana.webp") }),
+      -13,
+      -13,
+      26,
+      26,
     );
     state.inSecretRoom = false;
     state.pipeSecretRoom = null;
 
     for (let frame = 0; frame < 4; frame += 1) {
-      state.worldTime = frame / 8;
+      state.elapsedSeconds = frame / 8;
+      state.reducedMotion = frame === 3;
       drawScene(context, 960, 540, state);
+      expect(context.translate).toHaveBeenCalledWith(
+        510,
+        312 + (frame === 3 ? 0 : Math.sin(frame / 2 + 9) * 2),
+      );
     }
     for (const [levelIndex] of LEVELS.entries()) {
       state.campaign.levelIndex = levelIndex;
@@ -930,16 +942,12 @@ test("draws approved standalone sprites at their natural aspect ratio", async ()
       "boat.webp",
       "brick.webp",
       "bubble.webp",
-      "coin.webp",
-      "coin-front.webp",
-      "coin-front-alt.webp",
-      "coin-side.webp",
+      "banana.webp",
       "cracked-brick.webp",
       "fire-flower.webp",
       "fireball.webp",
       "firebar.webp",
       "mushroom.webp",
-      "star-medallion.webp",
       "stone.webp",
       "cavern.webp",
       "fortress.webp",
@@ -1307,7 +1315,7 @@ test("renders only the large secret room with its exit pipe and collectible coin
     vi
       .mocked(context.drawImage)
       .mock.calls.some(([source]) =>
-        String((source as { src?: string }).src).includes("coin-front"),
+        String((source as { src?: string }).src).includes("banana.webp"),
       ) ||
     vi
       .mocked(context.fillRect)
@@ -2284,7 +2292,7 @@ test("types boss taunts at the same pace as the story intro", () => {
   );
 });
 
-test("preloads approved large-player sprites and never shows the old atlas while they load", async () => {
+test("preloads the shared player atlas and falls back while it loads", async () => {
   const images: Array<{ src: string }> = [];
   class FakeImage {
     complete = true;
@@ -2296,7 +2304,7 @@ test("preloads approved large-player sprites and never shows the old atlas while
     }
     set src(value: string) {
       this.source = value;
-      if (value.endsWith("large-idle-right.webp")) {
+      if (value.endsWith("player-atlas.webp")) {
         this.complete = false;
         this.naturalWidth = 0;
       }
@@ -2319,7 +2327,7 @@ test("preloads approved large-player sprites and never shows the old atlas while
     drawPlatformerScene(context, 960, 540, state);
 
     expect(
-      images.some((image) => image.src.endsWith("large-idle-left.webp")),
+      images.some((image) => image.src.endsWith("player-atlas.webp")),
     ).toBe(true);
     expect(
       vi
@@ -2785,7 +2793,8 @@ test("draws the large walking sprite sharply when moving left", async () => {
     naturalHeight = 220;
 
     set src(value: string) {
-      this.complete = value.includes("/player/approved/large-");
+      this.complete =
+        value.includes("player-walk-atlas") || value.includes("player-atlas");
     }
   }
   vi.stubGlobal("Image", PlayerImage);
@@ -2810,6 +2819,10 @@ test("draws the large walking sprite sharply when moving left", async () => {
     expect(context.scale).toHaveBeenCalledWith(-1, 1);
     expect(context.drawImage).toHaveBeenCalledWith(
       expect.any(PlayerImage),
+      211 / 3,
+      0,
+      314 * (211 / 3 / 432),
+      378 * (220 / 7 / 432),
       expect.any(Number),
       state.player.y - 12,
       expect.any(Number),
@@ -2826,5 +2839,66 @@ test("draws the large walking sprite sharply when moving left", async () => {
     expect(context.drawImage).toHaveBeenCalledTimes(4);
   } finally {
     vi.unstubAllGlobals();
+  }
+});
+
+test("a short muzzle flash follows the shot and respects reduced motion", () => {
+  class LoadedImage {
+    complete = true;
+    naturalWidth = 720;
+    naturalHeight = 270;
+  }
+  vi.stubGlobal("Image", LoadedImage);
+  resetSceneArtworkCache();
+  try {
+    const state = createGameState();
+    Object.assign(state.player, {
+      size: "fire",
+      height: 88,
+      grounded: true,
+      facing: -1,
+    });
+    state.lastShotTime = 1;
+    const x = state.player.x + 21 - (50 * 760) / 849;
+    const y = state.player.y - 12 + 100 * (281 / 849);
+    for (const [time, reduced, visible] of [
+      [1.03, false, true],
+      [1.03, true, false],
+      [1.07, false, false],
+    ] as const) {
+      state.worldTime = time;
+      state.reducedMotion = reduced;
+      const context = makeContext();
+      drawPlatformerScene(context, 960, 540, state);
+      const flash = vi
+        .mocked(context.fillRect)
+        .mock.calls.some(
+          ([left, top, w, h]) =>
+            Math.abs(left - x + 5) < 0.01 &&
+            Math.abs(top - y + 2) < 0.01 &&
+            w === 10 &&
+            h === 4,
+        );
+      expect(flash).toBe(visible);
+    }
+  } finally {
+    vi.unstubAllGlobals();
+    resetSceneArtworkCache();
+  }
+});
+
+test("the small hero keeps both feet planted throughout the crouch", async () => {
+  const { heroFrame } =
+    await import("../../client/games/ilsur-platformer/hero.js");
+  const { player } = createGameState();
+  Object.assign(player, { grounded: true, crouched: true, height: 42 });
+  for (const [seconds, height] of [
+    [0.01, 54],
+    [0.1, 44],
+  ] as const) {
+    player.crouchSeconds = seconds;
+    const frame = heroFrame(player, 0, false);
+    expect(frame.height).toBe(height);
+    expect(frame.y + frame.height).toBe(player.y + player.height);
   }
 });

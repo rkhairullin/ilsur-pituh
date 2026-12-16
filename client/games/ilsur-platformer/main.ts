@@ -181,14 +181,24 @@ if (
 
 const gameCanvas = canvas;
 const gameContext = context;
-const MAX_CANVAS_PIXEL_RATIO = 2;
+const MAX_DESKTOP_PIXEL_RATIO = 3;
 let canvasPixelRatio = 1;
 let pixelRatioQuery: MediaQueryList | undefined;
 function resizeCanvasForPixelRatio() {
   const devicePixelRatio = window.devicePixelRatio || 1;
+  // object-fit: cover scales by the larger dimension of the canvas box.
+  const highDensityDesktop =
+    devicePixelRatio > 1 && !window.matchMedia("(pointer: coarse)").matches;
+  const scale = highDensityDesktop
+    ? Math.max(
+        1,
+        (gameCanvas.clientWidth || VIEW_WIDTH) / VIEW_WIDTH,
+        (gameCanvas.clientHeight || VIEW_HEIGHT) / VIEW_HEIGHT,
+      )
+    : 1;
   const nextPixelRatio = Math.min(
-    Math.max(devicePixelRatio, 1),
-    MAX_CANVAS_PIXEL_RATIO,
+    Math.max(devicePixelRatio * scale, 1),
+    highDensityDesktop ? MAX_DESKTOP_PIXEL_RATIO : 2,
   );
   const width = Math.round(VIEW_WIDTH * nextPixelRatio);
   const height = Math.round(VIEW_HEIGHT * nextPixelRatio);
@@ -412,6 +422,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       game.campaign.status = "paused";
       game.campaign.remainingSeconds = 420;
       game.worldTime = 0;
+      game.elapsedSeconds = 0;
       golem.age = 0;
       golem.specialAttackSeconds = 0;
       golem.slamImpactSeconds = GOLEM_SLAM_IMPACT_SECONDS * 0.75;
@@ -701,6 +712,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
     freezeSceneAnimations() {
       game.campaign.status = "paused";
       game.worldTime = 0;
+      game.elapsedSeconds = 0;
       for (const enemy of [...game.enemies, ...game.defeatedEnemies])
         enemy.age = 0;
       drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);

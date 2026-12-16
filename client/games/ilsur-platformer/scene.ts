@@ -1,3 +1,4 @@
+import { heroFrame, heroSheets } from "./hero.js";
 import {
   FLAGPOLE_HEIGHT,
   GOLEM_SLAM_IMPACT_SECONDS,
@@ -29,13 +30,7 @@ type PipePart =
   | "bottom-left"
   | "bottom-center"
   | "bottom-right";
-type LargePlayerSprite =
-  | "player-large-idle-left"
-  | "player-large-idle-right"
-  | "player-large-walk-1"
-  | "player-large-walk-2";
 type StandaloneSprite =
-  | LargePlayerSprite
   | "walker"
   | "thrower"
   | "flyer"
@@ -72,17 +67,13 @@ type StandaloneSprite =
   | "boat"
   | "brick"
   | "bubble"
-  | "coin"
-  | "coin-front"
-  | "coin-front-alt"
-  | "coin-side"
+  | "banana"
   | "cracked-brick"
   | "fire-flower"
   | "fireball"
   | "firebar"
   | "mushroom"
   | "pipe"
-  | "star-medallion"
   | "stone"
   | "hanging-lantern"
   | "wall-lantern"
@@ -108,10 +99,19 @@ type StandaloneSprite =
   | "castle-water"
   | "castle-sky";
 
+// Choose one set before preloading so phones never fetch both resolutions.
+const retinaHero =
+  typeof window !== "undefined" &&
+  window.devicePixelRatio > 1 &&
+  !window.matchMedia?.("(pointer: coarse)")?.matches;
 const atlasUrls: Record<ArtAtlas, string> = {
-  player: new URL("./assets/art/player-atlas.webp", import.meta.url).href,
-  "player-walk": new URL("./assets/art/player-walk-atlas.webp", import.meta.url)
-    .href,
+  player: retinaHero
+    ? new URL("./assets/art/player-atlas-retina.webp", import.meta.url).href
+    : new URL("./assets/art/player-atlas.webp", import.meta.url).href,
+  "player-walk": retinaHero
+    ? new URL("./assets/art/player-walk-atlas-retina.webp", import.meta.url)
+        .href
+    : new URL("./assets/art/player-walk-atlas.webp", import.meta.url).href,
   enemies: new URL("./assets/art/enemy-atlas.webp", import.meta.url).href,
   items: new URL("./assets/art/item-atlas.webp", import.meta.url).href,
   castles: new URL("./assets/art/castle-atlas.webp", import.meta.url).href,
@@ -245,22 +245,6 @@ export const BOSS_EFFECT_URLS = {
   ).href,
 };
 const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
-  "player-large-idle-left": new URL(
-    "./assets/art/player/approved/large-idle-left.webp",
-    import.meta.url,
-  ).href,
-  "player-large-idle-right": new URL(
-    "./assets/art/player/approved/large-idle-right.webp",
-    import.meta.url,
-  ).href,
-  "player-large-walk-1": new URL(
-    "./assets/art/player/approved/large-walk-1.webp",
-    import.meta.url,
-  ).href,
-  "player-large-walk-2": new URL(
-    "./assets/art/player/approved/large-walk-2.webp",
-    import.meta.url,
-  ).href,
   walker: new URL("./assets/art/enemies/round-stomper.webp", import.meta.url)
     .href,
   thrower: new URL("./assets/art/enemies/thrower.webp", import.meta.url).href,
@@ -332,14 +316,7 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
   boat: new URL("./assets/art/items/boat.webp", import.meta.url).href,
   brick: new URL("./assets/art/items/brick.webp", import.meta.url).href,
   bubble: new URL("./assets/art/items/bubble.webp", import.meta.url).href,
-  coin: new URL("./assets/art/items/coin.webp", import.meta.url).href,
-  "coin-front": new URL("./assets/art/items/coin-front.webp", import.meta.url)
-    .href,
-  "coin-front-alt": new URL(
-    "./assets/art/items/coin-front-alt.webp",
-    import.meta.url,
-  ).href,
-  "coin-side": new URL("./assets/art/items/coin-side.webp", import.meta.url)
+  banana: new URL("../ilsur-lovit-chleny/assets/banana.webp", import.meta.url)
     .href,
   "cracked-brick": new URL(
     "./assets/art/items/cracked-brick.webp",
@@ -351,10 +328,6 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
   firebar: new URL("./assets/art/items/firebar.webp", import.meta.url).href,
   mushroom: new URL("./assets/art/items/mushroom.webp", import.meta.url).href,
   pipe: new URL("./assets/art/items/pipe.webp", import.meta.url).href,
-  "star-medallion": new URL(
-    "./assets/art/items/star-medallion.webp",
-    import.meta.url,
-  ).href,
   stone: new URL("./assets/art/items/stone.webp", import.meta.url).href,
   "hanging-lantern": new URL(
     "./assets/art/environment/dungeon/hanging-lantern.webp",
@@ -472,12 +445,6 @@ export const DUNGEON_ART_URLS: Record<string, string> = Object.fromEntries(
   ].map((name) => [name, standaloneSpriteUrls[name as StandaloneSprite]]),
 );
 const standaloneSpriteCache = new Map<StandaloneSprite, HTMLImageElement>();
-const largePlayerSpriteAspectRatios: Record<LargePlayerSprite, number> = {
-  "player-large-idle-left": 196 / 238,
-  "player-large-idle-right": 215 / 238,
-  "player-large-walk-1": 211 / 220,
-  "player-large-walk-2": 206 / 220,
-};
 const bossPoseSpriteUrls = Object.fromEntries(
   Object.entries(BOSS_POSE_URLS).flatMap(([type, poses]) =>
     Object.entries(poses).map(([pose, url]) => [`${type}-${pose}`, url!]),
@@ -581,6 +548,7 @@ export async function preloadSceneArtwork() {
       castles: atlasUrls.castles,
     }),
     preloadArtworkGroup(standaloneSpriteCache, {
+      banana: standaloneSpriteUrls.banana,
       boss: standaloneSpriteUrls.boss,
       "boss-meadow": standaloneSpriteUrls["boss-meadow"],
       "boss-dungeon": standaloneSpriteUrls["boss-dungeon"],
@@ -588,11 +556,6 @@ export async function preloadSceneArtwork() {
       "boss-mountains": standaloneSpriteUrls["boss-mountains"],
       "boss-sky": standaloneSpriteUrls["boss-sky"],
       "boss-final": standaloneSpriteUrls["boss-final"],
-      "player-large-idle-left": standaloneSpriteUrls["player-large-idle-left"],
-      "player-large-idle-right":
-        standaloneSpriteUrls["player-large-idle-right"],
-      "player-large-walk-1": standaloneSpriteUrls["player-large-walk-1"],
-      "player-large-walk-2": standaloneSpriteUrls["player-large-walk-2"],
     }),
     preloadArtworkGroup(bossPoseSpriteCache, bossPoseSpriteUrls),
   ]);
@@ -685,30 +648,7 @@ export function canvasCameraY(
 }
 
 const atlasContent = {
-  player: {
-    cellWidth: 256,
-    cellHeight: 256,
-    bounds: [
-      [70, 18, 115, 238],
-      [59, 18, 138, 238],
-      [30, 18, 196, 238],
-      [66, 18, 123, 238],
-      [52, 18, 152, 238],
-      [20, 18, 215, 238],
-    ],
-  },
-  "player-walk": {
-    cellWidth: 256,
-    cellHeight: 256,
-    bounds: [
-      [57, 18, 141, 238],
-      [49, 18, 157, 238],
-      [22, 18, 211, 238],
-      [53, 18, 149, 238],
-      [45, 18, 165, 238],
-      [25, 18, 206, 238],
-    ],
-  },
+  ...heroSheets,
   enemies: {
     cellWidth: 256,
     cellHeight: 512 / 3,
@@ -780,6 +720,24 @@ function getStandaloneSprite(name: StandaloneSprite) {
     standaloneSpriteCache.set(name, sprite);
   }
   return sprite.complete && sprite.naturalWidth > 0 ? sprite : undefined;
+}
+
+// Both collectible types use a 20 × 24 hit area. Only the image moves.
+function drawBanana(
+  context: CanvasRenderingContext2D,
+  coin: { x: number; y: number },
+  state: GameState,
+) {
+  const sprite = getStandaloneSprite("banana");
+  if (!sprite || typeof context.drawImage !== "function") return false;
+  const phase = state.elapsedSeconds * 4 + coin.x * 0.018;
+  const bob = state.reducedMotion ? 0 : Math.sin(phase) * 2;
+  context.save();
+  context.translate(coin.x + 10, coin.y + 12 + bob);
+  context.rotate(Math.PI);
+  context.drawImage(sprite, -13, -13, 26, 26);
+  context.restore();
+  return true;
 }
 
 function drawStandaloneSprite(
@@ -906,7 +864,7 @@ function drawAtlasRegion(
   const atlas = getAtlas(name);
   if (!atlas || typeof context.drawImage !== "function") return false;
   const wasSmoothingEnabled = context.imageSmoothingEnabled;
-  context.imageSmoothingEnabled = false;
+  context.imageSmoothingEnabled = name === "player" || name === "player-walk";
   context.drawImage(
     atlas,
     sourceX,
@@ -1120,87 +1078,41 @@ function drawPlayer(
   showDefeatEyes = false,
 ) {
   const player = state.player;
-  const playerColumn =
-    player.size === "fire" ? 2 : player.size === "large" ? 1 : 0;
-  const playerRow = player.facing === 1 ? 1 : 0;
   const walking =
     !state.reducedMotion &&
     player.grounded &&
     !player.crouched &&
     Math.abs(player.velocityX) > 10;
-  if (player.size === "large" && !player.crouched && !showDefeatEyes) {
-    const largeSprite: LargePlayerSprite = walking
-      ? Math.floor((state.worldTime * 14) / Math.PI) % 2 === 0
-        ? "player-large-walk-1"
-        : "player-large-walk-2"
-      : player.facing === 1
-        ? "player-large-idle-right"
-        : "player-large-idle-left";
-    context.save();
-    if (walking && player.facing === -1) {
-      context.translate(player.x * 2 + player.width, 0);
-      context.scale(-1, 1);
-    }
-    const sprite = getStandaloneSprite(largeSprite);
-    let drewLargePlayer = false;
-    if (sprite && typeof context.drawImage === "function") {
-      const spriteHeight = player.height + 12;
-      const spriteWidth =
-        largePlayerSpriteAspectRatios[largeSprite] * spriteHeight;
-      const wasSmoothingEnabled = context.imageSmoothingEnabled;
-      context.imageSmoothingEnabled = false;
-      context.drawImage(
-        sprite,
-        player.x - 9 + (player.width + 18 - spriteWidth) / 2,
-        player.y - 12,
-        spriteWidth,
-        spriteHeight,
-      );
-      context.imageSmoothingEnabled = wasSmoothingEnabled;
-      drewLargePlayer = true;
-    }
-    context.restore();
-    if (drewLargePlayer) return;
+  const frame = heroFrame(player, state.worldTime, state.reducedMotion);
+  context.save();
+  if (player.facing === -1) {
+    context.translate(player.x * 2 + player.width, 0);
+    context.scale(-1, 1);
   }
-  if (player.size !== "large" && walking && getAtlas("player-walk")) {
-    const walkFrame = Math.floor((state.worldTime * 14) / Math.PI) % 2;
-    context.save();
-    if (player.facing === -1) {
-      context.translate(player.x * 2 + player.width, 0);
-      context.scale(-1, 1);
+  const drawn = drawAtlasCell(
+    context,
+    frame.sheet,
+    frame.column,
+    frame.row,
+    3,
+    frame.rows,
+    frame.x,
+    frame.y,
+    frame.width,
+    frame.height,
+  );
+  context.restore();
+  if (drawn) {
+    if (
+      player.size === "fire" &&
+      !state.reducedMotion &&
+      state.worldTime - state.lastShotTime < 0.06
+    ) {
+      context.fillStyle = "#ffbe32";
+      context.fillRect(frame.muzzle.x - 5, frame.muzzle.y - 2, 10, 4);
+      context.fillStyle = "#fffbc0";
+      context.fillRect(frame.muzzle.x - 2, frame.muzzle.y - 4, 4, 8);
     }
-    const drewWalkingPlayer = drawAtlasCell(
-      context,
-      "player-walk",
-      playerColumn,
-      walkFrame,
-      3,
-      2,
-      player.x - 9,
-      player.y - 12,
-      player.width + 18,
-      player.height + 12,
-    );
-    context.restore();
-    if (drewWalkingPlayer) return;
-  }
-  if (
-    player.size !== "large" &&
-    drawAtlasCell(
-      context,
-      "player",
-      playerColumn,
-      playerRow,
-      3,
-      2,
-      player.x - 9,
-      player.y -
-        (player.crouched ? 2 : 12) +
-        (walking ? Math.sin(state.worldTime * 14) * 1.5 : 0),
-      player.width + 18,
-      player.height + (player.crouched ? 2 : 12),
-    )
-  ) {
     return;
   }
   const headHeight = player.crouched ? 20 : player.size === "small" ? 24 : 38;
@@ -3417,18 +3329,8 @@ export function drawPlatformerScene(
         state.cameraX,
       );
     }
-    for (const [index, coin] of room.coins.entries()) {
-      if (
-        drawStandaloneSprite(
-          context,
-          index % 2 === 0 ? "coin-front" : "coin-front-alt",
-          coin.x - 2,
-          coin.y - 2,
-          24,
-          28,
-        )
-      )
-        continue;
+    for (const coin of room.coins) {
+      if (drawBanana(context, coin, state)) continue;
       context.fillStyle = "#f4cb62";
       context.beginPath();
       context.ellipse(coin.x + 12, coin.y + 12, 9, 12, 0, 0, Math.PI * 2);
@@ -3760,32 +3662,7 @@ export function drawPlatformerScene(
   }
 
   for (const coin of state.coinPickups) {
-    const frame = Math.floor(state.worldTime * 8);
-    const coinSprite: StandaloneSprite =
-      level.palette === "boss"
-        ? "star-medallion"
-        : (["coin-side", "coin", "coin-front-alt", "coin-front"] as const)[
-            frame % 4
-          ]!;
-    if (drawStandaloneSprite(context, coinSprite, coin.x, coin.y - 2, 20, 28)) {
-      continue;
-    }
-    if (
-      drawAtlasRegion(
-        context,
-        "items",
-        384 + (frame % 3) * 64,
-        128,
-        64,
-        128,
-        coin.x,
-        coin.y - 2,
-        20,
-        28,
-      )
-    ) {
-      continue;
-    }
+    if (drawBanana(context, coin, state)) continue;
     context.fillStyle = "#f4cb62";
     context.fillRect(coin.x + 4, coin.y, 12, 24);
     context.fillStyle = "#fff7fc";
