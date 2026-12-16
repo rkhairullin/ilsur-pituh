@@ -77,6 +77,12 @@ test("standalone prehistory is removed and the play button is fixed", async ({
   page,
 }) => {
   await openGuide(page, { width: 844, height: 390 });
+  const catalogLink = page.getByRole("link", { name: "В каталог" });
+  await expect(catalogLink).toHaveCount(1);
+  await expect(catalogLink).toHaveAttribute("href", "/");
+  await expect(
+    page.locator(".guide-footer").getByRole("link", { name: "В каталог" }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("link", { name: "Посмотреть предысторию" }),
   ).toHaveCount(0);
