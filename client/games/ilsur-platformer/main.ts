@@ -422,6 +422,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       game.campaign.status = "paused";
       game.campaign.remainingSeconds = 420;
       game.worldTime = 0;
+      game.elapsedSeconds = 0;
       golem.age = 0;
       golem.specialAttackSeconds = 0;
       golem.slamImpactSeconds = GOLEM_SLAM_IMPACT_SECONDS * 0.75;
@@ -711,6 +712,7 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
     freezeSceneAnimations() {
       game.campaign.status = "paused";
       game.worldTime = 0;
+      game.elapsedSeconds = 0;
       for (const enemy of [...game.enemies, ...game.defeatedEnemies])
         enemy.age = 0;
       drawPlatformerScene(context, VIEW_WIDTH, VIEW_HEIGHT, game);

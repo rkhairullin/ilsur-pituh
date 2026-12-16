@@ -1364,7 +1364,7 @@ for (const [levelIndex, levelName, theme, pitX] of [
             ? 420
             : targetBoat.endsWith("boat-3")
               ? 600
-              : 280;
+              : 510;
         await page.clock.runFor(horizontalRun);
       } finally {
         await page.keyboard.up("ArrowRight");
