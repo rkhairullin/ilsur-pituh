@@ -2344,7 +2344,7 @@ test("preloads the shared player atlas and falls back while it loads", async () 
   }
 });
 
-test("preloads boss artwork and every player atlas before gameplay", async () => {
+test("preloads player atlases and defers boss poses until the encounter approaches", async () => {
   const sources: string[] = [];
   class ReadyImage {
     complete = true;
@@ -2361,18 +2361,29 @@ test("preloads boss artwork and every player atlas before gameplay", async () =>
   try {
     await preloadSceneArtwork();
 
-    for (const boss of [
-      "meadow",
-      "dungeon",
-      "water",
-      "mountains",
-      "sky",
-      "final",
-    ]) {
-      expect(sources.some((source) => source.endsWith(`${boss}.webp`))).toBe(
-        true,
-      );
-    }
+    expect(
+      sources.some(
+        (url) => url.includes("/bosses/") || url.includes("castle-atlas"),
+      ),
+    ).toBe(false);
+    const state = createGameState();
+    const boss = state.enemies.find((e) => e.kind === "boss")!;
+    const draw = () => drawPlatformerScene(makeContext(), 960, 540, state);
+    draw();
+    expect(sources.filter((url) => url.includes("/scenery/"))).toHaveLength(5);
+    const poses = () => sources.filter((url) => url.includes("/poses/"));
+    expect(poses()).toEqual([]);
+    expect(
+      sources
+        .filter((url) => url.includes("/scenery/"))
+        .every((url) => /meadow|sun/.test(url)),
+    ).toBe(true);
+    state.cameraX = boss.x - 960 * 3 + 1;
+    draw();
+    expect(poses()).toHaveLength(3);
+    expect(poses().every((url) => url.includes("meadow-"))).toBe(true);
+    draw();
+    expect(poses()).toHaveLength(3);
     expect(sources.some((source) => source.endsWith("player-atlas.webp"))).toBe(
       true,
     );
@@ -2987,5 +2998,41 @@ test("snowman raises the throwing arm on the player's side before release", () =
     state.player.x = playerX;
     drawPlatformerScene(ctx, 960, 540, state);
     expect(ctx.fillRect).toHaveBeenCalledWith(handX, 19, 4, 5);
+  }
+});
+
+test("meadow and reef artwork stays fixed in world space with no consecutive repeats", () => {
+  class ReadyImage {
+    complete = true;
+    naturalWidth = 400;
+    naturalHeight = 160;
+    src = "";
+  }
+  vi.stubGlobal("Image", ReadyImage);
+  resetSceneArtworkCache();
+  try {
+    for (const levelIndex of [0, 2]) {
+      const state = createGameState(0, { levelIndex, checkpointIndex: 0 });
+      const palette = LEVELS[levelIndex]!.palette;
+      const seen = new Map<number, string>();
+      for (const x of [0, 1860, 3720, 5580, 7440, 5580, 0]) {
+        const ctx = makeContext();
+        state.cameraX = x;
+        drawPlatformerScene(ctx, 960, 540, state);
+        for (const [img, left] of vi.mocked(ctx.drawImage).mock.calls) {
+          const src = (img as HTMLImageElement).src;
+          if (!src?.includes("/scenery/" + palette + "-")) continue;
+          if (seen.has(left)) expect(src).toBe(seen.get(left));
+          seen.set(left, src);
+        }
+      }
+      expect(new Set(seen.values()).size).toBe(3);
+      expect(seen.size).toBeGreaterThan(12);
+      for (const [left, src] of seen)
+        expect(seen.get(left + 620)).not.toBe(src);
+    }
+  } finally {
+    vi.unstubAllGlobals();
+    resetSceneArtworkCache();
   }
 });

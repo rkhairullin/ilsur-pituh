@@ -1,7 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { GAME_ACTIONS } from "../../client/games/ilsur-platformer/input.js";
 import { LEVELS } from "../../client/games/ilsur-platformer/campaign.js";
-import { BOSS_POSE_URLS } from "../../client/games/ilsur-platformer/scene.js";
 import { BOSS_DESIGNS } from "../../client/games/ilsur-platformer/bosses.js";
 
 class Element extends EventTarget {
@@ -617,11 +616,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
   }
   vi.stubGlobal("Image", TestImage);
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
-  const bossPoseCount = Object.values(BOSS_POSE_URLS).reduce(
-    (count, poses) => count + Object.keys(poses).length,
-    0,
-  );
-  expect(decodedImages).toBe(13 + bossPoseCount);
+  expect(decodedImages).toBe(5); // Four shared atlases and the collectible.
   const loadedImageCount = decodedImages;
   await e2eWindow.__ilsurE2E!.startAtBossCheckpoint(1, true);
   expect(decodedImages).toBe(loadedImageCount * 2);

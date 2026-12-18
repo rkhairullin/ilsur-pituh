@@ -1570,7 +1570,7 @@ test("@visual shows the meadow rainbow on desktop and landscape phone", async ({
     await expect
       .poll(async () => {
         const [red, green, blue] = await sunCenterPixel();
-        return red! > 220 && green! > 170 && blue! > 100;
+        return red! > 220 && green! > 170 && blue! < 95;
       })
       .toBe(true);
   }
@@ -3888,4 +3888,43 @@ test("cannon barrel recoils at release and returns to its full length", async ({
   expect(Number(await scene.getAttribute("data-barrel"))).toBeGreaterThan(
     recoil + 1,
   );
+});
+
+test("landscape phone loads scenery by level and reuses the hills", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const images: string[] = [];
+  page.on("response", (response) => {
+    const filename = response.url().split("/").pop()!;
+    if (filename.endsWith(".webp") && response.ok()) images.push(filename);
+  });
+  await page.request.post("/login", {
+    form: { nickname: "Игрок холмов", password: "browser-test-password" },
+  });
+  await page.goto("/ilsur-platformer/");
+  const start = async (level: number) =>
+    page.evaluate(
+      (i) => window.__ilsurE2E!.startAtLevel(i, true, 0, false),
+      level,
+    );
+  await start(0);
+  const hills = () => images.filter((name) => /^meadow-[abc]-/.test(name));
+  await expect
+    .poll(() => new Set(hills().map((name) => name.slice(0, 8))).size)
+    .toBe(3);
+  expect(
+    images.some((name) =>
+      /^(ground-(dungeon|water|mountains|boss)|water-[abc]|secret|snowman|rainbow)-|-(attack|hurt|defeated)-/.test(
+        name,
+      ),
+    ),
+  ).toBe(false);
+  await start(2);
+  await expect
+    .poll(() => images.filter((name) => /^water-[abc]-/.test(name)).length)
+    .toBe(3);
+  await start(0);
+  await expect(page.locator("#level-name")).toHaveText("Луга");
+  expect(hills()).toHaveLength(3);
 });
