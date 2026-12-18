@@ -235,6 +235,7 @@ test("restart after defeat starts a fresh game loop", async () => {
   lostMaze.circle = 4;
   lostMaze.level = 6;
   const elements = new Map([
+    [".game-loading", new Element()],
     ["#field", field],
     ["#caught", new Element()],
     ["#lives", new Element()],
@@ -355,6 +356,7 @@ test("renders four distinct enemy heads on the final map", async () => {
     },
   ];
   const elements = new Map([
+    [".game-loading", new Element()],
     ["#field", field],
     ["#caught", new Element()],
     ["#lives", new Element()],

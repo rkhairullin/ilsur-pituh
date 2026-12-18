@@ -247,5 +247,5 @@ function frame() {
   if (maze.status === "playing") scheduleFrame(stepMsForCircle(maze.circle));
 }
 startFrames();
-const loadingScreen = document.querySelector<HTMLElement>(".game-loading");
-if (loadingScreen) loadingScreen.hidden = true;
+const loadingScreen = document.querySelector<HTMLElement>(".game-loading")!;
+loadingScreen.hidden = true;
