@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Ильсур — Прайд-блоки</title>
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="preload" href="./tiles.webp" as="image" />
+    <script type="module" src="../../shared/start-game.ts"></script>
+  </head>
+  <body>
+    <div class="game-loading" role="status" hidden>
+      <strong>Прайд-блоки</strong><span id="stage">Загружаем игру…</span>
+    </div>
+    <article>
+      <nav><a href="/">← Каталог</a><a href="/pride/rating">Рейтинг ↗</a></nav>
+      <img src="/catalog/pride.webp" alt="Радужные фигуры Ильсура" />
+      <h1>Прайд-блоки</h1>
+      <p>
+        Ильсур, подвинься! На танцполе ещё десять петухов. Заполняй ряды без
+        дырок, чтобы они исчезли. Если новая фигура не помещается сверху,
+        вечеринка окончена.
+      </p>
+      <a class="play" data-start-game href="/pride/">На танцпол!</a>
+      <h2>Как играть</h2>
+      <p><b>← →</b> Двигай фигуру. Удерживай стрелку, чтобы доехать до края.</p>
+      <p>
+        <b>↓</b> Ускоряй падение. <b>↻</b> Поворачивай по часовой стрелке.
+        Полупрозрачная тень покажет место посадки.
+      </p>
+      <p>
+        На клавиатуре работают стрелки. ↑ для поворота, пробел для мгновенного
+        сброса, Esc для паузы.
+      </p>
+      <h2>Как попасть в топ</h2>
+      <p>
+        За 1, 2, 3 или 4 линии сразу получишь 100, 300, 500 или 800 очков.
+        Умножай их на номер уровня. Каждые 10 линий скорость растёт. В рейтинг
+        идёт лучшая партия.
+      </p>
+    </article>
+  </body>
+</html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Ильсур — Прайд-блоки</title>
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="preload" href="./tiles.webp" as="image" />
+  </head>
+  <body class="game">
+    <div class="game-loading" role="status">
+      <strong>Прайд-блоки</strong><span id="stage">Загружаем игру…</span>
+    </div>
+    <main>
+      <header>
+        <button id="audio" aria-label="Музыка">♫</button>
+        <div>Очки<strong id="score">0</strong></div>
+        <div>Линии<strong id="lines">0</strong></div>
+        <div>Уровень<strong id="level">1</strong></div>
+        <canvas
+          id="next"
+          width="384"
+          height="192"
+          aria-label="Следующая фигура"
+        ></canvas
+        ><button id="pause" aria-label="Пауза">Ⅱ</button>
+      </header>
+      <section>
+        <canvas
+          id="field"
+          width="1280"
+          height="2560"
+          aria-label="Игровое поле"
+        ></canvas
+        ><output></output>
+        <aside>
+          <div class="sticker"></div>
+          <h1>Прайд-блоки</h1>
+          <p id="status">Загружаем фигуры…</p>
+          <button class="play" disabled>Играть</button
+          ><button id="retry" hidden>Повторить отправку</button>
+          <nav>
+            <a href="/pride/instructions">Правила</a
+            ><a href="/pride/rating">Рейтинг</a>
+          </nav>
+          <a href="/">В каталог</a>
+        </aside>
+      </section>
+      <footer>
+        <button aria-label="Влево" data-key="ArrowLeft">←</button
+        ><button aria-label="Вниз" data-key="ArrowDown">↓</button
+        ><button aria-label="Вправо" data-key="ArrowRight">→</button
+        ><button aria-label="Поворот" data-key="ArrowUp">↻</button>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

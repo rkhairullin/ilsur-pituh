@@ -838,3 +838,33 @@ test("protects the current platformer guide and removes the standalone prehistor
     ).statusCode,
   ).toBe(404);
 });
+
+test("pride pages require login and ranks use lines and score", async () => {
+  const app = makeApp();
+  const cookie = String(
+    (await enter(app, "Диско")).headers["set-cookie"],
+  ).split(";")[0]!;
+  for (const url of ["/pride/", "/pride/instructions"]) {
+    expect((await app.inject(url)).headers.location).toBe(
+      "/login?returnTo=" + encodeURIComponent(url),
+    );
+    expect((await app.inject({ url, headers: { cookie } })).statusCode).toBe(
+      200,
+    );
+  }
+  const post = (payload: object) =>
+    app.inject({
+      method: "POST",
+      url: "/api/games/pride/rounds/12345678-1234-1234-1234-123456789abc",
+      headers: { cookie },
+      payload,
+    });
+  expect((await post({})).statusCode).toBe(204);
+  for (const score of [0, 101, 900])
+    expect((await post({ score, caught: 4 })).statusCode).toBe(400);
+  expect((await post({ score: 800, caught: 4 })).statusCode).toBe(204);
+  const html = (await app.inject({ url: "/pride/rating", headers: { cookie } }))
+    .body;
+  expect(html).toContain("Диско · Очков: 800 · Линий: 4");
+  expect(html).not.toContain("Членов");
+});

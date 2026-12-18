@@ -15,7 +15,12 @@ function gate() {
   return { promise, resolve };
 }
 
-for (const game of ["ilsur-platformer", "packman", "ilsur-lovit-chleny"]) {
+for (const game of [
+  "pride",
+  "ilsur-platformer",
+  "packman",
+  "ilsur-lovit-chleny",
+]) {
   test(`loading during navigation and script download for ${game}`, async ({
     page,
   }) => {
@@ -26,8 +31,10 @@ for (const game of ["ilsur-platformer", "packman", "ilsur-lovit-chleny"]) {
       },
     });
     await page.goto(`/${game}/instructions`);
-    const start = page.getByRole("link", { name: "Начать петушить" });
-    const loading = page.getByText("Загружаем игру…");
+    const start = page.getByRole("link", {
+      name: game === "pride" ? "На танцпол!" : "Начать петушить",
+    });
+    const loading = page.locator(".game-loading");
     const scripts = gate();
     const feedback = gate();
     await page.exposeFunction("feedbackVisible", feedback.resolve);

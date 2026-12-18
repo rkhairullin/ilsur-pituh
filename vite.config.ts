@@ -8,6 +8,8 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: [
+        "pride/index.html",
+        "pride/instructions.html",
         "ilsur-lovit-chleny/index.html",
         "ilsur-lovit-chleny/instructions.html",
         "packman/index.html",

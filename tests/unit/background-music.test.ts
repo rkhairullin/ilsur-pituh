@@ -84,3 +84,19 @@ test("an empty playlist is silent and a rejected play can be retried", async () 
   music.start();
   expect(audio[0]!.play).toHaveBeenCalledTimes(5);
 });
+
+test.each(["canplay", "error"])(
+  "silent preload reuses audio after %s",
+  async (event) => {
+    await setup([]).music.preload();
+    const { music, audio } = setup(["first", "second"]);
+    const ready = music.preload();
+    expect(audio.map((a) => a.src)).toEqual(["first", "second"]);
+    expect(audio[0]!.play).not.toHaveBeenCalled();
+    audio[0]!.dispatchEvent(new Event(event));
+    await ready;
+    music.start();
+    expect(audio[0]!.play).toHaveBeenCalledOnce();
+    expect(audio).toHaveLength(2);
+  },
+);
