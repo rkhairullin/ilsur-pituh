@@ -1718,23 +1718,44 @@ test("draws one rainbow above the middle of the meadow route", () => {
   state.cameraX = 6700;
   state.player.x = state.cameraX + 140;
 
+  const colors: string[] = [];
+  vi.mocked(context.stroke).mockImplementation(() => {
+    const lastEllipse = vi.mocked(context.ellipse).mock.lastCall;
+    if (lastEllipse?.[0] === 7400 && lastEllipse[1] === 450)
+      colors.push(String(context.strokeStyle));
+  });
   drawPlatformerScene(context, 960, 540, state);
 
   const rainbowArcs = vi
-    .mocked(context.arc)
+    .mocked(context.ellipse)
     .mock.calls.filter(([x, y]) => x === 7400 && y === 450);
-  expect(rainbowArcs).toHaveLength(7);
-  expect(rainbowArcs.map(([, , radius]) => radius)).toEqual([
-    260, 242, 224, 206, 188, 170, 152,
+  expect(colors).toEqual([
+    "#e40303",
+    "#ff8c00",
+    "#ffed00",
+    "#008026",
+    "#004dff",
+    "#750787",
+  ]);
+  expect(rainbowArcs).toHaveLength(6);
+  expect(rainbowArcs.map(([, , rx, ry]) => [rx, ry])).toEqual([
+    [180, 232],
+    [162, 214],
+    [144, 196],
+    [126, 178],
+    [108, 160],
+    [90, 142],
   ]);
   const firebar = LEVELS[0]!.fireHazards.find((hazard) => hazard.x === 6800)!;
-  expect(7400 - 260).toBeGreaterThan(firebar.x + firebar.length);
+  expect(7400 - 189).toBeGreaterThan(firebar.x + firebar.length);
 
   state.campaign.levelIndex = 2;
-  vi.mocked(context.arc).mockClear();
+  vi.mocked(context.ellipse).mockClear();
   drawPlatformerScene(context, 960, 540, state);
   expect(
-    vi.mocked(context.arc).mock.calls.some(([x, y]) => x === 7400 && y === 450),
+    vi
+      .mocked(context.ellipse)
+      .mock.calls.some(([x, y]) => x === 7400 && y === 450),
   ).toBe(false);
 });
 
