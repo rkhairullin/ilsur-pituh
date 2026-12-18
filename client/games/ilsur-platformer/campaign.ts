@@ -1616,10 +1616,7 @@ const CAMPAIGN_LEVELS: LevelDefinition[] = [
       { x: 1080, y: 330, width: 240, height: 22 },
       ...createStairs(2500, groundY, 4, 92, 32),
       { x: 5000, y: 370, width: 210, height: 22 },
-      // A two-step route lets the small player climb over the tall pipe
-      // beside the brick cluster without breaking any bricks.
       { x: 4330, y: 370, width: 140, height: 22 },
-      { x: 4480, y: 286, width: 160, height: 22 },
       { x: 7200, y: 320, width: 220, height: 22 },
       ...createStairs(8500, groundY, 5, 90, 36),
       { x: 9400, y: 350, width: 280, height: 22 },
