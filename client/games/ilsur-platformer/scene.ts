@@ -1608,6 +1608,11 @@ function drawSnowman(
 
   const reach = reducedMotion ? Number(enemy.windupSeconds > 0) : swing(enemy);
   for (const side of [-1, 1]) {
+    if (reach === 0) {
+      pixel(context, 20 + side * 19, 32, 8, 4, "#684735");
+      pixel(context, 22 + side * 19, 29, 4, 5, "#684735");
+      continue;
+    }
     const lift = side === enemy.direction ? reach * 10 : reach * 3;
     for (let i = 0; i < 4; i++) {
       pixel(
@@ -3785,8 +3790,6 @@ export function drawPlatformerScene(
           spriteWidth,
           spriteHeight,
           "bottom",
-          "contain",
-          moving,
         );
         context.restore();
         context.fillStyle = "#d79a58";

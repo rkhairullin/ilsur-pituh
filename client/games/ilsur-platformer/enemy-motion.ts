@@ -17,10 +17,50 @@ export function swing(enemy: Enemy) {
   return -(enemy.shotRecovery ?? 0) / SHOT_RECOVERY;
 }
 
+// Applying a canvas filter per strip forces Chromium to process the entire
+// source repeatedly. Composite the moving parts first and filter once.
+let layer: CanvasRenderingContext2D | undefined;
+
+export function drawMovingSprite(
+  ctx: CanvasRenderingContext2D,
+  sprite: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  e: Enemy,
+) {
+  if (ctx.filter && ctx.filter !== "none" && ctx.canvas) {
+    layer ??= ctx.canvas.ownerDocument
+      .createElement("canvas")
+      .getContext("2d")!;
+    const width = Math.ceil(w * 2),
+      height = Math.ceil(h * 2);
+    if (layer.canvas.width < width) layer.canvas.width = width;
+    if (layer.canvas.height < height) layer.canvas.height = height;
+    layer.clearRect(0, 0, width, height);
+    layer.imageSmoothingEnabled = false;
+    const left = Math.floor(w / 2),
+      top = Math.floor(h / 2);
+    drawParts(layer, sprite, left, top, w, h, e);
+    ctx.drawImage(
+      layer.canvas,
+      0,
+      0,
+      width,
+      height,
+      x - left,
+      y - top,
+      width,
+      height,
+    );
+  } else drawParts(ctx, sprite, x, y, w, h, e);
+}
+
 // Coordinates are fractions of the fitted artwork, before facing is applied.
 // Adjacent strips share boundaries. Only move parallel to the cut so the
 // silhouette stays connected, including on fractional camera positions.
-export function drawMovingSprite(
+function drawParts(
   ctx: CanvasRenderingContext2D,
   sprite: HTMLImageElement,
   x: number,

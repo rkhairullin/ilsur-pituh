@@ -90,3 +90,45 @@ test("special attacks lift the golem's fists, compress on landing and tilt airbo
   const rat = actors.get("rat")!;
   expect(frame({ ...rat, grounded: false })).not.toEqual(frame(rat));
 });
+
+test("applies the boss colour filter once per frame and reuses the layer", () => {
+  const layer = {
+    canvas: { width: 1, height: 1 },
+    clearRect: vi.fn(),
+    drawImage: vi.fn(),
+    imageSmoothingEnabled: true,
+  };
+  const createElement = vi.fn(() => ({ getContext: () => layer }));
+  const ctx = {
+    filter: "sepia(1)",
+    canvas: { ownerDocument: { createElement } },
+    drawImage: vi.fn(),
+  };
+  const boss = actors.get("meadow")!;
+  for (const age of [0.1, 0.2]) {
+    drawMovingSprite(
+      ctx as unknown as CanvasRenderingContext2D,
+      { naturalWidth: 1255, naturalHeight: 979 } as HTMLImageElement,
+      200,
+      100,
+      160,
+      120,
+      { ...boss, age },
+    );
+  }
+  expect(createElement).toHaveBeenCalledTimes(1);
+  expect(layer.clearRect).toHaveBeenCalledTimes(2);
+  expect(layer.drawImage.mock.calls.length).toBeGreaterThan(2);
+  expect(ctx.drawImage).toHaveBeenCalledTimes(2);
+  expect(ctx.drawImage).toHaveBeenCalledWith(
+    layer.canvas,
+    0,
+    0,
+    320,
+    240,
+    120,
+    40,
+    320,
+    240,
+  );
+});
