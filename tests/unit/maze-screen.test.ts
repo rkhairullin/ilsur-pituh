@@ -73,6 +73,7 @@ test("renders play, pointer input and a fresh round", async () => {
   down.dataset.direction = "down";
   const elements = new Map([
     ["#field", field],
+    [".game-loading", new Element()],
     ["#caught", score],
     ["#lives", lives],
     ["#level", level],
@@ -116,6 +117,7 @@ test("renders play, pointer input and a fresh round", async () => {
   vi.stubGlobal("crypto", cryptoMock);
   vi.stubGlobal("fetch", fetchMock);
   await import("../../client/games/packman/main.js");
+  expect(elements.get(".game-loading")!.hidden).toBe(true);
 
   const player = () =>
     field.children.findIndex(({ dataset }) => dataset.tile === "player");

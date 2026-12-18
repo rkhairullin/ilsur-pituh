@@ -154,6 +154,7 @@ async function mount(
     ["#resume", new Button("resume")],
     ["#restart", new Button("restart")],
     ["#catalog", new Element()],
+    [".game-loading", new Element()],
     ...(introRoot ? ([["#story-intro", introRoot]] as const) : []),
     ...(finaleRoot ? ([["#platformer-finale", finaleRoot]] as const) : []),
   ] as const);
@@ -672,6 +673,7 @@ test("exposes boss checkpoint startup only in the E2E build", async () => {
 
 test("wires intro music changes and completion back into the game", async () => {
   const harness = await mount({ intro: true });
+  expect(harness.elements.get(".game-loading")!.hidden).toBe(true);
   const root = harness.elements.get("#story-intro")!;
   const next = root.children.get("#intro-next")!;
   const skip = root.children.get("#intro-skip")!;

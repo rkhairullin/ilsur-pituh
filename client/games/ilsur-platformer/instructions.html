@@ -10,8 +10,11 @@
     <meta name="color-scheme" content="dark" />
     <title>Как играть — Ильсур — Питушарио</title>
     <link rel="stylesheet" href="./instructions.css" />
+    <link rel="stylesheet" href="../../shared/loading.css" />
+    <script type="module" src="../../shared/start-game.ts"></script>
   </head>
   <body>
+    <div class="game-loading" role="status" hidden>Загружаем игру…</div>
     <main class="guide">
       <header class="guide__hero">
         <a class="back" href="/">← В каталог</a>
@@ -419,7 +422,7 @@
       </div>
     </main>
     <footer class="guide-footer">
-      <a class="button button--play" href="/ilsur-platformer/"
+      <a class="button button--play" data-start-game href="/ilsur-platformer/"
         >Начать петушить</a
       >
     </footer>

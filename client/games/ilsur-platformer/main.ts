@@ -258,8 +258,10 @@ const input = createInputState();
 const touchPointers = new Map<number, HTMLButtonElement>();
 let game = createGameState();
 let sceneArtworkLoaded = false;
+const loadingScreen = document.querySelector<HTMLElement>(".game-loading");
 const sceneArtworkReady = preloadSceneArtwork().then(() => {
   sceneArtworkLoaded = true;
+  if (loadingScreen) loadingScreen.hidden = true;
 });
 const finalePreviewRequested = new URLSearchParams(
   window.location?.search ?? "",
@@ -271,9 +273,13 @@ const storyIntro =
     ? createPlatformerIntro(
         introRoot,
         (track) => platformerMusic.setTrack(track),
-        () => clearHeldInput(),
+        () => {
+          clearHeldInput();
+          if (loadingScreen) loadingScreen.hidden = sceneArtworkLoaded;
+        },
       )
     : { isActive: false, skip: () => undefined };
+if (loadingScreen && storyIntro.isActive) loadingScreen.hidden = true;
 const finaleRoot = document.querySelector<HTMLElement>("#platformer-finale");
 const platformerFinale = finaleRoot
   ? createPlatformerFinale(

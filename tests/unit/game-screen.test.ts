@@ -58,6 +58,7 @@ async function mount(
   const elements = new Map(
     [
       ".game",
+      ".game-loading",
       ".hud",
       ".arena",
       "#pause",
@@ -222,6 +223,7 @@ afterEach(() => {
 test("keyboard and pointer navigation share the same displayed position", async () => {
   const { elements, lane, window, drawing } = await mount();
   const game = elements.get(".game")!;
+  expect(elements.get(".game-loading")!.hidden).toBe(true);
   expect(game.dataset.position).toBe("center");
   expect(drawing.fillText).toHaveBeenLastCalledWith("🐓", 600, 270);
   for (const [code, modifiers] of [
