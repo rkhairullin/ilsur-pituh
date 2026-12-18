@@ -302,3 +302,14 @@ test("handles blocked storage, browser defaults, and stopping active sounds", ()
     ),
   ).not.toThrow();
 });
+
+test("a touch release can unlock effects while an earlier resume is pending", async () => {
+  const p = setup({ state: "suspended", staySuspended: true });
+  p.sound.play("jump");
+  vi.mocked(p.context().resume).mockImplementationOnce(async () => {
+    Object.assign(p.context(), { state: "running" });
+  });
+  p.sound.activate(true);
+  await Promise.resolve();
+  expect(p.tones).toHaveLength(2);
+});

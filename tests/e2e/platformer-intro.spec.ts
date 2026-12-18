@@ -349,3 +349,56 @@ for (const viewport of [
     );
   });
 }
+
+test("intro requests music before any input", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.AudioContext = class extends AudioContext {
+      override get state(): AudioContextState {
+        return "running";
+      }
+      override createOscillator() {
+        document.documentElement.dataset.audioRequested = "true";
+        return super.createOscillator();
+      }
+    };
+  });
+  await openIntro(page, { width: 844, height: 390 });
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-audio-requested",
+    "true",
+  );
+});
+
+test.describe("mobile audio", () => {
+  test.use({ hasTouch: true });
+  test("intro retries blocked autoplay on touch release", async ({ page }) => {
+    await page.addInitScript(() => {
+      let unlocked = false;
+      window.addEventListener(
+        "touchend",
+        () => {
+          unlocked = true;
+        },
+        true,
+      );
+      window.AudioContext = class extends AudioContext {
+        override get state(): AudioContextState {
+          return unlocked ? "running" : "suspended";
+        }
+        override async resume() {
+          throw new Error("gesture required");
+        }
+        override createOscillator() {
+          document.documentElement.dataset.introNotes = "scheduled";
+          return super.createOscillator();
+        }
+      };
+    });
+    await openIntro(page, { width: 844, height: 390 });
+    const root = page.locator("html");
+    await root.dispatchEvent("pointerdown");
+    await expect(root).not.toHaveAttribute("data-intro-notes", "scheduled");
+    await page.touchscreen.tap(120, 120);
+    await expect(root).toHaveAttribute("data-intro-notes", "scheduled");
+  });
+});

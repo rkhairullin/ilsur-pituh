@@ -264,10 +264,12 @@ test("manual pause and automatic pause clear input and restore focus", async () 
   const pause = elements.get("#pause")!;
   const resume = elements.get("#resume")!;
   const overlay = elements.get("#paused")!;
+  fire(window, "touchend");
   expect(pause.focus).not.toHaveBeenCalled();
   fire(window, "keydown", { code: "Escape", repeat: true });
   expect(overlay.hidden).toBe(true);
   fire(pause, "click");
+  fire(window, "touchend");
   expect(overlay.hidden).toBe(false);
   expect(resume.focus).toHaveBeenCalled();
   expect(elements.get(".arena")!.inert).toBe(true);
