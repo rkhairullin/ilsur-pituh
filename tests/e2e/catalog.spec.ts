@@ -122,7 +122,7 @@ for (const viewport of [
       ).toBeVisible();
       await expect(
         page.getByRole("img", {
-          name: "Скриншот игрового экрана во время полёта банана",
+          name: "Ильсур в красных перьях ловит бананы из диско-пушки",
         }),
       ).toHaveJSProperty("naturalWidth", 1200);
       await expect(

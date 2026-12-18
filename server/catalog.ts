@@ -13,8 +13,8 @@ export const games: GameCard[] = [
   {
     title: "Ильсур ловит члены",
     href: "/ilsur-lovit-chleny/",
-    image: "/catalog/game-preview.webp",
-    imageAlt: "Скриншот игрового экрана во время полёта банана",
+    image: "/catalog/disco-cover.webp",
+    imageAlt: "Ильсур в красных перьях ловит бананы из диско-пушки",
     description:
       "Диско-пушки палят членами, а у Ильсура опять руки заняты. Помоги ему поймать их ртом, держи темп и докажи, что у Ильсура глубокая глотка",
     id: "ilsur-lovit-chleny",
@@ -22,7 +22,7 @@ export const games: GameCard[] = [
   {
     title: "Ильсур-Пакман-Членоед",
     href: "/packman/",
-    image: "/catalog/packman-preview.webp",
+    image: "/catalog/packman-cover.webp",
     imageAlt: "Ильсур и радужные петухи в лабиринте",
     description:
       "Ильсур мчит по радужному лабиринту, собирает члены и ускользает от четырёх очень разных поклонников",
