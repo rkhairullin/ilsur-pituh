@@ -92,7 +92,7 @@ for (const viewport of [
   });
 }
 
-test("preloads boss and player sprites during the opening story", async ({
+test("loads the opening scene first and requests boss poses near their arena", async ({
   page,
 }) => {
   const requestedArt: string[] = [];
@@ -107,10 +107,8 @@ test("preloads boss and player sprites during the opening story", async ({
 
   for (const sprite of [
     "meadow",
-    "dungeon",
-    "water",
-    "mountains",
-    "sky",
+    "ground-meadow",
+    "sun",
     "final",
     "player-atlas",
     "player-walk-atlas",
@@ -122,6 +120,18 @@ test("preloads boss and player sprites during the opening story", async ({
       `${sprite} was not requested: ${requestedArt.join(", ")}`,
     ).toBe(true);
   }
+  const poses = () =>
+    requestedArt.filter((name) =>
+      /-(attack|dive|hurt|defeated|windup)-/.test(name),
+    );
+  expect(poses()).toEqual([]);
+  expect(
+    requestedArt.filter((name) => /^(dungeon|water|mountains|sky)-/.test(name)),
+  ).toEqual([]);
+  await page.getByRole("button", { name: "Пропустить" }).click();
+  await page.evaluate(() => window.__ilsurE2E!.startAtBossCheckpoint(1, true));
+  await expect.poll(poses).toHaveLength(5);
+  expect(poses().every((name) => name.startsWith("dungeon-"))).toBe(true);
 });
 
 test("plays the walk, wedding, storm and rescue dialogue in order", async ({

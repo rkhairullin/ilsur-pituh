@@ -32,6 +32,24 @@ type PipePart =
   | "bottom-center"
   | "bottom-right";
 type StandaloneSprite =
+  | "scene-boss"
+  | "scene-dungeon"
+  | "scene-ground-boss"
+  | "scene-ground-dungeon"
+  | "scene-ground-meadow"
+  | "scene-ground-mountains"
+  | "scene-ground-water"
+  | "scene-meadow-a"
+  | "scene-meadow-b"
+  | "scene-meadow-c"
+  | "scene-rainbow"
+  | "scene-rock"
+  | "scene-secret"
+  | "scene-snowman"
+  | "scene-sun"
+  | "scene-water-a"
+  | "scene-water-b"
+  | "scene-water-c"
   | "walker"
   | "thrower"
   | "flyer"
@@ -246,6 +264,58 @@ export const BOSS_EFFECT_URLS = {
   ).href,
 };
 const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
+  "scene-boss": new URL("./assets/art/scenery/boss.webp", import.meta.url).href,
+  "scene-dungeon": new URL("./assets/art/scenery/dungeon.webp", import.meta.url)
+    .href,
+  "scene-ground-boss": new URL(
+    "./assets/art/scenery/ground-boss.webp",
+    import.meta.url,
+  ).href,
+  "scene-ground-dungeon": new URL(
+    "./assets/art/scenery/ground-dungeon.webp",
+    import.meta.url,
+  ).href,
+  "scene-ground-meadow": new URL(
+    "./assets/art/scenery/ground-meadow.webp",
+    import.meta.url,
+  ).href,
+  "scene-ground-mountains": new URL(
+    "./assets/art/scenery/ground-mountains.webp",
+    import.meta.url,
+  ).href,
+  "scene-ground-water": new URL(
+    "./assets/art/scenery/ground-water.webp",
+    import.meta.url,
+  ).href,
+  "scene-meadow-a": new URL(
+    "./assets/art/scenery/meadow-a.webp",
+    import.meta.url,
+  ).href,
+  "scene-meadow-b": new URL(
+    "./assets/art/scenery/meadow-b.webp",
+    import.meta.url,
+  ).href,
+  "scene-meadow-c": new URL(
+    "./assets/art/scenery/meadow-c.webp",
+    import.meta.url,
+  ).href,
+  "scene-rainbow": new URL("./assets/art/scenery/rainbow.webp", import.meta.url)
+    .href,
+  "scene-rock": new URL(
+    "./assets/art/scenery/rock.webp?no-inline",
+    import.meta.url,
+  ).href,
+  "scene-secret": new URL("./assets/art/scenery/secret.webp", import.meta.url)
+    .href,
+  "scene-snowman": new URL("./assets/art/scenery/snowman.webp", import.meta.url)
+    .href,
+  "scene-sun": new URL("./assets/art/scenery/sun.webp", import.meta.url).href,
+  "scene-water-a": new URL("./assets/art/scenery/water-a.webp", import.meta.url)
+    .href,
+  "scene-water-b": new URL("./assets/art/scenery/water-b.webp", import.meta.url)
+    .href,
+  "scene-water-c": new URL("./assets/art/scenery/water-c.webp", import.meta.url)
+    .href,
   walker: new URL("./assets/art/enemies/round-stomper.webp", import.meta.url)
     .href,
   thrower: new URL("./assets/art/enemies/thrower.webp", import.meta.url).href,
@@ -451,6 +521,7 @@ const bossPoseSpriteUrls = Object.fromEntries(
     Object.entries(poses).map(([pose, url]) => [`${type}-${pose}`, url!]),
   ),
 ) as Record<string, string>;
+const warmedBosses = new Set<BossType>();
 const bossPoseSpriteCache = new Map<string, HTMLImageElement>();
 const meadowSpriteUrls: Record<MeadowSprite, string> = {
   "tree-a": new URL(
@@ -515,6 +586,7 @@ export const MOBILE_CANVAS_OBJECT_POSITION_Y = 0.6;
 export function resetSceneArtworkCache() {
   atlasCache.clear();
   standaloneSpriteCache.clear();
+  warmedBosses.clear();
   bossPoseSpriteCache.clear();
   meadowSpriteCache.clear();
   pipePartCache.clear();
@@ -540,25 +612,25 @@ async function preloadArtworkGroup<Name extends string>(
 
 export async function preloadSceneArtwork() {
   if (typeof Image === "undefined") return;
+  // Request the opening landscape without blocking play on its decode.
+  for (const name of [
+    "scene-ground-meadow",
+    "scene-sun",
+    "scene-meadow-a",
+    "scene-meadow-b",
+    "scene-meadow-c",
+  ] as const)
+    getStandaloneSprite(name);
   await Promise.all([
     preloadArtworkGroup(atlasCache, {
       player: atlasUrls.player,
       "player-walk": atlasUrls["player-walk"],
       enemies: atlasUrls.enemies,
       items: atlasUrls.items,
-      castles: atlasUrls.castles,
     }),
     preloadArtworkGroup(standaloneSpriteCache, {
       banana: standaloneSpriteUrls.banana,
-      boss: standaloneSpriteUrls.boss,
-      "boss-meadow": standaloneSpriteUrls["boss-meadow"],
-      "boss-dungeon": standaloneSpriteUrls["boss-dungeon"],
-      "boss-water": standaloneSpriteUrls["boss-water"],
-      "boss-mountains": standaloneSpriteUrls["boss-mountains"],
-      "boss-sky": standaloneSpriteUrls["boss-sky"],
-      "boss-final": standaloneSpriteUrls["boss-final"],
     }),
-    preloadArtworkGroup(bossPoseSpriteCache, bossPoseSpriteUrls),
   ]);
 }
 
@@ -785,6 +857,19 @@ function drawStandaloneSprite(
   return true;
 }
 
+function getBossPose(type: BossType, pose: string) {
+  const key = `${type}-${pose}`;
+  const url = bossPoseSpriteUrls[key];
+  if (!url || typeof Image === "undefined") return undefined;
+  let sprite = bossPoseSpriteCache.get(key);
+  if (!sprite) {
+    sprite = new Image();
+    sprite.src = url;
+    bossPoseSpriteCache.set(key, sprite);
+  }
+  return sprite;
+}
+
 function drawBossPose(
   context: CanvasRenderingContext2D,
   type: BossType,
@@ -795,16 +880,8 @@ function drawBossPose(
   height: number,
   moving?: Enemy,
 ): boolean {
-  const key = `${type}-${pose}`;
-  const url = bossPoseSpriteUrls[key];
-  if (!url || typeof Image === "undefined") return false;
-  let sprite = bossPoseSpriteCache.get(key);
-  if (!sprite) {
-    sprite = new Image();
-    sprite.src = url;
-    bossPoseSpriteCache.set(key, sprite);
-  }
-  if (!sprite.complete || sprite.naturalWidth <= 0) return false;
+  const sprite = getBossPose(type, pose);
+  if (!sprite || !sprite.complete || sprite.naturalWidth <= 0) return false;
   const scale = Math.min(
     width / sprite.naturalWidth,
     height / sprite.naturalHeight,
@@ -1567,66 +1644,94 @@ function drawSnowman(
   const outline = "#263852";
   const wobble = reducedMotion ? 0 : Math.sin(enemy.age * 5) * 1.5;
   const headX = x + (width - 28) / 2;
-  const bodyX = x + (width - 38) / 2;
-
-  pixel(context, x + 8, y + height - 4, width - 16, 3, "#71869c");
-
-  // The stepped silhouette stays inside the enemy box, so no atlas edge is cropped.
-  pixel(context, bodyX + 5, y + 23, 28, 28, outline);
-  pixel(context, bodyX + 1, y + 29, 36, 18, outline);
-  pixel(context, bodyX + 6, y + 47, 26, 6, outline);
-  pixel(context, bodyX + 7, y + 25, 24, 24, snow);
-  pixel(context, bodyX + 3, y + 31, 32, 14, snow);
-  pixel(context, bodyX + 9, y + 46, 20, 4, snow);
-  pixel(context, bodyX + 28, y + 31, 5, 13, shade);
-  pixel(context, bodyX + 25, y + 44, 6, 4, shade);
-
-  pixel(context, headX + 5, y + 4 + wobble, 18, 22, outline);
-  pixel(context, headX + 1, y + 9 + wobble, 26, 14, outline);
-  pixel(context, headX + 7, y + 6 + wobble, 14, 17, snow);
-  pixel(context, headX + 3, y + 11 + wobble, 22, 9, snow);
-  pixel(context, headX + 20, y + 12 + wobble, 4, 8, shade);
-
-  // A small plum hat, striped scarf, coal eyes and carrot nose give it a clear face.
-  pixel(context, headX + 5, y + 1 + wobble, 18, 5, outline);
-  pixel(context, headX + 9, y + wobble, 10, 3, outline);
-  pixel(context, headX + 7, y + 2 + wobble, 14, 2, "#a64c79");
-  pixel(context, headX + 2, y + 18 + wobble, 24, 4, "#7a315f");
-  pixel(context, headX + 7, y + 19 + wobble, 14, 2, "#f0bd58");
-  pixel(context, headX + 8, y + 12 + wobble, 3, 3, outline);
-  pixel(context, headX + 18, y + 12 + wobble, 3, 3, outline);
-  pixel(
-    context,
-    enemy.direction > 0 ? headX + 21 : headX - 2,
-    y + 15 + wobble,
-    7,
-    4,
-    "#ed9756",
-  );
-  pixel(context, x + width / 2 - 2, y + 31, 4, 4, "#40516b");
-  pixel(context, x + width / 2 - 2, y + 39, 4, 4, "#40516b");
-
+  const sprite = getStandaloneSprite("scene-snowman");
   const reach = reducedMotion ? Number(enemy.windupSeconds > 0) : swing(enemy);
-  for (const side of [-1, 1]) {
-    if (reach === 0) {
-      pixel(context, 20 + side * 19, 32, 8, 4, "#684735");
-      pixel(context, 22 + side * 19, 29, 4, 5, "#684735");
-      continue;
-    }
-    const lift = side === enemy.direction ? reach * 10 : reach * 3;
-    for (let i = 0; i < 4; i++) {
-      pixel(
-        context,
-        22 + side * (14 + i * 2),
-        32 - Math.round((lift * i) / 3),
-        4,
-        4,
-        "#684735",
+  if (sprite && typeof context.drawImage === "function") {
+    // Each outer sixth contains a glove. Keep the feet anchored during the throw.
+    const part = sprite.naturalWidth / 6;
+    const h = sprite.naturalHeight;
+    context.imageSmoothingEnabled = false;
+    context.drawImage(sprite, part, 0, 4 * part, h, 8, 0, 32, height);
+    for (const side of [-1, 1]) {
+      const right = side === 1;
+      const pivot = right ? 40 : 8;
+      context.save();
+      context.translate(pivot, 32);
+      context.rotate(-side * reach * (side === enemy.direction ? 0.95 : 0.2));
+      context.translate(-pivot, -32);
+      context.drawImage(
+        sprite,
+        right ? 5 * part : 0,
+        0,
+        part,
+        h,
+        right ? 40 : 0,
+        0,
+        8,
+        height,
       );
+      context.restore();
     }
-    pixel(context, 22 + side * 20, 29 - Math.round(lift), 4, 5, "#684735");
-  }
+  } else {
+    const bodyX = x + (width - 38) / 2;
 
+    pixel(context, x + 8, y + height - 4, width - 16, 3, "#71869c");
+
+    // The stepped silhouette stays inside the enemy box, so no atlas edge is cropped.
+    pixel(context, bodyX + 5, y + 23, 28, 28, outline);
+    pixel(context, bodyX + 1, y + 29, 36, 18, outline);
+    pixel(context, bodyX + 6, y + 47, 26, 6, outline);
+    pixel(context, bodyX + 7, y + 25, 24, 24, snow);
+    pixel(context, bodyX + 3, y + 31, 32, 14, snow);
+    pixel(context, bodyX + 9, y + 46, 20, 4, snow);
+    pixel(context, bodyX + 28, y + 31, 5, 13, shade);
+    pixel(context, bodyX + 25, y + 44, 6, 4, shade);
+
+    pixel(context, headX + 5, y + 4 + wobble, 18, 22, outline);
+    pixel(context, headX + 1, y + 9 + wobble, 26, 14, outline);
+    pixel(context, headX + 7, y + 6 + wobble, 14, 17, snow);
+    pixel(context, headX + 3, y + 11 + wobble, 22, 9, snow);
+    pixel(context, headX + 20, y + 12 + wobble, 4, 8, shade);
+
+    // A small plum hat, striped scarf, coal eyes and carrot nose give it a clear face.
+    pixel(context, headX + 5, y + 1 + wobble, 18, 5, outline);
+    pixel(context, headX + 9, y + wobble, 10, 3, outline);
+    pixel(context, headX + 7, y + 2 + wobble, 14, 2, "#a64c79");
+    pixel(context, headX + 2, y + 18 + wobble, 24, 4, "#7a315f");
+    pixel(context, headX + 7, y + 19 + wobble, 14, 2, "#f0bd58");
+    pixel(context, headX + 8, y + 12 + wobble, 3, 3, outline);
+    pixel(context, headX + 18, y + 12 + wobble, 3, 3, outline);
+    pixel(
+      context,
+      enemy.direction > 0 ? headX + 21 : headX - 2,
+      y + 15 + wobble,
+      7,
+      4,
+      "#ed9756",
+    );
+    pixel(context, x + width / 2 - 2, y + 31, 4, 4, "#40516b");
+    pixel(context, x + width / 2 - 2, y + 39, 4, 4, "#40516b");
+
+    for (const side of [-1, 1]) {
+      if (reach === 0) {
+        pixel(context, 20 + side * 19, 32, 8, 4, "#684735");
+        pixel(context, 22 + side * 19, 29, 4, 5, "#684735");
+        continue;
+      }
+      const lift = side === enemy.direction ? reach * 10 : reach * 3;
+      for (let i = 0; i < 4; i++) {
+        pixel(
+          context,
+          22 + side * (14 + i * 2),
+          32 - Math.round((lift * i) / 3),
+          4,
+          4,
+          "#684735",
+        );
+      }
+      pixel(context, 22 + side * 20, 29 - Math.round(lift), 4, 5, "#684735");
+    }
+  }
   if (enemy.health > 1) {
     pixel(context, x + 5, y - 7, width - 10, 4, outline);
     pixel(
@@ -2182,6 +2287,80 @@ function drawAnimatedBrazier(
   }
 }
 
+// A fixed world-space sequence keeps neighbours distinct in both directions.
+const hillOrder = [
+  "a",
+  "b",
+  "c",
+  "a",
+  "c",
+  "b",
+  "a",
+  "b",
+  "c",
+  "b",
+  "a",
+  "c",
+] as const;
+function drawHills(
+  context: CanvasRenderingContext2D,
+  palette: "meadow" | "water",
+  x: number,
+  groundY: number,
+) {
+  const index =
+    (((x / 620) % hillOrder.length) + hillOrder.length) % hillOrder.length;
+  const id = hillOrder[index]!;
+  const sprite = getStandaloneSprite(`scene-${palette}-${id}`);
+  if (!sprite || typeof context.drawImage !== "function") return false;
+  const height = palette === "water" ? 172 : id === "b" ? 236 : 180;
+  context.save();
+  context.globalAlpha = palette === "water" ? 0.65 : 0.83;
+  // Tuck adjacent foothills behind the ground. Only taper the lowest
+  // corners, leaving the tree canopies and coral silhouettes intact.
+  const left = x - 72;
+  const right = x + 692;
+  const bottom = groundY + 16;
+  const top = bottom - height;
+  context.beginPath();
+  context.moveTo(left, top);
+  context.lineTo(left, bottom - 68);
+  context.quadraticCurveTo(left + 10, bottom - 18, left + 86, bottom);
+  context.lineTo(right - 94, bottom);
+  context.quadraticCurveTo(right - 12, bottom - 20, right, bottom - 72);
+  context.lineTo(right, top);
+  context.closePath();
+  context.clip();
+  context.drawImage(sprite, left, top, right - left, height);
+  context.restore();
+  return true;
+}
+
+// Reverse alternate panels so the edge pixels meet exactly.
+function drawBackdrop(
+  context: CanvasRenderingContext2D,
+  name: "scene-boss" | "scene-dungeon" | "scene-secret",
+  cameraX: number,
+  height: number,
+) {
+  const image = getStandaloneSprite(name);
+  if (!image || typeof context.drawImage !== "function") return false;
+  const width = name === "scene-secret" ? 1820 : 1240;
+  for (
+    let panel = Math.floor(cameraX / width);
+    panel * width < cameraX + VIEW_WIDTH;
+    panel++
+  ) {
+    context.save();
+    const flip = panel % 2 !== 0;
+    context.translate((panel + Number(flip)) * width, 0);
+    if (flip) context.scale(-1, 1);
+    context.drawImage(image, 0, 0, width, height);
+    context.restore();
+  }
+  return true;
+}
+
 function drawPixelBackground(
   context: CanvasRenderingContext2D,
   level: ReturnType<typeof currentLevel>,
@@ -2191,22 +2370,56 @@ function drawPixelBackground(
   const firstSegment = Math.floor(state.cameraX / 620) * 620 - 620;
   const lastSegment = state.cameraX + VIEW_WIDTH + 620;
 
+  const backdrop =
+    (level.palette === "boss" || level.palette === "dungeon") &&
+    drawBackdrop(
+      context,
+      level.palette === "boss" ? "scene-boss" : "scene-dungeon",
+      state.cameraX,
+      VIEW_HEIGHT,
+    );
+  if (level.palette === "meadow") {
+    for (let x = firstSegment; x < lastSegment; x += 620) {
+      if (!drawHills(context, "meadow", x, level.groundY)) {
+        drawRollingHill(context, x - 90, 408, 510, 190, colors.far, "#abd1a2");
+        drawRollingHill(
+          context,
+          x + 188,
+          424,
+          390,
+          150,
+          colors.middle,
+          "#84b98a",
+        );
+      }
+    }
+    const rainbowCenterX = Math.floor(level.worldWidth / 2) + 400;
+    if (
+      Math.abs(rainbowCenterX - state.cameraX - VIEW_WIDTH / 2) < VIEW_WIDTH &&
+      !drawStandaloneSprite(
+        context,
+        "scene-rainbow",
+        rainbowCenterX - 222,
+        200,
+        444,
+        246,
+        "bottom",
+      )
+    )
+      drawMeadowRainbow(context, rainbowCenterX);
+  } else if (level.palette === "water") {
+    pixel(
+      context,
+      firstSegment,
+      level.waterSurfaceY! + 12,
+      lastSegment - firstSegment,
+      200,
+      "#0c5771",
+    );
+  }
   for (let x = firstSegment; x < lastSegment; x += 620) {
     const variant = Math.abs(Math.floor(x / 620));
     if (level.palette === "meadow") {
-      drawRollingHill(context, x - 90, 408, 510, 190, colors.far, "#abd1a2");
-      drawRollingHill(
-        context,
-        x + 188,
-        424,
-        390,
-        150,
-        colors.middle,
-        "#84b98a",
-      );
-      const rainbowCenterX = Math.floor(level.worldWidth / 2) + 400;
-      if (rainbowCenterX >= x && rainbowCenterX < x + 620)
-        drawMeadowRainbow(context, rainbowCenterX);
       drawMeadowCloud(context, x + 58, 60 + (variant % 2) * 26, 1.05, variant);
       if (variant % 2 === 0)
         drawMeadowCloud(context, x + 420, 94, 0.75, variant + 1);
@@ -2234,35 +2447,44 @@ function drawPixelBackground(
       )
         drawMeadowFlowers(context, x + 308, level.groundY);
     } else if (level.palette === "dungeon") {
-      // A continuous, uneven stone roof gives each hanging formation a clear
-      // attachment point instead of letting it float against empty sky.
-      pixel(context, x, 0, 620, 68, "#382743");
-      polygon(
-        context,
-        [
-          [x, 64],
-          [x + 46, 68],
-          [x + 92, 61],
-          [x + 142, 70],
-          [x + 198, 62],
-          [x + 254, 69],
-          [x + 306, 60],
-          [x + 366, 70],
-          [x + 426, 62],
-          [x + 482, 68],
-          [x + 538, 60],
-          [x + 620, 67],
-          [x + 620, 0],
-          [x, 0],
-        ],
-        "#50395d",
-      );
-      pixel(context, x + 30, 114, 560, 292, colors.far);
-      for (let cavern = 0; cavern < 10; cavern += 1) {
-        const rockX = x + 26 + cavern * 62;
-        const rockY = 166 + ((cavern * 47 + variant * 23) % 192);
-        ellipse(context, rockX, rockY, 24, 11, "rgba(119,83,128,0.28)");
-        ellipse(context, rockX - 4, rockY - 4, 10, 4, "rgba(176,127,152,0.22)");
+      if (!backdrop) {
+        // A continuous, uneven stone roof gives each hanging formation a clear
+        // attachment point instead of letting it float against empty sky.
+        pixel(context, x, 0, 620, 68, "#382743");
+        polygon(
+          context,
+          [
+            [x, 64],
+            [x + 46, 68],
+            [x + 92, 61],
+            [x + 142, 70],
+            [x + 198, 62],
+            [x + 254, 69],
+            [x + 306, 60],
+            [x + 366, 70],
+            [x + 426, 62],
+            [x + 482, 68],
+            [x + 538, 60],
+            [x + 620, 67],
+            [x + 620, 0],
+            [x, 0],
+          ],
+          "#50395d",
+        );
+        pixel(context, x + 30, 114, 560, 292, colors.far);
+        for (let cavern = 0; cavern < 10; cavern += 1) {
+          const rockX = x + 26 + cavern * 62;
+          const rockY = 166 + ((cavern * 47 + variant * 23) % 192);
+          ellipse(context, rockX, rockY, 24, 11, "rgba(119,83,128,0.28)");
+          ellipse(
+            context,
+            rockX - 4,
+            rockY - 4,
+            10,
+            4,
+            "rgba(176,127,152,0.22)",
+          );
+        }
       }
       for (let spike = 0; spike < 6; spike += 1) {
         const spikeX = x + 8 + spike * 104;
@@ -2351,12 +2573,13 @@ function drawPixelBackground(
       drawMeadowCloud(context, x + 42, 54 + (variant % 3) * 18, 1.1, variant);
       drawMeadowCloud(context, x + 368, 92, 0.8, variant + 1);
     } else if (level.palette === "water") {
-      pixel(context, x, level.waterSurfaceY! + 12, 620, 200, "#0c5771");
       drawMeadowCloud(context, x + 58, 64, 0.82, variant);
       if (variant % 2 === 0)
         drawMeadowCloud(context, x + 414, 96, 0.62, variant + 1);
-      drawRollingHill(context, x - 40, 374, 360, 128, "#14566f", "#17617a");
-      drawRollingHill(context, x + 270, 390, 390, 142, "#164f6e", "#1a6680");
+      if (!drawHills(context, "water", x, level.groundY)) {
+        drawRollingHill(context, x - 40, 374, 360, 128, "#14566f", "#17617a");
+        drawRollingHill(context, x + 270, 390, 390, 142, "#164f6e", "#1a6680");
+      }
       for (let current = 0; current < 3; current += 1) {
         const y = level.waterSurfaceY! + 62 + current * 56;
         const waveX = x + 42 + ((current * 117 + variant * 29) % 390);
@@ -2370,19 +2593,28 @@ function drawPixelBackground(
         context.stroke();
       }
     } else {
-      pixel(context, x, 0, 620, 420, "#261630");
-      pixel(context, x, 0, 620, 54, "#3a1f3b");
-      ellipse(context, x + 132, 24, 174, 42, "#4a2948");
-      ellipse(context, x + 352, 20, 194, 48, "#4a2948");
-      ellipse(context, x + 554, 28, 112, 36, "#4a2948");
-      ellipse(context, x + 142, 312, 214, 116, "#48233f");
-      ellipse(context, x + 446, 328, 202, 104, "#3e2140");
-      pixel(context, x, 376, 620, 44, "#48233f");
-      for (let rock = 0; rock < 12; rock += 1) {
-        const rockX = x + 26 + rock * 52;
-        const rockY = 148 + ((rock * 53 + variant * 19) % 202);
-        ellipse(context, rockX, rockY, 22, 10, "rgba(126,62,95,0.32)");
-        ellipse(context, rockX - 3, rockY - 4, 8, 3, "rgba(208,105,107,0.24)");
+      if (!backdrop) {
+        pixel(context, x, 0, 620, 420, "#261630");
+        pixel(context, x, 0, 620, 54, "#3a1f3b");
+        ellipse(context, x + 132, 24, 174, 42, "#4a2948");
+        ellipse(context, x + 352, 20, 194, 48, "#4a2948");
+        ellipse(context, x + 554, 28, 112, 36, "#4a2948");
+        ellipse(context, x + 142, 312, 214, 116, "#48233f");
+        ellipse(context, x + 446, 328, 202, 104, "#3e2140");
+        pixel(context, x, 376, 620, 44, "#48233f");
+        for (let rock = 0; rock < 12; rock += 1) {
+          const rockX = x + 26 + rock * 52;
+          const rockY = 148 + ((rock * 53 + variant * 19) % 202);
+          ellipse(context, rockX, rockY, 22, 10, "rgba(126,62,95,0.32)");
+          ellipse(
+            context,
+            rockX - 3,
+            rockY - 4,
+            8,
+            3,
+            "rgba(208,105,107,0.24)",
+          );
+        }
       }
       drawStandaloneSprite(context, "boss-web", x + 18, 68, 118, 122, "center");
       drawStandaloneSprite(
@@ -2400,7 +2632,10 @@ function drawPixelBackground(
   if (level.palette === "meadow") {
     context.save();
     context.translate(state.cameraX, state.cameraY);
-    drawMeadowSun(context, VIEW_WIDTH - 72, 160);
+    if (
+      !drawStandaloneSprite(context, "scene-sun", VIEW_WIDTH - 118, 114, 92, 92)
+    )
+      drawMeadowSun(context, VIEW_WIDTH - 72, 160);
     context.restore();
   }
 
@@ -2692,6 +2927,40 @@ function drawTerrainPlatform(
       return;
     }
   }
+  if (palette !== "sky") {
+    const image = getStandaloneSprite(`scene-ground-${palette}`);
+    if (image && typeof context.drawImage === "function") {
+      const width = 448;
+      const end = Math.min(platform.x + platform.width, cameraX + VIEW_WIDTH);
+      const start = Math.max(0, Math.floor((cameraX - platform.x) / width));
+      // Crop the last tile and the lower rows of narrow ledges to the collision box.
+      const sourceHeight =
+        image.naturalHeight * Math.min(1, Math.max(0.48, platform.height / 90));
+      for (let i = start; platform.x + i * width < end; i++) {
+        const x = platform.x + i * width;
+        const w = Math.min(width, platform.x + platform.width - x);
+        const sw = (image.naturalWidth * w) / width;
+        context.save();
+        if (i % 2) {
+          context.translate(2 * x + w, 0);
+          context.scale(-1, 1);
+        }
+        context.drawImage(
+          image,
+          i % 2 ? image.naturalWidth - sw : 0,
+          0,
+          sw,
+          sourceHeight,
+          x,
+          platform.y,
+          w,
+          platform.height,
+        );
+        context.restore();
+      }
+      return;
+    }
+  }
   const tileWidth = 40;
   const tileHeight = 24;
   pixel(
@@ -2956,7 +3225,18 @@ function drawGroundDecorations(
     }
     if (level.palette === "mountains" && Math.floor(x / 700) % 2 === 0) {
       const rockX = x + 380;
-      if (isSafeGroundForDecoration(level, rockX - 3, 42)) {
+      if (
+        isSafeGroundForDecoration(level, rockX - 3, 42) &&
+        !drawStandaloneSprite(
+          context,
+          "scene-rock",
+          rockX - 3,
+          level.groundY - 26,
+          42,
+          26,
+          "bottom",
+        )
+      ) {
         ellipse(context, rockX + 18, level.groundY - 4, 21, 9, "#596b83");
         ellipse(context, rockX + 17, level.groundY - 9, 17, 8, "#8091a4");
         ellipse(context, rockX + 13, level.groundY - 14, 13, 7, "#dcecf5");
@@ -3333,36 +3613,38 @@ export function drawPlatformerScene(
     context.translate(-state.cameraX, -state.cameraY);
     context.fillStyle = wall;
     context.fillRect(0, 0, room.roomWidth, room.floorY + 180);
-    const roomAccent: Record<typeof level.palette, string> = {
-      meadow: "#568858",
-      dungeon: "#755883",
-      water: "#3c9eaa",
-      mountains: "#a4c4dc",
-      sky: "#a3d5ec",
-      boss: "#963f69",
-    };
-    for (let x = 0; x < room.roomWidth; x += 260) {
-      const columnY = 90 + (Math.floor(x / 260) % 3) * 32;
-      context.fillStyle = "rgba(0,0,0,0.13)";
-      context.fillRect(x + 26, 74, 8, room.floorY - 58);
+    if (!drawBackdrop(context, "scene-secret", state.cameraX, room.floorY)) {
+      const roomAccent: Record<typeof level.palette, string> = {
+        meadow: "#568858",
+        dungeon: "#755883",
+        water: "#3c9eaa",
+        mountains: "#a4c4dc",
+        sky: "#a3d5ec",
+        boss: "#963f69",
+      };
+      for (let x = 0; x < room.roomWidth; x += 260) {
+        const columnY = 90 + (Math.floor(x / 260) % 3) * 32;
+        context.fillStyle = "rgba(0,0,0,0.13)";
+        context.fillRect(x + 26, 74, 8, room.floorY - 58);
+        context.fillStyle = roomAccent[level.palette];
+        context.fillRect(x + 28, columnY, 4, 42 + (x % 2));
+        context.fillStyle = "rgba(255,255,255,0.12)";
+        context.fillRect(x + 68, 152 + ((x / 260) % 2) * 36, 68, 5);
+        context.fillRect(x + 102, 205 + ((x / 260) % 3) * 20, 44, 4);
+        ellipse(
+          context,
+          x + 178,
+          270 + ((x / 260) % 2) * 24,
+          3,
+          3,
+          "rgba(255,231,171,0.36)",
+        );
+      }
+      context.fillStyle = "rgba(0,0,0,0.18)";
+      context.fillRect(0, room.floorY - 18, room.roomWidth, 18);
       context.fillStyle = roomAccent[level.palette];
-      context.fillRect(x + 28, columnY, 4, 42 + (x % 2));
-      context.fillStyle = "rgba(255,255,255,0.12)";
-      context.fillRect(x + 68, 152 + ((x / 260) % 2) * 36, 68, 5);
-      context.fillRect(x + 102, 205 + ((x / 260) % 3) * 20, 44, 4);
-      ellipse(
-        context,
-        x + 178,
-        270 + ((x / 260) % 2) * 24,
-        3,
-        3,
-        "rgba(255,231,171,0.36)",
-      );
+      context.fillRect(0, room.floorY - 10, room.roomWidth, 3);
     }
-    context.fillStyle = "rgba(0,0,0,0.18)";
-    context.fillRect(0, room.floorY - 18, room.roomWidth, 18);
-    context.fillStyle = roomAccent[level.palette];
-    context.fillRect(0, room.floorY - 10, room.roomWidth, 3);
     context.fillStyle = floor;
     drawTerrainPlatform(
       context,
@@ -3769,6 +4051,19 @@ export function drawPlatformerScene(
         ? undefined
         : enemy;
 
+    // Warm only this encounter, with two screens of lead time.
+    if (
+      enemy.kind === "boss" &&
+      enemy.x - state.cameraX < VIEW_WIDTH * 3 &&
+      enemy.bossType &&
+      !warmedBosses.has(enemy.bossType) &&
+      typeof Image !== "undefined"
+    ) {
+      warmedBosses.add(enemy.bossType);
+      getStandaloneSprite(`boss-${enemy.bossType}`);
+      for (const pose of Object.keys(BOSS_POSE_URLS[enemy.bossType]))
+        getBossPose(enemy.bossType, pose);
+    }
     if (!enemy.visible) {
       if (enemy.kind === "burrower" && enemy.windupSeconds > 0) {
         const cycle = enemy.age % 3.8;

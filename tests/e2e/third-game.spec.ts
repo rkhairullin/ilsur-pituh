@@ -1063,14 +1063,14 @@ test("@visual shows detailed flags and dungeon scenery", async ({ page }) => {
     ).toEqual([0, 0, 0, 0]);
   }
   await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
-  await expect(page.locator("#scene")).toHaveScreenshot(
-    "third-game-dungeon-decor.png",
-  );
+  await expect
+    .soft(page.locator("#scene"))
+    .toHaveScreenshot("third-game-dungeon-decor.png");
   await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, true, 4100));
   await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
-  await expect(page.locator("#scene")).toHaveScreenshot(
-    "third-game-checkpoint-flag.png",
-  );
+  await expect
+    .soft(page.locator("#scene"))
+    .toHaveScreenshot("third-game-checkpoint-flag.png");
   await page.evaluate(() => window.__ilsurE2E?.startAtLevel(1, true, 20_000));
   await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
   await expect(page.locator("#scene")).toHaveScreenshot(
@@ -1467,15 +1467,15 @@ test("@visual renders the winter range and grounded trees", async ({
     "paused",
   );
   await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
-  await expect(page.locator("#scene")).toHaveScreenshot(
-    "third-game-winter-range.png",
-  );
+  await expect
+    .soft(page.locator("#scene"))
+    .toHaveScreenshot("third-game-winter-range.png");
   await page.evaluate(() =>
     window.__ilsurE2E?.startAtLevel(3, true, 10800, false),
   );
-  await expect(page.locator("#scene")).toHaveScreenshot(
-    "third-game-snowmen-on-snow-platforms.png",
-  );
+  await expect
+    .soft(page.locator("#scene"))
+    .toHaveScreenshot("third-game-snowmen-on-snow-platforms.png");
   await page.evaluate(() => window.__ilsurE2E?.showSnowmanSnowball());
   await expect(page.locator("#scene")).toHaveScreenshot(
     "third-game-snowman-snowball.png",
@@ -1570,7 +1570,7 @@ test("@visual shows the meadow rainbow on desktop and landscape phone", async ({
     await expect
       .poll(async () => {
         const [red, green, blue] = await sunCenterPixel();
-        return red! > 220 && green! > 170 && blue! > 100;
+        return red! > 220 && green! > 170 && blue! < 95;
       })
       .toBe(true);
   }
@@ -1582,9 +1582,9 @@ test("@visual shows the meadow rainbow on desktop and landscape phone", async ({
     "data-status",
     "paused",
   );
-  await expect(page.locator("#scene")).toHaveScreenshot(
-    "third-game-meadow-rainbow-desktop.png",
-  );
+  await expect
+    .soft(page.locator("#scene"))
+    .toHaveScreenshot("third-game-meadow-rainbow-desktop.png");
 
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(page.locator("#scene")).toBeVisible();
@@ -1821,6 +1821,8 @@ test("mountain landing slides only in the direction of a sideways jump", async (
 });
 
 test("renders every themed boss sprite at its checkpoint", async ({ page }) => {
+  // Allow each of the 22 frames its normal comparison deadline when artwork changes.
+  test.setTimeout(150_000);
   await page.setViewportSize({ width: 960, height: 540 });
   await seedVisualRandom(page);
   await page.request.post("/login", {
@@ -2357,7 +2359,7 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       content: "#campaign-overlay { display: none !important; }",
     });
     await page.evaluate(() => window.__ilsurE2E?.freezeSceneAnimations());
-    await expect(page).toHaveScreenshot("third-game-castle-entry.png", {
+    await expect.soft(page).toHaveScreenshot("third-game-castle-entry.png", {
       clip: { x: 975, y: 320, width: 270, height: 285 },
       maxDiffPixels: 60,
     });
@@ -2369,12 +2371,11 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
       content:
         "#time-bonus { animation: none !important; background-color: #321744 !important; }",
     });
-    await expect(timeBonus).toHaveScreenshot(
-      "third-game-time-bonus-label.png",
-      {
+    await expect
+      .soft(timeBonus)
+      .toHaveScreenshot("third-game-time-bonus-label.png", {
         maxDiffPixels: 10,
-      },
-    );
+      });
     await freezeTimeBonusPulse.evaluate((element) =>
       (element as HTMLElement).remove(),
     );
@@ -2423,15 +2424,16 @@ test("activates checkpoints, enters the water chapter, and swims with touch", as
     await page.addStyleTag({
       content: "#campaign-overlay, .game-hud { display: none !important; }",
     });
-    await expect(page.locator("#scene")).toHaveScreenshot(
-      "third-game-water-scene.png",
-      { maxDiffPixelRatio: 0.035 },
-    );
-    await expect(page).toHaveScreenshot("third-game-water-1280x720.png", {
+    await expect
+      .soft(page.locator("#scene"))
+      .toHaveScreenshot("third-game-water-scene.png", {
+        maxDiffPixelRatio: 0.035,
+      });
+    await expect.soft(page).toHaveScreenshot("third-game-water-1280x720.png", {
       clip: { x: 320, y: 365, width: 280, height: 80 },
     });
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(page).toHaveScreenshot("third-game-water-844x390.png", {
+    await expect.soft(page).toHaveScreenshot("third-game-water-844x390.png", {
       clip: { x: 210, y: 175, width: 180, height: 55 },
     });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -2673,7 +2675,7 @@ test("mobile portrait asks the player to rotate the phone", async ({
       "data-grounded",
       "true",
     );
-    await expect(page).toHaveScreenshot("third-game-mobile-portrait.png");
+    await expect.soft(page).toHaveScreenshot("third-game-mobile-portrait.png");
     await expect(
       page.getByRole("navigation", { name: "Управление игрой" }),
     ).toBeHidden();
@@ -2852,9 +2854,9 @@ test("@visual anchors the pixel hero to the ground on a phone", async ({
       context.drawImage(source, 360, 360, 360, 100, 0, 0, 360, 100);
       document.body.append(crop);
     });
-    await expect(page.locator("#scene-pickups-crop")).toHaveScreenshot(
-      "third-game-mobile-pickups-landscape.png",
-    );
+    await expect
+      .soft(page.locator("#scene-pickups-crop"))
+      .toHaveScreenshot("third-game-mobile-pickups-landscape.png");
     await page.locator("#scene").evaluate(
       (element, scale) => {
         const source = element as HTMLCanvasElement;
@@ -3888,4 +3890,43 @@ test("cannon barrel recoils at release and returns to its full length", async ({
   expect(Number(await scene.getAttribute("data-barrel"))).toBeGreaterThan(
     recoil + 1,
   );
+});
+
+test("landscape phone loads scenery by level and reuses the hills", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const images: string[] = [];
+  page.on("response", (response) => {
+    const filename = response.url().split("/").pop()!;
+    if (filename.endsWith(".webp") && response.ok()) images.push(filename);
+  });
+  await page.request.post("/login", {
+    form: { nickname: "Игрок холмов", password: "browser-test-password" },
+  });
+  await page.goto("/ilsur-platformer/");
+  const start = async (level: number) =>
+    page.evaluate(
+      (i) => window.__ilsurE2E!.startAtLevel(i, true, 0, false),
+      level,
+    );
+  await start(0);
+  const hills = () => images.filter((name) => /^meadow-[abc]-/.test(name));
+  await expect
+    .poll(() => new Set(hills().map((name) => name.slice(0, 8))).size)
+    .toBe(3);
+  expect(
+    images.some((name) =>
+      /^(ground-(dungeon|water|mountains|boss)|water-[abc]|secret|snowman|rainbow)-|-(attack|hurt|defeated)-/.test(
+        name,
+      ),
+    ),
+  ).toBe(false);
+  await start(2);
+  await expect
+    .poll(() => images.filter((name) => /^water-[abc]-/.test(name)).length)
+    .toBe(3);
+  await start(0);
+  await expect(page.locator("#level-name")).toHaveText("Луга");
+  expect(hills()).toHaveLength(3);
 });
