@@ -2668,6 +2668,7 @@ test("mobile portrait asks the player to rotate the phone", async ({
       },
     });
     await page.goto("/ilsur-platformer/");
+    await expect(page.locator(".game-loading")).toBeHidden();
     await expect(page.getByRole("status")).toHaveText(
       "Поверните телефон горизонтально",
     );
