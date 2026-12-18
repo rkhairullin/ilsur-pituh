@@ -81,6 +81,10 @@ function makeContext() {
     fillRect: vi.fn(),
     strokeRect: vi.fn(),
     drawImage: vi.fn(),
+    measureText: () => ({
+      actualBoundingBoxAscent: 14,
+      actualBoundingBoxDescent: 2,
+    }),
     fillText: vi.fn(),
     restore: vi.fn(),
   } as unknown as CanvasRenderingContext2D;
@@ -2588,7 +2592,13 @@ test("animates the waving flag and draws reduced-motion death feedback", () => {
   state.endingSeconds = 0.1;
   state.reducedMotion = true;
   drawPlatformerScene(context, 960, 540, state);
-  expect(context.fillText).toHaveBeenCalledWith("ЖИЗНЬ ПОТЕРЯНА", 480, 433);
+  expect(context.textBaseline).toBe("alphabetic");
+  expect(context.fillText).toHaveBeenCalledWith(
+    "ЖИЗНЬ ПОТЕРЯНА",
+    480,
+    439,
+    176,
+  );
 });
 
 test("uses atlas fallbacks while separate art files are pending", async () => {

@@ -3711,6 +3711,47 @@ test("pauses the campaign after defeating an enemy", async ({ page }) => {
   await expect(state).toHaveAttribute("data-lives", "3");
 });
 
+test("@visual centers the life loss message", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.clock.install();
+  await page.request.post("/login", {
+    form: {
+      nickname: "Игрок рамки",
+      password: "browser-test-password",
+    },
+  });
+  await page.goto("/ilsur-platformer/");
+  const state = page.locator("#game-state");
+  await page.evaluate(() => window.__ilsurE2E!.startAtBossCheckpoint(0));
+  await expect.poll(() => state.getAttribute("data-checkpoint")).not.toBe("0");
+  await page.evaluate(() => window.__ilsurE2E!.setRemainingSeconds(0.05));
+  await page.clock.runFor(150);
+  await expect(state).toHaveAttribute("data-lives", "2");
+  const banner = await page.locator("#scene").evaluate((scene) => {
+    const crop = document.createElement("canvas");
+    crop.width = 204;
+    crop.height = 42;
+    const context = crop.getContext("2d")!;
+    context.drawImage(scene as HTMLCanvasElement, -378, -412);
+    const pixels = context.getImageData(8, 8, 188, 26).data;
+    const rows = Array.from({ length: 26 }, (_, y) =>
+      pixels
+        .subarray(y * 188 * 4, (y + 1) * 188 * 4)
+        .some((value, i) => i % 4 === 1 && value > 155),
+    );
+    return {
+      top: rows.indexOf(true),
+      bottom: 25 - rows.lastIndexOf(true),
+      png: crop.toDataURL().split(",")[1]!,
+    };
+  });
+  expect.soft(banner.top).toBeGreaterThan(0);
+  expect.soft(Math.abs(banner.top - banner.bottom)).toBeLessThanOrEqual(1);
+  expect
+    .soft(Buffer.from(banner.png, "base64"))
+    .toMatchSnapshot("life-lost.png");
+});
+
 test("timer expiry returns the player from a late checkpoint to level start", async ({
   page,
 }) => {

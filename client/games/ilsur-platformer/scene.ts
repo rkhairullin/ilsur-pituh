@@ -4950,10 +4950,15 @@ export function drawPlatformerScene(
     context.fillStyle = "#fff7fc";
     context.font = "bold 18px sans-serif";
     context.textAlign = "center";
+    const message = "ЖИЗНЬ ПОТЕРЯНА";
+    context.textBaseline = "alphabetic";
+    const { actualBoundingBoxAscent, actualBoundingBoxDescent } =
+      context.measureText(message);
     context.fillText(
-      "ЖИЗНЬ ПОТЕРЯНА",
+      message,
       state.cameraX + VIEW_WIDTH / 2,
-      messageY + 21,
+      messageY + 21 + (actualBoundingBoxAscent - actualBoundingBoxDescent) / 2,
+      176,
     );
   }
 
