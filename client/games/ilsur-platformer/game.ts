@@ -98,6 +98,7 @@ export interface Enemy extends EnemySpawn {
   velocityY: number;
   grounded: boolean;
   attackCooldown: number;
+  shotRecovery?: number;
   windupSeconds: number;
   vulnerableSeconds: number;
   damagedDuringRecovery: boolean;
@@ -446,9 +447,15 @@ function scheduleBossAttack(enemy: Enemy, player: Player) {
         : attackIndex % 3 === 2
           ? "lightning"
           : "fire";
-  enemy.windupSeconds = enemy.bossAttackMode === "lightning" ? 1.1 : 0.8;
+  enemy.windupSeconds = windupDuration(enemy);
 }
 
+export function windupDuration(enemy: Enemy) {
+  if (enemy.kind !== "boss") return 0.42;
+  return enemy.bossAttackMode === "lightning" ? 1.1 : 0.8;
+}
+
+export const SHOT_RECOVERY = 0.24;
 export const GOLEM_SLAM_SECONDS = 0.42;
 export const GOLEM_SLAM_IMPACT_SECONDS = 0.24;
 
@@ -798,6 +805,7 @@ function updateEnemies(
       continue;
     }
     enemy.age += delta;
+    enemy.shotRecovery = Math.max(0, (enemy.shotRecovery ?? 0) - delta);
     if (enemy.kind === "golem") {
       enemy.slamImpactSeconds = Math.max(0, enemy.slamImpactSeconds - delta);
       const slamLands =
@@ -1141,6 +1149,7 @@ function updateEnemies(
             enemy.specialAttackSeconds = 1.05;
             enemy.attackCooldown = 1.8;
           } else {
+            enemy.shotRecovery = SHOT_RECOVERY;
             const snowmanShot = enemy.kind === "snowman";
             const projectileKind = snowmanShot
               ? "snow"
@@ -1234,7 +1243,7 @@ function updateEnemies(
         enemy.attackCooldown -= delta;
         if (enemy.attackCooldown <= 0) {
           if (enemy.kind === "boss") scheduleBossAttack(enemy, player);
-          else enemy.windupSeconds = 0.42;
+          else enemy.windupSeconds = windupDuration(enemy);
         }
       }
     }

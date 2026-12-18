@@ -1,3 +1,4 @@
+import { drawMovingSprite, swing } from "./enemy-motion.js";
 import { heroFrame, heroSheets } from "./hero.js";
 import {
   FLAGPOLE_HEIGHT,
@@ -749,6 +750,7 @@ function drawStandaloneSprite(
   height: number,
   anchor: "center" | "bottom" | "top" = "center",
   sizing: "contain" | "stretch" = "contain",
+  moving?: Enemy,
 ): boolean {
   const sprite = getStandaloneSprite(name);
   if (!sprite || typeof context.drawImage !== "function") return false;
@@ -768,7 +770,17 @@ function drawStandaloneSprite(
         : y + (height - drawHeight) / 2;
   const wasSmoothingEnabled = context.imageSmoothingEnabled;
   context.imageSmoothingEnabled = false;
-  context.drawImage(sprite, drawX, drawY, drawWidth, drawHeight);
+  if (moving)
+    drawMovingSprite(
+      context,
+      sprite,
+      drawX,
+      drawY,
+      drawWidth,
+      drawHeight,
+      moving,
+    );
+  else context.drawImage(sprite, drawX, drawY, drawWidth, drawHeight);
   context.imageSmoothingEnabled = wasSmoothingEnabled;
   return true;
 }
@@ -781,6 +793,7 @@ function drawBossPose(
   y: number,
   width: number,
   height: number,
+  moving?: Enemy,
 ): boolean {
   const key = `${type}-${pose}`;
   const url = bossPoseSpriteUrls[key];
@@ -800,13 +813,24 @@ function drawBossPose(
   const drawHeight = sprite.naturalHeight * scale;
   const wasSmoothingEnabled = context.imageSmoothingEnabled;
   context.imageSmoothingEnabled = false;
-  context.drawImage(
-    sprite,
-    x + (width - drawWidth) / 2,
-    y + height - drawHeight,
-    drawWidth,
-    drawHeight,
-  );
+  if (moving)
+    drawMovingSprite(
+      context,
+      sprite,
+      x + (width - drawWidth) / 2,
+      y + height - drawHeight,
+      drawWidth,
+      drawHeight,
+      moving,
+    );
+  else
+    context.drawImage(
+      sprite,
+      x + (width - drawWidth) / 2,
+      y + height - drawHeight,
+      drawWidth,
+      drawHeight,
+    );
   context.imageSmoothingEnabled = wasSmoothingEnabled;
   return true;
 }
@@ -1582,12 +1606,21 @@ function drawSnowman(
   pixel(context, x + width / 2 - 2, y + 31, 4, 4, "#40516b");
   pixel(context, x + width / 2 - 2, y + 39, 4, 4, "#40516b");
 
-  // Twig arms angle up during the windup and remain within the snowman's outline.
-  const armY = y + 29 + (enemy.windupSeconds > 0 ? -3 : 0);
-  pixel(context, x + 1, armY + 3, 8, 4, "#684735");
-  pixel(context, x + 3, armY, 4, 5, "#684735");
-  pixel(context, x + width - 9, armY + 3, 8, 4, "#684735");
-  pixel(context, x + width - 7, armY, 4, 5, "#684735");
+  const reach = reducedMotion ? Number(enemy.windupSeconds > 0) : swing(enemy);
+  for (const side of [-1, 1]) {
+    const lift = side === enemy.direction ? reach * 10 : reach * 3;
+    for (let i = 0; i < 4; i++) {
+      pixel(
+        context,
+        22 + side * (14 + i * 2),
+        32 - Math.round((lift * i) / 3),
+        4,
+        4,
+        "#684735",
+      );
+    }
+    pixel(context, 22 + side * 20, 29 - Math.round(lift), 4, 5, "#684735");
+  }
 
   if (enemy.health > 1) {
     pixel(context, x + 5, y - 7, width - 10, 4, outline);
@@ -2989,6 +3022,8 @@ function drawStyledBoss(
     } else {
       pose = "attack";
     }
+  } else if ((enemy.shotRecovery ?? 0) > 0) {
+    pose = type === "final" ? "attack-fire" : "attack";
   } else if (enemy.windupSeconds > 0 && type === "dungeon") {
     pose = "windup";
   }
@@ -3017,6 +3052,14 @@ function drawStyledBoss(
     context.translate(enemy.x * 2 + enemy.width, 0);
     context.scale(-1, 1);
   }
+  const moving =
+    reducedMotion ||
+    enemy.age === 0 ||
+    resting ||
+    defeated ||
+    enemy.flashSeconds > 0
+      ? undefined
+      : enemy;
   const drawn =
     (pose !== undefined &&
       drawBossPose(
@@ -3027,6 +3070,7 @@ function drawStyledBoss(
         visualY,
         visualWidth,
         visualHeight,
+        moving,
       )) ||
     drawStandaloneSprite(
       context,
@@ -3036,6 +3080,8 @@ function drawStyledBoss(
       visualWidth,
       visualHeight,
       "bottom",
+      "contain",
+      moving,
     );
   if (!drawn) {
     drawStandaloneSprite(
@@ -3709,6 +3755,15 @@ export function drawPlatformerScene(
   for (const enemy of showLevelActors
     ? [...state.enemies, ...state.defeatedEnemies]
     : []) {
+    const moving =
+      state.reducedMotion ||
+      enemy.age === 0 ||
+      "defeatTimeRemaining" in enemy ||
+      enemy.x + enemy.width + 60 < state.cameraX ||
+      enemy.x - 60 > state.cameraX + VIEW_WIDTH
+        ? undefined
+        : enemy;
+
     if (!enemy.visible) {
       if (enemy.kind === "burrower" && enemy.windupSeconds > 0) {
         const cycle = enemy.age % 3.8;
@@ -3730,6 +3785,8 @@ export function drawPlatformerScene(
           spriteWidth,
           spriteHeight,
           "bottom",
+          "contain",
+          moving,
         );
         context.restore();
         context.fillStyle = "#d79a58";
@@ -3743,7 +3800,13 @@ export function drawPlatformerScene(
     if (enemy.kind === "snowman") {
       context.save();
       if (enemy.flashSeconds > 0) context.filter = "brightness(1.8)";
-      drawSnowman(context, enemy, state.reducedMotion);
+      drawSnowman(
+        context,
+        enemy.windupSeconds > 0
+          ? { ...enemy, direction: state.player.x < enemy.x ? -1 : 1 }
+          : enemy,
+        state.reducedMotion,
+      );
       context.restore();
       continue;
     }
@@ -3808,6 +3871,13 @@ export function drawPlatformerScene(
       if (enemy.kind === "snowball") {
         context.save();
         if (enemy.flashSeconds > 0) context.filter = "brightness(1.8)";
+        if (moving) {
+          const cx = enemy.x + enemy.width / 2,
+            cy = enemy.y + enemy.height / 2;
+          context.translate(cx, cy);
+          context.rotate((enemy.x - enemy.homeX) / 30);
+          context.translate(-cx, -cy);
+        }
         drawSnowball(
           context,
           enemy.x + enemy.width / 2,
@@ -3901,6 +3971,8 @@ export function drawPlatformerScene(
         spriteWidth,
         spriteHeight,
         "bottom",
+        "contain",
+        moving,
       );
       context.restore();
       if (enemy.health > 1) {
@@ -3939,6 +4011,9 @@ export function drawPlatformerScene(
         enemy.y - 6 + bob,
         enemy.width + 16,
         enemy.height + 12,
+        "center",
+        "contain",
+        moving,
       );
       context.restore();
       continue;
@@ -3993,7 +4068,14 @@ export function drawPlatformerScene(
       context.rect(flowerPipe.x, 0, flowerPipe.width, flowerPipe.y);
       context.clip();
     }
-    const mirrorEnemy = enemy.direction === 1;
+    const facing =
+      enemy.kind === "thrower" &&
+      (enemy.windupSeconds > 0 || enemy.shotRecovery)
+        ? state.player.x < enemy.x
+          ? -1
+          : 1
+        : enemy.direction;
+    const mirrorEnemy = enemy.kind === "fish" ? facing === -1 : facing === 1;
     if (mirrorEnemy) {
       context.save();
       context.translate(enemy.x * 2 + enemy.width, 0);
@@ -4007,6 +4089,8 @@ export function drawPlatformerScene(
       enemySpriteWidth,
       enemySpriteHeight,
       "bottom",
+      "contain",
+      moving,
     );
     if (!drewEnemy && getAtlas("enemies")) {
       drewEnemy = drawAtlasCell(
