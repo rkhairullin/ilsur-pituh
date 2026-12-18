@@ -280,10 +280,10 @@ canvas {
 .intro-background__wedding {
   opacity: 0;
 }
-.story-intro[data-scene="wedding"] .intro-background__meadow {
+.story-intro:not([data-scene="meadow"]) .intro-background__meadow {
   opacity: 0;
 }
-.story-intro[data-scene="wedding"] .intro-background__wedding {
+.story-intro:not([data-scene="meadow"]) .intro-background__wedding {
   opacity: 1;
 }
 
@@ -297,7 +297,7 @@ canvas {
 }
 .wedding-guest {
   position: absolute;
-  bottom: 3%;
+  bottom: max(60px, 7%);
   height: clamp(132px, 30vh, 260px);
   width: auto;
   max-width: clamp(82px, 14vw, 174px);
@@ -329,10 +329,8 @@ canvas {
 .intro-fallen {
   position: absolute;
   bottom: 7%;
-  display: grid;
   width: clamp(82px, 14vw, 174px);
   height: clamp(132px, 30vh, 260px);
-  place-items: end center;
   transition:
     transform 1s ease,
     opacity 0.8s ease,
@@ -343,8 +341,8 @@ canvas {
 .intro-villain img,
 .intro-fallen img {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   object-position: bottom;
   filter: drop-shadow(0 9px 4px #40274855);
@@ -356,38 +354,27 @@ canvas {
   left: 53%;
   width: clamp(90px, 15vw, 190px);
 }
-.intro-mouth {
-  position: absolute;
-  top: 42%;
-  right: 23%;
-  width: 10px;
-  height: 7px;
-  border-radius: 50%;
-  background: #4f263c;
-  box-shadow: 0 0 0 2px #fff9;
-}
-.intro-hero--groom .intro-mouth {
-  display: none;
+.intro-hero--groom img,
+.intro-villain img,
+.finale-character--groom img {
+  scale: -1 1;
 }
 .intro-villain {
-  right: 8%;
-  bottom: 13%;
+  right: 2%;
+  bottom: 10%;
   z-index: 3;
-  width: clamp(120px, 21vw, 260px);
-  height: clamp(180px, 45vh, 350px);
+  width: min(31vw, 55vh);
+  aspect-ratio: 1161 / 1027;
+  height: auto;
   opacity: 0;
   transform: translateY(40px) scale(0.8);
 }
-.intro-villain .intro-mouth {
-  top: 24%;
-  right: 30%;
-  width: 16px;
-  height: 10px;
-}
 .intro-fallen {
-  left: 34%;
-  opacity: 0;
-  transform: rotate(90deg) scale(0.9);
+  left: 41%;
+  width: min(24vw, 40vh);
+  height: auto;
+  translate: -50% 0;
+  visibility: hidden;
 }
 
 .intro-dialogue {
@@ -553,12 +540,12 @@ canvas {
   transform: translateY(0) scale(1);
 }
 .story-intro[data-scene="threat"] .intro-dialogue[data-speaker="villain"] {
-  right: 12%;
+  right: 10%;
   left: auto;
 }
 .story-intro[data-scene="threat"]
   .intro-dialogue[data-speaker="villain"]::after {
-  right: 14%;
+  right: 16%;
   left: auto;
 }
 .story-intro[data-scene="storm"] {
@@ -571,16 +558,18 @@ canvas {
   filter: brightness(0.2) saturate(0.35);
   opacity: 0.65;
 }
-.story-intro[data-scene="storm"] .intro-hero--ilsur,
+.story-intro[data-scene="storm"] .intro-hero--ilsur {
+  visibility: hidden;
+}
 .story-intro[data-scene="storm"] .intro-hero--groom {
   opacity: 0;
 }
 .story-intro[data-scene="storm"] .intro-fallen {
-  opacity: 1;
-  transform: rotate(90deg) scale(0.9);
+  visibility: visible;
 }
 .story-intro[data-scene="storm"] .intro-villain {
   opacity: 0.86;
+  transform: none;
 }
 .story-intro[data-scene="storm"] .intro-lightning {
   animation: intro-strike 0.8s steps(1, end) 1;
@@ -591,6 +580,34 @@ canvas {
 }
 .story-intro[data-scene="storm"] .intro-dialogue[data-speaker="ilsur"]::after {
   left: 66%;
+}
+
+/* Keep the tail over the speaker when the bubble reaches its maximum width. */
+@media (min-width: 1400px) and (min-height: 461px) {
+  .story-intro[data-scene="meadow"] .intro-dialogue[data-speaker="ilsur"] {
+    left: calc(34% - 170px);
+  }
+  .story-intro[data-scene="meadow"] .intro-dialogue[data-speaker="groom"] {
+    left: calc(53% - 395px);
+  }
+  .story-intro[data-scene="wedding"] .intro-dialogue[data-speaker="ilsur"] {
+    left: calc(38% - 230px);
+  }
+  .story-intro[data-scene="wedding"] .intro-dialogue[data-speaker="groom"] {
+    left: calc(53% - 85px);
+  }
+  .story-intro[data-scene="wedding"] .intro-dialogue[data-speaker="pastor"] {
+    left: calc(25% + 20px);
+  }
+  .story-intro[data-scene="wedding"] .intro-dialogue[data-speaker="friend"] {
+    left: calc(50% - 370px);
+  }
+  .story-intro[data-scene="storm"] .intro-dialogue[data-speaker="ilsur"] {
+    left: calc(41% - 380px);
+  }
+  .story-intro[data-scene="threat"] .intro-dialogue[data-speaker="villain"] {
+    right: calc(2% + min(15.5vw, 27.5vh) - 105px);
+  }
 }
 
 @keyframes intro-walk {
@@ -704,10 +721,8 @@ canvas {
 .finale-character {
   position: absolute;
   bottom: 5%;
-  display: grid;
-  width: clamp(100px, 17vw, 190px);
-  height: clamp(150px, 42vh, 330px);
-  place-items: end center;
+  height: min(39vh, 23vw);
+  aspect-ratio: 160 / 217;
   filter: drop-shadow(0 9px 6px #31234266);
   transition:
     left 1.3s ease,
@@ -717,10 +732,8 @@ canvas {
 
 .finale-character img {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  object-position: bottom center;
+  width: 100%;
+  height: 100%;
 }
 
 .finale-character--ilsur {
@@ -729,7 +742,7 @@ canvas {
 
 .finale-character--groom {
   left: 56%;
-  width: clamp(112px, 19vw, 214px);
+  aspect-ratio: 280 / 420;
   opacity: 0;
   transform: translateY(24px) scale(0.88);
 }
@@ -748,40 +761,39 @@ canvas {
   transform: none;
 }
 
+/* Anchor both faces to the centre, independently of the viewport width. */
 .platformer-finale[data-phase="kiss"] .finale-character--ilsur {
-  left: 34%;
-  transform: translateX(8%);
+  left: 50%;
+  transform: translate(-70%, -10%);
 }
-
 .platformer-finale[data-phase="kiss"] .finale-character--groom {
-  left: 48%;
-  transform: translateX(-8%);
+  left: 50%;
+  transform: translateX(-29%);
 }
 
+/* Smile centres in the original sprites, with the groom facing left. */
 .finale-mouth {
   position: absolute;
-  top: 43%;
-  right: 21%;
-  width: 12px;
-  height: 8px;
-  border: 1px solid #fff8;
-  border-radius: 50%;
-  background: #4f263c;
+  top: 33%;
+  left: 57%;
+  width: 10%;
+  height: 2.5%;
+  translate: -50% -50%;
+  border-radius: 20% 20% 50% 50%;
+  background: #712e27;
   opacity: 0;
-  transform: scale(0.35);
 }
 
 .finale-character--groom .finale-mouth {
-  top: 39%;
-  right: 34%;
+  top: 23%;
+  left: 41%;
+  rotate: 8deg;
 }
-
 .platformer-finale[data-speaker="ilsur"] .finale-character--ilsur .finale-mouth,
 .platformer-finale[data-speaker="groom"]
   .finale-character--groom
   .finale-mouth {
   opacity: 1;
-  transform: scale(1.15);
   animation: finale-talk 180ms steps(2, end) infinite alternate;
 }
 
@@ -804,12 +816,10 @@ canvas {
 
 .finale-guest--two {
   left: 15%;
-  bottom: -2%;
 }
 
 .finale-guest--three {
   right: 15%;
-  bottom: -2%;
 }
 
 .finale-guest--four {
@@ -938,6 +948,7 @@ canvas {
   transform: translate(-50%, 0) scale(1);
 }
 
+.platformer-finale[data-phase="kiss"] .finale-dialogue,
 .platformer-finale[data-phase="results"] .finale-dialogue {
   display: none;
 }
@@ -1032,15 +1043,13 @@ canvas {
   }
   .finale-character {
     bottom: 8%;
-    width: clamp(78px, 15vw, 128px);
-    height: clamp(110px, 44vh, 178px);
+    height: min(42vh, 21vw);
   }
   .finale-character--ilsur {
     left: 24%;
   }
   .finale-character--groom {
     left: 54%;
-    width: clamp(88px, 17vw, 148px);
   }
   .platformer-finale[data-phase="castle"] .finale-character--ilsur {
     left: 20%;
@@ -1114,13 +1123,11 @@ canvas {
 
 @media (max-width: 700px), (max-height: 460px) {
   .wedding-guest,
-  .intro-hero,
-  .intro-villain,
-  .intro-fallen {
+  .intro-hero {
     height: clamp(100px, 27vh, 180px);
   }
   .wedding-guest {
-    bottom: 10%;
+    bottom: max(54px, 14%);
   }
   .intro-dialogue {
     top: 8%;
@@ -1201,10 +1208,11 @@ canvas {
   }
   .intro-villain {
     right: 2%;
-    bottom: 16%;
+    width: min(26vw, 40vh, max(100px, 84vh - 160px));
+    bottom: 17%;
   }
   .intro-fallen {
-    left: 23%;
+    left: 33%;
     bottom: 16%;
   }
   .intro-skip {
