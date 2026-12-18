@@ -1,3 +1,4 @@
+import { observeEffects } from "./effect-probe.js";
 import { readdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
@@ -16,6 +17,7 @@ const tracks = readdirSync(
 test("starts music with the round, follows the playlist, and obeys mute", async ({
   page,
 }) => {
+  await page.addInitScript(observeEffects);
   await page.addInitScript(() => {
     Math.random = () => 0;
     if (localStorage.getItem("ilsur-arcade-sound") === null)
@@ -23,10 +25,7 @@ test("starts music with the round, follows the playlist, and obeys mute", async 
     window.Audio = class extends Audio {
       constructor(src?: string) {
         super(src);
-        const effect = src?.match(
-          /\/(catch|miss|rooster_crowing)-[^/]+\.mp3$/,
-        )?.[1];
-        this.id = `${effect ?? "music"}-probe`;
+        this.id = "music-probe";
         document.body.append(this);
       }
 
@@ -120,7 +119,7 @@ test("starts music with the round, follows the playlist, and obeys mute", async 
     "data-playing",
     "true",
   );
-  await expect(page.locator("#catch-probe")).toHaveJSProperty("volume", 1);
+
   await page.clock.runFor(5000);
   await expect(page.locator("#miss-probe")).toHaveAttribute(
     "data-playing",

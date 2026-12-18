@@ -1,3 +1,4 @@
+import { observeEffects } from "./effect-probe.js";
 import { expect, test, type Page } from "@playwright/test";
 import { bananaSequence } from "../../client/games/ilsur-lovit-chleny/sequence.js";
 
@@ -566,20 +567,12 @@ for (const capture of [false, true]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.addInitScript(() => {
       Math.random = () => 0;
-      window.Audio = class extends Audio {
-        override get readyState() {
-          return 4;
-        }
-
-        override async play() {
-          if (/\/rooster_crowing-[^/]+\.mp3$/.test(this.src))
-            document.documentElement.dataset.goldenSound = "played";
-        }
-      };
     });
+    await page.addInitScript(observeEffects);
     await page.clock.install();
     await page.clock.pauseAt(new Date(Date.now() + 1000));
     await openGame(page);
+    await expect(page.locator("#rooster_crowing-probe")).toHaveCount(1);
     await expect(page.locator("#golden-sprite")).not.toHaveJSProperty(
       "naturalWidth",
       0,
@@ -609,11 +602,11 @@ for (const capture of [false, true]) {
       await expect(page.locator("#streak")).toHaveText(
         String(streak + Number(capture)),
       );
-      const root = page.locator("html");
+      const root = page.locator("#rooster_crowing-probe");
       if (capture) {
-        await expect(root).toHaveAttribute("data-golden-sound", "played");
+        await expect(root).toHaveAttribute("data-playing", "true");
       } else {
-        await expect(root).not.toHaveAttribute("data-golden-sound", "played");
+        await expect(root).not.toHaveAttribute("data-playing", "true");
       }
       break;
     }

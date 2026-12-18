@@ -17,7 +17,9 @@ export class GameSound {
   private enabled = true;
   private output: { context: AudioContext; volume: GainNode } | undefined;
 
-  private readonly samples = new Map<SoundEffect, HTMLAudioElement>();
+  private readonly samples = new Map<SoundEffect, AudioBuffer>();
+  private readonly playing = new Set<AudioBufferSourceNode>();
+  private pending?: { effect: SoundEffect; at: number };
   private musicActive = false;
   private musicEnabled = true;
 
@@ -33,13 +35,6 @@ export class GameSound {
     } catch {
       // Play remains available when storage is blocked.
     }
-    for (const effect of ["miss", "golden"] as const) {
-      const file = effects[effect];
-      if (!file) continue;
-      const sample = new Audio(file);
-      sample.preload = "auto";
-      this.samples.set(effect, sample);
-    }
     this.render();
     button.addEventListener("click", () => {
       this.enabled = !this.enabled;
@@ -47,7 +42,9 @@ export class GameSound {
       this.savePreference(preference, this.enabled);
       this.activate();
       if (!this.enabled) {
-        for (const sample of this.samples.values()) sample.pause();
+        for (const source of this.playing) source.stop();
+        this.playing.clear();
+        this.pending = undefined;
       }
       this.syncMusic();
     });
@@ -84,6 +81,23 @@ export class GameSound {
     this.music?.pause();
   }
 
+  private async loadSample(
+    context: AudioContext,
+    effect: SoundEffect,
+    file: string,
+  ) {
+    try {
+      const response = await fetch(file);
+      if (!response.ok) return;
+      const buffer = await context.decodeAudioData(
+        await response.arrayBuffer(),
+      );
+      this.samples.set(effect, buffer);
+    } catch {
+      // Keep the synthesized cue if fetching or decoding fails.
+    }
+  }
+
   activate() {
     if (!this.enabled) return;
     try {
@@ -92,8 +106,21 @@ export class GameSound {
         const volume = context.createGain();
         volume.connect(context.destination);
         this.output = { context, volume };
+        for (const effect of Object.keys(this.effects) as SoundEffect[]) {
+          void this.loadSample(context, effect, this.effects[effect]!);
+        }
       }
-      void this.output.context.resume().catch(() => {});
+      const { context } = this.output;
+      void context
+        .resume()
+        .then(() => {
+          if (context.state !== "running" || !this.pending) return;
+          const { effect, at } = this.pending;
+          this.pending = undefined;
+          // A touch may unlock audio only on release. Discard stale round events.
+          if (performance.now() - at < 500) this.play(effect);
+        })
+        .catch(() => {});
     } catch {
       // Audio is optional when the browser cannot open an audio output.
     }
@@ -101,19 +128,23 @@ export class GameSound {
 
   play(reaction: SoundEffect) {
     if (!this.enabled) return;
-    const file = this.effects[reaction];
-    const cached = this.samples.get(reaction);
-    if (file) {
-      const sample = cached ?? new Audio(file);
-      this.samples.set(reaction, sample);
-      sample.currentTime = 0;
-      void sample.play().catch(() => {
-        // The round continues if the browser blocks an effect.
-      });
+    if (!this.output) return;
+    if (this.output.context.state !== "running") {
+      this.pending = { effect: reaction, at: performance.now() };
       return;
     }
-    if (!this.output || this.output.context.state !== "running") return;
+    this.pending = undefined;
     const { context, volume } = this.output;
+    const buffer = this.samples.get(reaction);
+    if (buffer) {
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(volume);
+      source.onended = () => this.playing.delete(source);
+      this.playing.add(source);
+      source.start();
+      return;
+    }
     const firstBeat = context.currentTime;
 
     for (const [index, frequency] of notes[reaction].entries()) {

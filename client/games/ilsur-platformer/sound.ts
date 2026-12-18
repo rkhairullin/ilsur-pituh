@@ -336,7 +336,7 @@ export class PlatformerSound {
     return this.enabled;
   }
 
-  activate() {
+  activate(userGesture = false) {
     if (!this.enabled || this.audioUnavailable) return;
     try {
       this.context ??= this.contextFactory();
@@ -347,7 +347,7 @@ export class PlatformerSound {
       this.master.gain.setValueAtTime(1, this.context.currentTime);
       if (this.context.state === "running") {
         this.flushPending();
-      } else if (!this.resuming) {
+      } else if (!this.resuming || userGesture) {
         this.resuming = true;
         void this.context
           .resume()

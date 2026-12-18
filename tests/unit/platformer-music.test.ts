@@ -280,3 +280,15 @@ test("cancels ended notes safely when a new theme replaces the current one", asy
   expect(music.currentTrackId).toBe("dungeon");
   music.stopMusic();
 });
+
+test("a delayed autoplay response cannot restart music unlocked by touch", async () => {
+  vi.useFakeTimers();
+  const { music, oscillators } = setup();
+  music.startMusic();
+  music.activate();
+  const notes = oscillators.length;
+  expect(notes).toBeGreaterThan(0);
+  await Promise.resolve();
+  expect(oscillators).toHaveLength(notes);
+  music.stopMusic();
+});

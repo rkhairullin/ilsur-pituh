@@ -767,7 +767,7 @@ function syncButtons() {
 }
 
 window.addEventListener("keydown", (event) => {
-  platformerSound.activate();
+  activateAudio();
   if (event.ctrlKey || event.altKey || event.metaKey) return;
   if (!updateKeyboardInput(input, event.code, true)) return;
   event.preventDefault();
@@ -886,7 +886,6 @@ restartControl.addEventListener("click", () => {
 
 window.addEventListener("keydown", (event) => {
   if (storyIntro.isActive || platformerFinale.isActive) return;
-  platformerMusic.startMusic();
   if (event.code !== "Escape" || event.repeat) return;
   event.preventDefault();
   togglePause();
@@ -896,14 +895,12 @@ window.addEventListener("blur", () => {
   clearHeldInput();
   pause();
 });
-window.addEventListener(
-  "pointerdown",
-  () => {
-    platformerSound.activate();
-    platformerMusic.startMusic();
-  },
-  { capture: true, once: true },
-);
+function activateAudio() {
+  platformerSound.activate(true);
+  platformerMusic.activate();
+}
+window.addEventListener("pointerdown", activateAudio, true);
+window.addEventListener("touchend", activateAudio, true);
 window.addEventListener("pagehide", () => {
   clearHeldInput();
   platformerSound.stop();
@@ -1216,6 +1213,7 @@ if (
   storyIntro.skip();
 }
 
+platformerMusic.startMusic();
 if (finalePreviewRequested) void sceneArtworkReady.then(startFinalePreview);
 
 requestAnimationFrame(renderFrame);

@@ -295,7 +295,7 @@ export class PlatformerMusic {
       void this.context
         .resume()
         .then(() => {
-          if (this.canPlay()) this.playLoop();
+          if (this.canPlay() && this.loopTimer === undefined) this.playLoop();
         })
         .catch(() => {
           // The game keeps running when audio output is unavailable.

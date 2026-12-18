@@ -176,75 +176,63 @@ test("pausing gameplay stops music until gameplay resumes, regardless of sound t
   expect(start).toHaveBeenCalledTimes(2);
 });
 
-test("plays MP3 effects repeatedly and silences them immediately when muted", async () => {
-  const catchEffect = {
-    currentTime: 2,
-    play: vi.fn(async () => {}),
-    pause: vi.fn(),
-  };
-  const missEffect = {
-    readyState: 4,
-    currentTime: 1,
-    play: vi.fn(async () => {}),
-    pause: vi.fn(),
-  };
-  const goldenEffect = {
-    readyState: 4,
-    currentTime: 1,
-    play: vi.fn(async () => {}),
-    pause: vi.fn(),
-  };
-  const audio = vi.fn(function (url: string) {
-    return samples[url as keyof typeof samples];
-  });
-  const samples = {
-    "/catch.mp3": catchEffect,
-    "/miss.mp3": missEffect,
-    "/rooster_crowing.mp3": goldenEffect,
-  };
-  vi.stubGlobal("Audio", audio);
-  const { sound, toggle, oscillator } = setup(null, undefined, {
+test("decodes once, overlaps repeated MP3 cues and stops active sources on mute", async () => {
+  const files = {
     catch: "/catch.mp3",
     miss: "/miss.mp3",
-    golden: "/rooster_crowing.mp3",
+    golden: "/rooster.mp3",
+  };
+  const fetchSample = vi.fn(async (url: string) => ({
+    ok: true,
+    arrayBuffer: async () => url,
+  }));
+  vi.stubGlobal("fetch", fetchSample);
+  const { sound, toggle, audio, oscillator } = setup(null, undefined, files);
+  const sources = Array.from({ length: 4 }, () => ({
+    buffer: null,
+    connect: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn(),
+    onended: null as (() => void) | null,
+  }));
+  let index = 0;
+  Object.assign(audio, {
+    decodeAudioData: async (data: string) => data,
+    createBufferSource: () => sources[index++],
   });
-  expect(audio.mock.calls).toEqual([["/miss.mp3"], ["/rooster_crowing.mp3"]]);
-  expect(missEffect.play).not.toHaveBeenCalled();
   sound.activate();
-  catchEffect.play.mockRejectedValueOnce(new Error("blocked"));
-  sound.play("catch");
-  await Promise.resolve();
-  sound.play("catch");
-  sound.play("miss");
-  sound.play("golden");
-  expect(audio.mock.calls).toEqual([
-    ["/miss.mp3"],
-    ["/rooster_crowing.mp3"],
-    ["/catch.mp3"],
+  sound.activate();
+  await vi.waitFor(() => expect(fetchSample).toHaveBeenCalledTimes(3));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  for (const cue of ["catch", "catch", "miss", "golden"] as const)
+    sound.play(cue);
+  expect(sources.map((s) => s.buffer)).toEqual([
+    files.catch,
+    files.catch,
+    files.miss,
+    files.golden,
   ]);
-  expect(goldenEffect.currentTime).toBe(0);
-  expect(goldenEffect.play).toHaveBeenCalledTimes(1);
-  expect(catchEffect.currentTime).toBe(0);
-  expect(catchEffect.play).toHaveBeenCalledTimes(2);
-  expect(missEffect.play).toHaveBeenCalledTimes(1);
+  for (const source of sources) expect(source.start).toHaveBeenCalledOnce();
   expect(oscillator.start).not.toHaveBeenCalled();
-  sound.play("defeat");
-  expect(oscillator.start).toHaveBeenCalledTimes(3);
-  missEffect.readyState = 1;
-  goldenEffect.readyState = 1;
-  sound.play("miss");
-  sound.play("golden");
-  expect(missEffect.play).toHaveBeenCalledTimes(2);
-  expect(goldenEffect.play).toHaveBeenCalledTimes(2);
-  expect(oscillator.start).toHaveBeenCalledTimes(3);
+  sources[0]!.onended!();
   toggle();
-  expect(catchEffect.pause).toHaveBeenCalledTimes(1);
-  expect(missEffect.pause).toHaveBeenCalledTimes(1);
-  expect(goldenEffect.pause).toHaveBeenCalledTimes(1);
-  sound.play("golden");
-  expect(goldenEffect.play).toHaveBeenCalledTimes(2);
+  expect(sources[0]!.stop).not.toHaveBeenCalled();
+  for (const source of sources.slice(1))
+    expect(source.stop).toHaveBeenCalledOnce();
+});
+
+test("uses synthesized notes when a sample cannot load", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ ok: false })),
+  );
+  const { sound, oscillator } = setup(null, undefined, {
+    miss: "/missing.mp3",
+  });
+  sound.activate();
+  await Promise.resolve();
   sound.play("miss");
-  expect(missEffect.play).toHaveBeenCalledTimes(2);
+  expect(oscillator.start).toHaveBeenCalledTimes(2);
 });
 
 test("music preference survives master mute while game effects remain available", () => {
@@ -279,4 +267,27 @@ test("music preference survives master mute while game effects remain available"
   expect(start).toHaveBeenCalledTimes(1);
   sound.startMusic();
   expect(start).toHaveBeenCalledTimes(2);
+});
+
+test("unlocks the latest touch cue once and discards stale cues", async () => {
+  const { audio, sound, oscillator } = setup();
+  const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+  audio.state = "suspended";
+  sound.activate();
+  sound.play("golden");
+  await Promise.resolve();
+  clock.mockReturnValue(1000);
+  audio.state = "running";
+  sound.activate();
+  await Promise.resolve();
+  expect(oscillator.start).not.toHaveBeenCalled();
+  audio.state = "suspended";
+  sound.play("catch");
+  sound.play("golden");
+  audio.state = "running";
+  sound.activate();
+  sound.activate();
+  await Promise.resolve();
+  expect(oscillator.start).toHaveBeenCalledTimes(4);
+  clock.mockRestore();
 });

@@ -240,6 +240,14 @@ function scheduleFrame() {
   });
 }
 
+addEventListener(
+  "touchend",
+  () => {
+    if (round.state === "playing") sound.activate();
+  },
+  true,
+);
+
 function activateOnFirstInteraction() {
   const controller = new AbortController();
   const activate = () => {
