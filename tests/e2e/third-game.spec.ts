@@ -3745,9 +3745,11 @@ test("@visual centers the life loss message", async ({ page }) => {
       png: crop.toDataURL().split(",")[1]!,
     };
   });
-  expect(banner.top).toBeGreaterThan(0);
-  expect(Math.abs(banner.top - banner.bottom)).toBeLessThanOrEqual(1);
-  expect(Buffer.from(banner.png, "base64")).toMatchSnapshot("life-lost.png");
+  expect.soft(banner.top).toBeGreaterThan(0);
+  expect.soft(Math.abs(banner.top - banner.bottom)).toBeLessThanOrEqual(1);
+  expect
+    .soft(Buffer.from(banner.png, "base64"))
+    .toMatchSnapshot("life-lost.png");
 });
 
 test("timer expiry returns the player from a late checkpoint to level start", async ({
