@@ -230,6 +230,7 @@ test("plays the walk, wedding, storm and rescue dialogue in order", async ({
 for (const viewport of [
   { width: 1280, height: 720 },
   { width: 844, height: 390 },
+  { width: 1920, height: 1080 },
 ]) {
   test(`keeps every intro speaker in frame and points the dialogue tail at them at ${viewport.width}x${viewport.height}`, async ({
     page,
@@ -263,6 +264,38 @@ for (const viewport of [
         "data-speaker",
         beat.speaker,
       );
+      if (beat.scene === "wedding") {
+        const skip = (await intro.locator("#intro-skip").boundingBox())!;
+        const guest = (await intro
+          .locator(".wedding-guest--bi")
+          .boundingBox())!;
+        expect(guest.y + guest.height).toBeLessThanOrEqual(skip.y);
+        const groom = (await intro
+          .locator(".intro-hero--groom img")
+          .boundingBox())!;
+        expect(groom.y + groom.height).toBeLessThan(viewport.height);
+      }
+      if (beat.scene === "threat" || beat.scene === "storm") {
+        await expect(intro.locator(".intro-background__wedding")).toHaveCSS(
+          "opacity",
+          "1",
+        );
+        await expect(intro.locator(".intro-mouth")).toHaveCount(0);
+        if (viewport.width >= 1280) {
+          const boss = intro.locator(".intro-villain img");
+          await expect
+            .poll(async () => (await boss.boundingBox())!.height)
+            .toBeGreaterThan(viewport.height * 0.4);
+        }
+      }
+      if (beat.scene === "storm") {
+        await expect(intro.locator(".intro-hero--ilsur")).toHaveCSS(
+          "visibility",
+          "hidden",
+        );
+        const fallen = await intro.locator(".intro-fallen img").boundingBox();
+        expect(fallen!.width).toBeGreaterThan(fallen!.height * 1.8);
+      }
       const targetBounds = await page.locator(beat.target).boundingBox();
       expect(targetBounds).not.toBeNull();
       expect(targetBounds!.x).toBeGreaterThanOrEqual(0);

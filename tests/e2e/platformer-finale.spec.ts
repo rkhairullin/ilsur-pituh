@@ -103,6 +103,7 @@ test("shows the wedding, spoken lines, results, a pause, then the existing encor
   ).toHaveCSS("opacity", "1");
   await page.clock.fastForward(2300);
   expect(await finale.getAttribute("data-phase")).toBe("kiss");
+  await expect(finale.locator(".finale-dialogue")).toBeHidden();
   await expect(finale.locator(".finale-hearts")).toHaveCSS("opacity", "1");
   await page.clock.fastForward(1900);
   expect(await finale.locator("#finale-line").textContent()).toBe("Я петух!");
@@ -206,5 +207,53 @@ for (const viewport of [
       caret: "hide",
       scale: "css",
     });
+  });
+}
+
+for (const viewport of [
+  { width: 1920, height: 1080 },
+  { width: 844, height: 390 },
+]) {
+  test(`keeps speech on the faces and brings the couple together at ${viewport.width}`, async ({
+    page,
+  }) => {
+    await openFinalePreview(page, viewport);
+    await page.addStyleTag({
+      content:
+        ".finale-character {transition:none!important;animation:none!important}",
+    });
+    for (const [name, x, y] of [
+      ["ilsur", 0.57, 0.33],
+      ["groom", 0.59, 0.23],
+    ] as const) {
+      const actor = page.locator(".finale-character--" + name);
+      const face = (await actor.locator("img").boundingBox())!;
+      const mouth = (await actor.locator(".finale-mouth").boundingBox())!;
+      expect(
+        Math.abs(
+          (mouth.x + mouth.width / 2 - face.x) / face.width -
+            (name === "groom" ? 1 - x : x),
+        ),
+      ).toBeLessThan(0.025);
+      expect(
+        Math.abs((mouth.y + mouth.height / 2 - face.y) / face.height - y),
+      ).toBeLessThan(0.025);
+      await page.clock.fastForward(name === "ilsur" ? 2500 : 2300);
+    }
+    await expect(page.locator("#platformer-finale")).toHaveAttribute(
+      "data-phase",
+      "kiss",
+    );
+    const [hero, groom] = await page
+      .locator(".finale-character img")
+      .evaluateAll((images) =>
+        images.map((i) => i.getBoundingClientRect().toJSON()),
+      );
+    const dx = groom.x + groom.width * 0.41 - (hero.x + hero.width * 0.57);
+    expect(dx).toBeGreaterThan(0);
+    expect(dx).toBeLessThan(hero.width * 0.32);
+    expect(
+      Math.abs(hero.y + hero.height * 0.33 - groom.y - groom.height * 0.23),
+    ).toBeLessThan(hero.height * 0.05);
   });
 }
