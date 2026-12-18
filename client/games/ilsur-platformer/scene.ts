@@ -42,7 +42,6 @@ type StandaloneSprite =
   | "scene-meadow-a"
   | "scene-meadow-b"
   | "scene-meadow-c"
-  | "scene-rainbow"
   | "scene-rock"
   | "scene-secret"
   | "scene-snowman"
@@ -299,8 +298,6 @@ const standaloneSpriteUrls: Record<StandaloneSprite, string> = {
     "./assets/art/scenery/meadow-c.webp",
     import.meta.url,
   ).href,
-  "scene-rainbow": new URL("./assets/art/scenery/rainbow.webp", import.meta.url)
-    .href,
   "scene-rock": new URL(
     "./assets/art/scenery/rock.webp?no-inline",
     import.meta.url,
@@ -2181,25 +2178,36 @@ function drawRollingHill(
 
 function drawMeadowRainbow(context: CanvasRenderingContext2D, centerX: number) {
   const colors = [
-    "#e85d5d",
-    "#f49b45",
-    "#f3d45b",
-    "#6fc66d",
-    "#55b9d4",
-    "#6478d7",
-    "#a66ac4",
+    "#e40303",
+    "#ff8c00",
+    "#ffed00",
+    "#008026",
+    "#004dff",
+    "#750787",
   ];
+  const stripeWidth = 18;
   context.save();
-  context.globalAlpha = 0.82;
-  context.lineWidth = 13;
+  // Overlap adjacent strokes slightly to avoid seams along antialiased edges.
+  context.lineWidth = stripeWidth + 1;
   context.lineCap = "butt";
   for (const [index, color] of colors.entries()) {
     context.beginPath();
-    context.arc(centerX, 450, 260 - index * 18, Math.PI, Math.PI * 2);
+    const inset = index * stripeWidth;
+    context.ellipse(
+      centerX,
+      450,
+      180 - inset,
+      232 - inset,
+      0,
+      Math.PI,
+      Math.PI * 2,
+    );
     context.strokeStyle = color;
     context.stroke();
   }
   context.restore();
+  drawMeadowCloud(context, centerX - 215, 372, 1.15);
+  drawMeadowCloud(context, centerX + 54, 372, 1.15, 1);
 }
 
 function drawMeadowSun(
@@ -2395,18 +2403,10 @@ function drawPixelBackground(
     }
     const rainbowCenterX = Math.floor(level.worldWidth / 2) + 400;
     if (
-      Math.abs(rainbowCenterX - state.cameraX - VIEW_WIDTH / 2) < VIEW_WIDTH &&
-      !drawStandaloneSprite(
-        context,
-        "scene-rainbow",
-        rainbowCenterX - 222,
-        200,
-        444,
-        246,
-        "bottom",
-      )
-    )
+      Math.abs(rainbowCenterX - state.cameraX - VIEW_WIDTH / 2) < VIEW_WIDTH
+    ) {
       drawMeadowRainbow(context, rainbowCenterX);
+    }
   } else if (level.palette === "water") {
     pixel(
       context,
