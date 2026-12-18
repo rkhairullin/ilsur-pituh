@@ -1887,8 +1887,12 @@ test("throwers warn before throwing and armored enemies need three stomps", () =
 
   stepGame(state, neutral, 0.05);
   expect(thrower.windupSeconds).toBeGreaterThan(0);
+  expect(thrower.shotRecovery).toBe(0);
   for (let frame = 0; frame < 10; frame += 1) stepGame(state, neutral, 0.05);
   expect(state.enemyProjectiles[0]?.kind).toBe("paper");
+  expect(thrower.shotRecovery).toBeGreaterThan(0);
+  for (let frame = 0; frame < 5; frame++) stepGame(state, neutral, 0.05);
+  expect(thrower.shotRecovery).toBe(0);
 
   const armoredState = createGameState();
   const armored = armoredState.enemies.find(

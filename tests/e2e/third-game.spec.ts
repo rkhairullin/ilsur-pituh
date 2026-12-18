@@ -3850,3 +3850,42 @@ test.describe("high density phone", () => {
     expect(sheets[0]! + sheets[1]!).toBeLessThan(250000);
   });
 });
+
+test("cannon barrel recoils at release and returns to its full length", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.request.post("/login", {
+    form: { nickname: "Анимация пушки", password: "browser-test-password" },
+  });
+  await page.clock.install();
+  await page.goto("/ilsur-platformer/");
+  await page.evaluate(async () => {
+    await window.__ilsurE2E!.startAtLevel(4);
+    window.__ilsurE2E!.prepareRangedEnemyShot("cannon");
+    const canvas = document.querySelector<HTMLCanvasElement>("#scene")!;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage = new Proxy(ctx.drawImage, {
+      apply(draw, target, args) {
+        const [sprite, sx] = args;
+        if (
+          sprite instanceof HTMLImageElement &&
+          sprite.src.includes("sky-cannon") &&
+          args.length === 9 &&
+          sx > 0
+        ) {
+          canvas.dataset.barrel = String(args[7]);
+        }
+        return Reflect.apply(draw, target, args);
+      },
+    });
+  });
+  await page.clock.runFor(96);
+  const scene = page.locator("#scene");
+  const recoil = Number(await scene.getAttribute("data-barrel"));
+  expect(recoil).toBeGreaterThan(0);
+  await page.clock.runFor(320);
+  expect(Number(await scene.getAttribute("data-barrel"))).toBeGreaterThan(
+    recoil + 1,
+  );
+});

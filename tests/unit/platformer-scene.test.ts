@@ -2902,3 +2902,90 @@ test("the small hero keeps both feet planted throughout the crouch", async () =>
     expect(frame.y + frame.height).toBe(player.y + player.height);
   }
 });
+
+test("renders moving artwork, rolling snow and boss follow-through until recovery ends", async () => {
+  vi.resetModules();
+  vi.stubGlobal(
+    "Image",
+    class {
+      complete = true;
+      naturalWidth = 320;
+      naturalHeight = 240;
+      src = "";
+    },
+  );
+  try {
+    const { drawPlatformerScene: draw } =
+      await import("../../client/games/ilsur-platformer/scene.js");
+    const state = createGameState();
+    const ctx = makeContext();
+    state.reducedMotion = false;
+    const actor = (kind: Enemy["kind"]) => ({
+      ...runtimeEnemy(
+        LEVELS.flatMap((l) => l.enemies).find((e) => e.kind === kind)!,
+      ),
+      age: 0.15,
+      x: 300,
+      homeX: 270,
+      visible: true,
+    });
+    const snow = actor("snowball"),
+      thrower = actor("thrower");
+    thrower.windupSeconds = 0.1;
+    state.player.x = 600;
+    state.enemies = [thrower, snow];
+    const sprites = (name: string) =>
+      vi
+        .mocked(ctx.drawImage)
+        .mock.calls.filter(([image]) =>
+          (image as HTMLImageElement).src.endsWith(name),
+        );
+    draw(ctx, 960, 540, state);
+    expect(ctx.rotate).toHaveBeenCalledWith(1);
+    expect(sprites("thrower.webp").length).toBeGreaterThan(1);
+    expect(ctx.translate).toHaveBeenCalledWith(600 + thrower.width, 0);
+    state.reducedMotion = true;
+    vi.clearAllMocks();
+    draw(ctx, 960, 540, state);
+    expect(ctx.rotate).not.toHaveBeenCalledWith(1);
+    expect(sprites("thrower.webp")).toHaveLength(1);
+    state.reducedMotion = false;
+    for (const [bossType, pose] of [
+      ["mountains", "attack"],
+      ["final", "attack-fire"],
+    ] as const) {
+      const boss = { ...actor("boss"), bossType, shotRecovery: 0.2 };
+      state.enemies = [boss];
+      draw(ctx, 960, 540, state);
+      expect(sprites(bossType + "-" + pose + ".webp").length).toBeGreaterThan(
+        1,
+      );
+      vi.clearAllMocks();
+      boss.shotRecovery = 0;
+      draw(ctx, 960, 540, state);
+      expect(sprites(bossType + "-" + pose + ".webp")).toHaveLength(0);
+      expect(sprites(bossType + ".webp").length).toBeGreaterThan(1);
+    }
+  } finally {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
+});
+
+test("snowman raises the throwing arm on the player's side before release", () => {
+  const state = createGameState(0, { levelIndex: 3, checkpointIndex: 0 });
+  const snow = state.enemies.find((e) => e.kind === "snowman")!;
+  snow.x = 400;
+  snow.windupSeconds = 0.084;
+  state.enemies = [snow];
+  state.reducedMotion = false;
+  for (const [playerX, handX] of [
+    [200, 2],
+    [600, 42],
+  ] as const) {
+    const ctx = makeContext();
+    state.player.x = playerX;
+    drawPlatformerScene(ctx, 960, 540, state);
+    expect(ctx.fillRect).toHaveBeenCalledWith(handX, 19, 4, 5);
+  }
+});
