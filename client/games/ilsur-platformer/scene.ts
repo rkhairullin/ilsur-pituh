@@ -1181,7 +1181,10 @@ function drawPlayer(
     player.grounded &&
     !player.crouched &&
     Math.abs(player.velocityX) > 10;
-  const frame = heroFrame(player, state.worldTime, state.reducedMotion);
+  const walkTime = state.pipeSecretRoom
+    ? state.elapsedSeconds
+    : state.worldTime;
+  const frame = heroFrame(player, walkTime, state.reducedMotion);
   context.save();
   if (player.facing === -1) {
     context.translate(player.x * 2 + player.width, 0);
@@ -1220,7 +1223,7 @@ function drawPlayer(
       : player.size === "large"
         ? "#9be56f"
         : "#f4cb62";
-  const stride = walking ? Math.sin(state.worldTime * 14) * 5 : 0;
+  const stride = walking ? Math.sin(walkTime * 14) * 5 : 0;
   context.fillStyle = bodyColor;
   context.fillRect(
     player.x + 8,
@@ -2196,7 +2199,7 @@ function drawMeadowRainbow(context: CanvasRenderingContext2D, centerX: number) {
     context.ellipse(
       centerX,
       450,
-      180 - inset,
+      232 - inset,
       232 - inset,
       0,
       Math.PI,
@@ -2206,8 +2209,6 @@ function drawMeadowRainbow(context: CanvasRenderingContext2D, centerX: number) {
     context.stroke();
   }
   context.restore();
-  drawMeadowCloud(context, centerX - 215, 372, 1.15);
-  drawMeadowCloud(context, centerX + 54, 372, 1.15, 1);
 }
 
 function drawMeadowSun(

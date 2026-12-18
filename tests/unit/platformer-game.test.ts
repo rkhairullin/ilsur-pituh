@@ -1319,15 +1319,34 @@ test("removes the inaccessible boss mushroom and leaves a small-player route aro
     .filter((platform) => platform.x >= 4300 && platform.x <= 4650)
     .sort((left, right) => left.y - right.y);
   expect(route).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ x: 4330, y: 370 }),
-      expect.objectContaining({ x: 4480, y: 286 }),
-    ]),
+    expect.arrayContaining([expect.objectContaining({ x: 4330, y: 370 })]),
   );
   expect(waterLevel.bricks.some((brick) => brick.x === 4550)).toBe(true);
   expect(waterLevel.bricks.find((brick) => brick.x === 4850)!.y).toBe(
     waterLevel.groundY - 136,
   );
+});
+
+test("the water checkpoint pipe has an exposed rim and accepts down when selected", () => {
+  const state = createGameState(0, { levelIndex: 2, checkpointIndex: 0 });
+  const level = LEVELS[2]!;
+  const pipe = level.pipes.find((p) => p.x === 4480)!;
+  state.secretPipeId = pipe.id;
+  state.enemies = [];
+  state.player.x = pipe.x + (pipe.width - state.player.width) / 2;
+  state.player.y = pipe.y - state.player.height - 2;
+  state.player.grounded = false;
+  for (let i = 0; i < 60 && !state.player.grounded; i++)
+    stepGame(state, neutral, 1 / 60);
+  expect(state.player.y + state.player.height).toBe(pipe.y);
+  stepGame(state, { ...neutral, crouch: true }, 1 / 60);
+  expect(state.pipeSecretRoom?.phase).toBe("entering");
+  expect(
+    level.platforms.some(
+      (p) =>
+        p.y === pipe.y && p.x < pipe.x + pipe.width && p.x + p.width > pipe.x,
+    ),
+  ).toBe(false);
 });
 
 test("a small player can swim over the water pipe without breaking bricks", () => {

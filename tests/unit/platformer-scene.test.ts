@@ -1337,6 +1337,18 @@ test("renders only the large secret room with its exit pipe and collectible coin
   const playerHead = drawCalls.findIndex(([x, y]) => x === 85 && y === 394);
   expect(playerHead).toBeGreaterThan(entryPipeShaft);
 
+  state.player.velocityX = 200;
+  state.player.grounded = true;
+  const feetAt = (seconds: number) => {
+    state.elapsedSeconds = seconds;
+    vi.mocked(context.fillRect).mockClear();
+    drawPlatformerScene(context, 960, 540, state);
+    return vi
+      .mocked(context.fillRect)
+      .mock.calls.filter(([, , w, h]) => w === 11 && h === 18);
+  };
+  expect(feetAt(0)).not.toEqual(feetAt(0.12));
+
   state.player.size = "large";
   state.player.height = 88;
   state.player.crouched = true;
@@ -1743,15 +1755,15 @@ test("draws one rainbow above the middle of the meadow route", () => {
   ]);
   expect(rainbowArcs).toHaveLength(6);
   expect(rainbowArcs.map(([, , rx, ry]) => [rx, ry])).toEqual([
-    [180, 232],
-    [162, 214],
-    [144, 196],
-    [126, 178],
-    [108, 160],
-    [90, 142],
+    [232, 232],
+    [214, 214],
+    [196, 196],
+    [178, 178],
+    [160, 160],
+    [142, 142],
   ]);
   const firebar = LEVELS[0]!.fireHazards.find((hazard) => hazard.x === 6800)!;
-  expect(7400 - 189).toBeGreaterThan(firebar.x + firebar.length);
+  expect(7400 - 242).toBeGreaterThan(firebar.x + firebar.length);
 
   state.campaign.levelIndex = 2;
   vi.mocked(context.ellipse).mockClear();

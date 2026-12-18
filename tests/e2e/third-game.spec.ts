@@ -3972,3 +3972,53 @@ test("landscape phone loads scenery by level and reuses the hills", async ({
   await expect(page.locator("#level-name")).toHaveText("Луга");
   expect(hills()).toHaveLength(3);
 });
+
+test("water checkpoint pipe opens and walking cycles through sprite frames inside", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.clock.install();
+  await page.request.post("/login", {
+    form: { nickname: "Игрок водной трубы", password: "browser-test-password" },
+  });
+  await page.goto("/ilsur-platformer/");
+  await page.waitForFunction(() => !!window.__ilsurE2E);
+  await page.evaluate(async () => {
+    const api = window.__ilsurE2E!;
+    const random = Math.random;
+    try {
+      // Select the third of seven pipes.
+      Math.random = () => 2.5 / 7;
+      await api.startAtLevel(2, false, 4140, false);
+    } finally {
+      Math.random = random;
+    }
+    api.clearEnemies();
+    api.setPlayerPosition(4491, 260);
+  });
+  const state = page.locator("#game-state");
+  await page.clock.runFor(900);
+  await expect(state).toHaveAttribute("data-player-y", "230");
+  await page.keyboard.down("ArrowDown");
+  await page.clock.runFor(80);
+  await page.keyboard.up("ArrowDown");
+  await page.clock.runFor(900);
+  await expect(state).toHaveAttribute("data-in-secret-room", "true");
+  const frames = await page.evaluateHandle(() => {
+    const rows = new Set<number>();
+    const ctx = document
+      .querySelector<HTMLCanvasElement>("#scene")!
+      .getContext("2d")!;
+    ctx.drawImage = new Proxy(ctx.drawImage, {
+      apply(draw, target, args) {
+        if (args[0].src?.includes("player-walk")) rows.add(args[2]);
+        return Reflect.apply(draw, target, args);
+      },
+    });
+    return rows;
+  });
+  await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(200);
+  await page.keyboard.up("ArrowRight");
+  expect(await frames.evaluate((rows) => rows.size)).toBeGreaterThan(1);
+});

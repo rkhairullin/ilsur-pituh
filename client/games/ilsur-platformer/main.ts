@@ -69,7 +69,7 @@ declare global {
         includeBoss?: boolean,
       ): Promise<void>;
       setPlayerSize(size: "small" | "large" | "fire"): void;
-      setPlayerPosition(x: number): void;
+      setPlayerPosition(x: number, bottomY?: number): void;
       setRemainingSeconds(seconds: number): void;
       clearEnemies(): void;
       showBurrowerEmergence(ageSeconds: number): void;
@@ -488,10 +488,10 @@ if (import.meta.env.VITE_E2E_TEST === "1") {
       previousFrameTime = null;
       updateStatus();
     },
-    setPlayerPosition(x) {
+    setPlayerPosition(x, bottomY) {
       const level = currentLevel(game.campaign);
       game.player.x = x;
-      game.player.y = level.groundY - game.player.height;
+      game.player.y = (bottomY ?? level.groundY) - game.player.height;
       game.player.velocityX = 0;
       game.player.velocityY = 0;
       game.player.grounded = true;
