@@ -38,6 +38,15 @@ export const games: GameCard[] = [
       "Ильсур — Питушарио: радуга здесь не фон, а маршрут прайд-парада. Трубы делают каминг-аут, грибы выходят из шкафа, а финальный босс всё ещё не понял, что уровень давно стал инклюзивным",
     id: "ilsur-platformer",
   },
+  {
+    title: "Ильсур — Прайд-блоки",
+    href: "/pride/",
+    image: "/catalog/pride-cover.webp",
+    imageAlt: "Ильсур в радужном боа и петух в очках на обложке «Прайд-блоков»",
+    description:
+      "На танцполе тесно! Крути Ильсура, собирай полные ряды и освобождай место для следующего петуха. Четыре линии за раз — и весь клуб твой!",
+    id: "pride",
+  },
 ];
 
 function escapeHtml(value: string) {
@@ -51,9 +60,12 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => entities[character]!);
 }
 
+function countLabel(id: string) {
+  return id === "pride" ? "Линий" : "Членов напихано";
+}
 function renderRecords(records: RecordEntry[], withDate = false, gameId = "") {
   if (!records.length) return "<p>Пока нет результатов</p>";
-  return `<ol>${records.map((record) => `<li>${withDate ? (["🥇 ", "🥈 ", "🥉 "][record.place - 1] ?? "") : ""}${escapeHtml(record.nickname)}${gameId === "ilsur-pacman" ? ` · Членов напихано: ${record.caught} · Круг: ${record.circle} · Раунд: ${record.round}` : gameId === "ilsur-platformer" ? ` · Очков: ${record.score} · Время: ${formatElapsed(record.elapsedMs)}${encoreProgress(record.encoreLevel)}` : ` · Очков: ${record.score} · Членов напихано: ${record.caught}`}${withDate ? ` · Дата: ${new Date(record.finishedAt).toISOString().slice(0, 10)}` : ""}</li>`).join("")}</ol>`;
+  return `<ol>${records.map((record) => `<li>${withDate ? (["🥇 ", "🥈 ", "🥉 "][record.place - 1] ?? "") : ""}${escapeHtml(record.nickname)}${gameId === "ilsur-pacman" ? ` · ${countLabel(gameId)}: ${record.caught} · Круг: ${record.circle} · Раунд: ${record.round}` : gameId === "ilsur-platformer" ? ` · Очков: ${record.score} · Время: ${formatElapsed(record.elapsedMs)}${encoreProgress(record.encoreLevel)}` : ` · Очков: ${record.score} · ${countLabel(gameId)}: ${record.caught}`}${withDate ? ` · Дата: ${new Date(record.finishedAt).toISOString().slice(0, 10)}` : ""}</li>`).join("")}</ol>`;
 }
 
 function encoreProgress(level: number) {
@@ -83,20 +95,20 @@ export function renderRating(
       ? `Членов напихано: ${record.caught} · Круг: ${record.circle} · Раунд: ${record.round}`
       : isPlatformer
         ? `Очков: ${record.score} · Время прохождения: ${formatElapsed(record.elapsedMs)}${encoreProgress(record.encoreLevel)}`
-        : `Очков: ${record.score} · Членов напихано: ${record.caught}`;
+        : `Очков: ${record.score} · ${countLabel(game.id)}: ${record.caught}`;
   const platformerLatest = latest
     ? `Очков: ${latest.score} · Время прохождения: ${formatElapsed(latest.elapsedMs ?? null)}${encoreProgress(latest.encoreLevel ?? 0)}`
     : "";
   const rankings = `<section><h2>Топ-20</h2>${renderRecords(records, true, game.id)}</section>`;
   const personalResults = isPlatformer
     ? `<section><h2>Личные результаты</h2><p>${personal ? `Место: ${personal.place} · ${recordSummary(personal)}` : "У тебя пока нет результата"}</p>${latest ? `<p>Последняя игра · ${platformerLatest}</p>` : ""}</section>`
-    : `<section><h2>Твоё место</h2><p>${personal ? `Место: ${personal.place} · ${recordSummary(personal)}` : "У тебя пока нет результата"}</p>${latest ? `<p>Последняя игра · ${isPackman ? `Членов напихано: ${latest.caught} · Круг: ${latest.circle} · Раунд: ${latest.round}` : `Очков: ${latest.score} · Членов напихано: ${latest.caught}`}</p>` : ""}</section>`;
+    : `<section><h2>Твоё место</h2><p>${personal ? `Место: ${personal.place} · ${recordSummary(personal)}` : "У тебя пока нет результата"}</p>${latest ? `<p>Последняя игра · ${isPackman ? `Членов напихано: ${latest.caught} · Круг: ${latest.circle} · Раунд: ${latest.round}` : `Очков: ${latest.score} · ${countLabel(game.id)}: ${latest.caught}`}</p>` : ""}</section>`;
   const totalsContent = isPlatformer
     ? `<section><h2>Завершено серий</h2><p>${totals.games}</p></section>`
     : `<section><h2>За всё время</h2><dl>
 <dt>Сыграно партий:</dt><dd>${totals.games}</dd>
 ${isPackman ? "" : `<dt>Очков:</dt><dd>${totals.score}</dd>`}
-<dt>Членов напихано:</dt><dd>${totals.caught}</dd>
+<dt>${countLabel(game.id)}:</dt><dd>${totals.caught}</dd>
 </dl></section>`;
   return `<!doctype html>
 <html lang="ru">

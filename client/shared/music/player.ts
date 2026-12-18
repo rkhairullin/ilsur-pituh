@@ -6,6 +6,30 @@ export class BackgroundMusic {
 
   constructor(private readonly tracks: readonly string[]) {}
 
+  preload() {
+    const track = this.tracks[this.index];
+    if (!track || this.audio) return Promise.resolve();
+    const audio = this.createAudio(track);
+    this.audio = audio;
+    this.listenForEnd(audio);
+    const ready = new Promise<void>((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        audio.removeEventListener("canplay", finish);
+        audio.removeEventListener("error", finish);
+        resolve();
+      };
+      // Mobile browsers may defer buffering until the first gesture.
+      const timer = setTimeout(finish, 2000);
+      audio.addEventListener("canplay", finish);
+      audio.addEventListener("error", finish);
+      audio.preload = "auto";
+      audio.load();
+    });
+    this.preloadNext();
+    return ready;
+  }
+
   start() {
     const track = this.tracks[this.index];
     if (!track) return;
