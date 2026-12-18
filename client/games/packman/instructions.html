@@ -10,8 +10,11 @@
     <meta name="color-scheme" content="dark" />
     <title>Как играть — Ильсур-Пакман-Членоед</title>
     <link rel="stylesheet" href="./packman-instructions.css" />
+    <link rel="stylesheet" href="../../shared/loading.css" />
+    <script type="module" src="../../shared/start-game.ts"></script>
   </head>
   <body>
+    <div class="game-loading" role="status" hidden>Загружаем игру…</div>
     <main>
       <header>
         <a class="back" href="/">← В каталог</a>
@@ -181,7 +184,7 @@
       </div>
     </main>
     <footer>
-      <a class="start" href="/packman/">Начать петушить</a>
+      <a class="start" data-start-game href="/packman/">Начать петушить</a>
     </footer>
   </body>
 </html>

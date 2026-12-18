@@ -1,0 +1,33 @@
+.game-loading:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: #15132c;
+  color: #fff5d6;
+  font:
+    800 clamp(18px, 4vw, 26px) system-ui,
+    sans-serif;
+}
+.game-loading::before {
+  content: "";
+  width: 40px;
+  height: 40px;
+  border: 5px solid #443b63;
+  border-top-color: #ffce50;
+  border-radius: 50%;
+  animation: game-spin 0.85s linear infinite;
+}
+@keyframes game-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-loading::before {
+    animation: none;
+  }
+}

@@ -438,3 +438,5 @@ goldenSprite.addEventListener("load", render);
 cannonSprite.addEventListener("load", render);
 new ResizeObserver(render).observe(canvas);
 rotateScreen();
+const loadingScreen = document.querySelector<HTMLElement>(".game-loading")!;
+loadingScreen.hidden = true;
