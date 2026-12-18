@@ -59,6 +59,10 @@ class Canvas extends Element {
     strokeRect: vi.fn(),
     fillStyle: "",
     fillRect: vi.fn(),
+    measureText: () => ({
+      actualBoundingBoxAscent: 14,
+      actualBoundingBoxDescent: 2,
+    }),
     fillText: vi.fn(),
     drawImage: vi.fn(),
     restore: vi.fn(),
