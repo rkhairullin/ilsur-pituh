@@ -406,3 +406,9 @@ button:focus-visible {
   margin: 0;
   font-weight: 750;
 }
+
+.game-card__preview[href="/ilsur-lovit-chleny/instructions"]
+  .game-card__play-indicator {
+  right: auto;
+  left: 1rem;
+}
