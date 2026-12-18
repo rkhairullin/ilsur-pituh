@@ -2588,6 +2588,7 @@ test("animates the waving flag and draws reduced-motion death feedback", () => {
   state.endingSeconds = 0.1;
   state.reducedMotion = true;
   drawPlatformerScene(context, 960, 540, state);
+  expect(context.textBaseline).toBe("middle");
   expect(context.fillText).toHaveBeenCalledWith("ЖИЗНЬ ПОТЕРЯНА", 480, 433);
 });
 

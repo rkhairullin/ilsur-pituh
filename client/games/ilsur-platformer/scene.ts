@@ -4950,6 +4950,7 @@ export function drawPlatformerScene(
     context.fillStyle = "#fff7fc";
     context.font = "bold 18px sans-serif";
     context.textAlign = "center";
+    context.textBaseline = "middle";
     context.fillText(
       "ЖИЗНЬ ПОТЕРЯНА",
       state.cameraX + VIEW_WIDTH / 2,
