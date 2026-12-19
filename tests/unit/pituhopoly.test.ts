@@ -18,10 +18,10 @@ test("four turns, collisions, double input, exact and overshot start", async () 
     }
     await roll();
     expect(els.header.innerHTML).toContain("Раунд 2");
-    expect(els.header.innerHTML).toContain("1500");
-    await roll();
     expect(els.header.innerHTML).toContain("1700");
-    expect(els.nav.innerHTML.match(/1700/g)).toHaveLength(3);
+    await roll();
+    expect(els.header.innerHTML).toContain("1900");
+    expect(els.nav.innerHTML.match(/1900/g)).toHaveLength(3);
     random.mockReturnValue(0);
     await roll();
     expect(els.article.textContent).toContain("Общественный туалет");
@@ -29,7 +29,7 @@ test("four turns, collisions, double input, exact and overshot start", async () 
     await roll();
     await roll();
     expect(els.article.textContent).toContain("+200");
-    expect(els.header.innerHTML).toContain("1892");
+    expect(els.header.innerHTML).toContain("2092");
   } finally {
     random.mockRestore();
     vi.useRealTimers();
@@ -49,7 +49,7 @@ test.each(["quick", "classic"])(
     vi.stubGlobal("location", { reload });
     const rng = vi.spyOn(Math, "random").mockReturnValue(0.99);
     try {
-      const { players, board } =
+      const { players, board, specialEvents, promptEvent } =
         await import("../../client/games/pituhopoly/main.js");
       const [hero, felix, arthur, ed] = players as [
         (typeof players)[number],
@@ -66,7 +66,9 @@ test.each(["quick", "classic"])(
       dialog.showModal = () => {
         dialog.onclick({ target: {} });
         dialog.onclick({
-          target: { value: dialog.innerHTML.includes("Купить") ? "0" : "-1" },
+          target: {
+            value: /Купить|Крутить/.test(dialog.innerHTML) ? "0" : "-1",
+          },
         });
       };
       async function roll() {
@@ -80,6 +82,18 @@ test.each(["quick", "classic"])(
         for (let i = 0; i < 20; i++) await roll();
         expect(els.article.textContent).toContain("Ничья");
       } else {
+        expect(await promptEvent("Выбор", ["Пас"])).toBe(-1);
+        hero.position = 21;
+        await roll();
+        expect(els.article.className).toBe("spin");
+        specialEvents.skip.add(hero);
+        specialEvents.skip.add(ed);
+        await roll();
+        expect(els.article.textContent).toContain("Пропуск");
+        for (const p of players) {
+          p.money = 1500;
+          p.position = 0;
+        }
         rng.mockReturnValue(0);
         await roll();
         expect(board[1]!.owner).toBe(hero);
@@ -97,7 +111,7 @@ test.each(["quick", "classic"])(
         expect(board[0]!.level).toBe(1);
         hero.position = 0;
         ed.position = 0;
-        felix.position = 4;
+        felix.position = 5;
         await roll();
         expect(hero.out).toBe(true);
         expect(ed.out).toBe(true);

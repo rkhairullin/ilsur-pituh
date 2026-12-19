@@ -1,3 +1,4 @@
+import { events, type Prompt } from "./events.js";
 import {
   lineup,
   player,
@@ -87,6 +88,25 @@ const button = document.querySelector<HTMLButtonElement>("#roll")!;
 const manage = document.querySelector<HTMLButtonElement>("#manage")!;
 const mode = document.querySelector("select")!;
 const dialog = document.querySelector("dialog")!;
+export const specialEvents = events(players, board);
+export const promptEvent: Prompt = (title, options) =>
+  new Promise((resolve) => {
+    dialog.innerHTML =
+      "<h3>" +
+      title +
+      "</h3>" +
+      options
+        .map((label, i) => `<button value="${i}">${label}</button>`)
+        .join("");
+    dialog.returnValue = "-1";
+    dialog.onclick = (ev) => {
+      const key = (ev.target as HTMLButtonElement).value;
+      if (key !== undefined) dialog.close(key);
+    };
+    dialog.onclose = () => resolve(Number(dialog.returnValue));
+    dialog.showModal();
+  });
+const botChoice: Prompt = async () => 0;
 function choose(items: Estate[], heading: string) {
   return new Promise<string>((resolve) => {
     const options = items.flatMap((e) => actions(hero, e, board));
@@ -179,7 +199,9 @@ function render(active: number, message: string) {
         return `<div class="cell ${special ? "event" : ""} ${players[active]!.position === n ? "active" : ""}" title="${titles[n]}" style="grid-area:${y}/${x};--zone:${zone}">${special ? tile : "<b>" + (pieces ? "&nbsp;" : ["🏠", "🏪", "🏩", "🏢"][Math.floor((property - 1) / 4)]) + "</b>" + tile}<div class="pieces">${pieces}</div>${flag}</div>`;
       })
       .join("");
-  document.querySelector("article")!.textContent = message;
+  const article = document.querySelector("article")!;
+  article.textContent = message;
+  article.className = message.includes("🎰") ? "spin" : "";
 }
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const die = () => 1 + Math.floor(Math.random() * 6);
@@ -190,6 +212,12 @@ button.onclick = async () => {
   let summary = "";
   for (const [i, p] of players.entries()) {
     if (p.out) continue;
+    if (specialEvents.skip.delete(p)) {
+      render(i, p.name + " · Пропуск хода");
+      if (!i) summary = "Пропуск хода";
+      await wait(650);
+      continue;
+    }
     const a = die(),
       b = die();
     const start = p.position;
@@ -208,6 +236,7 @@ button.onclick = async () => {
       await wait(i === 0 ? 85 : 45);
     }
 
+    const event = await specialEvents.land(p, i ? botChoice : promptEvent);
     const e = board.find((x) => x.index === p.position);
     let note = "";
     if (e) {
@@ -234,12 +263,17 @@ button.onclick = async () => {
         note += " · Строю!";
       }
     }
-    const report = [titles[p.position], bonus ? "+200 за старт" : "", note]
+    const report = [
+      event,
+      titles[p.position],
+      bonus ? "+200 за старт" : "",
+      note,
+    ]
       .filter(Boolean)
       .join(" · ");
     if (!i) summary = report;
     render(i, p.name + " · " + report);
-    await wait(650);
+    await wait(event ? 1600 : 650);
     if (players.filter((x) => !x.out).length === 1) break;
   }
   const best = winners(players, board, round, mode.value === "quick");

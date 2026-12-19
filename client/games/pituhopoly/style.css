@@ -251,3 +251,30 @@ article {
 footer button:last-child {
   font-size: 4.6cqw;
 }
+article {
+  line-height: 1.12;
+  overflow: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spin {
+    animation: reels 0.52s ease-out;
+  }
+  @keyframes reels {
+    0%,
+    33%,
+    66% {
+      transform: translateY(-4px);
+      filter: blur(3px);
+    }
+    16%,
+    50%,
+    85% {
+      transform: translateY(4px);
+      filter: blur(1px);
+    }
+    100% {
+      transform: none;
+      filter: none;
+    }
+  }
+}
