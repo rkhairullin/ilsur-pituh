@@ -254,3 +254,29 @@ test("text-only opponent and music toggle with a legacy voice preference", async
   await expect(page.locator("#modal")).not.toContainText("Голос");
   await expect(page.locator("html")).not.toHaveAttribute("data-speech", "used");
 });
+
+test("mobile startup requests only the 36 playable cards and back within the image budget", async ({
+  page,
+}) => {
+  const images = new Map<string, number>();
+  page.on("response", (response) => {
+    const path = new URL(response.url()).pathname;
+    if (path.endsWith(".webp"))
+      images.set(path, Number(response.headers()["content-length"]));
+  });
+  await page.request.post("/login", {
+    form: { nickname: "Колода", password: "browser-test-password" },
+  });
+  await page.goto("/durak/");
+  await expect(page.locator("#go")).toBeVisible();
+  const expected = ["hearts", "clubs", "diamonds", "spades"].flatMap((s) =>
+    ["6", "7", "8", "9", "10", "J", "Q", "K", "A"].map(
+      (r) => `/cards/ilsur-v2/${s}-${r}.webp`,
+    ),
+  );
+  expect([...images.keys()].sort()).toEqual(
+    [...expected, "/cards/ilsur-v2/back.webp", "/durak/opponent.webp"].sort(),
+  );
+  expect([...images.values()].every((size) => size > 0)).toBe(true);
+  expect([...images.values()].reduce((a, b) => a + b, 0)).toBeLessThan(750_000);
+});

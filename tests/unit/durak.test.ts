@@ -56,7 +56,7 @@ test("last paired cards draw, results close the table", () => {
   play(s, pass);
   expect(s.result).toBe("draw");
   expect(moves(s)).toEqual([]);
-  expect(file(35)).toBe("/durak/spades-A.webp");
+  expect(file(35)).toBe("/cards/ilsur-v2/spades-A.webp");
   expect(name(4)).toBe("10♥");
 });
 test(
