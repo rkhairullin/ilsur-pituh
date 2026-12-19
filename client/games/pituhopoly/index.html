@@ -10,7 +10,16 @@
       <nav></nav>
       <div id="board"></div>
       <article aria-live="polite"></article>
-      <footer><a href="/">В каталог</a><button>БРОСИТЬ!</button></footer>
+      <aside>
+        <select aria-label="Режим">
+          <option value="quick">20 раундов</option>
+          <option value="classic">Классика</option></select
+        ><button id="manage">Имущество</button>
+      </aside>
+      <dialog aria-label="Имущество"></dialog>
+      <footer>
+        <a href="/">В каталог</a><button id="roll">БРОСИТЬ!</button>
+      </footer>
     </section>
   </main>
   <script type="module" src="./main.ts"></script>
