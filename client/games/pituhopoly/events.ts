@@ -45,10 +45,10 @@ export const trouble = [
 ];
 export type Prompt = (title: string, options: string[]) => Promise<number>;
 export function events(players: Player[], board: Estate[]) {
-  let pot = 0;
   const skip = new Set<Player>();
   const random = (n: number) => Math.floor(Math.random() * n);
   return {
+    pot: 0,
     skip,
     async land(p: Player, ask: Prompt) {
       const before = p.money;
@@ -60,7 +60,7 @@ export function events(players: Player[], board: Estate[]) {
       }
       const square = p.position;
       const fine = (n: number) => {
-        pot += pay(p, n, board);
+        this.pot += pay(p, n, board);
       };
       if (square === 3 || square === 15) {
         const i = random(20);
@@ -89,8 +89,8 @@ export function events(players: Player[], board: Estate[]) {
       }
       if (square === 21) {
         reason += "Общак";
-        p.money += pot;
-        pot = 0;
+        p.money += this.pot;
+        this.pot = 0;
       }
       if (square === 9) {
         reason = "Казино";

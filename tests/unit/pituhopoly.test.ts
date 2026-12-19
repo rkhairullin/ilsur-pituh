@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 test("four turns, collisions, double input, exact and overshot start", async () => {
   vi.useFakeTimers();
-  const els: Record<string, any> = {};
+  const els: Record<string, any> = { main: { getAttribute: () => "1" } };
   vi.stubGlobal("document", {
     querySelector: (key: string) => (els[key] ??= {}),
   });
@@ -41,11 +41,20 @@ test.each(["quick", "classic"])(
   async (mode) => {
     vi.resetModules();
     vi.useFakeTimers();
-    const els: Record<string, any> = { select: { value: mode } };
+    const els: Record<string, any> = {
+      main: { getAttribute: () => "1" },
+      select: { value: mode },
+    };
     vi.stubGlobal("document", {
       querySelector: (key: string) => (els[key] ??= {}),
     });
     const reload = vi.fn();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
+    vi.stubGlobal("localStorage", {
+      getItem: () => null,
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+    });
     vi.stubGlobal("location", { reload });
     const rng = vi.spyOn(Math, "random").mockReturnValue(0.99);
     try {

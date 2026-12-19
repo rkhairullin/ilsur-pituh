@@ -928,3 +928,29 @@ test("Durak rating and catalog count all finishes beyond ten games", async () =>
   for (const page of [html, (await app.inject({ url: "/", headers })).body])
     expect(page).toContain("Туз · 9,09% побед (1 из 11) · Рекорд: 210");
 });
+test("Pituhopoly keeps rankings separate and retries idempotent", async () => {
+  const app = makeApp();
+  const cookie = String(
+    (await enter(app, "Империя")).headers["set-cookie"],
+  ).split(";")[0]!;
+  const headers = { cookie };
+  const read = async (url: string) => (await app.inject({ url, headers })).body;
+  expect(await read("/pituhopoly/classic/rating")).toContain("Заверши первую");
+  for (let i = 0; i < 5; i++) {
+    const url = "/api/games/pituhopoly/rounds/" + crypto.randomUUID();
+    const post = (payload: object) =>
+      app.inject({ url, headers, method: "POST", payload });
+    expect((await post({})).statusCode).toBe(204);
+    for (const payload of [
+      { score: -1, caught: 0 },
+      { score: 10, caught: 2 },
+    ])
+      expect((await post(payload)).statusCode).toBe(400);
+    for (let j = 0; j < 2; j++)
+      expect((await post({ score: 2000, caught: 1 })).statusCode).toBe(204);
+  }
+  expect(await read("/pituhopoly/rating")).toContain("Партий — 5 · Побед — 5");
+  expect(await read("/pituhopoly/rating")).toContain("Магнат");
+  expect(await read("/pituhopoly/classic/rating")).toContain("Партий — 0");
+  expect(await read("/")).toContain("Империя · Очков: 2000 · Побед: 1");
+});

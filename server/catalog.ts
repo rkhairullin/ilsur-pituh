@@ -9,6 +9,21 @@ type GameCard = {
   id: string;
 };
 
+export const quickGame: GameCard = {
+  id: "pituhopoly",
+  href: "/pituhopoly/",
+  title: "Ильсур — Питухополия",
+  image: "/catalog/pituhopoly.webp",
+  imageAlt: "Ильсур бросает кубики над ночным городом",
+  description:
+    "Покупай клубы, собирай аренду и разоряй соперников. От гаража до Дворца Прайда — один удачный бросок!",
+};
+export const classicGame = {
+  ...quickGame,
+  id: "pituhopoly-classic",
+  href: "/pituhopoly/classic/",
+  title: "Питухополия · Классика",
+};
 export const games: GameCard[] = [
   {
     title: "Ильсур ловит члены",
@@ -56,6 +71,7 @@ export const games: GameCard[] = [
       "Подкидной на двоих. Ильсур приберёг козырь под радужным крылом. Оставь его с полной рукой!",
     id: "durak",
   },
+  quickGame,
 ];
 
 function escapeHtml(value: string) {
@@ -70,6 +86,7 @@ function escapeHtml(value: string) {
 }
 
 function countLabel(id: string) {
+  if (id.startsWith("pituhopoly")) return "Побед";
   return id === "durak"
     ? "Карт у Ильсура при победе"
     : id === "pride"
@@ -108,6 +125,14 @@ export function renderRating(
       Pick<RecordEntry, "circle" | "round" | "elapsedMs" | "encoreLevel">
     >,
 ) {
+  if (game.id.startsWith("pituhopoly")) {
+    const badges = [
+      totals.games >= 1 ? "Первый круг" : "",
+      totals.caught >= 1 ? "Король района" : "",
+      totals.caught >= 5 ? "Магнат" : "",
+    ].filter(Boolean);
+    return `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Рейтинг Питухополии</title><link rel="stylesheet" href="/catalog/catalog.css"><main class="catalog rating-page"><nav><a class="catalog-button" href="/pituhopoly/instructions">Правила</a> <a class="catalog-button" href="/">Каталог</a></nav><h1>Питухополия · ${game.id === quickGame.id ? "20 раундов" : "Классика"}</h1><nav><a class="catalog-button" href="/pituhopoly/rating">20 раундов</a> <a class="catalog-button" href="/pituhopoly/classic/rating">Классика</a></nav><section><h2>Твоя статистика</h2><p>Партий — ${totals.games} · Побед — ${totals.caught}</p><p>Рекорд — ${personal?.score ?? 0} · Место — ${personal?.place ?? "—"}</p><h2>Достижения</h2><p>${badges.join(" · ") || "Заверши первую партию"}</p></section><section><h2>Топ-20 по капиталу</h2>${renderRecords(records, true, game.id)}</section></main></html>`;
+  }
   const isPackman = game.id === "ilsur-pacman";
   const isPlatformer = game.id === "ilsur-platformer";
   const recordSummary = (record: RecordEntry) =>
@@ -171,7 +196,7 @@ export function renderCatalog(
   <div class="game-card__body">
     <h2>${game.title}</h2>
     <p class="game-card__description">${game.description}</p>
-    <div class="game-card__rating"><h3>Топ-5</h3>${renderRecords(top(game.id), false, game.id)}<a href="${game.href}rating">Полный рейтинг</a></div>
+    <div class="game-card__rating"><h3>Топ-5${game.id === quickGame.id ? " · 20 раундов" : ""}</h3>${renderRecords(top(game.id), false, game.id)}<a href="${game.href}rating">Полный рейтинг</a></div>
     <a class="catalog-button" href="${launchHref}">К игре</a>
   </div>
  </article>`;

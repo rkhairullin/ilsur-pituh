@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { games, renderCatalog, renderRating } from "./catalog.js";
+import { classicGame, games, renderCatalog, renderRating } from "./catalog.js";
 import { createLeaderboard } from "./leaderboard.js";
 
 type Player = { id: number; nickname: string };
@@ -30,6 +30,7 @@ const instructionsPath = `${gamePath}instructions`;
 
 const simplePages = [
   "/pituhopoly/",
+  "/pituhopoly/instructions",
   "/pride/",
   "/pride/instructions",
   "/durak/",
@@ -214,19 +215,23 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
   app.get(gamePath, game);
   for (const path of simplePages) {
     app.get(path, async (request, reply) => {
-      if (!findSession.get(sessionHash(request), Date.now()))
+      const user = findSession.get(sessionHash(request), Date.now()) as
+        Player | undefined;
+      if (!user)
         return reply.redirect("/login?returnTo=" + encodeURIComponent(path));
       const file = path.endsWith("/") ? "index" : "instructions";
       return reply
         .type("text/html; charset=utf-8")
         .send(
-          await readFile(
-            new URL(
-              "../client/games/" + path.split("/")[1] + "/" + file + ".html",
-              import.meta.url,
-            ),
-            "utf8",
-          ),
+          (
+            await readFile(
+              new URL(
+                "../client/games/" + path.split("/")[1] + "/" + file + ".html",
+                import.meta.url,
+              ),
+              "utf8",
+            )
+          ).replace("__PLAYER_ID__", String(user.id)),
         );
     });
   }
@@ -312,7 +317,7 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
     );
     return reply.type("text/html; charset=utf-8").send(template);
   });
-  for (const entry of games) {
+  for (const entry of [...games, classicGame]) {
     app.get(`${entry.href}rating`, async (request, reply) => {
       reply.header("Cache-Control", "no-store");
       const player = findSession.get(sessionHash(request), Date.now()) as
@@ -409,18 +414,20 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
             !isPlatformer &&
             (typeof score !== "number" ||
               !Number.isSafeInteger(score) ||
-              (entry.id === "durak"
-                ? caught > 36 ||
-                  (caught === 0
-                    ? score !== 0 && score !== 50
-                    : score !== 100 + caught * 10)
-                : entry.id === "pride"
-                  ? score % 100 !== 0 ||
-                    score < caught * 100 ||
-                    score > caught * 200 * (1 + Math.floor(caught / 10))
-                  : score % 10 !== 0 ||
-                    score < caught * 10 ||
-                    score > caught * 50)))
+              (entry.id.startsWith("pituhopoly")
+                ? score < 0 || caught > 1
+                : entry.id === "durak"
+                  ? caught > 36 ||
+                    (caught === 0
+                      ? score !== 0 && score !== 50
+                      : score !== 100 + caught * 10)
+                  : entry.id === "pride"
+                    ? score % 100 !== 0 ||
+                      score < caught * 100 ||
+                      score > caught * 200 * (1 + Math.floor(caught / 10))
+                    : score % 10 !== 0 ||
+                      score < caught * 10 ||
+                      score > caught * 50)))
         ) {
           return reply.code(400).send({ error: "Неверный результат партии" });
         }
