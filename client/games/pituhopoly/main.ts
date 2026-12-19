@@ -1,6 +1,6 @@
 import { chapters, costumes, challenge, goal, unlocked } from "./career.js";
 import { checkpoint, restore } from "./storage.js";
-import { events, type Prompt } from "./events.js";
+import { events, type Prompt } from "../../../server/pituhopoly/events.js";
 import {
   lineup,
   player,
@@ -13,7 +13,7 @@ import {
   wealth,
   rivals,
   type Estate,
-} from "./economy.js";
+} from "../../../server/pituhopoly/economy.js";
 const profile =
   "pituhopoly.v1." +
   document.querySelector("main")!.getAttribute("data-profile");
@@ -43,32 +43,6 @@ function portrait(p: typeof hero) {
 }
 const marks = ["♥", "◆", "▲", "✦"],
   inks = ["#ff78bd", "#69eeff", "#a6ff62", "#ffbf44"];
-const tiles = [
-  "🏁",
-  60,
-  80,
-  "🌈",
-  100,
-  120,
-  "🚓",
-  140,
-  160,
-  "🎰",
-  180,
-  200,
-  "🪩",
-  220,
-  240,
-  "🃏",
-  260,
-  280,
-  "🏦",
-  300,
-  320,
-  "💰",
-  360,
-  400,
-];
 const zones = [
   "#b77343",
   "#38ccff",
@@ -79,32 +53,11 @@ const zones = [
   "#18ca81",
   "#9745ee",
 ];
-const titles = [
-  "Старт",
-  "Гаражи",
-  "Общественный туалет",
-  "Прайд",
-  "Голубая лагуна",
-  "Бар «У Бориса»",
-  "Обезьянник",
-  "Салон «Зайчик»",
-  "Бутик «Каблучок»",
-  "Казино",
-  "Баня «Жаркий друг»",
-  "Сауна «Два ствола»",
-  "Дискотека",
-  "Клуб «Красный петух»",
-  "Кабаре «Распутник»",
-  "Подстава",
-  "Фитнес «Качок»",
-  "Пляж «Без плавок»",
-  "Ограбление",
-  "Отель «Сладкая ночь»",
-  "Казино «Джекпот»",
-  "Общак",
-  "Дворец Прайда",
-  "Башня Ильсура",
-];
+import {
+  tiles,
+  titles as namesOfPlaces,
+} from "../../../server/pituhopoly/map.js";
+const titles = [...namesOfPlaces];
 export const board = tiles.flatMap((tile, index) =>
   typeof tile === "number" ? [estate(tile, index)] : [],
 );

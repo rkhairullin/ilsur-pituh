@@ -1,7 +1,7 @@
 import { test, expect, vi } from "vitest";
 import { checkpoint, restore } from "../../client/games/pituhopoly/storage.js";
-import { estate, player } from "../../client/games/pituhopoly/economy.js";
-import { events } from "../../client/games/pituhopoly/events.js";
+import { estate, player } from "../../server/pituhopoly/economy.js";
+import { events } from "../../server/pituhopoly/events.js";
 const players = ["Ильсур", "Эдик", "Боря", "Феликс"].map(player);
 const board = [estate(60, 1), estate(80, 2)];
 const state = events(players, board);

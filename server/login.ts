@@ -1,3 +1,4 @@
+import { registerRooms } from "./pituhopoly/api.js";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { mkdirSync } from "node:fs";
@@ -182,6 +183,7 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
     }
   });
 
+  registerRooms(app, database);
   async function catalog(request: FastifyRequest, reply: FastifyReply) {
     const player = findSession.get(sessionHash(request), Date.now()) as
       { nickname: string } | undefined;

@@ -1,4 +1,4 @@
-import { wealth, type Estate, type Player } from "./economy.js";
+import { wealth, type Estate, type Player } from "../../../server/pituhopoly/economy.js";
 export const chapters = [
   {
     city: "Родной курятник",

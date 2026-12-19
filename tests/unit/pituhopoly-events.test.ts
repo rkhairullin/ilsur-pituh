@@ -3,8 +3,8 @@ import {
   events,
   pride,
   trouble,
-} from "../../client/games/pituhopoly/events.js";
-import { estate, player } from "../../client/games/pituhopoly/economy.js";
+} from "../../server/pituhopoly/events.js";
+import { estate, player } from "../../server/pituhopoly/economy.js";
 afterEach(() => {
   vi.restoreAllMocks();
 });
