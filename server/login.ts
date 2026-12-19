@@ -28,7 +28,12 @@ const digest = (value: string) => createHash("sha256").update(value).digest();
 const gamePath = "/ilsur-lovit-chleny/";
 const instructionsPath = `${gamePath}instructions`;
 
-const pridePages = ["/pride/", "/pride/instructions"];
+const simplePages = [
+  "/pride/",
+  "/pride/instructions",
+  "/durak/",
+  "/durak/instructions",
+];
 const packmanPath = "/packman/";
 const packmanInstructionsPath = `${packmanPath}instructions`;
 const platformerPath = "/ilsur-platformer/";
@@ -38,7 +43,7 @@ const platformerBossPreviewPath = `${platformerPath}boss-preview`;
 function safeReturnTo(value: unknown) {
   return value === gamePath ||
     value === instructionsPath ||
-    (typeof value === "string" && pridePages.includes(value)) ||
+    (typeof value === "string" && simplePages.includes(value)) ||
     value === packmanPath ||
     value === packmanInstructionsPath ||
     value === platformerPath ||
@@ -151,7 +156,7 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
       path === "/index.html" ||
       path === gamePath ||
       path === instructionsPath ||
-      pridePages.includes(path) ||
+      simplePages.includes(path) ||
       path === packmanPath ||
       path === packmanInstructionsPath ||
       path === platformerPath ||
@@ -206,7 +211,7 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
   app.get("/", catalog);
   app.get("/index.html", catalog);
   app.get(gamePath, game);
-  for (const path of pridePages) {
+  for (const path of simplePages) {
     app.get(path, async (request, reply) => {
       if (!findSession.get(sessionHash(request), Date.now()))
         return reply.redirect("/login?returnTo=" + encodeURIComponent(path));
@@ -215,7 +220,10 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
         .type("text/html; charset=utf-8")
         .send(
           await readFile(
-            new URL("../client/games/pride/" + file + ".html", import.meta.url),
+            new URL(
+              "../client/games/" + path.split("/")[1] + "/" + file + ".html",
+              import.meta.url,
+            ),
             "utf8",
           ),
         );
@@ -400,13 +408,18 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
             !isPlatformer &&
             (typeof score !== "number" ||
               !Number.isSafeInteger(score) ||
-              (entry.id === "pride"
-                ? score % 100 !== 0 ||
-                  score < caught * 100 ||
-                  score > caught * 200 * (1 + Math.floor(caught / 10))
-                : score % 10 !== 0 ||
-                  score < caught * 10 ||
-                  score > caught * 50)))
+              (entry.id === "durak"
+                ? caught > 36 ||
+                  (caught === 0
+                    ? score !== 0 && score !== 50
+                    : score !== 100 + caught * 10)
+                : entry.id === "pride"
+                  ? score % 100 !== 0 ||
+                    score < caught * 100 ||
+                    score > caught * 200 * (1 + Math.floor(caught / 10))
+                  : score % 10 !== 0 ||
+                    score < caught * 10 ||
+                    score > caught * 50)))
         ) {
           return reply.code(400).send({ error: "Неверный результат партии" });
         }

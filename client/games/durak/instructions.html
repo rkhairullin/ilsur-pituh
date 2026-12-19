@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Правила · Дурак</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body class="guide">
+    <article>
+      <img class="hero" src="/durak/opponent.webp" alt="" />
+      <h1>Дурак</h1>
+      <div id="rules"></div>
+      <a class="primary" href="/durak/">К столу</a><a href="/">Все игры</a>
+    </article>
+    <script type="module">
+      import { rules } from "./rules.js";
+      document.querySelector("#rules").innerHTML = rules;
+    </script>
+  </body>
+</html>

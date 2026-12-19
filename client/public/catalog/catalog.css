@@ -412,3 +412,16 @@ button:focus-visible {
   right: auto;
   left: 1rem;
 }
+
+.game-card__preview[href="/durak/instructions"]::before {
+  content: "";
+  position: absolute;
+  inset: -20px;
+  background: url("/catalog/durak-cover.webp") center / cover;
+  filter: blur(14px) brightness(0.68);
+}
+
+.game-card__preview[href="/durak/instructions"] img {
+  position: relative;
+  object-fit: contain;
+}

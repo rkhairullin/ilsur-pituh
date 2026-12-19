@@ -1,0 +1,105 @@
+import { test, expect } from "@playwright/test";
+test.use({
+  hasTouch: true,
+  isMobile: true,
+  deviceScaleFactor: 3,
+  reducedMotion: "reduce",
+  viewport: { width: 390, height: 844 },
+});
+test("Durak portrait match from catalog through saved rating", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.request.post("/login", {
+    form: { nickname: "Валет", password: "browser-test-password" },
+  });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Открыть игру Ильсур — Дурак" }).click();
+  await page.getByText("К столу").click();
+  await page.locator("#go").tap();
+  await expect(page.locator("#hand button")).toHaveCount(6);
+  for (const [width, height] of [
+    [320, 568],
+    [430, 932],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        page.locator("#hand button").evaluateAll((items) =>
+          items.every((item) => {
+            const box = item.getBoundingClientRect();
+            return (
+              box.left >= 0 &&
+              box.right <= innerWidth &&
+              box.bottom <= innerHeight
+            );
+          }),
+        ),
+      )
+      .toBe(true);
+  }
+  await page.locator("#music").tap();
+  await expect(page.locator("#music")).toHaveAttribute("aria-pressed", "false");
+  await page.locator("#help").tap();
+  await page.locator("#close").tap();
+  await page.locator("#menu").tap();
+  await page.locator("#close").tap();
+  await page.waitForFunction(() =>
+    document.querySelector("#hand button:enabled,#action:enabled"),
+  );
+  const card = page.locator("#hand button:enabled").first();
+  if (await card.count()) {
+    await card.tap({ position: { x: 12, y: 16 } });
+    await expect(page.locator(".selected")).toHaveCount(1);
+    await page.locator("#action").tap();
+  }
+  await page.evaluate(async () => {
+    for (let i = 0; i < 1200; i++) {
+      if (document.getElementById("saved")) return;
+      const button =
+        document.querySelector<HTMLButtonElement>(
+          "#hand button.selected:enabled",
+        ) ??
+        document.querySelector<HTMLButtonElement>("#hand button:enabled") ??
+        document.querySelector<HTMLButtonElement>("#action:enabled");
+      button?.click();
+      await new Promise((done) => setTimeout(done, 12));
+    }
+  });
+  expect(errors).toEqual([]);
+  await expect(page.locator("#saved")).toHaveText("Результат в рейтинге");
+  await page.goto("/durak/rating");
+  await expect(page.locator("body")).toContainText("Валет");
+});
+test("loading recovery, animated deal, drag, defense and discard", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    Math.random = () => 0.9999;
+  });
+  await page.request.post("/login", {
+    form: { nickname: "Дама", password: "browser-test-password" },
+  });
+  await page.route("**/hearts-6.webp", (route) => route.abort(), { times: 1 });
+  await page.goto("/durak/");
+  await page.locator("#retry").click();
+  await page.locator("#go").click();
+  await expect(page.locator("body > img").first()).toBeAttached();
+  const first = page.locator("#hand button").first();
+  await expect(first).toBeEnabled();
+  const box = (await first.boundingBox())!;
+  await page.mouse.move(box.x + 15, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 55, box.y - 100, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator("#table img")).toHaveCount(2);
+  await page.locator("#action").click();
+  await expect(page.locator("#discard")).toContainText("Бито · 2");
+  await expect(page.locator("#stock")).toContainText("22");
+  await expect(page.locator("#table img")).toHaveCount(1);
+  await page.locator("#action").click();
+  await expect(page.locator("#hand button").nth(6)).toBeAttached();
+});

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { games, renderCatalog, renderRating } from "../../server/catalog.js";
 
-test("renders all four games in order with an escaped player name", () => {
+test("renders all five games in order with an escaped player name", () => {
   const page = renderCatalog(`<Игрок> & \"Рок\" 'n'`, () => []);
 
   expect(page).toContain("<h1>Ильсур - пИтух</h1>");
@@ -20,8 +20,8 @@ test("renders all four games in order with an escaped player name", () => {
   expect(page).toContain('src="/catalog/platformer-cover.webp"');
   expect(page).toContain("Ильсур — Питушарио");
   expect(page).toContain("Трубы делают каминг-аут, грибы выходят из шкафа");
-  expect(page.match(/>К игре<\/a>/g)).toHaveLength(4);
-  expect(page).toContain('<p class="library-count">04 <span>ИГРЫ</span></p>');
+  expect(page.match(/>К игре<\/a>/g)).toHaveLength(5);
+  expect(page).toContain('<p class="library-count">05 <span>ИГР</span></p>');
   expect(page.indexOf("Ильсур ловит члены")).toBeLessThan(
     page.indexOf("Ильсур-Пакман-Членоед"),
   );
