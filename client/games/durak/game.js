@@ -13,13 +13,40 @@ import {
   rank,
 } from "./engine.ts";
 import { BackgroundMusic } from "../../shared/music/player.ts";
-import { musicTracks } from "../../shared/music/playlist.ts";
+
 import { rules } from "./rules.js";
 import { phrase } from "./phrases.js";
 const $ = (id) => document.getElementById(id);
 const back = "/durak/back.webp",
   enemy = "/durak/opponent.webp";
-const music = new BackgroundMusic(musicTracks);
+const music = new BackgroundMusic(["/durak/lounge.mp3"]);
+let cardsAudio;
+function rustle(delay) {
+  if (!cardsAudio) return;
+  const ctx = cardsAudio;
+  const buffer = ctx.createBuffer(
+    1,
+    Math.round(ctx.sampleRate * 0.17),
+    ctx.sampleRate,
+  );
+  const samples = buffer.getChannelData(0);
+  // A soft paper slide followed by the edge tapping the felt.
+  let low = 0,
+    mid = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / ctx.sampleRate;
+    mid += 0.41 * (Math.random() * 2 - 1 - mid);
+    low += 0.12 * (mid - low);
+    const slide = Math.exp(-(((t - 0.052) / 0.032) ** 2));
+    const tap = Math.exp(-(((t - 0.121) / 0.009) ** 2));
+    samples[i] = 0.11 * (mid - low) * slide + 0.22 * low * tap;
+  }
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.playbackRate.value = 0.88 + Math.random() * 0.24;
+  source.connect(ctx.destination);
+  source.start(ctx.currentTime + delay / 1000);
+}
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const wait = (ms) =>
   new Promise((done) => setTimeout(done, reduced.matches ? 10 : ms));
@@ -40,8 +67,19 @@ function show(html) {
 function audio() {
   $("music").textContent = sound ? "♫" : "♩̸";
   $("music").setAttribute("aria-pressed", String(sound));
-  if (sound && state && !document.hidden) music.start();
-  else music.pause();
+  if (sound && state && !document.hidden) {
+    music.start();
+    try {
+      cardsAudio ??= new AudioContext();
+      void cardsAudio.resume().catch(() => {});
+    } catch {
+      // The round can continue without Web Audio.
+    }
+  } else {
+    music.pause();
+    void cardsAudio?.close().catch(() => {});
+    cardsAudio = undefined;
+  }
 }
 $("music").onclick = () => {
   sound = !sound;
@@ -336,6 +374,7 @@ function rect(el) {
   return el.getBoundingClientRect();
 }
 async function fly(src, from, to, delay = 0, duration = 300) {
+  rustle(delay);
   if (reduced.matches || !from || !to) return;
   const node = new Image();
   node.src = src;
