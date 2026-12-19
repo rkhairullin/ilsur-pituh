@@ -170,11 +170,11 @@ footer button {
   touch-action: none;
   -webkit-touch-callout: none;
 }
-footer button:nth-child(2) {
+footer button[data-key="ArrowDown"] {
   background: linear-gradient(#12bfc4, #037090);
   box-shadow: 0 5px #084562;
 }
-footer button:last-child {
+footer button[data-key="ArrowUp"] {
   background: linear-gradient(#ff55ac, #cc1266);
   box-shadow: 0 5px #870a50;
 }
