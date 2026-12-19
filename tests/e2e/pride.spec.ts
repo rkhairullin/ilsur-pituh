@@ -19,10 +19,13 @@ test("portrait pride controls, pause, restart and ranking", async ({
   ] as const) {
     await page.setViewportSize({ width, height });
     const buttons = page.locator("footer button");
+    await expect(buttons).toHaveText(["←", "↓", "↻", "→"]);
     const rects = await buttons.evaluateAll((nodes) =>
       nodes.map((node) => node.getBoundingClientRect().toJSON()),
     );
-    expect(rects).toHaveLength(4);
+    for (let i = 1; i < rects.length; i++) {
+      expect(rects[i].left).toBeGreaterThanOrEqual(rects[i - 1].right);
+    }
     expect(new Set(rects.map((r) => r.top)).size).toBe(1);
     for (const r of rects) {
       expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(56);
