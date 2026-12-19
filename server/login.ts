@@ -29,6 +29,7 @@ const gamePath = "/ilsur-lovit-chleny/";
 const instructionsPath = `${gamePath}instructions`;
 
 const simplePages = [
+  "/pituhopoly/",
   "/pride/",
   "/pride/instructions",
   "/durak/",
