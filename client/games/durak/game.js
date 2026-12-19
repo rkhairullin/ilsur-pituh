@@ -14,11 +14,11 @@ import {
 } from "./engine.ts";
 import { BackgroundMusic } from "../../shared/music/player.ts";
 
+import { back } from "../../shared/cards.ts";
 import { rules } from "./rules.js";
 import { phrase } from "./phrases.js";
 const $ = (id) => document.getElementById(id);
-const back = "/durak/back.webp",
-  enemy = "/durak/opponent.webp";
+const enemy = "/durak/opponent.webp";
 const music = new BackgroundMusic(["/durak/lounge.mp3"]);
 let cardsAudio;
 function rustle(delay) {

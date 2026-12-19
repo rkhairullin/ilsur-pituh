@@ -1,10 +1,10 @@
-export const suits = ["hearts", "clubs", "diamonds", "spades"];
-export const ranks = ["6", "7", "8", "9", "10", "J", "Q", "K", "A"];
+import { face, suits, ranks as allRanks } from "../../shared/cards.js";
+export { suits };
+export const ranks = allRanks.slice(allRanks.indexOf("6"));
 export const pack = Array.from({ length: 36 }, (_, i) => i);
 export const suit = (c: number) => Math.floor(c / 9);
 export const rank = (c: number) => c % 9;
-export const file = (c: number) =>
-  "/durak/" + suits[suit(c)] + "-" + ranks[rank(c)] + ".webp";
+export const file = (c: number) => face(suits[suit(c)]!, ranks[rank(c)]!);
 export const name = (c: number) =>
   ["6", "7", "8", "9", "10", "В", "Д", "К", "Т"][rank(c)]! + "♥♣♦♠"[suit(c)];
 export function shuffle(random = Math.random) {
