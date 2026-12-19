@@ -103,3 +103,93 @@ test("loading recovery, animated deal, drag, defense and discard", async ({
   await page.locator("#action").click();
   await expect(page.locator("#hand button").nth(6)).toBeAttached();
 });
+
+test("hand stays aligned through throw-in, defense and pass", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0.9999;
+  });
+  await page.request.post("/login", {
+    form: { nickname: "Дубль", password: "browser-test-password" },
+  });
+  const action = page.locator("#action");
+  const color = () =>
+    action.evaluate((el) => getComputedStyle(el).backgroundImage);
+  async function attack(c: number) {
+    await page.goto("/durak/");
+    await page.locator("#go").tap();
+    await page
+      .locator('[data-c="' + c + '"]')
+      .tap({ position: { x: 12, y: 18 } });
+    await action.tap();
+  }
+  async function checkHand(count: number) {
+    const hand = page.locator("#hand button");
+    await expect(hand).toHaveCount(count);
+    await expect(page.locator("body > img")).toHaveCount(0);
+    const cards = await hand.evaluateAll((nodes) =>
+      nodes.map((el) => {
+        const r = el.getBoundingClientRect(),
+          area = el.parentElement!.getBoundingClientRect();
+        return {
+          id: el.getAttribute("data-c"),
+          inside:
+            r.bottom <= area.bottom + 1 &&
+            r.top >= area.top - 1 &&
+            r.left >= area.left - 1 &&
+            r.right <= area.right + 1,
+          visible: el.contains(
+            document.elementFromPoint(r.left + 11, r.top + 15),
+          ),
+          nestedFilters:
+            getComputedStyle(el).filter !== "none" &&
+            [...el.querySelectorAll("img")].some(
+              (img) => getComputedStyle(img).filter !== "none",
+            ),
+        };
+      }),
+    );
+    expect(new Set(cards.map((c) => c.id)).size).toBe(count);
+    expect(cards.every((c) => c.inside && c.visible)).toBe(true);
+    expect(cards.some((c) => c.nestedFilters)).toBe(false);
+  }
+  await attack(0);
+  await expect(action).toHaveText("Бито");
+  await expect(action).toBeEnabled();
+  await checkHand(5);
+  await page
+    .locator("#hand button:enabled")
+    .first()
+    .tap({ position: { x: 12, y: 18 } });
+  await expect(action).toHaveText("Подкинуть");
+  const add = await color();
+  await page.locator("#bubble").tap();
+  await action.tap();
+  await expect(action).toHaveText("Взять");
+  await expect(action).toBeEnabled();
+  await checkHand(6);
+  await page
+    .locator("#hand button:enabled")
+    .first()
+    .tap({ position: { x: 12, y: 18 } });
+  await expect(action).toHaveText("Побить");
+  await expect
+    .poll(() =>
+      page.locator("#hand button").evaluateAll((nodes) =>
+        nodes.every((el) => {
+          const r = el.getBoundingClientRect();
+          return el.contains(
+            document.elementFromPoint(r.left + 11, r.top + 15),
+          );
+        }),
+      ),
+    )
+    .toBe(true);
+  await page.locator("#bubble").tap();
+  const take = await color();
+  await attack(8);
+  await expect(action).toHaveText("Пас");
+  await expect(action).toBeEnabled();
+  expect(new Set([take, add, await color()]).size).toBe(3);
+});

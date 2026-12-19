@@ -185,13 +185,24 @@ function layout() {
     w / (1 + 0.42 * (cols - 1)),
   );
   const dy = rows === 1 ? 0 : (h - size * 1.4) / (rows - 1);
-  Array.from(hand.children).forEach((el, i) => {
+  const buttons = Array.from(hand.children);
+  const index = buttons.findIndex((el) => el.classList.contains("selected"));
+  // Reserve a full card width without covering adjacent corner indices.
+  const spread =
+    rows === 1 && index >= 0 && index < n - 1 && n > 2 && w < size * n;
+  buttons.forEach((el, i) => {
     const row = Math.floor(i / cols),
       len = Math.min(cols, n - row * cols),
-      gap = Math.min(size * 1.04, (w - size) / Math.max(1, len - 1));
+      gap = spread
+        ? (w - 2 * size) / (n - 2)
+        : Math.min(size * 1.04, (w - size) / Math.max(1, len - 1));
+    const left = spread
+      ? i * gap + (i > index ? size - gap : 0)
+      : (w - size - gap * (len - 1)) / 2 + (i % cols) * gap;
     Object.assign(el.style, {
       width: size + "px",
-      left: (w - size - gap * (len - 1)) / 2 + (i % cols) * gap + "px",
+      height: size * 1.4 + "px",
+      left: left + "px",
       top: (rows === 1 ? h - size * 1.4 : dy * row) + "px",
     });
   });
@@ -216,7 +227,6 @@ function render() {
     .sort((a, b) => cost(a) - cost(b))
     .map((c) => '<button data-c="' + c + '">' + img(c) + "</button>")
     .join("");
-  layout();
   controls();
 }
 function controls() {
@@ -235,6 +245,7 @@ function controls() {
           : "";
     el.disabled = !human || !legal.includes(c);
   }
+  layout();
   $("status").textContent =
     (human ? "Твой ход" : "Ильсур") + " · У тебя " + state.hands[0].length;
   $("hint").textContent = !human
@@ -254,6 +265,15 @@ function controls() {
               : "Подкинешь ещё?";
   const action = $("action");
   action.disabled = !human || (!choice && first);
+  action.dataset.move = choice
+    ? first || def
+      ? "play"
+      : "throw"
+    : def
+      ? "take"
+      : state.taking
+        ? "pass"
+        : "discard";
   action.textContent = choice
     ? def
       ? "Побить"
