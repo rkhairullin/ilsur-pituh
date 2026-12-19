@@ -195,3 +195,59 @@ footer a {
   color: white;
   padding: 4cqw 2cqw;
 }
+aside {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+}
+aside button:last-child,
+select {
+  font: 700 4cqw system-ui;
+  background: #412483;
+  color: white;
+  height: 44px;
+  border: 1px solid #ae91ff;
+  border-radius: 3cqw;
+  flex: 1;
+  box-shadow: none;
+}
+dialog {
+  width: min(94vw, 420px);
+  max-height: 85svh;
+  border: 2px solid #c299ff;
+  background: #210941;
+  color: white;
+  border-radius: 20px;
+  padding: 14px;
+}
+dialog::backdrop {
+  background: #100028aa;
+}
+dialog button,
+dialog button:last-child {
+  font-size: 16px;
+  min-height: 44px;
+  height: auto;
+  padding: 9px;
+  margin: 4px;
+  width: 95%;
+  box-shadow: none;
+}
+dialog p {
+  margin: 10px 0 2px;
+}
+.cell sup {
+  background: #1c0f39;
+  position: absolute;
+  top: -1cqw;
+  right: 0;
+  padding: 0 0.5cqw;
+  border-radius: 1cqw;
+  font-size: 3.5cqw;
+}
+article {
+  height: 12cqw;
+}
+footer button:last-child {
+  font-size: 4.6cqw;
+}

@@ -1,4 +1,20 @@
-const people = ["🐓", "🦚", "🐷", "🦆"],
+import {
+  lineup,
+  player,
+  estate,
+  actions,
+  pay,
+  rent,
+  wants,
+  winners,
+  wealth,
+  rivals,
+  type Estate,
+} from "./economy.js";
+export const players = lineup().map(player);
+const people = players.map(
+    (p) => ["🐓", "🦚", "🐷", "🦆", "🐂", "🦩"][rivals.indexOf(p.name) + 1],
+  ),
   marks = ["♥", "◆", "▲", "✦"],
   inks = ["#ff78bd", "#69eeff", "#a6ff62", "#ffbf44"];
 const tiles = [
@@ -63,12 +79,67 @@ const titles = [
   "Дворец Прайда",
   "Башня Ильсура",
 ];
-const players = ["Ильсур", "Павлик", "Боря", "Эдик"].map((name) => ({
-  name,
-  money: 1500,
-  position: 0,
-}));
-const button = document.querySelector("button")!;
+export const board = tiles.flatMap((tile, index) =>
+  typeof tile === "number" ? [estate(tile, index)] : [],
+);
+const hero = players[0]!;
+const button = document.querySelector<HTMLButtonElement>("#roll")!;
+const manage = document.querySelector<HTMLButtonElement>("#manage")!;
+const mode = document.querySelector("select")!;
+const dialog = document.querySelector("dialog")!;
+function choose(items: Estate[], heading: string) {
+  return new Promise<string>((resolve) => {
+    const options = items.flatMap((e) => actions(hero, e, board));
+    let k = 0;
+    dialog.innerHTML =
+      "<h3>" +
+      heading +
+      " · " +
+      hero.money +
+      " ●</h3>" +
+      items
+        .map((e) => {
+          const owner = e.owner?.name ?? "Свободно";
+          return (
+            "<p>" +
+            titles[e.index] +
+            " · " +
+            owner +
+            " · " +
+            (e.pledged
+              ? "Залог"
+              : "Ур. " + e.level + " · Аренда " + rent(e, board)) +
+            "</p>" +
+            actions(hero, e, board)
+              .map(
+                (o) =>
+                  `<button value="${k++}">${o.label} · ${-o.cost}</button>`,
+              )
+              .join("")
+          );
+        })
+        .join("") +
+      '<button value="-1">Закрыть</button>';
+    dialog.onclick = (ev) => {
+      const key = (ev.target as HTMLButtonElement).value;
+      if (key !== undefined) dialog.close(key);
+    };
+    dialog.returnValue = "-1";
+    dialog.onclose = () => {
+      const choice = options[Number(dialog.returnValue)];
+      choice?.apply();
+      resolve(choice?.label ?? "Пропуск");
+    };
+    dialog.showModal();
+  });
+}
+manage.onclick = async () => {
+  const owned = board.filter((e) => e.owner);
+  render(
+    0,
+    await choose(owned, owned.length ? "Имущество" : "Пока нет владельцев"),
+  );
+};
 let round = 1;
 function render(active: number, message: string) {
   const hero = players[0]!;
@@ -78,7 +149,7 @@ function render(active: number, message: string) {
     .slice(1)
     .map(
       (p, i) =>
-        `<div>${people[i + 1]} ${p.name}<br><em style="--ink:${inks[i + 1]}">${marks[i + 1]}</em> ${p.money}</div>`,
+        `<div>${people[i + 1]} ${p.name}<br><em style="--ink:${inks[i + 1]}">${marks[i + 1]}</em> ${p.out ? "Выбыл" : p.money}</div>`,
     )
     .join("");
   let property = 0;
@@ -91,7 +162,7 @@ function render(active: number, message: string) {
         const special = typeof tile === "string";
         const pieces = players
           .map((p, i) =>
-            p.position === n
+            !p.out && p.position === n
               ? `<span style="--ink:${inks[i]}" title="${p.name}">${people[i]}</span>`
               : "",
           )
@@ -99,7 +170,13 @@ function render(active: number, message: string) {
         const zone = special
           ? "transparent"
           : zones[Math.floor(property++ / 2)];
-        return `<div class="cell ${special ? "event" : ""} ${players[active]!.position === n ? "active" : ""}" title="${titles[n]}" style="grid-area:${y}/${x};--zone:${zone}">${special ? tile : "<b>" + (pieces ? "&nbsp;" : ["🏠", "🏪", "🏩", "🏢"][Math.floor((property - 1) / 4)]) + "</b>" + tile}<div class="pieces">${pieces}</div></div>`;
+        const asset = board.find((e) => e.index === n);
+        const id = players.indexOf(asset?.owner!);
+        const flag =
+          id < 0
+            ? ""
+            : `<sup style="color:${inks[id]}">${marks[id]}${asset!.pledged ? "З" : asset!.level}</sup>`;
+        return `<div class="cell ${special ? "event" : ""} ${players[active]!.position === n ? "active" : ""}" title="${titles[n]}" style="grid-area:${y}/${x};--zone:${zone}">${special ? tile : "<b>" + (pieces ? "&nbsp;" : ["🏠", "🏪", "🏩", "🏢"][Math.floor((property - 1) / 4)]) + "</b>" + tile}<div class="pieces">${pieces}</div>${flag}</div>`;
       })
       .join("");
   document.querySelector("article")!.textContent = message;
@@ -109,9 +186,10 @@ const die = () => 1 + Math.floor(Math.random() * 6);
 render(0, "Твой ход, Ильсур!");
 button.onclick = async () => {
   if (button.disabled) return;
-  button.disabled = true;
+  button.disabled = manage.disabled = mode.disabled = true;
   let summary = "";
   for (const [i, p] of players.entries()) {
+    if (p.out) continue;
     const a = die(),
       b = die();
     const start = p.position;
@@ -129,12 +207,58 @@ button.onclick = async () => {
       );
       await wait(i === 0 ? 85 : 45);
     }
-    if (i === 0)
-      summary = titles[p.position] + (bonus ? " · +200 за старт" : "");
-    await wait(450);
+
+    const e = board.find((x) => x.index === p.position);
+    let note = "";
+    if (e) {
+      if (e.owner && e.owner !== p) {
+        const paid = pay(p, rent(e, board), board, e.owner);
+        note = p.out ? "Банкрот" : "Аренда −" + paid;
+      } else if (!e.owner) {
+        const buy = actions(p, e, board)[0];
+        if (!buy) note = "Не хватает монет";
+        else if (i === 0) note = await choose([e], "Покупка");
+        else if (wants(p, e, board)) {
+          buy.apply();
+          note = "Беру за " + e.price;
+        } else note = "Пропущу";
+      }
+    }
+    if (i && !p.out && (p.name === "Артур" || p.money > 400)) {
+      const build = board
+        .filter((x) => x.owner === p)
+        .flatMap((x) => actions(p, x, board))
+        .find((o) => o.label === "Улучшить");
+      if (build) {
+        build.apply();
+        note += " · Строю!";
+      }
+    }
+    const report = [titles[p.position], bonus ? "+200 за старт" : "", note]
+      .filter(Boolean)
+      .join(" · ");
+    if (!i) summary = report;
+    render(i, p.name + " · " + report);
+    await wait(650);
+    if (players.filter((x) => !x.out).length === 1) break;
+  }
+  const best = winners(players, board, round, mode.value === "quick");
+  if (best.length) {
+    render(
+      0,
+      (best.length > 1 ? "Ничья · " : "Победа · ") +
+        best.map((x) => x.name).join(", ") +
+        " · " +
+        wealth(best[0]!, board),
+    );
+    button.textContent = "Новая игра";
+    button.onclick = () => location.reload();
+    button.disabled = false;
+    return;
   }
   round++;
   render(0, "Ильсур · " + summary);
-  button.textContent = "БРОСИТЬ!";
+  button.textContent = hero.out ? "ДАЛЬШЕ" : "БРОСИТЬ!";
+  manage.disabled = hero.out;
   button.disabled = false;
 };
