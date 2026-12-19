@@ -221,3 +221,36 @@ test("hand stays aligned through throw-in, defense and pass", async ({
   await expect(action).toBeEnabled();
   expect(new Set([take, add, await color()]).size).toBe(3);
 });
+
+test("text-only opponent and music toggle with a legacy voice preference", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("durak-voice", "on");
+    Object.defineProperty(window, "speechSynthesis", {
+      get() {
+        document.documentElement.dataset.speech = "used";
+        return undefined;
+      },
+    });
+  });
+  await page.request.post("/login", {
+    form: { nickname: "Нота", password: "browser-test-password" },
+  });
+  await page.goto("/durak/");
+  await page.locator("#go").tap();
+  await expect(page.locator("#bubble")).toHaveText(/\S/);
+  const music = page.locator("#music");
+  await expect(music).toHaveAttribute("aria-pressed", "true");
+  await expect(music.locator(".waves")).toBeVisible();
+  await music.tap();
+  await expect(music.locator(".mute")).toBeVisible();
+  await expect(music.locator(".waves")).toBeHidden();
+  await music.tap();
+  await expect(music.locator(".mute")).toBeHidden();
+  await expect(music.locator(".waves")).toBeVisible();
+  await page.locator("#menu").tap();
+  await expect(page.locator("#how")).toBeVisible();
+  await expect(page.locator("#modal")).not.toContainText("Голос");
+  await expect(page.locator("html")).not.toHaveAttribute("data-speech", "used");
+});

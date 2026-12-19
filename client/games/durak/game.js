@@ -65,7 +65,6 @@ function show(html) {
   inside.scrollTop = modal.scrollTop = 0;
 }
 function audio() {
-  $("music").textContent = sound ? "♫" : "♩̸";
   $("music").setAttribute("aria-pressed", String(sound));
   if (sound && state && !document.hidden) {
     music.start();
@@ -88,33 +87,6 @@ $("music").onclick = () => {
 };
 document.addEventListener("visibilitychange", audio);
 
-let voice =
-  localStorage.getItem("durak-voice") === "on" && !!window.speechSynthesis;
-function say(event) {
-  const text = phrase(event);
-  if (voice && !document.hidden) {
-    const msg = new SpeechSynthesisUtterance(text);
-    msg.lang = "ru-RU";
-    speechSynthesis.cancel();
-    speechSynthesis.speak(msg);
-  }
-  return text;
-}
-function voiceControl() {
-  if (!window.speechSynthesis) return;
-  const button = document.createElement("button");
-  const label = () =>
-    (button.textContent = "Голос Ильсура · " + (voice ? "вкл" : "выкл"));
-  button.onclick = () => {
-    voice = !voice;
-    localStorage.setItem("durak-voice", voice ? "on" : "off");
-    label();
-    if (voice) $("bubble").textContent = say("hello");
-    else speechSynthesis.cancel();
-  };
-  label();
-  $("how").after(button);
-}
 const links =
   '<button id="how">Как играть</button><a target="_blank" href="/durak/rating">Рейтинг игроков ↗</a><a href="/">Все игры</a>';
 function help() {
@@ -133,7 +105,6 @@ $("menu").onclick = () => {
   );
   $("close").onclick = () => modal.close();
   $("how").onclick = help;
-  voiceControl();
   $("again").onclick = () => {
     show(
       '<h2>Завершить партию?</h2><p>Текущая игра не попадёт в рейтинг.</p><button class="primary" id="keep">Продолжить</button><button id="restart">Начать заново</button>',
@@ -441,7 +412,7 @@ async function start() {
         v.toString(16).padStart(2, "0"),
     ).join("");
   started = post(round, {});
-  $("bubble").textContent = say("hello");
+  $("bubble").textContent = phrase("hello");
   render();
   await draw(
     cards.hands[0].flatMap((c, i) => [
@@ -475,7 +446,7 @@ async function step(c, origin) {
   const defend = defending(state),
     taking = state.taking;
   if ((side && !(taking && c === pass)) || (defend && c === pass))
-    $("bubble").textContent = say(
+    $("bubble").textContent = phrase(
       c === pass
         ? defend
           ? side
@@ -532,7 +503,7 @@ function finish() {
     "<h2>" +
       (result === 0 ? "Победа!" : result === 1 ? "Ильсур победил" : "Ничья") +
       "</h2><p>«" +
-      say(result === 0 ? "lose" : result === 1 ? "win" : "draw") +
+      phrase(result === 0 ? "lose" : result === 1 ? "win" : "draw") +
       "»</p><strong>" +
       score +
       ' очков</strong><p id="saved">Сохраняем результат…</p><button id="go" class="primary">Ещё партию</button><a target="_blank" href="/durak/rating">Рейтинг игроков ↗</a><a href="/">Все игры</a>',
