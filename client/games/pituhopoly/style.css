@@ -532,3 +532,36 @@ aside select {
   opacity: 1;
   -webkit-text-fill-color: white;
 }
+.chapter:not(.city0) figure {
+  background-image: url(./cities.webp);
+  background-size: 300% 200%;
+}
+.city1 figure {
+  background-position: 0 0;
+}
+.city2 figure {
+  background-position: 50% 0;
+}
+.city3 figure {
+  background-position: 100% 0;
+}
+.city4 figure {
+  background-position: 0 100%;
+}
+.city5 figure {
+  background-position: 50% 100%;
+}
+.city6 figure {
+  background-position: 100% 100%;
+}
+.chapter nav > div:first-child {
+  border-color: gold;
+  box-shadow: 0 0 8px gold;
+}
+.chapter header {
+  font-size: 4cqw;
+}
+.pawn.suit {
+  background-image: url(./costumes.webp);
+  background-size: 300% 300%;
+}

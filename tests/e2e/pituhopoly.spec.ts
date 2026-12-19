@@ -216,3 +216,29 @@ test("catalog, rules, continue after reload and one ranked finish", async ({
   await page.getByText("Классика", { exact: true }).click();
   await expect(page.getByText(/Партий — 0 · Побед — 0/)).toBeVisible();
 });
+test("career unlocks Orenburg with its own save and costume", async ({
+  page,
+}) => {
+  await page.request.post("/login", {
+    form: { nickname: "Сюжет07", password: "browser-test-password" },
+  });
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.goto("/pituhopoly/instructions");
+  await page.getByText("Карьера").click();
+  await page.getByText("К игре", { exact: true }).tap();
+  await page.locator("#speed").tap();
+  await page.locator("#roll").tap();
+  await page.getByText(/Купить · -80/).tap();
+  await page.getByText("🍌", { exact: true }).tap();
+  await page.getByText("Дальше", { exact: true }).tap();
+  await expect(page.locator("dialog")).toContainText("Голубой Оренбург");
+  await page.reload();
+  await expect(page.locator("dialog")).toContainText("Голубой Оренбург");
+  await expect(page.locator("header .suit")).toBeVisible();
+  await page.goto("/pituhopoly/");
+  await expect(page.locator("figcaption")).toHaveText("Родной курятник");
+  await expect(page.locator("select")).toBeEnabled();
+});

@@ -1,3 +1,4 @@
+import { chapters, costumes, challenge, goal, unlocked } from "./career.js";
 import { checkpoint, restore } from "./storage.js";
 import { events, type Prompt } from "./events.js";
 import {
@@ -13,8 +14,30 @@ import {
   rivals,
   type Estate,
 } from "./economy.js";
-export const players = lineup().map(player);
+const profile =
+  "pituhopoly.v1." +
+  document.querySelector("main")!.getAttribute("data-profile");
+const progress = profile + ".career";
+const career = new URLSearchParams(globalThis.location?.search).has("career");
+const cleared = career ? unlocked(localStorage.getItem(progress)) : 0;
+const stage = Math.min(cleared, 6);
+const chapter = career ? chapters[stage] : undefined;
+const names = lineup();
+export const players = (
+  chapter
+    ? [
+        "Ильсур",
+        chapter.boss,
+        ...names
+          .slice(1)
+          .filter((n) => n !== chapter.boss)
+          .slice(0, 2),
+      ]
+    : names
+).map(player);
 function portrait(p: typeof hero) {
+  if (career && p === hero)
+    return `<i class="pawn suit" style="background-position:${(cleared % 3) * 50}% ${Math.floor(cleared / 3) * 50}%"></i>`;
   const id = rivals.indexOf(p.name) + 1;
   return `<i class="pawn" style="background-position:${(id % 3) * 50}% ${Math.floor(id / 3) * 100}%"></i>`;
 }
@@ -168,9 +191,7 @@ manage.onclick = async () => {
 let round = 1,
   next = 0,
   key = crypto.randomUUID() as string;
-const saveKey =
-  "pituhopoly.v1." +
-  document.querySelector("main")!.getAttribute("data-profile");
+const saveKey = career ? progress + "." + stage : profile;
 function save() {
   try {
     localStorage.setItem(
@@ -192,6 +213,13 @@ const sound = document.querySelector<HTMLButtonElement>("#sound")!;
 const speed = document.querySelector<HTMLButtonElement>("#speed")!;
 const music = document.querySelector<HTMLAudioElement>("#music")!;
 music.volume = 0.14;
+if (chapter) {
+  titles[23] = chapter.place;
+  music.src = new URL(`./songs/${stage}.mp3`, import.meta.url).href;
+  mode.disabled = true;
+  mode.innerHTML = '<option value="quick">Глава ' + (stage + 1) + "</option>";
+  document.querySelector("main")!.className = "chapter city" + stage;
+}
 const coin = document.querySelector<HTMLAudioElement>("#coin")!;
 const dice = document.querySelector<HTMLAudioElement>("#dice")!;
 let fast = false,
@@ -243,7 +271,7 @@ function building(index: number) {
 function render(active: number, message: string) {
   const hero = players[0]!;
   document.querySelector("header")!.innerHTML =
-    `<span>${portrait(hero)}Ильсур</span><strong>● ${hero.money}</strong><small>Раунд ${round}</small>`;
+    `<span>${portrait(hero)}Ильсур${costumes[cleared]}</span><strong>● ${hero.money}</strong><small>Раунд ${round}</small>`;
   document.querySelector("nav")!.innerHTML = players
     .slice(1)
     .map(
@@ -266,7 +294,7 @@ function render(active: number, message: string) {
   eliminated = players.map((p) => p.out);
   let property = 0;
   document.querySelector("#board")!.innerHTML =
-    `<figure><div class="skyline">${board.map((e, i) => (e.level ? building(i) : "")).join("")}</div><figcaption>Родной курятник</figcaption></figure>` +
+    `<figure><div class="skyline">${board.map((e, i) => (e.level ? building(i) : "")).join("")}</div><figcaption>${chapter?.city ?? "Родной курятник"}</figcaption></figure>` +
     tiles
       .map((tile, n) => {
         const x = n <= 6 ? n + 1 : n <= 12 ? 7 : n <= 18 ? 19 - n : 1;
@@ -313,6 +341,13 @@ try {
   }
 } catch {
   greeting = "Не удалось загрузить сохранение";
+}
+if (chapter) {
+  greeting = chapter.goal;
+  void promptEvent(
+    `Глава ${stage + 1} · ${chapter.city}<br>${chapter.story}<br><br>${chapter.goal}<br>Награда · ${chapter.reward}<br>${cleared === 7 ? "Ты король ночной жизни!" : ""}`,
+    ["К игре"],
+  );
 }
 render(0, greeting);
 button.onclick = async () => {
@@ -398,6 +433,32 @@ button.onclick = async () => {
     if (players.filter((x) => !x.out).length === 1) break;
   }
   const best = winners(players, board, round, mode.value === "quick");
+  if (chapter) {
+    const achieved = goal(
+      stage,
+      hero,
+      players[1]!,
+      board,
+      round,
+      best.length === 1 && best[0] === hero,
+    );
+    if (achieved || best.length) {
+      const passed = achieved && (await challenge(stage, promptEvent));
+      if (passed) localStorage.setItem(progress, String(stage + 1));
+      localStorage.removeItem(saveKey);
+      render(0, passed ? "Получено · " + chapter.reward : "Попробуй ещё раз!");
+      await promptEvent(
+        passed
+          ? (stage === 6 ? "Король ночной жизни!" : "Глава пройдена!") +
+              "<br>" +
+              chapter.reward
+          : "Цель или испытание не выполнены",
+        [passed ? "Дальше" : "Ещё раз"],
+      );
+      location.reload();
+      return;
+    }
+  }
   if (best.length) {
     render(
       0,
