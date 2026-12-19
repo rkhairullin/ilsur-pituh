@@ -49,6 +49,7 @@ test.each(["quick", "classic"])(
       querySelector: (key: string) => (els[key] ??= {}),
     });
     const reload = vi.fn();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
     vi.stubGlobal("localStorage", {
       getItem: () => null,
       setItem: vi.fn(),

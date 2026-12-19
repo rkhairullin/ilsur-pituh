@@ -89,9 +89,18 @@ test("continue after hero turn without repeating its payment", async () => {
       round: 2,
       next: 0,
     });
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true })
+        .mockResolvedValueOnce({ ok: false })
+        .mockResolvedValue({ ok: false }),
+    );
     remaining.forEach((p) => (p.out = true));
     await els["#roll"].onclick();
     expect(els.article.textContent).toContain("Победа");
+    expect(els["#rating"].textContent).toBe("Повторить");
   } finally {
     rng.mockRestore();
     vi.useRealTimers();

@@ -176,3 +176,43 @@ test("@visual portrait board, purchase and building", async ({ page }) => {
     .tap();
   await expect(page.locator("header")).toContainText("1300");
 });
+test("catalog, rules, continue after reload and one ranked finish", async ({
+  page,
+  browserName,
+}) => {
+  await page.request.post("/login", {
+    form: {
+      nickname: "Финал06" + browserName,
+      password: "browser-test-password",
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Math.random = () => 0.99;
+  });
+  await page.goto("/");
+  await page
+    .getByRole("link", { name: "Открыть игру Ильсур — Питухополия" })
+    .click();
+  await page.getByText("К столу").click();
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 2000));
+  const roll = page.locator("#roll");
+  for (let i = 0; i < 20; i++) {
+    await roll.tap();
+    await page.clock.runFor(12000);
+    if (i === 0) {
+      await page.reload();
+      await expect(roll).toHaveText("Продолжить");
+      await expect(page.locator("header")).toContainText("1700");
+    }
+  }
+  await expect(page.locator("#rating")).toHaveText("Рейтинг");
+  await page.reload();
+  await roll.tap();
+  await expect(page.locator("#rating")).toHaveText("Рейтинг");
+  await page.locator("#rating").tap();
+  await expect(page.getByText(/Партий — 1 · Побед — 0/)).toBeVisible();
+  await page.getByText("Классика", { exact: true }).click();
+  await expect(page.getByText(/Партий — 0 · Побед — 0/)).toBeVisible();
+});

@@ -405,6 +405,38 @@ button.onclick = async () => {
     animate(
       '<div class="parade">🏳️‍🌈' + players.map(portrait).join("") + "🏳️‍🌈</div>",
     );
+    const rank = document.querySelector<HTMLAnchorElement>("#rating")!;
+    const classic = mode.value === "classic";
+    rank.href = classic ? "/pituhopoly/classic/rating" : "/pituhopoly/rating";
+    const url =
+      "/api/games/" +
+      (classic ? "pituhopoly-classic" : "pituhopoly") +
+      "/rounds/" +
+      key;
+    const send = (body: object) =>
+      fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    try {
+      if (
+        !(await send({})).ok ||
+        !(
+          await send({
+            score: wealth(hero, board),
+            caught: Number(best.length === 1 && best.includes(hero)),
+          })
+        ).ok
+      )
+        throw Error();
+      rank.textContent = "Рейтинг";
+    } catch {
+      rank.textContent = "Повторить";
+      rank.href = "/pituhopoly/";
+      document.querySelector("article")!.textContent +=
+        " · Результат не отправлен";
+    }
     button.textContent = "Новая игра";
     button.onclick = () => {
       localStorage.removeItem(saveKey);
