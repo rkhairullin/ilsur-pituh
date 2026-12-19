@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Питухополия · Макет хода</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0c0423;
+      color: white;
+      font: 800 16px system-ui;
+      display: grid;
+      place-items: center;
+      min-height: 100svh;
+    }
+    main {
+      width: min(100%, 56.25svh, 480px);
+      container-type: inline-size;
+      background: radial-gradient(
+        ellipse at 50% 40%,
+        #de28c9,
+        #521799 48%,
+        #220951 74%,
+        #140737
+      );
+      text-align: center;
+    }
+    section {
+      height: 177.77cqw;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+      padding: 1cqw 2cqw 3cqw;
+      font-size: 4cqw;
+    }
+    header,
+    nav,
+    footer,
+    article {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2cqw;
+    }
+    header {
+      padding: 0 2cqw;
+      font-size: 5cqw;
+    }
+    strong {
+      color: #ffdd59;
+      font-size: 6.2cqw;
+      letter-spacing: -0.2cqw;
+      text-shadow: 0 2px #9a4811;
+    }
+    small {
+      font-size: 3.45cqw;
+      color: #e8d6ff;
+    }
+    nav > div {
+      flex: 1;
+      background: #1a073ecd;
+      border-radius: 4cqw;
+      border: 1px solid #9765c6;
+      padding: 1cqw;
+      line-height: 1.35;
+      font-size: 3.65cqw;
+    }
+    em {
+      font-style: normal;
+      color: var(--ink);
+      font-size: 4.4cqw;
+    }
+    #board {
+      display: grid;
+      grid-template: repeat(7, 1fr) / repeat(7, 1fr);
+      gap: 0.75cqw;
+      aspect-ratio: 1;
+      padding: 1cqw;
+      border-radius: 4cqw;
+      background: #31095b;
+      box-shadow:
+        0 0 0 0.55cqw #ffc0f8,
+        0 1.6cqw #8e309d,
+        0 0 5cqw #ff2cba;
+    }
+    figure {
+      margin: 0;
+      grid-area: 2/2/7/7;
+      background: url(city.png) center/cover;
+      border-radius: 2cqw;
+      position: relative;
+      overflow: hidden;
+    }
+    figcaption {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      background: linear-gradient(transparent, #240334 90%);
+      padding: 5cqw 0 1cqw;
+      font-size: 4.4cqw;
+      text-shadow: 0 2px 3px #240334;
+    }
+    .cell {
+      border-radius: 2cqw;
+      background: linear-gradient(#fff, #e6dafa);
+      color: #271247;
+      box-shadow: inset 0 -2px #ae8dc8;
+      position: relative;
+      display: grid;
+      place-content: center;
+      line-height: 1.12;
+      font-size: 3.85cqw;
+      font-weight: 900;
+      border-top: 1.65cqw solid var(--zone);
+      padding-bottom: 0.5cqw;
+    }
+    .event {
+      background: linear-gradient(#7949cd, #381278);
+      border: 1px solid #cf92fd;
+      font-size: 7cqw;
+      box-shadow: none;
+    }
+    .cell b {
+      font-size: 5cqw;
+    }
+    .cell i {
+      position: absolute;
+      right: -0.3cqw;
+      top: -2cqw;
+      font: 900 3.6cqw/4.7cqw system-ui;
+      background: #21083f;
+      color: var(--ink);
+      width: 4.7cqw;
+      border-radius: 50%;
+    }
+    .token {
+      font-size: 5cqw;
+      background: var(--ink);
+      border-radius: 50%;
+      box-shadow:
+        0 0 0 0.5cqw white,
+        0 1cqw 1cqw #40075866;
+      width: 7cqw;
+      line-height: 7cqw;
+      position: absolute;
+      top: -1cqw;
+      left: 2.6cqw;
+    }
+    .active {
+      background: #ffe874;
+      outline: 0.9cqw solid gold;
+      z-index: 1;
+      box-shadow: 0 0 3cqw gold;
+    }
+    article {
+      justify-content: center;
+      height: 17cqw;
+      font-size: 5cqw;
+      line-height: 1.35;
+    }
+    .dice {
+      font: normal 13cqw/1 sans-serif;
+      color: #fff9dd;
+      filter: drop-shadow(0 3px #9d56cf);
+    }
+    button {
+      font: 900 4cqw system-ui;
+      color: #fff;
+      background: linear-gradient(#824be1, #5621aa);
+      border: 0.55cqw solid #c796ff;
+      border-radius: 5cqw;
+      height: 16cqw;
+      flex: 1;
+      box-shadow: 0 1.2cqw #350d72;
+      cursor: pointer;
+    }
+    button:last-child {
+      flex: 2;
+      font-size: 5.3cqw;
+      background: linear-gradient(#fff69b, #ffc328 65%, #ff981c);
+      border-color: #ffef9e;
+      color: #561642;
+      box-shadow:
+        0 1.2cqw #bc440e,
+        0 0 4cqw #ff8b414f;
+    }
+    button:active {
+      transform: translateY(2px);
+    }
+  </style>
+  <main>
+    <section>
+      <header>
+        <span>🐓 Ильсур <em style="--ink: #ff78bd">♥</em></span
+        ><strong>● 1 500</strong><small>Раунд 4/20</small>
+      </header>
+      <nav></nav>
+      <div id="board">
+        <figure><figcaption>Родной курятник</figcaption></figure>
+      </div>
+      <article aria-live="polite"></article>
+      <footer><button></button><button></button></footer>
+    </section>
+  </main>
+  <script>
+    const people = ["🐓", "🦚", "🐷", "🦆"],
+      marks = ["♥", "◆", "▲", "✦"],
+      inks = ["#ff78bd", "#69eeff", "#a6ff62", "#ffbf44"];
+    const badge = (i) =>
+      '<em style="--ink:' + inks[i] + '">' + marks[i] + "</em>";
+    document.querySelector("nav").innerHTML = ["Павлик", "Боря", "Эдик"]
+      .map(
+        (name, i) =>
+          "<div>" +
+          people[i + 1] +
+          " " +
+          name +
+          "<br>" +
+          badge(i + 1) +
+          " " +
+          ["1 280", "960", "1 100"][i] +
+          "</div>",
+      )
+      .join("");
+    const tiles = [
+      "🏁",
+      60,
+      80,
+      "🌈",
+      100,
+      120,
+      "🚓",
+      140,
+      160,
+      "🎰",
+      180,
+      200,
+      "🪩",
+      220,
+      240,
+      "🃏",
+      260,
+      280,
+      "🏦",
+      300,
+      320,
+      "💰",
+      360,
+      400,
+    ];
+    const zones = [
+      "#b77343",
+      "#38ccff",
+      "#ff61ac",
+      "#ff8c23",
+      "#fa404e",
+      "#ffce00",
+      "#18ca81",
+      "#9745ee",
+    ];
+    const owners = { 1: 1, 4: 2, 7: 0, 8: 0, 11: 3, 13: 1, 16: 2, 20: 3 };
+    const board = document.querySelector("#board");
+    const [back, action] = document.querySelectorAll("button");
+    function show(mode) {
+      const buy = mode === 1,
+        build = mode === 2;
+      board.querySelectorAll(".cell").forEach((el) => el.remove());
+      let property = 0;
+      tiles.forEach((tile, n) => {
+        const el = document.createElement("div");
+        const event = typeof tile === "string";
+        const who = [buy ? 5 : 0, 9, 15, 21].indexOf(n);
+        const owner = mode === 3 && n === 5 ? 0 : owners[n];
+        el.className =
+          "cell" +
+          (event ? " event" : "") +
+          ((build ? n === 7 : who === 0) ? " active" : "");
+        const x = n <= 6 ? n + 1 : n <= 12 ? 7 : n <= 18 ? 19 - n : 1;
+        const y = n <= 6 ? 7 : n <= 12 ? 13 - n : n <= 18 ? 1 : n - 17;
+        el.style.gridArea = y + "/" + x;
+        if (!event)
+          el.style.setProperty("--zone", zones[Math.floor(property++ / 2)]);
+        el.innerHTML = event
+          ? who < 0
+            ? tile
+            : ""
+          : "<b>" +
+            (who < 0
+              ? ["🏠", "🏪", "🏩", "🏢"][Math.floor((property - 1) / 4)]
+              : "&nbsp;") +
+            "</b>" +
+            tile;
+        if (owner !== undefined)
+          el.innerHTML +=
+            '<i style="--ink:' + inks[owner] + '">' + marks[owner] + "</i>";
+        if (who >= 0)
+          el.innerHTML +=
+            '<span class="token" style="--ink:' +
+            inks[who] +
+            '">' +
+            people[who] +
+            "</span>";
+        board.append(el);
+      });
+      document.querySelector("article").innerHTML = [
+        '<span class="dice">⚁ ⚂</span><div>Твой ход, Ильсур!<br><small>Бросай два кубика</small></div>',
+        '<span class="dice">⚁ ⚂</span><div>Бар «У Бориса»<br><small>Свободно · Аренда 12</small></div>',
+        "<div>Салон «Зайчик» · Ур. 1 → 2<br><small>♥ Район твой · Аренда 40 → 90</small></div>",
+        "Бар твой! Осталось 1 380",
+        "Салон улучшен! Осталось 1 400",
+      ][mode];
+      document.querySelector("strong").textContent =
+        "● " + (["1 380", "1 400"][mode - 3] || "1 500");
+      back.textContent = ["Строить", "Не брать", "Назад", "Назад", "Назад"][
+        mode
+      ];
+      action.textContent = [
+        "БРОСИТЬ!",
+        "Купить · 120",
+        "Улучшить · 100",
+        "К началу",
+        "К началу",
+      ][mode];
+      back.onclick = () => show([2, 0, 0, 1, 2][mode]);
+      action.onclick = () => show([1, 3, 4, 0, 0][mode]);
+    }
+    show(0);
+  </script>
+</html>
