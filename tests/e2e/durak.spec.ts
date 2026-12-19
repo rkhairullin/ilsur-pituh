@@ -309,3 +309,22 @@ test("Durak shows the same qualifying record in catalog and rating", async ({
     ).toBe(true);
   }
 });
+
+test("Durak personal progress before qualification @visual", async ({
+  page,
+  browserName,
+}) => {
+  await page.request.post("/login", {
+    form: {
+      nickname: browserName === "webkit" ? "Пики" : "Червы",
+      password: "browser-test-password",
+    },
+  });
+  const url = "/api/games/durak/rounds/" + crypto.randomUUID();
+  for (const data of [{}, { caught: 5, score: 150 }])
+    expect((await page.request.post(url, { data })).status()).toBe(204);
+  await page.goto("/durak/rating");
+  await expect(
+    page.locator("section").filter({ hasText: "Твоё место" }),
+  ).toHaveScreenshot("durak-progress.png");
+});
