@@ -8,7 +8,10 @@
     <section>
       <header></header>
       <nav></nav>
-      <div id="board"></div>
+      <div class="arena">
+        <div id="board"></div>
+        <div id="effects" aria-hidden="true"></div>
+      </div>
       <article aria-live="polite"></article>
       <aside>
         <select aria-label="Режим">
@@ -18,9 +21,25 @@
       </aside>
       <dialog aria-label="Имущество"></dialog>
       <footer>
-        <a href="/">В каталог</a><button id="roll">БРОСИТЬ!</button>
+        <a href="/">В каталог</a
+        ><button id="sound" aria-label="Звук" aria-pressed="false">🔇</button
+        ><button
+          id="speed"
+          aria-label="Ускорить соперников"
+          aria-pressed="false"
+        >
+          ×1</button
+        ><button id="roll">БРОСИТЬ!</button>
       </footer>
     </section>
   </main>
+  <audio
+    id="music"
+    src="../../shared/music/tracks/Весёлая песня про правду.mp3"
+    loop
+    preload="none"
+  ></audio
+  ><audio id="dice" src="./dice.mp3"></audio
+  ><audio id="coin" src="./coin.mp3"></audio>
   <script type="module" src="./main.ts"></script>
 </html>

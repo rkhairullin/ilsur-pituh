@@ -13,10 +13,11 @@ import {
   type Estate,
 } from "./economy.js";
 export const players = lineup().map(player);
-const people = players.map(
-    (p) => ["🐓", "🦚", "🐷", "🦆", "🐂", "🦩"][rivals.indexOf(p.name) + 1],
-  ),
-  marks = ["♥", "◆", "▲", "✦"],
+function portrait(p: typeof hero) {
+  const id = rivals.indexOf(p.name) + 1;
+  return `<i class="pawn" style="background-position:${(id % 3) * 50}% ${Math.floor(id / 3) * 100}%"></i>`;
+}
+const marks = ["♥", "◆", "▲", "✦"],
   inks = ["#ff78bd", "#69eeff", "#a6ff62", "#ffbf44"];
 const tiles = [
   "🏁",
@@ -109,7 +110,8 @@ export const promptEvent: Prompt = (title, options) =>
 const botChoice: Prompt = async () => 0;
 function choose(items: Estate[], heading: string) {
   return new Promise<string>((resolve) => {
-    const options = items.flatMap((e) => actions(hero, e, board));
+    const choices = items.map((e) => actions(hero, e, board).reverse());
+    const options = choices.flat();
     let k = 0;
     dialog.innerHTML =
       "<h3>" +
@@ -118,7 +120,7 @@ function choose(items: Estate[], heading: string) {
       hero.money +
       " ●</h3>" +
       items
-        .map((e) => {
+        .map((e, index) => {
           const owner = e.owner?.name ?? "Свободно";
           return (
             "<p>" +
@@ -128,14 +130,15 @@ function choose(items: Estate[], heading: string) {
             " · " +
             (e.pledged
               ? "Залог"
-              : "Ур. " + e.level + " · Аренда " + rent(e, board)) +
+              : "Ур. " +
+                e.level +
+                " · Аренда " +
+                rent({ ...e, owner: e.owner ?? hero }, board)) +
             "</p>" +
-            actions(hero, e, board)
-              .map(
-                (o) =>
-                  `<button value="${k++}">${o.label} · ${-o.cost}</button>`,
-              )
-              .join("")
+            choices[index]!.map(
+              (o) =>
+                `<button class="${o.label === "Купить" || o.label === "Улучшить" ? "primary" : ""}" value="${k++}">${o.label} · ${-o.cost}</button>`,
+            ).join("")
           );
         })
         .join("") +
@@ -161,20 +164,89 @@ manage.onclick = async () => {
   );
 };
 let round = 1;
+let balances = players.map((p) => p.money);
+let levels = board.map((e) => e.level);
+let eliminated = players.map((p) => p.out);
+const effects = document.querySelector("#effects")!;
+const sound = document.querySelector<HTMLButtonElement>("#sound")!;
+const speed = document.querySelector<HTMLButtonElement>("#speed")!;
+const music = document.querySelector<HTMLAudioElement>("#music")!;
+music.volume = 0.14;
+const coin = document.querySelector<HTMLAudioElement>("#coin")!;
+const dice = document.querySelector<HTMLAudioElement>("#dice")!;
+let fast = false,
+  enabled = false;
+speed.onclick = () => {
+  fast = !fast;
+  speed.textContent = fast ? "×4" : "×1";
+  speed.setAttribute("aria-pressed", String(fast));
+};
+function play(clip: HTMLAudioElement) {
+  if (enabled && !document.hidden)
+    void clip.play().catch(() => {
+      sound.title = "Звук недоступен";
+    });
+}
+function syncAudio() {
+  if (enabled && !document.hidden) play(music);
+  else {
+    for (const audio of [music, dice, coin]) audio.pause();
+    window.speechSynthesis?.cancel();
+  }
+}
+document.onvisibilitychange = syncAudio;
+sound.onclick = () => {
+  enabled = !enabled;
+  sound.textContent = enabled ? "🔊" : "🔇";
+  sound.setAttribute("aria-pressed", String(enabled));
+  syncAudio();
+};
+function react(text: string) {
+  if (enabled && !document.hidden && window.speechSynthesis) {
+    const line = new SpeechSynthesisUtterance(text);
+    line.lang = "ru-RU";
+    window.speechSynthesis.speak(line);
+  }
+}
+function animate(html: string) {
+  effects.innerHTML = html;
+  if (html.includes("coin")) play(coin);
+  if (html.includes("throw")) play(dice);
+  if (html.includes("construction")) react("Вот это стройка!");
+  if (html.includes("depart")) react("Остался без перьев!");
+  if (html.includes("parade")) react("Гуляем, курятник!");
+}
+function building(index: number) {
+  return `<b style="background-position:${((index % 4) * 100) / 3}% ${(Math.floor(index / 4) * 100) / 3}%"></b>`;
+}
+
 function render(active: number, message: string) {
   const hero = players[0]!;
   document.querySelector("header")!.innerHTML =
-    `<span>🐓 Ильсур</span><strong>● ${hero.money}</strong><small>Раунд ${round}</small>`;
+    `<span>${portrait(hero)}Ильсур</span><strong>● ${hero.money}</strong><small>Раунд ${round}</small>`;
   document.querySelector("nav")!.innerHTML = players
     .slice(1)
     .map(
       (p, i) =>
-        `<div>${people[i + 1]} ${p.name}<br><em style="--ink:${inks[i + 1]}">${marks[i + 1]}</em> ${p.out ? "Выбыл" : p.money}</div>`,
+        `<div>${portrait(p)} ${p.name}<br><em style="--ink:${inks[i + 1]}">${marks[i + 1]}</em> ${p.out ? "Выбыл" : p.money}</div>`,
     )
     .join("");
+  const leaving = players.find((p, i) => p.out && !eliminated[i]);
+  const built = board.findIndex((e, i) => e.level > levels[i]!);
+  const coins = players.findIndex((p, i) => p.money > balances[i]!);
+  if (leaving) animate('<div class="depart">' + portrait(leaving) + "</div>");
+  else if (built >= 0)
+    animate('<div class="construction">' + building(built) + "</div>");
+  else if (coins >= 0)
+    animate(
+      `<div class="coin" style="--dest:${[58, 18, 50, 82][coins]}cqw">●</div>`,
+    );
+  balances = players.map((p) => p.money);
+  levels = board.map((e) => e.level);
+  eliminated = players.map((p) => p.out);
   let property = 0;
   document.querySelector("#board")!.innerHTML =
-    "<figure><figcaption>Родной курятник</figcaption></figure>" +
+    `<figure><div class="skyline">${board.map((e, i) => (e.level ? building(i) : "")).join("")}</div><figcaption>Родной курятник</figcaption></figure>` +
     tiles
       .map((tile, n) => {
         const x = n <= 6 ? n + 1 : n <= 12 ? 7 : n <= 18 ? 19 - n : 1;
@@ -183,7 +255,7 @@ function render(active: number, message: string) {
         const pieces = players
           .map((p, i) =>
             !p.out && p.position === n
-              ? `<span style="--ink:${inks[i]}" title="${p.name}">${people[i]}</span>`
+              ? `<span class="${active === i ? "jump" : ""}" style="--ink:${inks[i]}" title="${p.name}">${portrait(p)}</span>`
               : "",
           )
           .join("");
@@ -196,7 +268,7 @@ function render(active: number, message: string) {
           id < 0
             ? ""
             : `<sup style="color:${inks[id]}">${marks[id]}${asset!.pledged ? "З" : asset!.level}</sup>`;
-        return `<div class="cell ${special ? "event" : ""} ${players[active]!.position === n ? "active" : ""}" title="${titles[n]}" style="grid-area:${y}/${x};--zone:${zone}">${special ? tile : "<b>" + (pieces ? "&nbsp;" : ["🏠", "🏪", "🏩", "🏢"][Math.floor((property - 1) / 4)]) + "</b>" + tile}<div class="pieces">${pieces}</div>${flag}</div>`;
+        return `<div class="cell ${special ? "event" : ""} ${players[active]!.position === n ? "active" : ""}" title="${titles[n]}" style="grid-area:${y}/${x};--zone:${zone}">${special ? tile : (pieces ? "<b></b>" : building(property - 1)) + tile}<div class="pieces">${pieces}</div>${flag}</div>`;
       })
       .join("");
   const article = document.querySelector("article")!;
@@ -212,14 +284,18 @@ button.onclick = async () => {
   let summary = "";
   for (const [i, p] of players.entries()) {
     if (p.out) continue;
+    const delay = (ms: number) => wait(i && fast ? ms / 4 : ms);
     if (specialEvents.skip.delete(p)) {
       render(i, p.name + " · Пропуск хода");
       if (!i) summary = "Пропуск хода";
-      await wait(650);
+      await delay(650);
       continue;
     }
     const a = die(),
       b = die();
+    animate(
+      `<div class="throw"><i>${"⚀⚁⚂⚃⚄⚅"[a - 1]}</i><i>${"⚀⚁⚂⚃⚄⚅"[b - 1]}</i></div>`,
+    );
     const start = p.position;
     const bonus = start + a + b >= tiles.length;
     button.textContent = p.name + " · " + a + " + " + b;
@@ -233,7 +309,7 @@ button.onclick = async () => {
           titles[p.position] +
           (p.position < start ? " · +200" : ""),
       );
-      await wait(i === 0 ? 85 : 45);
+      await delay(i === 0 ? 85 : 45);
     }
 
     const event = await specialEvents.land(p, i ? botChoice : promptEvent);
@@ -273,7 +349,7 @@ button.onclick = async () => {
       .join(" · ");
     if (!i) summary = report;
     render(i, p.name + " · " + report);
-    await wait(event ? 1600 : 650);
+    await delay(event ? 1600 : 650);
     if (players.filter((x) => !x.out).length === 1) break;
   }
   const best = winners(players, board, round, mode.value === "quick");
@@ -284,6 +360,9 @@ button.onclick = async () => {
         best.map((x) => x.name).join(", ") +
         " · " +
         wealth(best[0]!, board),
+    );
+    animate(
+      '<div class="parade">🏳️‍🌈' + players.map(portrait).join("") + "🏳️‍🌈</div>",
     );
     button.textContent = "Новая игра";
     button.onclick = () => location.reload();
