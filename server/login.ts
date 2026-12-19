@@ -214,19 +214,23 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
   app.get(gamePath, game);
   for (const path of simplePages) {
     app.get(path, async (request, reply) => {
-      if (!findSession.get(sessionHash(request), Date.now()))
+      const user = findSession.get(sessionHash(request), Date.now()) as
+        Player | undefined;
+      if (!user)
         return reply.redirect("/login?returnTo=" + encodeURIComponent(path));
       const file = path.endsWith("/") ? "index" : "instructions";
       return reply
         .type("text/html; charset=utf-8")
         .send(
-          await readFile(
-            new URL(
-              "../client/games/" + path.split("/")[1] + "/" + file + ".html",
-              import.meta.url,
-            ),
-            "utf8",
-          ),
+          (
+            await readFile(
+              new URL(
+                "../client/games/" + path.split("/")[1] + "/" + file + ".html",
+                import.meta.url,
+              ),
+              "utf8",
+            )
+          ).replace("__PLAYER_ID__", String(user.id)),
         );
     });
   }

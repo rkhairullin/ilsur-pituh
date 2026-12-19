@@ -1,3 +1,4 @@
+import { checkpoint, restore } from "./storage.js";
 import { events, type Prompt } from "./events.js";
 import {
   lineup,
@@ -162,8 +163,27 @@ manage.onclick = async () => {
     0,
     await choose(owned, owned.length ? "Имущество" : "Пока нет владельцев"),
   );
+  if (mode.disabled) save();
 };
-let round = 1;
+let round = 1,
+  next = 0,
+  key = crypto.randomUUID() as string;
+const saveKey =
+  "pituhopoly.v1." +
+  document.querySelector("main")!.getAttribute("data-profile");
+function save() {
+  try {
+    localStorage.setItem(
+      saveKey,
+      JSON.stringify(
+        checkpoint(players, board, specialEvents, round, next, mode.value, key),
+      ),
+    );
+  } catch {
+    document.querySelector("article")!.textContent =
+      "Не удалось сохранить партию";
+  }
+}
 let balances = players.map((p) => p.money);
 let levels = board.map((e) => e.level);
 let eliminated = players.map((p) => p.out);
@@ -277,17 +297,37 @@ function render(active: number, message: string) {
 }
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const die = () => 1 + Math.floor(Math.random() * 6);
-render(0, "Твой ход, Ильсур!");
+let greeting = "Твой ход, Ильсур!";
+try {
+  const raw = localStorage.getItem(saveKey);
+  if (raw) {
+    const result = restore(raw, players, board, specialEvents);
+    round = result.round;
+    next = result.next;
+    key = result.key;
+    mode.value = result.mode;
+    mode.disabled = true;
+    manage.disabled = hero.out || next > 0;
+    button.textContent = "Продолжить";
+    greeting = "Партия восстановлена";
+  }
+} catch {
+  greeting = "Не удалось загрузить сохранение";
+}
+render(0, greeting);
 button.onclick = async () => {
   if (button.disabled) return;
   button.disabled = manage.disabled = mode.disabled = true;
   let summary = "";
   for (const [i, p] of players.entries()) {
-    if (p.out) continue;
+    if (players.filter((x) => !x.out).length === 1) break;
+    if (i < next || p.out) continue;
+    next = i + 1;
     const delay = (ms: number) => wait(i && fast ? ms / 4 : ms);
     if (specialEvents.skip.delete(p)) {
       render(i, p.name + " · Пропуск хода");
       if (!i) summary = "Пропуск хода";
+      save();
       await delay(650);
       continue;
     }
@@ -349,6 +389,7 @@ button.onclick = async () => {
       .join(" · ");
     if (!i) summary = report;
     render(i, p.name + " · " + report);
+    save();
     await delay(event ? 1600 : 650);
     if (players.filter((x) => !x.out).length === 1) break;
   }
@@ -365,11 +406,16 @@ button.onclick = async () => {
       '<div class="parade">🏳️‍🌈' + players.map(portrait).join("") + "🏳️‍🌈</div>",
     );
     button.textContent = "Новая игра";
-    button.onclick = () => location.reload();
+    button.onclick = () => {
+      localStorage.removeItem(saveKey);
+      location.reload();
+    };
     button.disabled = false;
     return;
   }
   round++;
+  next = 0;
+  save();
   render(0, "Ильсур · " + summary);
   button.textContent = hero.out ? "ДАЛЬШЕ" : "БРОСИТЬ!";
   manage.disabled = hero.out;
