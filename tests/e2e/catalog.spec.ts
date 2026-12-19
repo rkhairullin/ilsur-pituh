@@ -149,9 +149,17 @@ for (const viewport of [
           document.documentElement.clientWidth,
         ]),
       ).toEqual([viewport.width, viewport.width]);
+      // Full-page capture includes cards below the initial WebKit viewport.
+      await page.mouse.move(0, 0);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all(
+          Array.from(document.images, (image) => image.decode()),
+        );
+      });
       await expect(page).toHaveScreenshot(
         `catalog-${viewport.width}x${viewport.height}.png`,
-        { fullPage: true },
+        { fullPage: true, animations: "disabled", timeout: 15000 },
       );
     } finally {
       await context.close();
