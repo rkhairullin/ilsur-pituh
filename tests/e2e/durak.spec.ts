@@ -97,9 +97,9 @@ test("Durak portrait match from catalog through saved rating", async ({
   expect(await page.locator("body").getAttribute("data-slides")).toBe(
     mutedCount,
   );
-  await expect(page.locator("#saved")).toHaveText("Результат в рейтинге");
+  await expect(page.locator("#saved")).toHaveText("Партия сохранена");
   await page.goto("/durak/rating");
-  await expect(page.locator("body")).toContainText("Валет");
+  await expect(page.locator("body")).toContainText("из 10 партий завершено");
 });
 test("loading recovery, animated deal, drag, defense and discard", async ({
   page,
@@ -279,4 +279,52 @@ test("mobile startup requests only the 36 playable cards and back within the ima
   );
   expect([...images.values()].every((size) => size > 0)).toBe(true);
   expect([...images.values()].reduce((a, b) => a + b, 0)).toBeLessThan(750_000);
+});
+
+test("Durak shows the same qualifying record in catalog and rating", async ({
+  page,
+  browserName,
+}) => {
+  const nickname = browserName === "webkit" ? "Бубны" : "Трефы";
+  await page.request.post("/login", {
+    form: { nickname, password: "browser-test-password" },
+  });
+  for (let i = 0; i < 10; i++) {
+    const url = "/api/games/durak/rounds/" + crypto.randomUUID();
+    for (const data of [
+      {},
+      i < 7 ? { caught: 5, score: 150 } : { caught: 0, score: 50 },
+    ])
+      expect((await page.request.post(url, { data })).status()).toBe(204);
+  }
+  for (const url of ["/durak/rating", "/"]) {
+    await page.goto(url);
+    await expect(
+      page.locator("li").filter({ hasText: nickname }),
+    ).toContainText("70% побед (7 из 10) · Рекорд: 150");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+});
+
+test("Durak personal progress before qualification @visual", async ({
+  page,
+  browserName,
+}) => {
+  await page.request.post("/login", {
+    form: {
+      nickname: browserName === "webkit" ? "Пики" : "Червы",
+      password: "browser-test-password",
+    },
+  });
+  const url = "/api/games/durak/rounds/" + crypto.randomUUID();
+  for (const data of [{}, { caught: 5, score: 150 }])
+    expect((await page.request.post(url, { data })).status()).toBe(204);
+  await page.goto("/durak/rating");
+  await expect(
+    page.locator("section").filter({ hasText: "Твоё место" }),
+  ).toHaveScreenshot("durak-progress.png");
 });

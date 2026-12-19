@@ -868,7 +868,7 @@ test("pride pages require login and ranks use lines and score", async () => {
   expect(html).toContain("Диско · Очков: 800 · Линий: 4");
   expect(html).not.toContain("Членов");
 });
-test("durak pages require login and ranks use remaining cards", async () => {
+test("durak pages require login and show personal stats before qualification", async () => {
   const app = makeApp();
   const cookie = String(
     (await enter(app, "Диско")).headers["set-cookie"],
@@ -899,6 +899,32 @@ test("durak pages require login and ranks use remaining cards", async () => {
   expect((await post({ score: 140, caught: 4 })).statusCode).toBe(204);
   const html = (await app.inject({ url: "/durak/rating", headers: { cookie } }))
     .body;
-  expect(html).toContain("Диско · Очков: 140 · Карт у Ильсура при победе: 4");
+  expect(html).toContain("100% побед (1 из 1) · Рекорд: 140");
   expect(html).not.toContain("Членов");
+});
+
+test("Durak rating and catalog count all finishes beyond ten games", async () => {
+  const app = makeApp();
+  const cookie = String((await enter(app, "Туз")).headers["set-cookie"]).split(
+    ";",
+  )[0]!;
+  const headers = { cookie };
+  const rating = async () =>
+    (await app.inject({ url: "/durak/rating", headers })).body;
+  expect(await rating()).toContain("0 из 10 партий завершено");
+  for (let i = 0; i < 11; i++) {
+    const url = "/api/games/durak/rounds/" + crypto.randomUUID();
+    for (const payload of [
+      {},
+      i === 0 ? { score: 210, caught: 11 } : { score: 0, caught: 0 },
+    ])
+      expect(
+        (await app.inject({ method: "POST", url, headers, payload }))
+          .statusCode,
+      ).toBe(204);
+  }
+  const html = await rating();
+  expect(html).toContain("Место: 1");
+  for (const page of [html, (await app.inject({ url: "/", headers })).body])
+    expect(page).toContain("Туз · 9,09% побед (1 из 11) · Рекорд: 210");
 });
