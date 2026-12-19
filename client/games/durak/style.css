@@ -89,6 +89,10 @@ header svg {
   stroke-width: 1.9;
   fill: none;
 }
+#music[aria-pressed="false"] .waves,
+#music:not([aria-pressed="false"]) .mute {
+  display: none;
+}
 header :is(button, a):hover {
   background: #ffffff17;
 }
