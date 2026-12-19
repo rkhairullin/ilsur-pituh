@@ -47,6 +47,15 @@ export const games: GameCard[] = [
       "На танцполе тесно! Крути Ильсура, собирай полные ряды и освобождай место для следующего петуха. Четыре линии за раз — и весь клуб твой!",
     id: "pride",
   },
+  {
+    title: "Ильсур — Дурак",
+    href: "/durak/",
+    image: "/catalog/durak-cover.webp",
+    imageAlt: "Ильсур с веером карт",
+    description:
+      "Подкидной на двоих. Ильсур приберёг козырь под радужным крылом. Оставь его с полной рукой!",
+    id: "durak",
+  },
 ];
 
 function escapeHtml(value: string) {
@@ -61,7 +70,11 @@ function escapeHtml(value: string) {
 }
 
 function countLabel(id: string) {
-  return id === "pride" ? "Линий" : "Членов напихано";
+  return id === "durak"
+    ? "Карт у Ильсура при победе"
+    : id === "pride"
+      ? "Линий"
+      : "Членов напихано";
 }
 function renderRecords(records: RecordEntry[], withDate = false, gameId = "") {
   if (!records.length) return "<p>Пока нет результатов</p>";
@@ -188,7 +201,7 @@ export function renderCatalog(
             <p class="catalog-kicker">ВЫБИРАЙ И ЗАЛЕТАЙ</p>
             <h2 id="library-title">Игры, где можно отпетушить Ильсура</h2>
           </div>
-          <p class="library-count">${String(games.length).padStart(2, "0")} <span>ИГРЫ</span></p>
+          <p class="library-count">${String(games.length).padStart(2, "0")} <span>ИГР</span></p>
         </div>
         <div class="game-grid">${cards}</div>
       </section>
