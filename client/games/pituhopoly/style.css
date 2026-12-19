@@ -511,3 +511,13 @@ footer a {
   width: 17cqw;
   font-size: 3.6cqw;
 }
+dialog button.primary {
+  background: linear-gradient(#fff5ac, #ffb419);
+  color: #3f0941;
+  border-color: #ffe99a;
+}
+dialog button[value="-1"] {
+  background: #351462;
+  color: white;
+  border-color: #9063ba;
+}

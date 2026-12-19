@@ -118,3 +118,49 @@ test("silent start, fast turns and portrait layout", async ({ page }) => {
   await expect(page.locator("#roll")).toBeEnabled({ timeout: 10000 });
   await expect(page.locator("header")).toContainText("Раунд 2");
 });
+test("@visual portrait board, purchase and building", async ({ page }) => {
+  await page.request.post("/login", {
+    form: { nickname: "Поле05", password: "browser-test-password" },
+  });
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    Math.random = () => 0.99;
+  });
+  await page.goto("/pituhopoly/");
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 2000));
+  await expect.soft(page).toHaveScreenshot("turn.png");
+  for (const [a, b, buy] of [
+    [3, 4, true],
+    [6, 6, false],
+    [5, 5, false],
+    [1, 2, true],
+  ] as const) {
+    await page.evaluate(
+      ([a, b]) => {
+        const dice = [(a! - 0.5) / 6, (b! - 0.5) / 6];
+        Math.random = () => dice.shift() ?? 0.99;
+      },
+      [a, b],
+    );
+    await page.locator("#roll").tap();
+    await page.clock.runFor(1500);
+    await expect(page.locator("dialog")).toBeVisible();
+    if (a === 3) await expect.soft(page).toHaveScreenshot("purchase.png");
+    await page.getByRole("button", { name: buy ? /Купить/ : /Закрыть/ }).tap();
+    await expect(page.locator("article")).toContainText(
+      buy ? "Купить" : "Пропуск",
+    );
+    await page.clock.runFor(12000);
+    await expect(page.locator("#roll")).toBeEnabled();
+  }
+  await page.locator("#manage").tap();
+  await expect(page.getByText(/Улучшить/)).toHaveCount(2);
+  await expect.soft(page).toHaveScreenshot("upgrade.png");
+  await page
+    .getByText(/Улучшить/)
+    .first()
+    .tap();
+  await expect(page.locator("header")).toContainText("1300");
+});

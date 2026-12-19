@@ -110,7 +110,8 @@ export const promptEvent: Prompt = (title, options) =>
 const botChoice: Prompt = async () => 0;
 function choose(items: Estate[], heading: string) {
   return new Promise<string>((resolve) => {
-    const options = items.flatMap((e) => actions(hero, e, board));
+    const choices = items.map((e) => actions(hero, e, board).reverse());
+    const options = choices.flat();
     let k = 0;
     dialog.innerHTML =
       "<h3>" +
@@ -119,7 +120,7 @@ function choose(items: Estate[], heading: string) {
       hero.money +
       " ●</h3>" +
       items
-        .map((e) => {
+        .map((e, index) => {
           const owner = e.owner?.name ?? "Свободно";
           return (
             "<p>" +
@@ -129,14 +130,15 @@ function choose(items: Estate[], heading: string) {
             " · " +
             (e.pledged
               ? "Залог"
-              : "Ур. " + e.level + " · Аренда " + rent(e, board)) +
+              : "Ур. " +
+                e.level +
+                " · Аренда " +
+                rent({ ...e, owner: e.owner ?? hero }, board)) +
             "</p>" +
-            actions(hero, e, board)
-              .map(
-                (o) =>
-                  `<button value="${k++}">${o.label} · ${-o.cost}</button>`,
-              )
-              .join("")
+            choices[index]!.map(
+              (o) =>
+                `<button class="${o.label === "Купить" || o.label === "Улучшить" ? "primary" : ""}" value="${k++}">${o.label} · ${-o.cost}</button>`,
+            ).join("")
           );
         })
         .join("") +
