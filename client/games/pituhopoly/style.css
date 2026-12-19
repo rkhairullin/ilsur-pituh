@@ -1,0 +1,197 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #0c0423;
+  color: white;
+  font: 800 16px system-ui;
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+}
+main {
+  width: min(100%, 56.25svh, 480px);
+  container-type: inline-size;
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    #de28c9,
+    #521799 48%,
+    #220951 74%,
+    #140737
+  );
+  text-align: center;
+}
+section {
+  height: 177.77cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  padding: 1cqw 2cqw 3cqw;
+  font-size: 4cqw;
+}
+header,
+nav,
+footer,
+article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+}
+header {
+  padding: 0 2cqw;
+  font-size: 5cqw;
+}
+strong {
+  color: #ffdd59;
+  font-size: 6.2cqw;
+  letter-spacing: -0.2cqw;
+  text-shadow: 0 2px #9a4811;
+}
+small {
+  font-size: 3.45cqw;
+  color: #e8d6ff;
+}
+nav > div {
+  flex: 1;
+  background: #1a073ecd;
+  border-radius: 4cqw;
+  border: 1px solid #9765c6;
+  padding: 1cqw;
+  line-height: 1.35;
+  font-size: 3.65cqw;
+}
+em {
+  font-style: normal;
+  color: var(--ink);
+  font-size: 4.4cqw;
+}
+#board {
+  display: grid;
+  grid-template: repeat(7, 1fr) / repeat(7, 1fr);
+  gap: 0.75cqw;
+  aspect-ratio: 1;
+  padding: 1cqw;
+  border-radius: 4cqw;
+  background: #31095b;
+  box-shadow:
+    0 0 0 0.55cqw #ffc0f8,
+    0 1.6cqw #8e309d,
+    0 0 5cqw #ff2cba;
+}
+figure {
+  margin: 0;
+  grid-area: 2/2/7/7;
+  background: url(../../../docs/pituhopoly/city.png) center/cover;
+  border-radius: 2cqw;
+  position: relative;
+  overflow: hidden;
+}
+figcaption {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  background: linear-gradient(transparent, #240334 90%);
+  padding: 5cqw 0 1cqw;
+  font-size: 4.4cqw;
+  text-shadow: 0 2px 3px #240334;
+}
+.cell {
+  border-radius: 2cqw;
+  background: linear-gradient(#fff, #e6dafa);
+  color: #271247;
+  box-shadow: inset 0 -2px #ae8dc8;
+  position: relative;
+  display: grid;
+  place-content: center;
+  line-height: 1.12;
+  font-size: 3.85cqw;
+  font-weight: 900;
+  border-top: 1.65cqw solid var(--zone);
+  padding-bottom: 0.5cqw;
+}
+.event {
+  background: linear-gradient(#7949cd, #381278);
+  border: 1px solid #cf92fd;
+  font-size: 7cqw;
+  box-shadow: none;
+}
+.cell b {
+  font-size: 5cqw;
+}
+.active {
+  background: #ffe874;
+  outline: 0.9cqw solid gold;
+  z-index: 1;
+  box-shadow: 0 0 3cqw gold;
+}
+article {
+  justify-content: center;
+  height: 17cqw;
+  font-size: 5cqw;
+  line-height: 1.35;
+}
+.dice {
+  font: normal 13cqw/1 sans-serif;
+  color: #fff9dd;
+  filter: drop-shadow(0 3px #9d56cf);
+}
+button {
+  font: 900 4cqw system-ui;
+  color: #fff;
+  background: linear-gradient(#824be1, #5621aa);
+  border: 0.55cqw solid #c796ff;
+  border-radius: 5cqw;
+  height: 16cqw;
+  flex: 1;
+  box-shadow: 0 1.2cqw #350d72;
+  cursor: pointer;
+}
+button:last-child {
+  flex: 2;
+  font-size: 5.3cqw;
+  background: linear-gradient(#fff69b, #ffc328 65%, #ff981c);
+  border-color: #ffef9e;
+  color: #561642;
+  box-shadow:
+    0 1.2cqw #bc440e,
+    0 0 4cqw #ff8b414f;
+}
+button:active {
+  transform: translateY(2px);
+}
+
+.pieces {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.pieces span {
+  background: var(--ink);
+  border-radius: 50%;
+  font-size: 4.4cqw;
+  line-height: 5cqw;
+  width: 5cqw;
+  box-shadow: 0 1px 3px #220538;
+}
+.pieces span:only-child {
+  width: 7cqw;
+  line-height: 7cqw;
+  font-size: 6cqw;
+}
+.event:has(.pieces span) {
+  font-size: 0;
+}
+article {
+  font-size: 4cqw;
+}
+button:disabled {
+  filter: saturate(0.45);
+}
+footer a {
+  color: white;
+  padding: 4cqw 2cqw;
+}

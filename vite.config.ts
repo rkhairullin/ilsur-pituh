@@ -11,6 +11,7 @@ export default defineConfig({
         "durak/index.html",
         "durak/instructions.html",
         "pride/index.html",
+        "pituhopoly/index.html",
         "pride/instructions.html",
         "ilsur-lovit-chleny/index.html",
         "ilsur-lovit-chleny/instructions.html",
