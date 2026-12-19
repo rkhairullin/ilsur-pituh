@@ -9,6 +9,26 @@ test.use({
 test("Durak portrait match from catalog through saved rating", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (this.src.endsWith("/durak/lounge.mp3")) {
+        this.onplaying = () => (document.body.dataset.lounge = "playing");
+        this.onpause = () => (document.body.dataset.lounge = "paused");
+      }
+      return play.call(this);
+    };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      start.apply(this, args);
+      if (
+        this.buffer?.getChannelData(0).some((sample) => Math.abs(sample) > 0.01)
+      ) {
+        const data = document.body.dataset;
+        data.slides = String(Number(data.slides ?? 0) + 1);
+      }
+    };
+  });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/login", {
@@ -19,6 +39,9 @@ test("Durak portrait match from catalog through saved rating", async ({
   await page.getByText("К столу").click();
   await page.locator("#go").tap();
   await expect(page.locator("#hand button")).toHaveCount(6);
+  // With reduced motion the bot may already have played the first card.
+  await expect(page.locator("body")).toHaveAttribute("data-slides", /^1[23]$/);
+  await expect(page.locator("body")).toHaveAttribute("data-lounge", "playing");
   for (const [width, height] of [
     [320, 568],
     [430, 932],
@@ -42,6 +65,8 @@ test("Durak portrait match from catalog through saved rating", async ({
   }
   await page.locator("#music").tap();
   await expect(page.locator("#music")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("body")).toHaveAttribute("data-lounge", "paused");
+  const mutedCount = await page.locator("body").getAttribute("data-slides");
   await page.locator("#help").tap();
   await page.locator("#close").tap();
   await page.locator("#menu").tap();
@@ -69,6 +94,9 @@ test("Durak portrait match from catalog through saved rating", async ({
     }
   });
   expect(errors).toEqual([]);
+  expect(await page.locator("body").getAttribute("data-slides")).toBe(
+    mutedCount,
+  );
   await expect(page.locator("#saved")).toHaveText("Результат в рейтинге");
   await page.goto("/durak/rating");
   await expect(page.locator("body")).toContainText("Валет");
