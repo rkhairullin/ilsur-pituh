@@ -900,7 +900,7 @@ test("direct private link requires login, catalog opens instructions", async ({
   await expect(page.getByRole("button", { name: "Пауза" })).toBeVisible();
 
   await page.goto("/");
-  await expect(page.locator(".game-card")).toHaveCount(5);
+  await expect(page.locator(".game-card")).toHaveCount(6);
   await expect(page.locator("main")).toContainText("Ильсур — Питушарио");
   await expect(page.locator(".game-card").nth(2)).toContainText(
     "маршрут прайд-парада",
@@ -2242,7 +2242,7 @@ test("the pause menu returns to the game catalog", async ({ page }) => {
   await expect(page).toHaveScreenshot("third-game-pause-1280x720.png");
   await page.getByRole("link", { name: "В каталог" }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.locator(".game-card")).toHaveCount(5);
+  await expect(page.locator(".game-card")).toHaveCount(6);
 });
 
 test("jellyfish bubbles disappear at the water surface", async ({

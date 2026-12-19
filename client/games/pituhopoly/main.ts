@@ -379,6 +379,10 @@ button.onclick = async () => {
         note += " · Строю!";
       }
     }
+    if (mode.value === "classic" && round > 20 && !p.out) {
+      const fee = pay(p, (round - 20) * 15, board);
+      note += " · Сбор −" + fee + (p.out ? " · Банкрот" : "");
+    }
     const report = [
       event,
       titles[p.position],

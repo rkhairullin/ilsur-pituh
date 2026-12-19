@@ -81,7 +81,6 @@ test("continue after hero turn without repeating its payment", async () => {
     const done = els["#roll"].onclick();
     await vi.runAllTimersAsync();
     await done;
-    const remaining = continued.players.slice(1);
     expect(continued.players.map((p) => p.money)).toEqual([
       1700, 1700, 1700, 1700,
     ]);
@@ -97,7 +96,29 @@ test("continue after hero turn without repeating its payment", async () => {
         .mockResolvedValueOnce({ ok: false })
         .mockResolvedValue({ ok: false }),
     );
-    remaining.forEach((p) => (p.out = true));
+    const late = checkpoint(
+      continued.players,
+      continued.board,
+      continued.specialEvents,
+      21,
+      0,
+      "classic",
+      crypto.randomUUID(),
+    );
+    late.players[0]!.money = 0;
+    late.players[0]!.position = 12;
+    late.players[1]!.money = 0;
+    late.players[1]!.position = 9;
+    store.set("pituhopoly.v1.2", JSON.stringify(late));
+    vi.resetModules();
+    const classic = await import("../../client/games/pituhopoly/main.js");
+    const lateRoll = els["#roll"].onclick();
+    await vi.runAllTimersAsync();
+    await lateRoll;
+    expect(classic.players[0]!.money).toBe(185);
+    expect(classic.players[1]!.out).toBe(true);
+    const remainingClassic = classic.players.slice(1);
+    remainingClassic.forEach((p) => (p.out = true));
     await els["#roll"].onclick();
     expect(els.article.textContent).toContain("Победа");
     expect(els["#rating"].textContent).toBe("Повторить");
