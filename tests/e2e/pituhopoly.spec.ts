@@ -25,7 +25,7 @@ test("mobile turns and keyboard through two laps", async ({ page }) => {
     await button.press("Enter");
     await page.clock.runFor(10000);
   }
-  await expect(page.locator("header")).toContainText("1900");
+  await expect(page.locator("header")).toContainText("2300");
   await expect(page.locator("article")).toContainText("+200");
   await page.getByRole("link").click();
   await expect(page).toHaveURL("/");
@@ -56,4 +56,38 @@ test("classic purchase, pledge, redemption and sale", async ({ page }) => {
   await page.locator("#manage").tap();
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog")).not.toBeVisible();
+});
+test("slots and two safe choices settle once and return to board", async ({
+  page,
+}) => {
+  await page.request.post("/login", {
+    form: { nickname: "Ильсур04", password: "browser-test-password" },
+  });
+  await page.goto("/pituhopoly/");
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 2000));
+  const roll = page.locator("#roll");
+  for (const round of [1, 2]) {
+    await page.evaluate(() => {
+      const dice = [0.5, 0.7];
+      Math.random = () => dice.shift() ?? 0.99;
+    });
+    await roll.tap();
+    await page.clock.runFor(1200);
+    if (round === 1) await page.getByText("Крутить за 20").tap();
+    else {
+      await page.getByText("Сейф 1").tap();
+      await expect(page.getByText(/Первый символ/)).toBeVisible();
+      await expect(page.getByText("Сейф 1")).toHaveCount(0);
+      await page.getByText("Сейф 2").tap();
+    }
+    await expect(page.locator("article")).toContainText(
+      round === 1 ? "+180" : "+100",
+    );
+    await page.clock.runFor(12000);
+    await expect(roll).toBeEnabled();
+    await expect(page.locator("header")).toContainText(
+      round === 1 ? "1680" : "1780",
+    );
+  }
 });
