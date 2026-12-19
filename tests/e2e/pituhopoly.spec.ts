@@ -128,6 +128,18 @@ test("@visual portrait board, purchase and building", async ({ page }) => {
     Math.random = () => 0.99;
   });
   await page.goto("/pituhopoly/");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(
+      ["figure", ".pawn", ".cell b"].map(async (selector) => {
+        const image = new Image();
+        image.src = getComputedStyle(
+          document.querySelector(selector)!,
+        ).backgroundImage.slice(5, -2);
+        await image.decode();
+      }),
+    );
+  });
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now() + 2000));
   await expect.soft(page).toHaveScreenshot("turn.png");
