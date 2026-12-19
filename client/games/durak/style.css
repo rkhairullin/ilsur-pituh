@@ -308,6 +308,27 @@ small {
     0 5px 15px #0003;
   white-space: nowrap;
 }
+#action[data-move="pass"] {
+  background: linear-gradient(#dcd3ff, #ac96ff);
+  border-color: #e5dbff;
+  box-shadow:
+    0 3px 0 #6952aa,
+    0 5px 15px #0003;
+}
+#action[data-move="take"] {
+  background: linear-gradient(#ffb39d, #ff776d);
+  border-color: #ffd0bb;
+  box-shadow:
+    0 3px 0 #aa4141,
+    0 5px 15px #0003;
+}
+#action[data-move="throw"] {
+  background: linear-gradient(#abffd9, #41dfaa);
+  border-color: #c4ffde;
+  box-shadow:
+    0 3px 0 #158668,
+    0 5px 15px #0003;
+}
 #action:disabled {
   display: none;
 }
@@ -320,16 +341,31 @@ small {
   position: absolute;
   padding: 0;
   transition: transform 0.16s;
-  filter: drop-shadow(-2px 3px 3px #0006);
+  appearance: none;
+  display: block;
+  opacity: 1;
+  box-shadow: -2px 3px 5px #0006;
   border-radius: 6%;
   touch-action: none;
 }
 #hand .selected {
+  z-index: auto;
   transform: translateY(-1.6cqh);
   outline: 3px solid #ffe195;
 }
-#hand .muted {
-  filter: brightness(0.73);
+/* Keep the face and its dimming layer in the same box on iOS. */
+#hand .card {
+  filter: none;
+  height: 100%;
+  pointer-events: none;
+}
+#hand .muted::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #090c1945;
+  pointer-events: none;
 }
 dialog {
   padding: 0;
@@ -433,9 +469,7 @@ progress {
 .pair:first-child:nth-last-child(2) + .pair {
   width: min(43cqw, 25cqh);
 }
-#hand .selected {
-  z-index: auto;
-}
+
 #hand .selected:focus-visible {
   outline-color: #fff;
 }
