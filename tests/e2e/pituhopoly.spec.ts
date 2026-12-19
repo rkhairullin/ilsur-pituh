@@ -91,3 +91,30 @@ test("slots and two safe choices settle once and return to board", async ({
     );
   }
 });
+test("silent start, fast turns and portrait layout", async ({ page }) => {
+  await page.request.post("/login", {
+    form: { nickname: "Ильсур05", password: "browser-test-password" },
+  });
+  await page.addInitScript(() => {
+    Math.random = () => 0.99;
+  });
+  await page.goto("/pituhopoly/");
+  await expect(page.locator("#music")).toHaveJSProperty("paused", true);
+  await page.locator("#sound").tap();
+  await expect(page.locator("#sound")).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#sound").tap();
+  await expect(page.locator("#music")).toHaveJSProperty("paused", true);
+  await page.locator("#speed").tap();
+  await expect(page.locator("#speed")).toHaveText("×4");
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator("#roll")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("header")).toBeInViewport({ ratio: 1 });
+  }
+  await page.locator("#roll").tap();
+  await expect(page.locator("#roll")).toBeEnabled({ timeout: 10000 });
+  await expect(page.locator("header")).toContainText("Раунд 2");
+});

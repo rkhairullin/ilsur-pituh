@@ -57,6 +57,28 @@ test.each(["quick", "classic"])(
         (typeof players)[number],
         (typeof players)[number],
       ];
+      const speak = vi.fn();
+      vi.stubGlobal("window", { speechSynthesis: { cancel: vi.fn(), speak } });
+      vi.stubGlobal("SpeechSynthesisUtterance", class {});
+      const doc = document as any;
+      const speed = els["#speed"],
+        sound = els["#sound"];
+      speed.setAttribute = sound.setAttribute = vi.fn();
+      for (const key of ["#music", "#dice", "#coin"]) {
+        els[key].play = vi.fn().mockResolvedValue(undefined);
+        els[key].pause = vi.fn();
+      }
+      els["#music"].play.mockRejectedValueOnce(new Error("blocked"));
+      speed.onclick();
+      sound.onclick();
+      await Promise.resolve();
+      expect(sound.title).toBe("Звук недоступен");
+      doc.hidden = true;
+      doc.onvisibilitychange();
+      expect(els["#music"].pause).toHaveBeenCalled();
+      doc.hidden = false;
+      doc.onvisibilitychange();
+      expect(els["#music"].play).toHaveBeenCalledTimes(2);
       const btn = els["#roll"],
         dialog = els.dialog;
       dialog.close = (value: string) => {
@@ -79,6 +101,7 @@ test.each(["quick", "classic"])(
       await els["#manage"].onclick();
       expect(dialog.innerHTML).toContain("Пока нет");
       if (mode === "quick") {
+        vi.stubGlobal("window", {});
         for (let i = 0; i < 20; i++) await roll();
         expect(els.article.textContent).toContain("Ничья");
       } else {
@@ -124,6 +147,10 @@ test.each(["quick", "classic"])(
       expect(btn.textContent).toBe("Новая игра");
       btn.onclick();
       expect(reload).toHaveBeenCalledOnce();
+      expect(speak.mock.calls.length > 0).toBe(mode === "classic");
+      sound.onclick();
+      speed.onclick();
+      expect(speed.textContent).toBe("×1");
     } finally {
       rng.mockRestore();
       vi.useRealTimers();
