@@ -868,7 +868,7 @@ test("pride pages require login and ranks use lines and score", async () => {
   expect(html).toContain("Диско · Очков: 800 · Линий: 4");
   expect(html).not.toContain("Членов");
 });
-test("durak pages require login and ranks use remaining cards", async () => {
+test("durak pages require login and show personal stats before qualification", async () => {
   const app = makeApp();
   const cookie = String(
     (await enter(app, "Диско")).headers["set-cookie"],
@@ -899,6 +899,6 @@ test("durak pages require login and ranks use remaining cards", async () => {
   expect((await post({ score: 140, caught: 4 })).statusCode).toBe(204);
   const html = (await app.inject({ url: "/durak/rating", headers: { cookie } }))
     .body;
-  expect(html).toContain("Диско · Очков: 140 · Карт у Ильсура при победе: 4");
+  expect(html).toContain("100% побед (1 из 1) · Рекорд: 140");
   expect(html).not.toContain("Членов");
 });

@@ -291,3 +291,49 @@ test("adds progress columns when opening an existing leaderboard database", () =
     database.close();
   }
 });
+
+test("Durak ranks historical wins from ten finishes, breaking ties by record", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("CREATE TABLE players (id INTEGER PRIMARY KEY, nickname TEXT)");
+    const board = createLeaderboard(db);
+    for (const [id, games, wins, best] of [
+      [1, 9, 9, 300],
+      [2, 10, 6, 200],
+      [3, 10, 7, 120],
+      [4, 10, 6, 250],
+    ] as const) {
+      db.prepare("INSERT INTO players VALUES (?,?)").run(id, String(id));
+      for (let i = 0; i <= games; i++) {
+        const key = id + "-" + i;
+        board.start("durak", key, id, "session");
+        if (i === games) continue;
+        const score = i < wins ? best : i === wins ? 50 : 0;
+        board.finish(
+          "durak",
+          key,
+          id,
+          "session",
+          score,
+          score > 50 ? (score - 100) / 10 : 0,
+        );
+      }
+    }
+    const history = createLeaderboard(db);
+    expect(history.ranking("durak", 5, 1)).toMatchObject({
+      personal: { place: 0, games: 9, wins: 9, score: 300 },
+      top: [
+        { place: 1, wins: 7, score: 120 },
+        { place: 2, wins: 6, score: 250 },
+        { place: 3, wins: 6, score: 200 },
+      ],
+    });
+    board.finish("durak", "1-9", 1, "session", 0, 0);
+    expect(history.ranking("durak", 1, 2)).toMatchObject({
+      top: [{ games: 10, wins: 9, score: 300 }],
+      personal: { place: 4 },
+    });
+  } finally {
+    db.close();
+  }
+});

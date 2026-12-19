@@ -1,7 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
 
+export const durakMinimum = 10;
+
 export type RecordEntry = {
   place: number;
+  wins?: number;
+  games?: number;
   nickname: string;
   score: number | null;
   caught: number;
@@ -78,19 +82,29 @@ export function createLeaderboard(database: DatabaseSync) {
   const rankings = (game: string) =>
     database.prepare(`
     WITH personal AS (
-      SELECT *, ROW_NUMBER() OVER (
+      SELECT *,
+        ${
+          game === "durak"
+            ? `COUNT(*) OVER (PARTITION BY player_id) AS games,
+        SUM(score > 50) OVER (PARTITION BY player_id) AS wins,`
+            : ""
+        }
+        ROW_NUMBER() OVER (
         PARTITION BY player_id ORDER BY ${game === "ilsur-pacman" ? "caught DESC, circle DESC, round DESC" : game.startsWith("ilsur-platformer") ? "score DESC, elapsed_ms ASC" : "score DESC, caught DESC"}, finished_at, id
       ) AS result_number
       FROM game_rounds WHERE game = ? AND finished_at IS NOT NULL
     ), ranked AS (
-      SELECT ROW_NUMBER() OVER (ORDER BY ${game === "ilsur-pacman" ? "caught DESC, circle DESC, round DESC" : game.startsWith("ilsur-platformer") ? "score DESC, elapsed_ms ASC" : "score DESC, caught DESC"}, finished_at, personal.id) AS place,
+      SELECT ${game === "durak" ? `wins, games, CASE WHEN games >= ${durakMinimum} THEN` : ""}
+        ROW_NUMBER() OVER (ORDER BY
+          ${game === "durak" ? `(games >= ${durakMinimum}) DESC, 1.0 * wins / games DESC,` : ""}
+          ${game === "ilsur-pacman" ? "caught DESC, circle DESC, round DESC" : game.startsWith("ilsur-platformer") ? "score DESC, elapsed_ms ASC" : "score DESC, caught DESC"}, finished_at, personal.id) ${game === "durak" ? "ELSE 0 END" : ""} AS place,
         players.nickname, player_id AS playerId, score, caught, circle, round,
         elapsed_ms AS elapsedMs, encore_level AS encoreLevel,
         finished_at AS finishedAt
       FROM personal JOIN players ON players.id = personal.player_id
       WHERE result_number = 1
     )
-    SELECT * FROM ranked WHERE place <= ? OR playerId = ? ORDER BY place
+    SELECT * FROM ranked WHERE place BETWEEN 1 AND ? OR playerId = ? ORDER BY place
   `);
   const latest = database.prepare(`
     SELECT score, caught, circle, round, elapsed_ms AS elapsedMs,
@@ -180,7 +194,7 @@ export function createLeaderboard(database: DatabaseSync) {
         RecordEntry & { playerId: number }
       >;
       return {
-        top: rows.slice(0, limit),
+        top: rows.filter((row) => row.place > 0).slice(0, limit),
         personal: rows.find((row) => row.playerId === player),
       };
     },

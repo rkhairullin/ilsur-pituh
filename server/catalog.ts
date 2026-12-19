@@ -1,4 +1,4 @@
-import type { RecordEntry } from "./leaderboard.js";
+import { durakMinimum, type RecordEntry } from "./leaderboard.js";
 
 type GameCard = {
   title: string;
@@ -76,9 +76,16 @@ function countLabel(id: string) {
       ? "Линий"
       : "Членов напихано";
 }
+function durakSummary(record: RecordEntry) {
+  const rate = ((100 * record.wins!) / record.games!).toLocaleString("ru-RU", {
+    maximumFractionDigits: 2,
+  });
+  return `${rate}% побед (${record.wins} из ${record.games}) · Рекорд: ${record.score} очк.`;
+}
+
 function renderRecords(records: RecordEntry[], withDate = false, gameId = "") {
   if (!records.length) return "<p>Пока нет результатов</p>";
-  return `<ol>${records.map((record) => `<li>${withDate ? (["🥇 ", "🥈 ", "🥉 "][record.place - 1] ?? "") : ""}${escapeHtml(record.nickname)}${gameId === "ilsur-pacman" ? ` · ${countLabel(gameId)}: ${record.caught} · Круг: ${record.circle} · Раунд: ${record.round}` : gameId === "ilsur-platformer" ? ` · Очков: ${record.score} · Время: ${formatElapsed(record.elapsedMs)}${encoreProgress(record.encoreLevel)}` : ` · Очков: ${record.score} · ${countLabel(gameId)}: ${record.caught}`}${withDate ? ` · Дата: ${new Date(record.finishedAt).toISOString().slice(0, 10)}` : ""}</li>`).join("")}</ol>`;
+  return `<ol>${records.map((record) => `<li>${withDate ? (["🥇 ", "🥈 ", "🥉 "][record.place - 1] ?? "") : ""}${escapeHtml(record.nickname)}${gameId === "durak" ? ` · ${durakSummary(record)}` : gameId === "ilsur-pacman" ? ` · ${countLabel(gameId)}: ${record.caught} · Круг: ${record.circle} · Раунд: ${record.round}` : gameId === "ilsur-platformer" ? ` · Очков: ${record.score} · Время: ${formatElapsed(record.elapsedMs)}${encoreProgress(record.encoreLevel)}` : ` · Очков: ${record.score} · ${countLabel(gameId)}: ${record.caught}`}${withDate ? ` · Дата: ${new Date(record.finishedAt).toISOString().slice(0, 10)}` : ""}</li>`).join("")}</ol>`;
 }
 
 function encoreProgress(level: number) {
@@ -112,10 +119,13 @@ export function renderRating(
   const platformerLatest = latest
     ? `Очков: ${latest.score} · Время прохождения: ${formatElapsed(latest.elapsedMs ?? null)}${encoreProgress(latest.encoreLevel ?? 0)}`
     : "";
-  const rankings = `<section><h2>Топ-20</h2>${renderRecords(records, true, game.id)}</section>`;
-  const personalResults = isPlatformer
-    ? `<section><h2>Личные результаты</h2><p>${personal ? `Место: ${personal.place} · ${recordSummary(personal)}` : "У тебя пока нет результата"}</p>${latest ? `<p>Последняя игра · ${platformerLatest}</p>` : ""}</section>`
-    : `<section><h2>Твоё место</h2><p>${personal ? `Место: ${personal.place} · ${recordSummary(personal)}` : "У тебя пока нет результата"}</p>${latest ? `<p>Последняя игра · ${isPackman ? `Членов напихано: ${latest.caught} · Круг: ${latest.circle} · Раунд: ${latest.round}` : `Очков: ${latest.score} · ${countLabel(game.id)}: ${latest.caught}`}</p>` : ""}</section>`;
+  const isDurak = game.id === "durak";
+  const rankings = `<section><h2>Топ-20</h2>${isDurak ? `<p>По проценту побед за всё время. Для участия нужно завершить минимум ${durakMinimum} партий. При равном проценте выше игрок с большим рекордом в очках.</p>` : ""}${renderRecords(records, true, game.id)}</section>`;
+  const personalResults = isDurak
+    ? `<section><h2>Твоё место</h2><p>${personal?.place ? `Место: ${personal.place}` : `До попадания в рейтинг: ${totals.games} из ${durakMinimum} партий завершено`}</p>${personal ? `<p>${durakSummary(personal)}</p>` : ""}${latest ? `<p>Последняя игра · Очков: ${latest.score}</p>` : ""}</section>`
+    : isPlatformer
+      ? `<section><h2>Личные результаты</h2><p>${personal ? `Место: ${personal.place} · ${recordSummary(personal)}` : "У тебя пока нет результата"}</p>${latest ? `<p>Последняя игра · ${platformerLatest}</p>` : ""}</section>`
+      : `<section><h2>Твоё место</h2><p>${personal ? `Место: ${personal.place} · ${recordSummary(personal)}` : "У тебя пока нет результата"}</p>${latest ? `<p>Последняя игра · ${isPackman ? `Членов напихано: ${latest.caught} · Круг: ${latest.circle} · Раунд: ${latest.round}` : `Очков: ${latest.score} · ${countLabel(game.id)}: ${latest.caught}`}</p>` : ""}</section>`;
   const totalsContent = isPlatformer
     ? `<section><h2>Завершено серий</h2><p>${totals.games}</p></section>`
     : `<section><h2>За всё время</h2><dl>

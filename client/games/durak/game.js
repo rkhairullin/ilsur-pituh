@@ -514,7 +514,7 @@ function finish() {
       (ok || (await post(id, {}))) && (await post(id, { caught, score }));
     if (round === id && $("saved"))
       $("saved").textContent = saved
-        ? "Результат в рейтинге"
+        ? "Партия сохранена"
         : "Не удалось сохранить результат";
   });
 }
