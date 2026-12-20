@@ -952,5 +952,35 @@ test("Pituhopoly keeps rankings separate and retries idempotent", async () => {
   expect(await read("/pituhopoly/rating")).toContain("Партий — 5 · Побед — 5");
   expect(await read("/pituhopoly/rating")).toContain("Магнат");
   expect(await read("/pituhopoly/classic/rating")).toContain("Партий — 0");
-  expect(await read("/")).toContain("Империя · Очков: 2000 · Побед: 1");
+  expect(await read("/pituhopoly/rating")).toContain(
+    "Империя · Очков: 2000 · Побед: 1",
+  );
 });
+
+test.each(["/pituhopoly/", "/pituhopoly/instructions"])(
+  "returns to the unlisted game at %s after login",
+  async (path) => {
+    const app = makeApp();
+    expect((await app.inject(path)).headers.location).toBe(
+      `/login?returnTo=${encodeURIComponent(path)}`,
+    );
+    const login = await app.inject({
+      method: "POST",
+      url: "/login",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      payload: new URLSearchParams({
+        nickname: "Игрок",
+        password: options.password,
+        returnTo: path,
+      }).toString(),
+    });
+    expect(login.headers.location).toBe(path);
+    const cookie = login.cookies[0]!;
+    const page = await app.inject({
+      url: path,
+      headers: { cookie: `${cookie.name}=${cookie.value}` },
+    });
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain("Питухополия");
+  },
+);

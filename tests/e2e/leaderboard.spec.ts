@@ -194,7 +194,7 @@ test("platformer series sum encore results and show the deepest level", async ({
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(390);
     await page.goto(`${baseURL}/`);
-    await expect(page.locator(".game-card")).toHaveCount(6);
+    await expect(page.locator(".game-card")).toHaveCount(5);
     await expect(page.locator(".game-card").nth(2)).toContainText(
       "Игрок приключения · Очков: 2250 · Время: 02:55 · На бис до уровня 2",
     );

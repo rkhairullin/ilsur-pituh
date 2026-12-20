@@ -191,9 +191,8 @@ test("catalog, rules, continue after reload and one ranked finish", async ({
     Math.random = () => 0.99;
   });
   await page.goto("/");
-  await page
-    .getByRole("link", { name: "Открыть игру Ильсур — Питухополия" })
-    .click();
+  await expect(page.locator('a[href^="/pituhopoly"]')).toHaveCount(0);
+  await page.goto("/pituhopoly/instructions");
   await page.getByText("К столу").click();
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now() + 2000));
