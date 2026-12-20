@@ -22,8 +22,9 @@ for (const viewport of [
     page,
   }) => {
     await openGuide(page, viewport);
+    await expect(page).toHaveTitle("Как играть — Питушарио");
     await expect(
-      page.getByRole("heading", { name: "Ильсур — Питушарио" }),
+      page.getByRole("heading", { name: "Питушарио", exact: true }),
     ).toBeVisible();
     await expect(page.locator(".lead")).toContainText("жениха Ильсура");
     await expect(
