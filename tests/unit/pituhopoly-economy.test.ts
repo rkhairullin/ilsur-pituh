@@ -9,7 +9,7 @@ import {
   pay,
   wants,
   winners,
-} from "../../client/games/pituhopoly/economy.js";
+} from "../../server/pituhopoly/economy.js";
 test("pair rent, four levels, secured debt, sale and trade", () => {
   const p = player("Ильсур"),
     q = player("Боря"),

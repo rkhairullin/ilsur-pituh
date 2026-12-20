@@ -1,3 +1,4 @@
+import { registerRooms } from "./pituhopoly/api.js";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { mkdirSync } from "node:fs";
@@ -31,6 +32,7 @@ const instructionsPath = `${gamePath}instructions`;
 const simplePages = [
   "/pituhopoly/",
   "/pituhopoly/instructions",
+  "/pituhopoly/friends",
   "/pride/",
   "/pride/instructions",
   "/durak/",
@@ -45,7 +47,9 @@ const platformerBossPreviewPath = `${platformerPath}boss-preview`;
 function safeReturnTo(value: unknown) {
   return value === gamePath ||
     value === instructionsPath ||
-    (typeof value === "string" && simplePages.includes(value)) ||
+    (typeof value === "string" &&
+      (simplePages.includes(value) ||
+        /^\/pituhopoly\/friends\?room=[a-f0-9-]{36}$/.test(value))) ||
     value === packmanPath ||
     value === packmanInstructionsPath ||
     value === platformerPath ||
@@ -182,6 +186,7 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
     }
   });
 
+  registerRooms(app, database);
   async function catalog(request: FastifyRequest, reply: FastifyReply) {
     const player = findSession.get(sessionHash(request), Date.now()) as
       { nickname: string } | undefined;
@@ -218,8 +223,10 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
       const user = findSession.get(sessionHash(request), Date.now()) as
         Player | undefined;
       if (!user)
-        return reply.redirect("/login?returnTo=" + encodeURIComponent(path));
-      const file = path.endsWith("/") ? "index" : "instructions";
+        return reply.redirect(
+          "/login?returnTo=" + encodeURIComponent(safeReturnTo(request.url)),
+        );
+      const file = path.endsWith("/") ? "index" : path.split("/")[2];
       return reply
         .type("text/html; charset=utf-8")
         .send(

@@ -1,5 +1,9 @@
-import { rivals, type Estate, type Player } from "./economy.js";
-import type { events } from "./events.js";
+import {
+  rivals,
+  type Estate,
+  type Player,
+} from "../../../server/pituhopoly/economy.js";
+import type { events } from "../../../server/pituhopoly/events.js";
 type Events = ReturnType<typeof events>;
 function integer(n: number, max = Number.MAX_SAFE_INTEGER) {
   if (!Number.isSafeInteger(n) || n < 0 || n > max)

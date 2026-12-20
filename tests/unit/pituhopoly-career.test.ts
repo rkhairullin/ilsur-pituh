@@ -4,7 +4,7 @@ import {
   goal,
   chapters,
 } from "../../client/games/pituhopoly/career.js";
-import { player, estate } from "../../client/games/pituhopoly/economy.js";
+import { player, estate } from "../../server/pituhopoly/economy.js";
 test("seven chapters, distinct rewards and bounded progress", () => {
   expect(chapters[1]!.city).toBe("Голубой Оренбург");
   expect(new Set(chapters.map((x) => x.reward)).size).toBe(7);

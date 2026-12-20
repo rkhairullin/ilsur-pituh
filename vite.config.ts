@@ -13,6 +13,7 @@ export default defineConfig({
         "pride/index.html",
         "pituhopoly/index.html",
         "pituhopoly/instructions.html",
+        "pituhopoly/friends.html",
         "pride/instructions.html",
         "ilsur-lovit-chleny/index.html",
         "ilsur-lovit-chleny/instructions.html",
