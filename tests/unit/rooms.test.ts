@@ -160,3 +160,54 @@ test("crossing start, automatic casino and bankruptcy on rent", async () => {
   await play(r, 0, "roll", 1);
   expect(r.victors).toEqual(["Гость"]);
 });
+test.each([2, 4])(
+  "all %i players finish 20 rounds with consistent assets",
+  async (count) => {
+    const r = setup();
+    while (r.players.length < count)
+      r.players.push(seat("Игрок " + r.players.length));
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    let commands = 0;
+    while (r.phase !== "done" && commands++ < 300) {
+      if (r.phase === "roll")
+        expect(await play(r, r.turn, "roll", commands)).toBe(true);
+      else {
+        const buy = choices(r).find((x) => x.label === "Купить");
+        if (buy)
+          expect(await play(r, r.turn, "Купить:" + buy.index, commands)).toBe(
+            true,
+          );
+        expect(await play(r, r.turn, "end", commands)).toBe(true);
+      }
+    }
+    expect(r.round).toBe(21);
+    expect(r.victors.length).toBeGreaterThan(0);
+    expect(r.assets.some((e) => e.owner >= 0)).toBe(true);
+  },
+);
+test("logged-out invite keeps the exact room through authentication", async () => {
+  const app = createApp({
+    databasePath: ":memory:",
+    password: "test-password",
+    secureCookie: false,
+  });
+  try {
+    const url = "/pituhopoly/friends?room=" + crypto.randomUUID();
+    expect((await app.inject(url)).headers.location).toBe(
+      "/login?returnTo=" + encodeURIComponent(url),
+    );
+    const response = await app.inject({
+      method: "POST",
+      url: "/login",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      payload: new URLSearchParams({
+        nickname: "Друг",
+        password: "test-password",
+        returnTo: url,
+      }).toString(),
+    });
+    expect(response.headers.location).toBe(url);
+  } finally {
+    await app.close();
+  }
+});

@@ -1,9 +1,5 @@
 import { test, expect, vi, afterEach } from "vitest";
-import {
-  events,
-  pride,
-  trouble,
-} from "../../server/pituhopoly/events.js";
+import { events, pride, trouble } from "../../server/pituhopoly/events.js";
 import { estate, player } from "../../server/pituhopoly/economy.js";
 afterEach(() => {
   vi.restoreAllMocks();
