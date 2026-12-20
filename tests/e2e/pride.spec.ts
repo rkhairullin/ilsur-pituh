@@ -7,9 +7,7 @@ test("portrait pride controls, pause, restart and ranking", async ({
     form: { nickname: "Прайд", password: "browser-test-password" },
   });
   await page.goto("/");
-  await page
-    .getByRole("link", { name: "Открыть игру Ильсур — Прайд-блоки" })
-    .click();
+  await page.getByRole("link", { name: "Открыть игру Прайд-блоки" }).click();
   await page.getByText("На танцпол!").click();
   await page.locator(".play").tap();
   for (const [width, height] of [

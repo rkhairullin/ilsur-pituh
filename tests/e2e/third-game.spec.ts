@@ -901,7 +901,7 @@ test("direct private link requires login, catalog opens instructions", async ({
 
   await page.goto("/");
   await expect(page.locator(".game-card")).toHaveCount(5);
-  await expect(page.locator("main")).toContainText("Ильсур — Питушарио");
+  await expect(page.locator(".game-card h2").nth(2)).toHaveText("Питушарио");
   await expect(page.locator(".game-card").nth(2)).toContainText(
     "маршрут прайд-парада",
   );

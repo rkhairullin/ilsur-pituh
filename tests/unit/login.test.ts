@@ -786,7 +786,7 @@ test("opens the third game by private direct link after shared login", async () 
   });
   expect(catalog.statusCode).toBe(200);
   expect(catalog.body).toContain('href="/ilsur-platformer/instructions"');
-  expect(catalog.body).toContain("Ильсур — Питушарио");
+  expect(catalog.body).toContain("<h2>Питушарио</h2>");
 
   expect(
     (await app.inject("/games/ilsur-platformer/index.html")).statusCode,

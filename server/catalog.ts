@@ -2,6 +2,7 @@ import { durakMinimum, type RecordEntry } from "./leaderboard.js";
 
 type GameCard = {
   title: string;
+  catalogTitle?: string;
   href: string;
   image: string;
   imageAlt: string;
@@ -45,16 +46,18 @@ export const games: GameCard[] = [
   },
   {
     title: "Ильсур — Питушарио",
+    catalogTitle: "Питушарио",
     href: "/ilsur-platformer/",
     image: "/catalog/platformer-cover.webp",
     imageAlt:
       "Обложка «Питушарио»: Ильсур и Жених перед королём-волком и врагами",
     description:
-      "Ильсур — Питушарио: радуга здесь не фон, а маршрут прайд-парада. Трубы делают каминг-аут, грибы выходят из шкафа, а финальный босс всё ещё не понял, что уровень давно стал инклюзивным",
+      "Радуга здесь не фон, а маршрут прайд-парада. Трубы делают каминг-аут, грибы выходят из шкафа, а финальный босс всё ещё не понял, что уровень давно стал инклюзивным",
     id: "ilsur-platformer",
   },
   {
     title: "Ильсур — Прайд-блоки",
+    catalogTitle: "Прайд-блоки",
     href: "/pride/",
     image: "/catalog/pride-cover.webp",
     imageAlt: "Ильсур в радужном боа и петух в очках на обложке «Прайд-блоков»",
@@ -188,14 +191,15 @@ export function renderCatalog(
   const listedGames = games.filter((game) => game.id !== quickGame.id);
   const cards = listedGames
     .map((game) => {
+      const title = game.catalogTitle ?? game.title;
       const launchHref = `${game.href}instructions`;
       return `<article class="game-card">
-  <a class="game-card__preview" href="${launchHref}" aria-label="Открыть игру ${game.title}">
+  <a class="game-card__preview" href="${launchHref}" aria-label="Открыть игру ${title}">
     <img src="${game.image}" alt="${game.imageAlt}" width="1200" height="675">
     <span class="game-card__play-indicator" aria-hidden="true">▶</span>
   </a>
   <div class="game-card__body">
-    <h2>${game.title}</h2>
+    <h2>${title}</h2>
     <p class="game-card__description">${game.description}</p>
     <div class="game-card__rating"><h3>Топ-5</h3>${renderRecords(top(game.id), false, game.id)}<a href="${game.href}rating">Полный рейтинг</a></div>
     <a class="catalog-button" href="${launchHref}">К игре</a>
