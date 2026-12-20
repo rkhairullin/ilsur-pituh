@@ -18,7 +18,8 @@ test("renders five listed games in order with an escaped player name", () => {
   expect(page).toContain('src="/catalog/disco-cover.webp"');
   expect(page).toContain('src="/catalog/packman-cover.webp"');
   expect(page).toContain('src="/catalog/platformer-cover.webp"');
-  expect(page).toContain("Ильсур — Питушарио");
+  expect(page).toContain("<h2>Питушарио</h2>");
+  expect(page).toContain("<h2>Прайд-блоки</h2>");
   expect(page).toContain("Трубы делают каминг-аут, грибы выходят из шкафа");
   expect(page).not.toContain("pituhopoly");
   expect(page.match(/>К игре<\/a>/g)).toHaveLength(5);

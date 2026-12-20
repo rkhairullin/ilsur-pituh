@@ -59,12 +59,10 @@ test("catalog opens platformer instructions before the in-game intro and play", 
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openCatalog(page);
-  await page
-    .getByRole("link", { name: "Открыть игру Ильсур — Питушарио" })
-    .click();
+  await page.getByRole("link", { name: "Открыть игру Питушарио" }).click();
   await expect(page).toHaveURL(/\/ilsur-platformer\/instructions$/);
   await expect(
-    page.getByRole("heading", { name: "Ильсур — Питушарио" }),
+    page.getByRole("heading", { name: "Питушарио", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Посмотреть предысторию" }),
