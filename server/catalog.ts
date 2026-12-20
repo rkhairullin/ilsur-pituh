@@ -185,7 +185,8 @@ export function renderCatalog(
   nickname: string,
   top: (game: string) => RecordEntry[],
 ) {
-  const cards = games
+  const listedGames = games.filter((game) => game.id !== quickGame.id);
+  const cards = listedGames
     .map((game) => {
       const launchHref = `${game.href}instructions`;
       return `<article class="game-card">
@@ -196,7 +197,7 @@ export function renderCatalog(
   <div class="game-card__body">
     <h2>${game.title}</h2>
     <p class="game-card__description">${game.description}</p>
-    <div class="game-card__rating"><h3>Топ-5${game.id === quickGame.id ? " · 20 раундов" : ""}</h3>${renderRecords(top(game.id), false, game.id)}<a href="${game.href}rating">Полный рейтинг</a></div>
+    <div class="game-card__rating"><h3>Топ-5</h3>${renderRecords(top(game.id), false, game.id)}<a href="${game.href}rating">Полный рейтинг</a></div>
     <a class="catalog-button" href="${launchHref}">К игре</a>
   </div>
  </article>`;
@@ -236,7 +237,7 @@ export function renderCatalog(
             <p class="catalog-kicker">ВЫБИРАЙ И ЗАЛЕТАЙ</p>
             <h2 id="library-title">Игры, где можно отпетушить Ильсура</h2>
           </div>
-          <p class="library-count">${String(games.length).padStart(2, "0")} <span>ИГР</span></p>
+          <p class="library-count">${String(listedGames.length).padStart(2, "0")} <span>ИГР</span></p>
         </div>
         <div class="game-grid">${cards}</div>
       </section>
