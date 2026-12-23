@@ -127,19 +127,21 @@ function welcome() {
   $("how").onclick = help;
 }
 async function load() {
+  const images = [enemy, back, ...pack.map(file)];
   show(
-    '<h2>Тасуем колоду…</h2><progress max="38" value="0"></progress><small id="progress">Готовим стол</small>',
+    '<h2>Тасуем колоду…</h2><progress max="100" value="0"></progress><small id="progress">0%</small>',
   );
   let count = 0;
   try {
     await Promise.all(
-      [enemy, back, ...pack.map(file)].map(async (url) => {
+      images.map(async (url) => {
         const image = new Image();
         image.src = url;
         await image.decode();
         if ($("progress")) {
-          inside.querySelector("progress").value = ++count;
-          $("progress").textContent = count + " из 38";
+          const percent = Math.round((++count / images.length) * 100);
+          inside.querySelector("progress").value = percent;
+          $("progress").textContent = percent + "%";
         }
       }),
     );
