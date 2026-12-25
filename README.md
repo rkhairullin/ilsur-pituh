@@ -123,3 +123,9 @@ npm run test:visual -- --update-snapshots
 
 Подробнее: [архитектура](docs/architecture.md),
 [правила игры](docs/game-rules.md).
+
+### Антистресс · прототип 3D
+
+После `npm ci` запустите `GAME_PASSWORD=local-test npm run dev:antistress` и откройте http://127.0.0.1:3000/antistress/ в браузере с WebGL 2. Введите логин и заданный пароль. Кнопка «Сбросить мяч» повторяет падение. «В меню» открывает каталог. Для телефона используйте горизонтальную ориентацию.
+
+Three.js отвечает за сцену, Rapier за физику. Команда включает ANTISTRESS_DEV=1 при сборке и запуске. Обычная сборка не содержит прототип, в production маршрут отключён. Для проверки выполните `npx vitest run tests/unit/antistress.test.ts` и `npx playwright test -g antistress` со свободным портом 3000.

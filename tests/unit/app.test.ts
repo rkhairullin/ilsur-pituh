@@ -14,6 +14,7 @@ test("serves health, page and stylesheet; rejects missing routes", async () => {
     secureCookie: false,
   });
   apps.push(app);
+  expect((await app.inject("/antistress/")).statusCode).toBe(404);
   const health = await app.inject("/api/health");
   expect(health.statusCode).toBe(200);
   expect(health.json()).toEqual({ status: "ok" });

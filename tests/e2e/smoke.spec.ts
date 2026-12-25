@@ -44,3 +44,23 @@ for (const game of [
     expect(errors).toEqual([]);
   });
 }
+
+test("antistress: launch, reset, exit and re-enter", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/antistress/");
+  await expect(page).toHaveURL(/login\?returnTo=%2Fantistress%2F/);
+  await page.request.post("/login", {
+    form: { nickname: "Проверка игры", password: "browser-test-password" },
+  });
+  await page.goto("/antistress/");
+  const reset = page.getByRole("button", { name: "Сбросить мяч" });
+  await expect(reset).toBeEnabled();
+  await reset.click();
+  await page.getByRole("link", { name: "В меню" }).click();
+  await expect(page).toHaveURL("/");
+  await page.goBack();
+  await expect(reset).toBeEnabled();
+  await expect(page.locator("canvas")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

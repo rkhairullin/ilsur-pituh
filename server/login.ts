@@ -30,6 +30,10 @@ const gamePath = "/ilsur-lovit-chleny/";
 const instructionsPath = `${gamePath}instructions`;
 
 const simplePages = [
+  ...(process.env.ANTISTRESS_DEV === "1" &&
+  process.env.NODE_ENV !== "production"
+    ? ["/antistress/"]
+    : []),
   "/pituhopoly/",
   "/pituhopoly/instructions",
   "/pituhopoly/friends",
