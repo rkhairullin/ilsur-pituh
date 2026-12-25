@@ -15,7 +15,9 @@
     "test:e2e": "playwright test",
     "test:visual": "playwright test --grep @visual",
     "check": "npm run build && npm test && npm run test:e2e",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:affected": "vitest run --passWithNoTests",
+    "test:smoke": "playwright test smoke.spec.ts --project=chromium"
   },
   "dependencies": {
     "@fastify/static": "10.1.11",

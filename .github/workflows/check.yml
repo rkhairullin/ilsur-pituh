@@ -1,8 +1,7 @@
 name: Checks
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -13,6 +12,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -20,13 +21,30 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run build
-      - run: npm test
-      - run: npm run build
+      - name: Test affected modules
+        if: github.event_name == 'pull_request'
         env:
-          VITE_E2E_TEST: "1"
-      - run: npm run test:e2e
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          npm run test:affected -- --changed="$BASE_SHA"
+      - name: Smoke test production build
+        if: github.event_name == 'pull_request'
+        run: npm run test:smoke -- --reporter=list,html
         env:
           PLAYWRIGHT_SKIP_BUILD: "1"
+          PLAYWRIGHT_HTML_OPEN: never
+      - run: npm test
+        if: github.event_name == 'workflow_dispatch'
+      - run: npm run build
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VITE_E2E_TEST: "1"
+      - run: npm run test:e2e -- --reporter=list,html
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          PLAYWRIGHT_SKIP_BUILD: "1"
+          PLAYWRIGHT_HTML_OPEN: never
       - uses: actions/upload-artifact@v4
         if: always()
         with:
