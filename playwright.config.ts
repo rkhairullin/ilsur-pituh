@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
@@ -29,6 +30,9 @@ export default defineConfig({
       ANTISTRESS_DEV: "1",
       VITE_E2E_TEST: "1",
       GAME_PASSWORD: "browser-test-password",
+      ANTISTRESS_PREVIEW_SHA256: createHash("sha256")
+        .update("a".repeat(64))
+        .digest("hex"),
       DATABASE_PATH: join(tmpdir(), `ilsur-playwright-${process.pid}.sqlite`),
     },
   },

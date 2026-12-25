@@ -1,3 +1,4 @@
+import { previewPath, registerPreview } from "./preview.js";
 import { registerRooms } from "./pituhopoly/api.js";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -49,7 +50,8 @@ const platformerInstructionsPath = `${platformerPath}instructions`;
 const platformerBossPreviewPath = `${platformerPath}boss-preview`;
 
 function safeReturnTo(value: unknown) {
-  return value === gamePath ||
+  return value === previewPath ||
+    value === gamePath ||
     value === instructionsPath ||
     (typeof value === "string" &&
       (simplePages.includes(value) ||
@@ -191,6 +193,11 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
   });
 
   registerRooms(app, database);
+  registerPreview(
+    app,
+    (request) => Boolean(findSession.get(sessionHash(request), Date.now())),
+    options.secureCookie,
+  );
   async function catalog(request: FastifyRequest, reply: FastifyReply) {
     const player = findSession.get(sessionHash(request), Date.now()) as
       { nickname: string } | undefined;
