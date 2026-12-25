@@ -29,6 +29,8 @@ test("antistress: landscape and lifecycle", async ({ page }) => {
   await page.goto("/antistress/");
   const button = page.getByRole("button");
   await expect(button).toBeEnabled();
+  await page.mouse.move(100, 120);
+  await page.touchscreen.tap(510, 175);
   await button.tap();
   await page.setViewportSize({ width: 640, height: 320 });
   await expect(page.locator("canvas")).toHaveJSProperty("width", 640);
@@ -72,4 +74,15 @@ test("antistress: initial scene @visual", async ({ page }) => {
   await page.goto("/antistress/");
   await expect(page.getByRole("button")).toBeEnabled();
   await expect(page).toHaveScreenshot("scene.png", { timeout: 12000 });
+});
+
+test("antistress: failed model download leaves menu accessible", async ({
+  page,
+}) => {
+  await page.route("**/*.glb", (route) => route.abort());
+  await page.goto("/antistress/");
+  await expect(page.getByRole("status")).toContainText("загрузку модели");
+  await expect(page.getByRole("button")).toBeDisabled();
+  await page.getByRole("link").click();
+  await expect(page).toHaveURL("/");
 });
