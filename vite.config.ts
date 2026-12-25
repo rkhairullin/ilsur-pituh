@@ -8,9 +8,7 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: [
-        ...(process.env.ANTISTRESS_DEV === "1"
-          ? ["antistress/index.html"]
-          : []),
+        "antistress/index.html",
         "durak/index.html",
         "durak/instructions.html",
         "pride/index.html",
