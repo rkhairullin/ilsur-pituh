@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { createApp } from "../../server/app.js";
 
 const apps: ReturnType<typeof createApp>[] = [];
@@ -39,3 +39,28 @@ test("serves health, page and stylesheet; rejects missing routes", async () => {
     expect((await app.inject(path)).statusCode).toBe(404);
   }
 });
+
+test.each([
+  ["development", 302],
+  ["production", 404],
+] as const)(
+  "antistress with development flag in %s",
+  async (mode, expected) => {
+    vi.stubEnv("ANTISTRESS_DEV", "1");
+    vi.stubEnv("NODE_ENV", mode);
+    vi.resetModules();
+    try {
+      const { createApp } = await import("../../server/app.js");
+      const app = createApp({
+        password: "test-pass",
+        databasePath: ":memory:",
+        secureCookie: false,
+      });
+      apps.push(app);
+      expect((await app.inject("/antistress/")).statusCode).toBe(expected);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  },
+);
