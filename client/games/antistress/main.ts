@@ -1,3 +1,6 @@
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import modelUrl from "./ilsur.glb?url";
+import { animateRooster } from "./rooster.js";
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { createPhysics } from "./physics.js";
@@ -7,7 +10,7 @@ const reset = document.querySelector("button")!;
 const status = document.querySelector("p")!;
 const ready = RAPIER.init();
 
-function mount(signal: AbortSignal) {
+function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const physics = createPhysics();
   const scene = new THREE.Scene();
@@ -15,7 +18,7 @@ function mount(signal: AbortSignal) {
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
   const key = new THREE.DirectionalLight(0xffeddb, 3);
   key.position.set(4, 7, 3);
-  scene.add(key, new THREE.HemisphereLight(0xc3edff, 0xc29cff, 1.8));
+  scene.add(key, new THREE.HemisphereLight(0xf1f2f5, 0xe4d7cc, 1.8));
   const platform = new THREE.Mesh(
     new THREE.BoxGeometry(6, 0.3, 6),
     new THREE.MeshStandardMaterial({ color: 0x318caa }),
@@ -34,6 +37,24 @@ function mount(signal: AbortSignal) {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.005;
   scene.add(platform, grid, ball, shadow);
+  const rooster = animateRooster(hero);
+  hero.position.x = -0.45;
+  hero.rotation.y = 0.09;
+  ball.position.x = shadow.position.x = 1.85;
+  const shade = shadow.clone();
+  shade.material = shadow.material.clone();
+  shade.material.opacity = 0.42;
+  shade.scale.set(1.9, 2.1, 1);
+  shade.position.x = hero.position.x;
+  scene.add(hero, shade);
+  function follow(event: PointerEvent) {
+    rooster.look(
+      (2 * event.clientX) / canvas.clientWidth - 1,
+      (2 * event.clientY) / canvas.clientHeight - 1,
+    );
+  }
+  window.addEventListener("pointermove", follow, { signal });
+  window.addEventListener("pointerdown", follow, { signal });
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -41,14 +62,18 @@ function mount(signal: AbortSignal) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.position
-      .set(4, 5, 9)
+      .set(3.8, 3.6, 6.3)
       .multiplyScalar(Math.max(1.12, 1.28 / camera.aspect));
-    camera.lookAt(0, 1.3, 0);
+    camera.lookAt(0, 1.55, 0);
     camera.updateProjectionMatrix();
   }
   let previous = performance.now();
+  let elapsed = 0;
   function render(now: number) {
-    ball.position.y = physics.advance(Math.max(0, now - previous) / 1000);
+    const delta = Math.max(0, now - previous) / 1000;
+    elapsed += delta;
+    rooster.pose(elapsed);
+    ball.position.y = physics.advance(delta);
     previous = now;
     shadow.material.opacity = 0.45 / ball.position.y;
     renderer.render(scene, camera);
@@ -59,6 +84,10 @@ function mount(signal: AbortSignal) {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
+    shade.material.dispose();
+    hero.geometry.dispose();
+    (hero.material as THREE.Material).dispose();
+    hero.skeleton.dispose();
     renderer.dispose();
     physics.dispose();
     reset.disabled = true;
@@ -81,12 +110,17 @@ window.addEventListener("pageshow", async () => {
   active = new AbortController();
   const { signal } = active;
   try {
-    await ready;
-    if (!signal.aborted) mount(signal);
+    const [, model] = await Promise.all([
+      ready,
+      new GLTFLoader().loadAsync(modelUrl),
+    ]);
+    if (!signal.aborted)
+      mount(signal, model.scene.getObjectByName("Ilsur") as THREE.SkinnedMesh);
   } catch {
+    if (signal.aborted) return;
     active?.abort();
     status.hidden = false;
     status.textContent =
-      "Не удалось открыть сцену. Проверьте поддержку WebGL 2.";
+      "Не удалось открыть сцену. Проверьте загрузку модели и поддержку WebGL 2.";
   }
 });
