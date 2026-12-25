@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  />
+  <title>Ильсур · Антистресс</title>
+  <style>
+    body {
+      margin: 0;
+      background: #142042;
+      color: white;
+      font: bold 16px system-ui;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+    }
+    nav {
+      position: absolute;
+      inset: max(14px, env(safe-area-inset-top))
+        max(18px, env(safe-area-inset-right)) auto
+        max(18px, env(safe-area-inset-left));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    a,
+    button {
+      font: inherit;
+      padding: 12px 20px;
+      border: 0;
+      border-radius: 24px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    a {
+      background: #172248;
+      color: white;
+      border: 1px solid #ffffff50;
+    }
+    button {
+      background: #ffd65a;
+      color: #182041;
+      box-shadow: 0 4px #ae6127;
+    }
+    button:active {
+      transform: translateY(3px);
+      box-shadow: none;
+    }
+    p {
+      position: absolute;
+      top: 45%;
+      width: 100%;
+      text-align: center;
+    }
+  </style>
+  <canvas aria-label="Антистресс · 3D-сцена"></canvas>
+  <nav><a href="/">← В меню</a><button disabled>Сбросить мяч</button></nav>
+  <p role="status">Загрузка сцены…</p>
+  <script type="module" src="./main.ts"></script>
+</html>

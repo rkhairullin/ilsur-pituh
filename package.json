@@ -7,6 +7,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "dev:antistress": "ANTISTRESS_DEV=1 npm run dev",
     "dev": "npm run build && npm start",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build && tsc -p tsconfig.server.json",
@@ -20,12 +21,15 @@
     "test:smoke": "playwright test smoke.spec.ts --project=chromium"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.19.3",
     "@fastify/static": "10.1.11",
-    "fastify": "^5.0.0"
+    "fastify": "^5.0.0",
+    "three": "^0.180.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",
     "@types/node": "^22.0.0",
+    "@types/three": "^0.180.0",
     "@vitest/coverage-v8": "^4.0.0",
     "concurrently": "^9.0.0",
     "prettier": "^3.0.0",

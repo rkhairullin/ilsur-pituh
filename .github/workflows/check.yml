@@ -21,6 +21,8 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run build
+        env:
+          ANTISTRESS_DEV: "1"
       - name: Test affected modules
         if: github.event_name == 'pull_request'
         env:
@@ -39,6 +41,7 @@ jobs:
       - run: npm run build
         if: github.event_name == 'workflow_dispatch'
         env:
+          ANTISTRESS_DEV: "1"
           VITE_E2E_TEST: "1"
       - run: npm run test:e2e -- --reporter=list,html
         if: github.event_name == 'workflow_dispatch'
