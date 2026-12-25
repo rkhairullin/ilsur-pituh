@@ -57,6 +57,8 @@ test("one scene per visible page and no handlers after exit", async () => {
     await vi.waitFor(() => expect(button.disabled).toBe(false));
     expect(getEventListeners(button, "click")).toHaveLength(1);
     expect(getEventListeners(browser, "resize")).toHaveLength(1);
+    expect(getEventListeners(browser, "pointermove")).toHaveLength(1);
+    expect(getEventListeners(browser, "pointerdown")).toHaveLength(1);
     browser.dispatchEvent(
       Object.assign(new Event("pointermove"), { clientX: 10, clientY: 20 }),
     );
@@ -65,6 +67,7 @@ test("one scene per visible page and no handlers after exit", async () => {
     hide();
     expect(frame).toBeNull();
     expect(getEventListeners(browser, "pointermove")).toHaveLength(0);
+    expect(getEventListeners(browser, "pointerdown")).toHaveLength(0);
     expect(getEventListeners(button, "click")).toHaveLength(0);
     expect(getEventListeners(browser, "resize")).toHaveLength(0);
     expect(dispose).toHaveBeenCalledTimes(i + 1);

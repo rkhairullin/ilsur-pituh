@@ -53,8 +53,8 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
       (2 * event.clientY) / canvas.clientHeight - 1,
     );
   }
-  window.addEventListener("pointermove", follow, { signal });
-  window.addEventListener("pointerdown", follow, { signal });
+  window.addEventListener("pointermove", follow);
+  window.addEventListener("pointerdown", follow);
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -80,6 +80,10 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   }
   signal.addEventListener("abort", () => {
     renderer.setAnimationLoop(null);
+    window.removeEventListener("pointermove", follow);
+    window.removeEventListener("pointerdown", follow);
+    window.removeEventListener("resize", resize);
+    reset.removeEventListener("click", physics.reset);
     for (const mesh of [platform, grid, ball, shadow]) {
       mesh.geometry.dispose();
       mesh.material.dispose();
@@ -93,8 +97,8 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     reset.disabled = true;
   });
   resize();
-  window.addEventListener("resize", resize, { signal });
-  reset.addEventListener("click", physics.reset, { signal });
+  window.addEventListener("resize", resize);
+  reset.addEventListener("click", physics.reset);
   renderer.setAnimationLoop(render);
   reset.disabled = false;
   status.hidden = true;
