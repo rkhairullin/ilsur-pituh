@@ -646,6 +646,7 @@ test("a grenade swipe bounces off a wall and the floor before the fuse expires",
   expect(controls.blasts).toHaveLength(1);
 });
 
+// Repeated raycasts against the skinned mesh can exceed 5s under V8 coverage on CI.
 test("drag tools, hit scenery, retain marks, clear active effects and bound repeated shots", async () => {
   await RAPIER.init();
   const { controls, send, canvas, data } = await setupGesture();
@@ -746,7 +747,7 @@ test("drag tools, hit scenery, retain marks, clear active effects and bound repe
   fx.dispose();
   room.dispose();
   physics.dispose();
-});
+}, 20000);
 
 test("a projectile interrupts a grab, distant wind misses, and a full grenade rack cannot be swiped after detonation", async () => {
   const { controls, send, data } = await setupGesture();
