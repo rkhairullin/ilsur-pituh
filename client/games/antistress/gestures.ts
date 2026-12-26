@@ -157,7 +157,10 @@ export function gestures(
   canvas.addEventListener("pointerup", up, options);
   canvas.addEventListener("pointercancel", cancel, options);
   canvas.addEventListener("lostpointercapture", cancel, options);
-  canvas.addEventListener("contextmenu", (e) => e.preventDefault(), options);
+  window.addEventListener("visibilitychange", cancel, {
+    signal,
+    capture: true,
+  });
   window.addEventListener("blur", cancel, options);
   window.addEventListener("resize", cancel, options);
   return {

@@ -49,6 +49,26 @@ test("one scene per visible page and no handlers after exit", async () => {
   });
   vi.spyOn(GLTFLoader.prototype, "loadAsync").mockImplementation(loadHero);
   await import("../../client/games/antistress/main.js");
+  for (const type of [
+    "contextmenu",
+    "selectstart",
+    "dragstart",
+    "gesturestart",
+    "gesturechange",
+  ]) {
+    expect(browser.dispatchEvent(new Event(type, { cancelable: true }))).toBe(
+      false,
+    );
+  }
+  for (const key of ["Enter", " ", "Tab"]) {
+    for (const repeat of [true, false]) {
+      const event = Object.assign(new Event("keydown", { cancelable: true }), {
+        key,
+        repeat,
+      });
+      expect(browser.dispatchEvent(event)).toBe(!repeat || key === "Tab");
+    }
+  }
   const show = () => browser.dispatchEvent(new Event("pageshow"));
   const hide = () => browser.dispatchEvent(new Event("pagehide"));
   show();
@@ -220,7 +240,7 @@ test("throw follows release speed and settles upright", async () => {
 });
 test("miss, tap, double, swipe and interrupted drag", async () => {
   const { send, data, controls } = await setupGesture();
-  expect(send("contextmenu", 0)).toBe(false);
+
   send("pointerdown", 0, 10, 10);
   expect(controls.frozen).toBe(false);
   for (const t of [10, 200]) {
