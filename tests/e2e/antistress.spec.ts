@@ -280,7 +280,7 @@ for (const touch of [true, false])
         if (touch) await button.tap();
         else await button.click();
       };
-      await expect(page.locator("section button")).toHaveCount(42);
+      await expect(page.locator("section button")).toHaveCount(46);
       await pick("Диско-шар");
       await pick("Заморозка");
       await expect(canvas).toHaveAttribute("data-uses", "0");
@@ -448,7 +448,7 @@ test("antistress: catalog favorites, controls and coins", async ({ page }) => {
   await button("Звук").tap();
   await button("Замедление").tap();
   await expect(button("Замедление")).toHaveAttribute("aria-pressed", "true");
-  await expect(button("Звук")).toHaveAttribute("aria-pressed", "true");
+  await expect(button("Звук")).toHaveAttribute("aria-pressed", "false");
   for (let i = 0; i < 5; i++) await button("Камера вправо").tap();
   await expect(button("Камера вправо")).toBeDisabled();
   await button("Камера влево").tap();
@@ -551,8 +551,10 @@ test("antistress: rainbow pages and touch", async ({ page }) => {
     page.getByRole("button", { name, exact: true });
   await pick("Радужные").tap();
   const visible = page.locator("section button:visible");
-  await expect(visible).toHaveCount(16);
+  await expect(visible).toHaveCount(15);
   await expect(pick("Стрела Купидона")).toBeVisible();
+  await expect(visible.nth(2)).toHaveAccessibleName("Член");
+  await expect(visible.nth(3)).toHaveAccessibleName("Дилдо");
   for (const width of [568, 740, 1280]) {
     await page.setViewportSize({ width, height: width === 568 ? 320 : 360 });
     await expect(pick("Следующая страница")).toBeInViewport({ ratio: 1 });
@@ -561,12 +563,16 @@ test("antistress: rainbow pages and touch", async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });
   await pick("Следующая страница").tap();
   await expect(visible).toHaveCount(15);
+  await pick("Следующая страница").press("Enter");
+  await expect(visible).toHaveCount(8);
+
   await pick("Любовный апокалипсис").tap();
   const canvas = page.locator("canvas");
   await expect(canvas).toHaveAttribute("data-uses", "0");
   await page.touchscreen.tap(350, 190);
   await expect(canvas).toHaveAttribute("data-motion", "apocalypse");
   await pick("Следующая страница").press("Enter");
+
   await pick("Баклажан").tap();
   await pick("Основные").tap();
   await expect(pick("Кулак")).toBeVisible();
@@ -617,7 +623,7 @@ test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
   const sound = page.getByTitle("Звук");
   await page.getByTitle("Яйцо").tap();
   await menu.tap();
-  await sound.tap();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
   await menu.tap();
   await page.touchscreen.tap(350, 190);
   const bubble = page.locator("output");
@@ -634,4 +640,74 @@ test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-tones", "2");
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   await expect(bubble).toHaveCount(0);
+});
+
+test("antistress: first slap, punch and continuous wind", async ({ page }) => {
+  await page.addInitScript(() => {
+    const stats = { hits: 0, started: 0, stopped: 0 };
+    Object.assign(window, { stats });
+    const start = AudioBufferSourceNode.prototype.start;
+    const stop = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.loop) stats.started++;
+      else stats.hits++;
+      start.apply(this, args);
+    };
+    AudioBufferSourceNode.prototype.stop = function (t) {
+      if (this.loop) stats.stopped++;
+      stop.call(this, t);
+    };
+  });
+  await page.goto("/antistress/");
+  const canvas = page.locator("canvas");
+  await expect(page.locator("nav > button")).toBeEnabled();
+  const stats = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            stats: { hits: number; started: number; stopped: number };
+          }
+        ).stats,
+    );
+  await page.touchscreen.tap(350, 190);
+  await expect(canvas).toHaveAttribute("data-effects", /hand/);
+  expect((await stats()).hits).toBe(1);
+  await page.getByTitle("Кулак").tap();
+  await page.touchscreen.tap(350, 190);
+  await expect(canvas).toHaveAttribute("data-effects", /fist/);
+  expect((await stats()).hits).toBeGreaterThanOrEqual(2);
+  await page.getByTitle("Торнадо", { exact: true }).tap();
+  await page.touchscreen.tap(350, 190);
+  await expect(canvas).toHaveAttribute("data-effects", /storm/);
+  await page.waitForTimeout(800);
+  expect(await stats()).toMatchObject({ started: 1, stopped: 0 });
+  await expect(canvas).not.toHaveAttribute("data-effects", /storm/);
+  expect(await stats()).toMatchObject({ started: 1, stopped: 1 });
+});
+
+test("antistress: first page projectiles and stream", async ({ page }) => {
+  test.slow();
+  await page.goto("/antistress/");
+  const canvas = page.locator("canvas");
+  for (const [name, id] of [
+    ["Член", "penis"],
+    ["Дилдо", "dildo"],
+    ["Какашка", "poop"],
+    ["Моча", "pee"],
+  ] as const) {
+    await page.getByTitle("Радужные", { exact: true }).tap();
+
+    await page.getByTitle(name, { exact: true }).tap();
+    await page.touchscreen.tap(350, 190);
+    await expect(canvas).toHaveAttribute("data-motion", id);
+    await expect(page.locator("output")).toBeVisible();
+    await expect(canvas).toHaveAttribute(
+      "data-effects",
+      new RegExp(id === "poop" ? "mud" : id === "pee" ? "puddle" : id),
+    );
+    await page.locator("summary").tap();
+    await page.locator("nav > button").tap();
+    await expect(canvas).toHaveAttribute("data-effects", "");
+  }
 });

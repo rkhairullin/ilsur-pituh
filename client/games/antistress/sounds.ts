@@ -1,8 +1,12 @@
 // Start/end frequency, duration, waveform and optional echo spacing.
 type Cue = [number, number, number, OscillatorType, number?];
 export const sounds: Record<string, Cue> = {
-  hand: [170, 45, 0.12, "sine"],
-  fist: [240, 38, 0.16, "triangle"],
+  hand: [790, 165, 0.24, "triangle"],
+  penis: [380, 100, 0.32, "triangle", 0.09],
+  dildo: [210, 490, 0.42, "sawtooth", 0.064],
+  poop: [365, 48, 0.38, "sine", 0.052],
+  pee: [920, 330, 0.27, "triangle"],
+  fist: [410, 71, 0.34, "triangle", 0.038],
   slipper: [580, 95, 0.09, "sawtooth"],
   pan: [920, 870, 0.42, "triangle", 0.032],
   bat: [370, 64, 0.23, "square"],
@@ -45,6 +49,10 @@ export const sounds: Record<string, Cue> = {
 };
 // Filtered noise adds the short crack, splash or rumble under the pitched cue.
 const noise: Record<string, number> = {
+  hand: 4900,
+  fist: 1450,
+  poop: 760,
+  penis: 1950,
   blast: 220,
   apocalypse: 380,
   shower: 5500,
@@ -59,12 +67,7 @@ const noise: Record<string, number> = {
   closet: 480,
 };
 const buffers = new WeakMap<AudioContext, AudioBuffer>();
-function burst(
-  audio: AudioContext,
-  output: AudioNode,
-  hz: number,
-  duration: number,
-) {
+function noiseBuffer(audio: AudioContext) {
   let buffer = buffers.get(audio);
   if (!buffer) {
     buffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
@@ -72,11 +75,19 @@ function burst(
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
     buffers.set(audio, buffer);
   }
+  return buffer;
+}
+function burst(
+  audio: AudioContext,
+  output: AudioNode,
+  hz: number,
+  duration: number,
+) {
   const src = audio.createBufferSource(),
     filter = audio.createBiquadFilter(),
     gain = audio.createGain(),
     t = audio.currentTime;
-  src.buffer = buffer;
+  src.buffer = noiseBuffer(audio);
   filter.type = "lowpass";
   filter.frequency
     .setValueAtTime(hz, t)
@@ -97,16 +108,81 @@ export function play(audio: AudioContext, id: string, output: AudioNode) {
     osc.type = wave;
     osc.frequency
       .setValueAtTime(from, t)
-      .exponentialRampToValueAtTime(to, t + duration * 0.8);
+      .exponentialRampToValueAtTime(to, t + duration * 0.56);
     gain.gain
       .setValueAtTime(
         (wave === "sine" ? 0.16 : wave === "triangle" ? 0.12 : 0.05) *
           (delay ? 0.55 : 1),
         t,
       )
+      .exponentialRampToValueAtTime(0.032, t + duration * 0.42)
       .exponentialRampToValueAtTime(0.0001, t + duration);
     osc.connect(gain).connect(output);
     osc.start(t);
     osc.stop(t + duration);
   }
+}
+
+// Centre, modulation depth, speed and level. Wind and liquids modulate
+// a noise filter, while machinery modulates the pitch of an oscillator.
+const beds: Record<string, [number, number, number, number, OscillatorType?]> =
+  {
+    storm: [850, 450, 0.74, 0.4],
+    vortex: [1450, 900, 1.7, 0.32],
+    pee: [3350, 1250, 8, 0.13],
+    shower: [5200, 610, 3, 0.12],
+    spa: [780, 510, 5, 0.24],
+    ice: [3100, 1100, 2.3, 0.066],
+    bolt: [4100, 2600, 23, 0.13],
+    disco: [112, 34, 2, 0.105, "triangle"],
+    party: [156, 65, 3, 0.09, "triangle"],
+    mic: [255, 36, 5, 0.045, "sine"],
+    gravity: [120, 40, 3.4, 0.072, "triangle"],
+    grenade: [1520, 270, 6, 0.018, "sine"],
+    love: [530, 12, 3, 0.024, "sine"],
+    dream: [397, 15, 1.5, 0.027, "sine"],
+    pole: [181, 70, 2, 0.04, "triangle"],
+    wand: [720, 110, 4, 0.022, "sine"],
+    prism: [920, 450, 9, 0.027, "triangle"],
+    bananas: [1900, 1520, 7, 0.13],
+  };
+export function sustain(audio: AudioContext, id: string, output: AudioNode) {
+  const [hz, depth, rate, level, wave] = beds[id]!;
+  const mod = audio.createOscillator(),
+    amount = audio.createGain(),
+    gain = audio.createGain();
+  const t = audio.currentTime;
+  mod.frequency.value = rate;
+  amount.gain.value = depth;
+  mod.connect(amount);
+  let source: AudioScheduledSourceNode;
+  if (wave) {
+    const tone = audio.createOscillator();
+    tone.type = wave;
+    tone.frequency.value = hz;
+    amount.connect(tone.frequency);
+    tone.connect(gain);
+    source = tone;
+  } else {
+    const wind = audio.createBufferSource(),
+      filter = audio.createBiquadFilter();
+    wind.buffer = noiseBuffer(audio);
+    wind.loop = true;
+    filter.type = "bandpass";
+    filter.frequency.value = hz;
+    amount.connect(filter.frequency);
+    wind.connect(filter).connect(gain);
+    source = wind;
+  }
+  gain.gain.setValueAtTime(0, t).linearRampToValueAtTime(level, t + 0.06);
+  gain.connect(output);
+  mod.start(t);
+  source.start(t);
+  return () => {
+    const end = audio.currentTime + 0.045;
+    gain.gain.cancelScheduledValues(audio.currentTime);
+    gain.gain.setTargetAtTime(0, audio.currentTime, 0.009);
+    source.stop(end);
+    mod.stop(end);
+  };
 }

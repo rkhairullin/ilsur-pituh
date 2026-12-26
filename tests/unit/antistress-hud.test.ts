@@ -3,7 +3,7 @@ import { hud } from "../../client/games/antistress/hud.js";
 import { items } from "../../client/games/antistress/items.js";
 
 afterEach(() => vi.unstubAllGlobals());
-function setup(saved: string | null, write = vi.fn()) {
+function setup(saved: string | null, write = vi.fn(), audio = false) {
   const children: HTMLElement[] = [];
   const node = () =>
     Object.assign(new EventTarget(), {
@@ -12,7 +12,7 @@ function setup(saved: string | null, write = vi.fn()) {
       setAttribute: vi.fn(),
       classList: { toggle: vi.fn() },
     });
-  vi.stubGlobal("window", {});
+  vi.stubGlobal("window", audio ? { AudioContext: true } : {});
   vi.stubGlobal("document", {
     createElement: node,
     querySelector: () => ({ insertBefore: vi.fn() }),
@@ -94,21 +94,31 @@ test("restore only known favorites, switch tools and exit an empty filter", () =
 test.each([null, '{"coins":-1,"stars":false}'])(
   "sound only plays while enabled, closes on exit (%s)",
   (saved) => {
-    const { ui, click, score, abort } = setup(saved);
+    const { ui, click, score, abort } = setup(saved, vi.fn(), true);
     expect(score()).toBe("🪙 0  ×0");
     const disconnect = vi.fn(),
       start = vi.fn(),
       stop = vi.fn(),
       close = vi.fn(),
-      resume = vi.fn();
+      resume = vi.fn().mockResolvedValue(undefined);
     const param = {
       setValueAtTime: vi.fn().mockReturnThis(),
-      exponentialRampToValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn().mockReturnThis(),
     };
     class Context {
       currentTime = 2;
       resume = resume;
       close = close;
+      sampleRate = 100;
+      createBuffer() {
+        return { getChannelData: () => new Float32Array(100) };
+      }
+      createBufferSource() {
+        return { connect: (node: unknown) => node, start: vi.fn() };
+      }
+      createBiquadFilter() {
+        return { connect: (node: unknown) => node, frequency: param };
+      }
       createGain() {
         return { gain: param, connect: vi.fn(), disconnect };
       }
@@ -122,10 +132,10 @@ test.each([null, '{"coins":-1,"stars":false}'])(
       }
     }
     vi.stubGlobal("AudioContext", Context);
-    click("Звук");
+    ui.unlock();
     ui.hit(0);
     expect(start).toHaveBeenCalledWith(2);
-    expect(stop).toHaveBeenCalledWith(2.12);
+    expect(stop).toHaveBeenCalledWith(2.24);
     click("Звук");
     expect(disconnect).toHaveBeenCalledOnce();
     ui.hit(100);
@@ -144,21 +154,28 @@ test("return from favorites to the selected rainbow page", () => {
   click("Только избранное");
   click("Только избранное");
   expect(buttons.at(-1)!.hidden).toBe(false);
-  expect(ui.more.textContent).toBe("2/2 ›");
+  expect(ui.more.textContent).toBe("3/3 ›");
   ui.more.dispatchEvent(new Event("click"));
   expect(buttons.at(-1)!.hidden).toBe(true);
-  expect(items.filter((i) => i.rainbow)).toHaveLength(25);
-  expect(new Set(items.map((i) => i.id)).size).toBe(39);
+  expect(items.filter((i) => i.rainbow)).toHaveLength(29);
+  expect(new Set(items.map((i) => i.id)).size).toBe(43);
 });
 test("opening rainbow clears the active tool and returning restores the basic catalog", () => {
   const { ui, buttons } = setup(null);
   ui.choose(items[0]);
   const visible = () => items.filter((_, i) => !buttons[i + 1]!.hidden);
   ui.folder.dispatchEvent(new Event("click"));
-  expect(visible()).toEqual(items.filter((item) => item.rainbow).slice(0, 13));
+  expect(visible()).toEqual(items.filter((item) => item.rainbow).slice(0, 12));
+  expect(
+    visible()
+      .slice(0, 4)
+      .map((item) => item.id),
+  ).toEqual(["penis", "dildo", "poop", "pee"]);
   expect(ui.folder.title).toBe("Основные");
   ui.more.dispatchEvent(new Event("click"));
-  expect(visible()).toEqual(items.filter((item) => item.rainbow).slice(13));
+  expect(visible()).toEqual(items.filter((item) => item.rainbow).slice(12, 24));
+  ui.more.dispatchEvent(new Event("click"));
+  expect(visible()).toEqual(items.filter((i) => i.rainbow).slice(24));
   ui.folder.dispatchEvent(new Event("click"));
   expect(visible()).toEqual(items.filter((item) => !item.rainbow));
   expect(ui.more.hidden).toBe(true);

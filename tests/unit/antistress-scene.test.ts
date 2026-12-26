@@ -137,7 +137,7 @@ test("one scene per visible page and no handlers after exit", async () => {
     expect(getEventListeners(browser, "resize")).toHaveLength(1);
     expect(observe).toHaveBeenCalledWith(canvas);
     expect(getEventListeners(browser, "pointermove")).toHaveLength(1);
-    expect(getEventListeners(browser, "pointerdown")).toHaveLength(1);
+    expect(getEventListeners(browser, "pointerdown")).toHaveLength(2);
     browser.dispatchEvent(
       Object.assign(new Event("pointermove"), { clientX: 10, clientY: 20 }),
     );
@@ -898,4 +898,41 @@ test("portrait expressions move the intended features and restore the original m
   pose(0, "", Infinity, false, false, 0, false);
   expect(p.array.every((v, i) => v === original[i])).toBe(true);
   expect(c.array.every((v, i) => v === colors[i])).toBe(true);
+});
+
+test.each([
+  "storm",
+  "vortex",
+  "grenade",
+  "shower",
+  "bananas",
+  "disco",
+  "mic",
+  "party",
+  "spa",
+  "love",
+  "dream",
+  "pole",
+  "wand",
+  "ice",
+  "bolt",
+  "prism",
+  "gravity",
+])("sound follows %s and stops after the effect", async (id) => {
+  const { controls, send } = await setupGesture();
+  controls.select(items.find((i) => i.id === id));
+  send("pointerdown", 0);
+  if (id === "love") send("pointerup", 1);
+  const now = performance.now();
+  controls.update(0.01, now + 300);
+  expect(controls.activeSounds(now + 300)).toContain(id);
+  send("pointerup", 2);
+  if (id === "storm") {
+    controls.select(items[0]);
+    expect(controls.activeSounds(now + 700)).toContain(id);
+  }
+  controls.update(0.01, now + 10000);
+  expect(controls.activeSounds(now + 10000)).toEqual([]);
+  controls.reset();
+  expect(controls.activeSounds(now)).toEqual([]);
 });

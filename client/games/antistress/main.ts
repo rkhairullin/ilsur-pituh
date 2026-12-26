@@ -1,3 +1,5 @@
+import firstIcon from "../ilsur-lovit-chleny/assets/banana.webp?url";
+import doubleIcon from "../ilsur-lovit-chleny/assets/banana-golden.webp?url";
 import { face } from "./face.js";
 import { reactions } from "./reactions.js";
 import { models } from "./models.js";
@@ -180,11 +182,28 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     const button = document.createElement("button");
     button.title = tool?.name ?? "Рука";
     button.setAttribute("aria-label", button.title);
-    button.textContent = tool?.icon ?? "✋";
+    if (tool?.id === "penis" || tool?.id === "dildo") {
+      const icon = document.createElement("img");
+      icon.alt = "";
+      icon.src = tool.id === "penis" ? firstIcon : doubleIcon;
+      button.append(icon);
+    } else button.textContent = tool?.icon ?? "✋";
     button.addEventListener("click", () => choose(tool), { signal });
     return button;
   });
   const ui = hud(signal, panel, buttons, choose);
+  for (const name of ["pointerdown", "pointerup", "touchend", "keydown"]) {
+    window.addEventListener(name, ui.unlock, true);
+    signal.addEventListener("abort", () =>
+      window.removeEventListener(name, ui.unlock, { capture: true }),
+    );
+  }
+  window.addEventListener("visibilitychange", ui.visibility, { capture: true });
+  signal.addEventListener("abort", () =>
+    window.removeEventListener("visibilitychange", ui.visibility, {
+      capture: true,
+    }),
+  );
   panel.replaceChildren(caption, ui.folder, ...buttons, ui.more);
   choose();
   function follow(event: PointerEvent) {
@@ -268,7 +287,10 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
       controls.spring,
     );
     if (impact) controls.knock(impact);
-    fx.update(gameTime, motion, selected);
+    const pouring = fx.update(gameTime, motion, selected);
+    const active = controls.activeSounds(gameTime);
+    if (pouring) active.push("pee");
+    ui.sync(active);
     key.intensity = controls.dancing ? 0.45 : 3;
     coop.update(motion);
     canvas.dataset.broken = String(coop.broken);

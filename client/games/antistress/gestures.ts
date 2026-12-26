@@ -1,4 +1,4 @@
-import { items, type Item } from "./items.js";
+import { palm, items, type Item } from "./items.js";
 import {
   MathUtils,
   Plane,
@@ -28,6 +28,10 @@ export type Shot = {
   at: number;
 };
 const times: Record<string, number> = {
+  pee: 0,
+  penis: 335,
+  dildo: 390,
+  poop: 320,
   slipper: 240,
   egg: 220,
   melon: 380,
@@ -104,6 +108,10 @@ export function gestures(
   let storm: Vector3 | undefined;
   let pose = "",
     poseEnd = 0;
+  const rainEnds = new Map<string, number>();
+  let windSound = "storm",
+    danceSound = "disco",
+    loveSound = "love";
   let dance = 0,
     charm = 0,
     stun = 0,
@@ -124,6 +132,9 @@ export function gestures(
   }
   function impact(shot: Shot, now: number) {
     hits.push(shot);
+    if (flight(shot.tool.id)) cue(shot.tool.id);
+    if (["shower", "bananas"].includes(shot.tool.id))
+      rainEnds.set(shot.tool.id, now + 1535);
     const { tool, target, dir } = shot;
     const id = tool.id;
     if (id === "oil" || id === "bananas" || tool.id === "egg") {
@@ -140,14 +151,20 @@ export function gestures(
     if (press) cancel(new Event("cancel"));
     reward();
     react(id, shot.spot);
-    if (id === "party" || id === "mic")
+    if (id === "party" || id === "mic") {
+      danceSound = id;
       dance = now + (id === "party" ? 5200 : 1800);
+    }
     if (id === "vortex") {
+      windSound = id;
       storm = target.clone();
       wind = now + 1900;
     }
     if (id === "ring" || id === "closet") stun = now + 1300;
-    if (tool.id === "love" || id === "dream") charm = now + 3200;
+    if (tool.id === "love" || id === "dream") {
+      loveSound = id;
+      charm = now + 3200;
+    }
     if (tool.id === "bolt")
       hero.skeleton.getBoneByName("Tail")!.rotation.z = 0.8;
     if (tool.id === "pan") stun = now + 1200;
@@ -176,9 +193,11 @@ export function gestures(
       spring = aim.clone().setY(0).setZ(0);
       next = Infinity;
     } else if (id === "storm") {
+      windSound = id;
       storm = aim.clone().setY(0).setZ(0);
       wind = now + 2200;
     } else if (id === "disco") {
+      danceSound = id;
       dance = dance > now ? 0 : now + 8000;
       next = Infinity;
     } else {
@@ -198,7 +217,7 @@ export function gestures(
       if (shot.at === now) impact(shot, now);
       else pending.push(shot);
     }
-    cue(id);
+    if (!flight(id) && !["storm", "disco", "pee"].includes(id)) cue(id);
     if (id === "disco" && dance) react(id);
     canvas.dataset.uses = String(++count);
   }
@@ -313,7 +332,9 @@ export function gestures(
       aimAt(e);
       aim.clamp(new Vector3(-3.3, 0, 0), new Vector3(3.3, 4.5, 0));
       if (id === "storm" && storm) storm.x = aim.x;
-      if (["egg", "melon", "love", "pistol", "ice", "bolt"].includes(id)) {
+      if (
+        ["egg", "melon", "love", "pistol", "ice", "bolt", "pee"].includes(id)
+      ) {
         hero.updateMatrixWorld(true);
         hero.computeBoundingSphere();
         const hit = ray.intersectObject(hero, false)[0];
@@ -404,6 +425,11 @@ export function gestures(
       tilt = -dir * (double ? 1.5 : 0.24);
       state(double ? "double" : "tap");
     }
+    if (!held) {
+      const target = hero.localToWorld(contact.clone()).sub(origin);
+      target.set(target.dot(right), target.y, target.dot(axis));
+      shots.push({ tool: palm, target, hero: true, dir, at: clock() });
+    }
     cue("hand");
     react("hand", spot());
     reward();
@@ -439,6 +465,24 @@ export function gestures(
     hits,
     aim,
     puddles,
+    activeSounds(now: number) {
+      const ids: string[] = [];
+      for (const [id, end] of rainEnds) if (now < end) ids.push(id);
+      if (storm) ids.push(windSound);
+      if (dance) ids.push(danceSound);
+      if (charm) ids.push(loveSound);
+      if (charges.length) ids.push("grenade");
+      if (this.icy) ids.push("ice");
+      if (
+        heldId !== undefined &&
+        selected &&
+        ["gravity", "bolt", "prism"].includes(selected.id)
+      )
+        ids.push(selected.id);
+      if (now < poseEnd && ["spa", "wand", "pole"].includes(pose))
+        ids.push(pose);
+      return ids;
+    },
     get dodge() {
       return (
         pending.find(
@@ -505,6 +549,7 @@ export function gestures(
         pending.length =
         puddles.length =
           0;
+      rainEnds.clear();
       spring = storm = undefined;
       poseEnd = 0;
       dance = charm = stun = wind = bounce = frozenUntil = 0;

@@ -1,4 +1,4 @@
-import { play } from "./sounds.js";
+import { play, sustain } from "./sounds.js";
 import { items, type Item } from "./items.js";
 
 export function hud(
@@ -60,35 +60,57 @@ export function hud(
   const speed = action("Замедление", "½×", () =>
     pressed(speed, (slow = !slow)),
   );
-  let master: GainNode | undefined;
-  let audio: AudioContext | undefined,
-    enabled = false;
-  const sound = action("Звук", "🔇", () => {
-    if (!enabled) {
+  let master: GainNode | undefined, audio: AudioContext | undefined;
+  let enabled = !!window.AudioContext;
+  const loops = new Map<string, () => void>();
+  function unlock() {
+    if (!enabled) return;
+    try {
       audio ??= new AudioContext();
+    } catch {
+      enabled = false;
+      sound.disabled = true;
+      pressed(sound, false);
+      sound.textContent = "🔇";
+      return;
+    }
+    if (!master) {
       master = audio.createGain();
       master.connect(audio.destination);
-      void audio.resume();
-      lastSound = -Infinity;
-    } else {
-      master?.disconnect();
-      master = undefined;
     }
+    if (audio.state !== "running") void audio.resume().catch(() => {});
+  }
+  function sync(ids: string[]) {
+    for (const [id, stop] of loops)
+      if (!ids.includes(id)) {
+        stop();
+        loops.delete(id);
+      }
+    if (!master || !audio) return;
+    for (const id of ids)
+      if (!loops.has(id)) loops.set(id, sustain(audio, id, master));
+  }
+  function silence() {
+    sync([]);
+    master?.disconnect();
+    master = undefined;
+  }
+  const sound = action("Звук", enabled ? "🔊" : "🔇", () => {
     enabled = !enabled;
+    if (enabled) unlock();
+    else silence();
     sound.textContent = enabled ? "🔊" : "🔇";
     pressed(sound, enabled);
   });
   sound.disabled = !window.AudioContext;
   signal.addEventListener("abort", () => {
+    silence();
     void audio?.close();
     bar.remove();
     panel.hidden = false;
   });
-  let lastSound = -Infinity;
   function cue(id: string) {
-    if (!enabled || !audio || audio.currentTime - lastSound < 0.065) return;
-    lastSound = audio.currentTime;
-    play(audio, id, master!);
+    if (audio && master) play(audio, id, master);
   }
   let current: Item | undefined,
     filtered = false;
@@ -146,7 +168,7 @@ export function hud(
     const group = items.filter((i) =>
       filtered ? stars.has(i.id) : i.rainbow === rainbow,
     );
-    const size = filtered ? 14 : 13;
+    const size = filtered ? 14 : 12;
     const pages =
       group.length > (filtered ? 15 : 14) ? Math.ceil(group.length / size) : 1;
     if (follow && current)
@@ -170,7 +192,7 @@ export function hud(
     toggle.setAttribute("aria-label", toggle.title);
   });
   pressed(speed, false);
-  pressed(sound, false);
+  pressed(sound, enabled);
   document
     .querySelector("nav")!
     .insertBefore(bar, document.querySelector("button"));
@@ -187,6 +209,12 @@ export function hud(
     get rate() {
       return slow ? 0.5 : 1;
     },
+    unlock,
+    visibility() {
+      if (document.hidden) silence();
+      else if (audio) unlock();
+    },
+    sync,
     cue,
     hit(now: number, audible = true) {
       combo = now - last < 1500 ? combo + 1 : 1;
@@ -203,6 +231,7 @@ export function hud(
       }
     },
     reset() {
+      silence();
       angle = combo = 0;
       last = -Infinity;
       rotate(0);
