@@ -134,7 +134,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     selected = tool;
     ui.choose(tool);
     caption.textContent = tool
-      ? tool.name + " · " + hints[tool.id]
+      ? tool.name + " · " + (tool.hint ?? hints[tool.id])
       : "Рука · Удерживай для захвата";
     if (tool) preview(tool);
     buttons.forEach((button, index) =>
@@ -149,8 +149,8 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     button.addEventListener("click", () => choose(tool), { signal });
     return button;
   });
-  const ui = hud(signal, panel, buttons, choose);
-  panel.replaceChildren(caption, ...buttons);
+  const ui = hud(signal, panel, buttons, choose, () => choose());
+  panel.replaceChildren(caption, ui.folder, ...buttons, ui.more);
   choose();
   function follow(event: PointerEvent) {
     rooster.look(

@@ -1,4 +1,4 @@
-import type { Item } from "./items.js";
+import { items, type Item } from "./items.js";
 import {
   MathUtils,
   Plane,
@@ -34,7 +34,7 @@ const times: Record<string, number> = {
   pan: 95,
 };
 export function flight(id: string) {
-  return times[id] ?? 0;
+  return times[id] ?? (items.find((i) => i.id === id)?.hint ? 210 : 0);
 }
 export function gestures(
   canvas: HTMLCanvasElement,
@@ -98,6 +98,8 @@ export function gestures(
     pull = false;
   let spring: Vector3 | undefined;
   let storm: Vector3 | undefined;
+  let pose = "",
+    poseEnd = 0;
   let dance = 0,
     charm = 0,
     stun = 0,
@@ -108,20 +110,37 @@ export function gestures(
   function impact(shot: Shot, now: number) {
     hits.push(shot);
     const { tool, target, dir } = shot;
-    if (tool.id === "egg") {
+    const id = tool.id;
+    if (id === "oil" || id === "bananas" || tool.id === "egg") {
       puddles.push(target);
       if (puddles.length > 5) puddles.shift();
     }
+    if (
+      id === "apocalypse" ||
+      (id === "peach" && Math.hypot(target.x - x, target.y - y - 1) < 2)
+    )
+      shot.hero = true;
     if (!shot.hero && !(tool.id === "bolt" && Math.abs(x - target.x) < 0.95))
       return;
     if (press) cancel(new Event("cancel"));
     reward();
-    if (tool.id === "love") charm = now + 3200;
+    if (id === "party" || id === "mic")
+      dance = now + (id === "party" ? 5200 : 1800);
+    if (id === "vortex") {
+      storm = target.clone();
+      wind = now + 1900;
+    }
+    if (id === "ring" || id === "closet") stun = now + 1300;
+    if (tool.id === "love" || id === "dream") charm = now + 3200;
     if (tool.id === "bolt")
       hero.skeleton.getBoneByName("Tail")!.rotation.z = 0.8;
     if (tool.id === "pan") stun = now + 1200;
-    if (tool.id === "ice") frozenUntil = now + 1500;
+    if (id === "cuffs" || id === "nails")
+      frozenUntil = now + (id === "cuffs" ? 1700 : 540);
+    else if (tool.id === "ice") frozenUntil = now + 1500;
     else frozenUntil = 0;
+    pose = id;
+    poseEnd = now + 1800;
     vx = tool.push * dir;
     vy = tool.lift;
     tilt = -dir * tool.tilt;
@@ -421,7 +440,7 @@ export function gestures(
       return heldId !== undefined && selected!.id === "gravity" && !onHero;
     },
     get icy() {
-      return frozenUntil > 0;
+      return frozenUntil > 0 && pose === "ice";
     },
     get compression() {
       return bounce;
@@ -450,6 +469,7 @@ export function gestures(
         puddles.length =
           0;
       spring = storm = undefined;
+      poseEnd = 0;
       dance = charm = stun = wind = bounce = frozenUntil = 0;
       hero.scale.setScalar(1);
       press = lastTap = undefined;
@@ -520,12 +540,18 @@ export function gestures(
       const active = now < until || !!dance || !!storm || !!charm || pull;
       if (frozenUntil && !press) return { x, height: y, right, angle };
       if (canvas.dataset.motion === "ice") state("recover");
-      hero.scale.y = stun
-        ? 1 - 0.36 * clamp((stun - now - 850) / 350, 0, 1)
-        : 1;
+      hero.scale.setScalar(pose === "wand" && now < poseEnd ? 0.55 : 1);
+      if (stun) hero.scale.y = 1 - 0.36 * clamp((stun - now - 850) / 350, 0, 1);
       if (!press) {
         if (canvas.dataset.motion === "bolt" && now < until)
           tilt = Math.sin(now * 0.069) * 0.55;
+        if (now < poseEnd) {
+          if (pose === "spa") vy = (0.7 - y) * 4 + Math.sin(now * 0.015) * 1.6;
+          if (pose === "pole") {
+            vx = Math.cos(now * 0.012) * 4;
+            tilt = Math.sin(now * 0.012) * 1.4;
+          }
+        }
         if (dance) {
           tilt = 0.34 * Math.sin(now * 0.012);
           vy = 2.4 * Math.cos(now * 0.012);

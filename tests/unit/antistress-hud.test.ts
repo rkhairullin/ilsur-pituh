@@ -134,3 +134,17 @@ test.each([null, '{"coins":-1,"stars":false}'])(
     expect(close).toHaveBeenCalledOnce();
   },
 );
+test("return from favorites to the selected rainbow page", () => {
+  const { ui, click, buttons } = setup(
+    JSON.stringify({ stars: ["apocalypse"] }),
+  );
+  ui.choose();
+  click("Только избранное");
+  click("Только избранное");
+  expect(buttons.at(-1)!.hidden).toBe(false);
+  expect(ui.more.textContent).toBe("2/2 ›");
+  ui.more.dispatchEvent(new Event("click"));
+  expect(buttons.at(-1)!.hidden).toBe(true);
+  expect(items.filter((i) => i.rainbow)).toHaveLength(25);
+  expect(new Set(items.map((i) => i.id)).size).toBe(39);
+});
