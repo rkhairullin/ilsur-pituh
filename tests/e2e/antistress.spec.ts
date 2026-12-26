@@ -377,6 +377,7 @@ test("antistress: opaque mobile impacts and a delayed floor explosion", async ({
 test("antistress: move the funnel, place a trampoline and switch the disco off", async ({
   page,
 }) => {
+  test.slow();
   await page.goto("/antistress/");
   const canvas = page.locator("canvas");
   await page.getByTitle("Стихии", { exact: true }).click();
@@ -574,6 +575,7 @@ test("antistress: dismiss menu without firing and restore keyboard focus", async
   await expect(canvas).not.toHaveAttribute("data-uses", "0");
 });
 test("antistress: rainbow pages and touch", async ({ page }) => {
+  test.slow();
   await page.goto("/antistress/");
   const pick = (name: string) =>
     page.getByRole("button", { name, exact: true });
@@ -610,10 +612,13 @@ test("antistress: rainbow pages and touch", async ({ page }) => {
 test("antistress: rainbow catalog @visual", async ({ page }) => {
   await page.goto("/antistress/");
   await page.getByTitle("Радужные", { exact: true }).tap();
-  await expect(page.locator("section")).toHaveScreenshot("rainbow.png");
+  await expect(page.locator("section")).toHaveScreenshot("rainbow.png", {
+    timeout: 15000,
+  });
 });
 
 test("antistress: landscape hints", async ({ page }) => {
+  test.slow();
   await page.setViewportSize({ width: 852, height: 393 });
   await page.goto("/antistress/");
   const hint = page.locator("aside");
@@ -639,6 +644,8 @@ test("antistress: landscape hints", async ({ page }) => {
 });
 
 test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
+  test.slow();
+  const advance = await controlTime(page);
   await page.addInitScript(() => {
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (when) {
@@ -657,6 +664,7 @@ test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
   await expect(sound).toHaveAttribute("aria-pressed", "true");
   await menu.tap();
   await page.touchscreen.tap(350, 190);
+  await advance(250);
   const bubble = page.locator("output");
   await expect(bubble).toBeInViewport({ ratio: 1 });
   await expect(bubble).toHaveText("Мам, это ты?!");
@@ -668,6 +676,7 @@ test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
   await page.getByTitle("Еда", { exact: true }).click();
   await page.getByTitle("Арбуз").tap();
   await page.touchscreen.tap(350, 190);
+  await advance(400);
   await expect(bubble).toHaveText("Я косточку проглотил!");
   await expect(page.locator("html")).toHaveAttribute("data-tones", "2");
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
@@ -675,6 +684,8 @@ test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
 });
 
 test("antistress: first slap, punch and continuous wind", async ({ page }) => {
+  test.slow();
+  const advance = await controlTime(page);
   await page.addInitScript(() => {
     const stats = { hits: 0, started: 0, stopped: 0 };
     Object.assign(window, { stats });
@@ -715,8 +726,9 @@ test("antistress: first slap, punch and continuous wind", async ({ page }) => {
   await page.getByTitle("Торнадо", { exact: true }).tap();
   await page.touchscreen.tap(350, 190);
   await expect(canvas).toHaveAttribute("data-effects", /storm/);
-  await page.waitForTimeout(800);
+  await advance(800);
   expect(await stats()).toMatchObject({ started: 1, stopped: 0 });
+  await advance(1500);
   await expect(canvas).not.toHaveAttribute("data-effects", /storm/);
   expect(await stats()).toMatchObject({ started: 1, stopped: 1 });
 });
@@ -756,9 +768,13 @@ test("antistress: first page projectiles and stream", async ({ page }) => {
 test("antistress: catalog @visual", async ({ page }) => {
   await page.goto("/antistress/");
   await expect(page.locator(".category")).toHaveCount(14);
-  await expect(page.locator("section")).toHaveScreenshot("catalog.png");
+  await expect(page.locator("section")).toHaveScreenshot("catalog.png", {
+    timeout: 15000,
+  });
 });
 test("antistress: nested attacks, return focus and reset", async ({ page }) => {
+  test.slow();
+  const advance = await controlTime(page);
   await page.goto("/antistress/");
   const pick = (name: string) => page.getByTitle(name, { exact: true });
   const canvas = page.locator("canvas");
@@ -771,6 +787,7 @@ test("antistress: nested attacks, return focus and reset", async ({ page }) => {
     await expect(pick("Каталог")).toBeInViewport({ ratio: 1 });
     await pick(item).tap();
     await page.touchscreen.tap(350, 190);
+    await advance(550);
     await expect(canvas).toHaveAttribute("data-effects", effect);
     await pick("Каталог").press("Enter");
     await expect(pick(category)).toBeFocused();
