@@ -155,6 +155,23 @@ test("antistress: fast swipe", async ({ page }) => {
   });
 });
 
+test("antistress: break the coop and reset during play", async ({ page }) => {
+  await page.goto("/antistress/");
+  const canvas = page.locator("canvas");
+  await expect(canvas).toHaveAttribute("data-broken", "0");
+  await page.mouse.move(350, 190);
+  await page.mouse.down();
+  await expect(canvas).toHaveAttribute("data-motion", "grab");
+  await page.mouse.move(700, 190);
+  await expect(canvas).toHaveAttribute("data-broken", /^[2-9]/);
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Сбросить сцену" }).tap();
+  await expect(canvas).toHaveAttribute("data-broken", "0");
+  await expect(canvas).toHaveAttribute("data-motion", "idle");
+  await page.mouse.click(350, 190);
+  await expect(canvas).toHaveAttribute("data-motion", "tap");
+});
+
 test("antistress: long press cannot select the page or open browser menus", async ({
   page,
 }) => {
