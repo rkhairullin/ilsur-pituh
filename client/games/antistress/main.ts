@@ -129,14 +129,38 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     love: "Прицелься, отпусти и веди",
     disco: "Нажми для старта или остановки",
   };
-  function choose(tool?: Item) {
-    controls.select(tool);
-    selected = tool;
-    ui.choose(tool);
+  const showHints = menu.querySelector("input")!;
+  const hintKey = "antistress.hints";
+  try {
+    showHints.checked = localStorage.getItem(hintKey) === "true";
+  } catch {
+    // Keep the current session setting if storage is unavailable.
+  }
+  function updateHint(tool?: Item) {
+    caption.hidden = !showHints.checked;
+    if (caption.hidden) return;
     caption.textContent = tool
       ? tool.name + " · " + (tool.hint ?? hints[tool.id])
       : "Рука · Удерживай для захвата";
     if (tool) preview(tool);
+  }
+  showHints.addEventListener(
+    "change",
+    () => {
+      updateHint(selected);
+      try {
+        localStorage.setItem(hintKey, String(showHints.checked));
+      } catch {
+        // The toggle still works for this session.
+      }
+    },
+    { signal },
+  );
+  function choose(tool?: Item) {
+    controls.select(tool);
+    selected = tool;
+    ui.choose(tool);
+    updateHint(tool);
     buttons.forEach((button, index) =>
       button.setAttribute("aria-pressed", String(items[index - 1] === tool)),
     );
@@ -166,6 +190,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    camera.fov = h <= 500 && camera.aspect >= 1.8 ? 36 : 40;
     home
       .set(3.8, 3.6, 6.3)
       .multiplyScalar(Math.max(1.12, 1.28 / camera.aspect));

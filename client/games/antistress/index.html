@@ -5,6 +5,7 @@
     name="viewport"
     content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
   />
+  <meta name="theme-color" content="#182448" />
   <title>Ильсур · Антистресс</title>
   <style>
     * {
@@ -21,13 +22,15 @@
     }
     body {
       margin: 0;
-      background: #142042;
+      background: #182448;
       color: white;
       font: bold 16px system-ui;
     }
     canvas {
       touch-action: none;
       display: block;
+      position: fixed;
+      inset: 0;
       width: 100vw;
       height: 100dvh;
     }
@@ -109,6 +112,22 @@
     }
     nav > button {
       grid-column: 5/8;
+    }
+    nav label {
+      grid-column: 1/-1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 38px;
+      background: #30406a;
+      border-radius: 20px;
+      cursor: pointer;
+    }
+    nav input {
+      accent-color: #ffd65a;
+      width: 18px;
+      height: 18px;
     }
     nav div {
       display: contents;
@@ -278,7 +297,7 @@
       width: 42px;
       height: 42px;
     }
-    @media (max-width: 850px) {
+    @media (max-width: 850px), (max-height: 500px) {
       aside img {
         width: 28px;
         height: 28px;
@@ -301,6 +320,7 @@
     <nav aria-label="Управление">
       <a href="/" draggable="false">← В меню</a
       ><button disabled>Сбросить сцену</button>
+      <label><input type="checkbox" />Показывать подсказки</label>
     </nav>
   </details>
   <p role="status">Загрузка сцены…</p>
