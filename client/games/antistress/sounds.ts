@@ -4,7 +4,7 @@ export const sounds: Record<string, Cue> = {
   hand: [790, 165, 0.24, "triangle"],
   penis: [380, 100, 0.32, "triangle", 0.09],
   dildo: [210, 490, 0.42, "sawtooth", 0.064],
-  poop: [365, 48, 0.38, "sine", 0.052],
+  poop: [118, 51, 0.48, "sawtooth"],
   pee: [920, 330, 0.27, "triangle"],
   fist: [410, 71, 0.34, "triangle", 0.038],
   slipper: [580, 95, 0.09, "sawtooth"],
@@ -101,6 +101,33 @@ function burst(
 export function play(audio: AudioContext, id: string, output: AudioNode) {
   const [from, to, duration, wave, echo] = sounds[id] ?? sounds.hand!;
   if (noise[id]) burst(audio, output, noise[id], duration);
+  if (id === "poop") {
+    // Uneven puffs slow down as the pitch falls.
+    const reed = audio.createOscillator(),
+      filter = audio.createBiquadFilter(),
+      volume = audio.createGain();
+    const start = audio.currentTime,
+      pitch = 0.84 + Math.random() * 0.32;
+    reed.type = wave;
+    filter.frequency.value = 690;
+    volume.gain.setValueAtTime(0, start);
+    for (let i = 0; i < 9; i++) {
+      const u = i / 9,
+        t = start + duration * (0.62 * u + 0.38 * u * u);
+      const hz = pitch * (from + (to - from) * u);
+      reed.frequency
+        .setValueAtTime(hz * 1.23, t)
+        .exponentialRampToValueAtTime(hz * 0.83, t + 0.029);
+      volume.gain
+        .linearRampToValueAtTime(0.18 - 0.09 * u, t + 0.005)
+        .exponentialRampToValueAtTime(0.018, t + 0.031);
+    }
+    volume.gain.linearRampToValueAtTime(0, start + duration);
+    reed.connect(filter).connect(volume).connect(output);
+    reed.start(start);
+    reed.stop(start + duration);
+    return;
+  }
   for (const delay of echo ? [0, echo] : [0]) {
     const osc = audio.createOscillator(),
       gain = audio.createGain(),

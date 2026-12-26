@@ -45,8 +45,9 @@ test("stains follow the hit bone, wash off, expire and stay bounded", () => {
     const controller = new AbortController();
     const fx = reactions(hero, controller.signal);
     const spot = { part: "Head", point: new Vector3(1, 2, 3) };
-    for (const id of ["kiss", "egg", "melon", "fist"]) fx.hit(id, 0, spot);
-    expect(head.children).toHaveLength(4);
+    for (const id of ["kiss", "egg", "melon", "fist", "penis"])
+      fx.hit(id, 0, spot);
+    expect(head.children).toHaveLength(5);
     expect(head.children[0]?.position).toEqual(spot.point);
     fx.hit("shower", 1);
     expect(head.children).toHaveLength(0);

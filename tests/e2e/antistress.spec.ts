@@ -702,6 +702,10 @@ test("antistress: first page projectiles and stream", async ({ page }) => {
     await page.touchscreen.tap(350, 190);
     await expect(canvas).toHaveAttribute("data-motion", id);
     await expect(page.locator("output")).toBeVisible();
+    if (id === "penis")
+      await expect(canvas).toHaveAttribute("data-effects", /whiteSplash/);
+    if (id === "dildo")
+      await expect(canvas).not.toHaveAttribute("data-effects", /whiteSplash/);
     await expect(canvas).toHaveAttribute(
       "data-effects",
       new RegExp(id === "poop" ? "mud" : id === "pee" ? "puddle" : id),

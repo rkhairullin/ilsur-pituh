@@ -104,6 +104,7 @@ test.each([null, '{"coins":-1,"stars":false}'])(
     const param = {
       setValueAtTime: vi.fn().mockReturnThis(),
       exponentialRampToValueAtTime: vi.fn().mockReturnThis(),
+      linearRampToValueAtTime: vi.fn().mockReturnThis(),
     };
     class Context {
       currentTime = 2;
@@ -142,6 +143,12 @@ test.each([null, '{"coins":-1,"stars":false}'])(
     expect(start).toHaveBeenCalledTimes(1);
     click("Звук");
     expect(resume).toHaveBeenCalledTimes(2);
+    ui.cue("poop");
+    const envelope = param.linearRampToValueAtTime.mock.calls;
+    expect(envelope.length).toBeGreaterThan(3);
+    expect(envelope[0]![0]).toBeGreaterThan(envelope.at(-2)![0]);
+    expect(envelope.at(-1)).toEqual([0, 2.48]);
+    expect(stop).toHaveBeenLastCalledWith(2.48);
     abort.abort();
     expect(close).toHaveBeenCalledOnce();
   },

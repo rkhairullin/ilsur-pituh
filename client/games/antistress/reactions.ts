@@ -65,6 +65,7 @@ export function dialogue() {
   };
 }
 const stains: Record<string, string> = {
+  penis: "whiteSplash",
   pee: "pee",
   poop: "poop",
   egg: "egg",
@@ -106,6 +107,7 @@ function stamp(kind: string) {
   } else {
     const color = (
       {
+        whiteSplash: "#f4f4ec",
         poop: "#713519",
         pee: "#ffbf0c",
         egg: "#fff9e4",
@@ -127,6 +129,12 @@ function stamp(kind: string) {
         a,
       );
       if (i % 2) oval(color, 64 + Math.cos(a) * 58, 63 + Math.sin(a) * 54, 4);
+    }
+    if (kind === "whiteSplash") {
+      oval(color, 43, 91, 6, 24);
+      oval(color, 77, 94, 5, 30);
+      oval("#ffffff", 53, 47, 18, 6, -0.38);
+      oval("#d5d7dd", 68, 84, 13, 3, -0.2);
     }
     if (kind === "pee" || kind === "poop") {
       oval(color, 47, 94, 6, 25);

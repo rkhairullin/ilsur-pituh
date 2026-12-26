@@ -351,6 +351,24 @@ export function models() {
           orb(dark, side * 0.16, 0.02, 0.35, 0.09, 0.13, 0.06);
         }
         break;
+      case "whiteDrop":
+        orb(white, 0, 0, 0, 0.105, 0.21, 0.105);
+        break;
+      case "whiteSplash":
+        orb(white, 0, 0, 0, 0.73, 0.036, 0.44);
+        for (let i = 0; i < 7; i++) {
+          const a = i * 2.4;
+          orb(
+            white,
+            Math.cos(a) * 0.39,
+            0,
+            Math.sin(a) * 0.23,
+            0.1 + i * 0.013,
+            0.03,
+            0.11,
+          );
+        }
+        break;
       case "mud":
         orb(0x763b20, 0, 0, 0, 0.21, 0.19, 0.23);
         break;
