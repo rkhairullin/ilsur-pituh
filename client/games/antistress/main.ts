@@ -1,3 +1,4 @@
+import { effects } from "./effects.js";
 import { items, type Item } from "./items.js";
 import { createCoop } from "./coop.js";
 import { gestures } from "./gestures.js";
@@ -68,16 +69,30 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   const controls = gestures(canvas, camera, hero, signal);
   const panel = document.querySelector("section")!;
   const caption = document.createElement("aside");
-  const effect = document.querySelector("i")!;
+  const fx = effects(coop, controls, canvas);
   let selected: Item | undefined;
-  let shown = 0;
+  const hints: Record<string, string> = {
+    fist: "Бей или удерживай для серии",
+    slipper: "Смахни к стене для отскока",
+    pan: "Ударь, чтобы оглушить",
+    bat: "Взмахни в сторону броска",
+    egg: "Брось в цель или на пол",
+    melon: "Прицелься и отпусти",
+    pistol: "Веди огонь, удерживая палец",
+    grenade: "Положи на пол или смахни",
+    bolt: "Веди разряд по комнате",
+    ice: "Наведи луч на Ильсура",
+    gravity: "Тяни героя или предмет и отпусти",
+    spring: "Поставь под героем или рядом",
+    storm: "Веди воронку пальцем",
+    love: "Прицелься, отпусти и веди",
+    disco: "Нажми для старта или остановки",
+  };
   function choose(tool?: Item) {
     controls.select(tool);
     selected = tool;
-    shown = 0;
-    effect.textContent = "";
     caption.textContent = tool
-      ? tool.name + " · Удерживай на Ильсуре"
+      ? tool.name + " · " + hints[tool.id]
       : "Рука · Удерживай для захвата";
     buttons.forEach((button, index) =>
       button.setAttribute("aria-pressed", String(items[index - 1] === tool)),
@@ -93,29 +108,6 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   });
   panel.replaceChildren(caption, ...buttons);
   choose();
-  const point = new THREE.Vector3();
-  let animation: Animation | undefined;
-  function drawEffect() {
-    if (!selected || shown === Number(canvas.dataset.uses)) return;
-    shown = Number(canvas.dataset.uses);
-    point.set(0, 1.4, 0).applyMatrix4(hero.matrixWorld).project(camera);
-    effect.style.left = (point.x + 1) * 50 + "%";
-    effect.style.top = (1 - point.y) * 50 + "%";
-    effect.textContent = selected.icon + selected.burst;
-    animation?.cancel();
-    animation = effect.animate(
-      [
-        { transform: "translate(-85%,-80%) scale(1.3)" },
-        { transform: "translate(-50%,-50%)", offset: 0.25 },
-        { transform: "translate(-40%,-125%) scale(.7)", opacity: 0 },
-      ],
-      {
-        duration:
-          selected.id === "ice" ? 1500 : Math.min(600, selected.interval),
-        fill: "forwards",
-      },
-    );
-  }
   function follow(event: PointerEvent) {
     rooster.look(
       (2 * event.clientX) / canvas.clientWidth - 1,
@@ -140,6 +132,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   let elapsed = 0;
   function restart() {
     controls.reset();
+    fx.clear();
     choose();
     coop.reset();
     physics.reset();
@@ -151,15 +144,29 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     if (!controls.busy) elapsed += delta;
     if (!controls.frozen) rooster.pose(controls.busy ? 0 : elapsed);
     const motion = controls.update(delta, now);
+    // Widen the framing for high jumps while keeping the floor in view.
+    const rise = Math.max(0, motion.height - 0.18);
+    camera.zoom = 1 / (1 + rise * 0.21);
+    camera.lookAt(0, 1.55 + rise * 0.47, 0);
+    camera.updateProjectionMatrix();
     shade.position.set(-0.45, 0.005, 0).addScaledVector(motion.right, motion.x);
     shade.material.opacity = 0.42 / (1 + motion.height);
     ball.position.y = physics.advance(delta);
+    for (const blast of controls.blasts) coop.explode(blast);
+    const impact = coop.advanceThrows(
+      Math.min(delta, 0.05),
+      motion.x,
+      motion.height,
+      controls.spring,
+    );
+    if (impact) controls.knock(impact);
+    fx.update(now, motion, selected);
+    key.intensity = controls.dancing ? 0.45 : 3;
     coop.update(motion);
     canvas.dataset.broken = String(coop.broken);
     previous = now;
     shadow.material.opacity = 0.45 / ball.position.y;
     renderer.render(scene, camera);
-    drawEffect();
   }
   signal.addEventListener("abort", () => {
     renderer.setAnimationLoop(null);
@@ -167,9 +174,9 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     window.removeEventListener("pointerdown", follow);
     window.removeEventListener("resize", resize);
     reset.removeEventListener("click", restart);
-    animation?.cancel();
+
     panel.replaceChildren();
-    effect.textContent = "";
+    fx.dispose();
     coop.dispose();
     for (const mesh of [ball, shadow]) {
       mesh.geometry.dispose();

@@ -34,6 +34,7 @@ vi.mock("three", async (importOriginal) => ({
 }));
 afterEach(() => vi.unstubAllGlobals());
 
+// Loading the skinned mesh twice and raycasting all 15 tools takes longer with V8 coverage on CI.
 test("one scene per visible page and no handlers after exit", async () => {
   const browser = Object.assign(new EventTarget(), { performance });
   const button = Object.assign(new EventTarget(), { disabled: true });
@@ -45,27 +46,22 @@ test("one scene per visible page and no handlers after exit", async () => {
     setPointerCapture: vi.fn(),
   });
   const panel = { replaceChildren: vi.fn() };
-  const effect = {
-    style: {},
-    textContent: "",
-    animate: vi.fn(() => ({ cancel: vi.fn() })),
-  };
   const status = { hidden: false };
   vi.stubGlobal("window", browser);
   vi.stubGlobal("devicePixelRatio", 3);
   vi.stubGlobal("document", {
     createElement: () =>
-      Object.assign(new EventTarget(), { setAttribute: vi.fn() }),
+      Object.assign(new EventTarget(), {
+        setAttribute: vi.fn(),
+      }),
     querySelector: (name: string) =>
       name === "section"
         ? panel
-        : name === "i"
-          ? effect
-          : name === "button"
-            ? button
-            : name === "p"
-              ? status
-              : canvas,
+        : name === "button"
+          ? button
+          : name === "p"
+            ? status
+            : canvas,
   });
   vi.spyOn(GLTFLoader.prototype, "loadAsync").mockImplementation(loadHero);
   await import("../../client/games/antistress/main.js");
@@ -130,33 +126,77 @@ test("one scene per visible page and no handlers after exit", async () => {
     if (i === 1) {
       const buttons = panel.replaceChildren.mock
         .lastCall! as HTMLButtonElement[];
-      for (const [name, icon, duration] of [
-        ["Заморозка", "🧊❄️", 1500],
-        ["Кулак", "👊💥", 360],
-      ] as const) {
+      const data = canvas.dataset as Record<string, string>;
+      for (const tool of items) {
         buttons
-          .find((b) => b.title === name)!
+          .find((b) => b.title === tool.name)!
           .dispatchEvent(new Event("click"));
+        for (const type of ["pointerdown", "pointerup"])
+          canvas.dispatchEvent(
+            Object.assign(new Event(type), {
+              clientX: 390,
+              clientY: 205,
+              pointerId: 1,
+              button: 0,
+            }),
+          );
+        const start = performance.now();
+        frame!(start + 30);
+        expect(data.effects, tool.name).not.toBe("");
+        frame!(start + 180);
+        frame!(start + 420);
+        frame!(start + 1200);
+        frame!(start + 3400);
+        button.dispatchEvent(new Event("click"));
+        expect(data.effects).toBe("");
+        frame!(performance.now());
+      }
+      buttons
+        .find((b) => b.title === "Гравипушка")!
+        .dispatchEvent(new Event("click"));
+      const drag = (type: string, clientX: number, clientY: number) =>
         canvas.dispatchEvent(
-          Object.assign(new Event("pointerdown"), {
-            clientX: 423,
-            clientY: 210,
+          Object.assign(new Event(type), {
+            clientX,
+            clientY,
             pointerId: 1,
             button: 0,
           }),
         );
-        frame!(performance.now());
-        expect(effect.textContent).toBe(icon);
-        expect(effect.animate).toHaveBeenLastCalledWith(
-          expect.any(Array),
-          expect.objectContaining({ duration }),
-        );
-        button.dispatchEvent(new Event("click"));
-        expect(effect.textContent).toBe("");
-      }
+      const grabTime = performance.now();
+      drag("pointerdown", 535, 245);
+      frame!(grabTime + 20);
+      drag("pointermove", 395, 202);
+      frame!(grabTime + 40);
+      drag("pointerup", 395, 202);
+      frame!(grabTime + 60);
+      frame!(grabTime + 80);
+      expect(data.motion).toBe("impact");
+      button.dispatchEvent(new Event("click"));
+      frame!(performance.now());
+      buttons
+        .find((b) => b.title === "Граната")!
+        .dispatchEvent(new Event("click"));
+      canvas.dispatchEvent(
+        Object.assign(new Event("pointerdown"), {
+          clientX: 480,
+          clientY: 287,
+          pointerId: 1,
+          button: 0,
+        }),
+      );
+      canvas.dispatchEvent(
+        Object.assign(new Event("pointerup"), { pointerId: 1 }),
+      );
+      const now = performance.now();
+      frame!(now);
+      frame!(now + 500);
+      expect(data.effects).toContain("grenade");
+      frame!(now + 1600);
+      expect(data.effects).toContain("flame");
       expect(
-        effect.animate.mock.results[0]!.value.cancel,
-      ).toHaveBeenCalledOnce();
+        Number((canvas.dataset as Record<string, string>).broken),
+      ).toBeGreaterThan(0);
     }
     hide();
     expect(frame).toBeNull();
@@ -177,7 +217,7 @@ test("one scene per visible page and no handlers after exit", async () => {
   show();
   await vi.waitFor(() => expect(status.hidden).toBe(false));
   expect(button.disabled).toBe(true);
-});
+}, 20000);
 
 test("GLB rig tracks input, blinks, reaches the floor and recovers", async () => {
   const mesh = (await loadHero()).scene.getObjectByName("Ilsur") as SkinnedMesh;
@@ -401,32 +441,37 @@ test.each([true, false])(
 );
 
 import { items } from "../../client/games/antistress/items.js";
-test.each(items)(
-  "$name hits only the hero, repeats and stops on cancellation",
+test.each(items.filter((t) => t.id !== "grenade"))(
+  "$name responds to its gesture and stops on cancellation",
   async (tool) => {
     const { controls, send, data } = await setupGesture();
     controls.select(tool);
     send("pointerdown", 0, 20, 20);
     expect(data.uses).toBe("0");
     send("pointerdown", 1);
-    const now = performance.now();
-    expect(data.motion).toBe(tool.id);
     send("pointerdown", 2, 350, 190, 2);
     send("pointercancel", 3, 350, 190, 2);
-    const motion = controls.update(0.03, now + 10);
+    const release = ["love", "melon"].includes(tool.id);
+    if (release) {
+      expect(controls.aiming).toBe(true);
+      expect(data.uses).toBe("0");
+      send("pointerup", 4);
+    }
+    const now = performance.now();
+    controls.update(0.03, now + 10);
     expect(data.uses).toBe("1");
-    expect(motion.height).toBeCloseTo(Math.max(0, tool.lift - 0.45) * 0.03);
     controls.update(0.03, now + tool.interval + 1);
-    expect(data.uses).toBe("2");
+    const expected =
+      release || ["spring", "disco"].includes(tool.id) ? "1" : "2";
+    expect(data.uses).toBe(expected);
     send("pointercancel", 5);
     controls.update(0.03, now + 3000);
-    expect(data.uses).toBe("2");
+    expect(data.uses).toBe(expected);
     controls.reset();
     expect(controls.update(0.03, now + 4000).height).toBe(0);
     expect(data.motion).toBe("idle");
   },
 );
-
 test.each(["release", "switch", "reset"])(
   "%s stops a held freeze",
   async (mode) => {
@@ -454,4 +499,242 @@ test("a second fist hit pushes the displaced hero back toward the centre", async
   expect(first.x).toBeGreaterThan(0);
   send("pointerdown", 2);
   expect(controls.update(0.03, now + 30).x).toBeLessThan(first.x);
+});
+test("floor charges survive switching, detonate after the fuse and clear on reset", async () => {
+  const { controls, send, data } = await setupGesture();
+  const grenade = items.find((t) => t.id === "grenade")!;
+  controls.select(grenade);
+  send("pointerdown", 0, 20, 20);
+  send("pointerdown", 1, 25, 270);
+  expect(controls.charges).toHaveLength(0);
+  send("pointerdown", 2, 430, 259);
+  expect(controls.charges).toHaveLength(1);
+  const { deadline, point } = controls.charges[0]!;
+  expect(point.y).toBeCloseTo(0);
+  controls.select(items[0]);
+  expect(controls.update(0.03, deadline - 1).height).toBe(0);
+  expect(controls.update(0.03, deadline).height).toBeGreaterThan(0);
+  expect(data.motion).toBe("blast");
+  expect(controls.blasts).toEqual([point]);
+  controls.reset();
+  controls.select(grenade);
+  send("pointerdown", 3);
+  controls.update(0.01, performance.now() + 1000);
+  expect(controls.charges).toHaveLength(2);
+  controls.reset();
+  controls.update(0.01, deadline + 5000);
+  expect(controls.blasts).toHaveLength(0);
+  expect(data.motion).toBe("idle");
+});
+
+test("charges are bounded and a nearby blast releases a grab", async () => {
+  const { controls, send, canvas } = await setupGesture();
+  controls.select(items.find((t) => t.id === "grenade"));
+  for (let i = 0; i < 8; i++) {
+    send("pointerdown", i * 2, 275, 260);
+    send("pointerup", i * 2 + 1);
+  }
+  expect(controls.charges).toHaveLength(6);
+  controls.select();
+  send("pointerdown", 30);
+  expect(controls.frozen).toBe(true);
+  const motion = controls.update(0.03, performance.now() + 1800);
+  expect(controls.frozen).toBe(false);
+  expect(motion.x).toBeGreaterThan(0);
+  expect(canvas.releasePointerCapture).toHaveBeenCalled();
+});
+test("a distant blast leaves the hero standing", async () => {
+  const { controls } = await setupGesture();
+  controls.charges.push({ point: new Vector3(3, 0, 2.7), deadline: 1 });
+  expect(controls.update(0.05, 2).height).toBe(0);
+  expect(controls.blasts).toHaveLength(1);
+});
+
+import { effects } from "../../client/games/antistress/effects.js";
+test("gravity lifts a crate and a shard, throws toward the bird and restores the room", async () => {
+  await RAPIER.init();
+  const physics = createPhysics(),
+    room = createCoop(physics.world);
+  const crate = room.root.getObjectByName("crate")!;
+  const origin = crate.position.clone();
+  const target = new Vector3(1.2, 1, 0);
+  room.lift(origin);
+  room.field(target, true, undefined, undefined);
+  expect(crate.position.x).toBe(1.2);
+  room.field(target, false, undefined, undefined);
+  room.update({ x: 0, height: 0, angle: 0 });
+  expect(room.advanceThrows(0.03, 0, 0)).toBe(0);
+  expect(room.advanceThrows(0.05, 0, 0)).toBe(-5);
+  expect(crate.visible).toBe(false);
+  room.strike(new Vector3(1.47, 0.29, 0), 0.1);
+  room.field(target, false, undefined, target);
+  const piece = room.root.children.at(-1)!;
+  room.lift(piece.position);
+  room.field(target, true, undefined, undefined);
+  room.update({ height: 3, x: 0, angle: 0 });
+  expect(
+    room.root.children.some((o) => o.position.distanceTo(target) < 0.001),
+  ).toBe(true);
+  room.field(target, false, target, undefined);
+  physics.advance(0.05);
+  room.update({ height: 3, x: 0, angle: 0 });
+  room.field(target, false, undefined, target);
+  room.reset();
+  expect(crate.position).toEqual(origin);
+  room.lift(new Vector3(-2.36, 0.55, 0));
+  room.field(new Vector3(-2, 0.35, 0), true, undefined, undefined);
+  room.field(target, false, undefined, undefined);
+  for (let i = 0; i < 32; i++)
+    room.advanceThrows(0.04, -2, 4, new Vector3(0.04, 0, 0));
+  expect(room.broken).toBeGreaterThan(0);
+  room.dispose();
+  physics.dispose();
+});
+
+test("a grenade swipe bounces off a wall and the floor before the fuse expires", async () => {
+  const { controls, send } = await setupGesture();
+  controls.select(items.find((t) => t.id === "grenade"));
+  send("pointerdown", 1);
+  send("pointerup", 30, 660, 190);
+  const now = performance.now();
+  const charge = controls.charges[0]!;
+  for (let i = 1; i <= 21; i++) controls.update(0.05, now + 50 * i);
+  expect(charge.point.y).toBeGreaterThanOrEqual(0);
+  expect(charge.velocity!.x).toBeLessThan(0);
+  controls.update(0.05, now + 1600);
+  expect(controls.blasts).toHaveLength(1);
+});
+
+test("drag tools, hit scenery, retain marks, clear active effects and bound repeated shots", async () => {
+  await RAPIER.init();
+  const { controls, send, canvas, data } = await setupGesture();
+  const physics = createPhysics(),
+    room = createCoop(physics.world);
+  const fx = effects(room, controls, canvas as unknown as HTMLCanvasElement);
+  let now = 1000;
+  vi.stubGlobal("performance", { now: () => now });
+  function advance(ms: number) {
+    now += ms;
+    const motion = controls.update(0.03, now);
+    fx.update(now, motion, tool);
+    return motion;
+  }
+  let tool = items[0]!;
+  function pick(id: string) {
+    now = performance.now();
+    controls.reset();
+    fx.clear();
+    tool = items.find((t) => t.id === id)!;
+    controls.select(tool);
+  }
+  pick("gravity");
+  send("pointerdown", 0, 490, 220);
+  advance(10);
+  expect(data.effects).toContain("beam");
+  send("pointermove", 1, 365, 177);
+  advance(30);
+  send("pointerup", 5, 365, 177);
+  advance(30);
+  const speed = room.advanceThrows(0.02, 0, 0);
+  expect(Math.abs(speed)).toBe(5);
+  controls.knock(speed);
+  expect(data.motion).toBe("impact");
+  expect(advance(50).height).toBeGreaterThan(0);
+  pick("storm");
+  send("pointerdown", 1);
+  send("pointermove", 2, 218, 231);
+  expect(controls.storm!.x).toBeLessThan(-1);
+  send("pointerup", 4, 218, 231);
+  advance(3000);
+  expect(controls.storm).toBeUndefined();
+  pick("love");
+  send("pointerdown", 10, 460, 180);
+  advance(10);
+  expect(data.effects).toContain("love");
+  send("pointermove", 20);
+  send("pointerup", 21);
+  advance(30);
+  expect(data.effects).toContain("love");
+  advance(300);
+  expect(controls.charmed).toBe(true);
+  send("pointermove", 22, 440, 180);
+  expect(controls.aim.x).toBeGreaterThan(0);
+  pick("disco");
+  send("pointerdown", 0);
+  send("pointerup", 1);
+  send("pointerdown", 2);
+  expect(controls.dancing).toBe(false);
+  pick("melon");
+  send("pointerdown", 1);
+  send("pointerup", 2, 260, 265);
+  advance(10);
+  advance(410);
+  expect(data.effects).toContain("slice");
+  pick("slipper");
+  send("pointerdown", 1);
+  send("pointerup", 2, 250, 190);
+  advance(250);
+  advance(440);
+  expect(data.effects).toContain("slipper");
+  pick("bolt");
+  send("pointerdown", 1, 351, 45);
+  advance(50);
+  expect(data.effects).toContain("bolt");
+  pick("pistol");
+  send("pointerdown", 1, 245, 190);
+  for (let i = 0; i < 42; i++) {
+    send("pointermove", 2, 490, 230);
+    advance(180);
+  }
+  expect(data.effects).toContain("scorch");
+  pick("egg");
+  for (let i = 0; i < 18; i++) {
+    send("pointerdown", 1, 220, 210);
+    send("pointerup", 2, 220, 210);
+  }
+  advance(280);
+  expect(controls.puddles).toHaveLength(5);
+  expect(data.effects).toContain("yolk");
+  advance(1200);
+  expect(data.effects).toBe("yolk");
+  fx.dispose();
+  room.dispose();
+  physics.dispose();
+});
+
+test("a projectile interrupts a grab, distant wind misses, and a full grenade rack cannot be swiped after detonation", async () => {
+  const { controls, send, data } = await setupGesture();
+  const select = (id: string) =>
+    controls.select(items.find((t) => t.id === id));
+  select("egg");
+  send("pointerdown", 0);
+  send("pointerup", 1);
+  controls.select();
+  send("pointerdown", 2);
+  controls.update(0.03, performance.now() + 250);
+  expect(data.motion).toBe("egg");
+  controls.reset();
+  select("storm");
+  send("pointerdown", 0, 188, 188);
+  send("pointerup", 1, 188, 188);
+  expect(controls.storm!.x).toBeLessThan(-2.6);
+  const now = performance.now();
+  expect(controls.update(0.03, now + 100).height).toBe(0);
+  expect(controls.update(0.03, now + 2600).height).toBe(0);
+  select("grenade");
+  for (let i = 0; i < 6; i++) {
+    send("pointerdown", i);
+    if (i < 5) send("pointerup", i);
+  }
+  controls.update(0.03, performance.now() + 1600);
+  send("pointerup", 20, 490, 220);
+  expect(controls.charges).toHaveLength(0);
+  controls.reset();
+  select("egg");
+  send("pointerdown", 1);
+  send("pointerup", 2);
+  select("bat");
+  send("pointerdown", 3, 475, 220);
+  send("pointerup", 4, 427, 220);
+  expect(controls.shots.map((s) => s.dir)).toEqual([1, -1]);
 });

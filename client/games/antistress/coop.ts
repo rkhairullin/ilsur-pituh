@@ -167,7 +167,23 @@ export function createCoop(world: RAPIER.World) {
       debris.push({ mesh, body });
     }
   }
+  let held: (typeof targets)[number] | undefined;
+  let fragment: (typeof debris)[number] | undefined;
+  const airborne: {
+    object: (typeof targets)[number];
+    vx: number;
+    vy: number;
+  }[] = [];
+  const homes = targets.map((t) => t.group.position.clone());
+  function available(t: (typeof targets)[number]) {
+    return (
+      t.group.visible && t !== held && !airborne.some((f) => f.object === t)
+    );
+  }
   function reset() {
+    held = fragment = undefined;
+    airborne.length = 0;
+    targets.forEach((t, i) => t.group.position.copy(homes[i]!));
     for (const { body, mesh } of debris) {
       world.removeRigidBody(body);
       root.remove(mesh);
@@ -178,6 +194,100 @@ export function createCoop(world: RAPIER.World) {
   return {
     root,
     reset,
+    strike(p: T.Vector3, radius: number) {
+      const touch = new T.Vector2(p.x, p.y);
+      for (const t of targets)
+        if (available(t) && t.bounds.distanceToPoint(touch) < radius)
+          shatter(t);
+    },
+    lift(p: T.Vector3) {
+      const touch = new T.Vector2(p.x, p.y);
+      held = targets.find(
+        (t) =>
+          available(t) &&
+          t.kind !== "wall" &&
+          t.bounds.distanceToPoint(touch) < 0.23,
+      );
+      if (!held)
+        fragment = debris.find(
+          (d) =>
+            Math.hypot(d.mesh.position.x - p.x, d.mesh.position.y - p.y) < 0.55,
+        );
+    },
+    advanceThrows(dt: number, heroX: number, height: number, pad?: T.Vector3) {
+      let hit = 0;
+      for (const flight of [...airborne]) {
+        const g = flight.object.group;
+        const p = g.position;
+        flight.vy -= 15 * dt;
+        p.x += flight.vx * dt;
+        p.y += flight.vy * dt;
+        const strike =
+          Math.abs(p.x - heroX) < 0.87 && Math.abs(p.y - height - 1.3) < 1.26;
+        if (strike) hit = flight.vx;
+        if (pad && Math.abs(p.x - pad.x) < 0.95 && p.y < 0.54 && flight.vy < 0)
+          flight.vy = 8;
+        else if (strike || p.y < 0.24 || Math.abs(p.x) > 3.08) {
+          shatter(flight.object);
+          airborne.splice(airborne.indexOf(flight), 1);
+        }
+      }
+      return hit;
+    },
+    field(
+      aim: T.Vector3,
+      dragging: boolean,
+      storm: T.Vector3 | undefined,
+      pad: T.Vector3 | undefined,
+    ) {
+      if (held) {
+        if (dragging) held.group.position.set(aim.x, aim.y, 0.55);
+        else {
+          const p = held.group.position;
+          airborne.push({ object: held, vx: p.x > 0 ? -5 : 5, vy: 3 });
+          held = undefined;
+        }
+      }
+      if (fragment) {
+        if (dragging) {
+          fragment.body.setTranslation(aim, true);
+          fragment.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        } else {
+          fragment.body.setLinvel({ x: -aim.x * 2, y: 4, z: 0 }, true);
+          fragment = undefined;
+        }
+      }
+      for (const { mesh, body } of debris) {
+        const p = mesh.position;
+        if (storm && Math.abs(storm.x - p.x) < 2.3)
+          body.setLinvel(
+            {
+              x: (storm.x - p.x) * 4 - p.z * 6,
+              y: 4 - p.y,
+              z: (p.x - storm.x) * 6 - p.z * 3,
+            },
+            true,
+          );
+        else if (
+          pad &&
+          Math.abs(p.x - pad.x) < 0.95 &&
+          Math.abs(p.z) < 0.9 &&
+          p.y < 0.36
+        )
+          body.setLinvel({ x: 1, y: 6, z: 0 }, true);
+      }
+    },
+    explode(point: T.Vector3) {
+      const local = root.worldToLocal(point.clone());
+      const centre = new T.Vector2(local.x, 0);
+      for (const t of targets) {
+        if (
+          available(t) &&
+          Math.hypot(t.bounds.distanceToPoint(centre), local.z) < 2.25
+        )
+          shatter(t);
+      }
+    },
     get broken() {
       return debris.length / 8;
     },
@@ -186,7 +296,7 @@ export function createCoop(world: RAPIER.World) {
       const centre = height + 1.24 - 0.32 * Math.sin(angle) ** 2;
       const point = new T.Vector2();
       for (const t of targets) {
-        if (!t.group.visible) continue;
+        if (!available(t)) continue;
         if (t.kind === "egg" && t.group.position.y > 1 && !bale.visible) {
           shatter(t);
           continue;
