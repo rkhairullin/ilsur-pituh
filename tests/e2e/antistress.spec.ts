@@ -532,7 +532,7 @@ test("antistress: dismiss menu without firing and restore keyboard focus", async
   await expect(menu).toBeHidden();
   await toggle.tap();
   await expect(menu).toBeVisible();
-  await page.touchscreen.tap(350, 190);
+  await page.touchscreen.tap(395, 190);
   await expect(menu).toBeHidden();
   await expect(canvas).toHaveAttribute("data-uses", "0");
   await toggle.focus();
@@ -542,7 +542,7 @@ test("antistress: dismiss menu without firing and restore keyboard focus", async
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(toggle).toBeFocused();
-  await page.touchscreen.tap(350, 190);
+  await page.touchscreen.tap(395, 190);
   await expect(canvas).not.toHaveAttribute("data-uses", "0");
 });
 test("antistress: rainbow pages and touch", async ({ page }) => {
