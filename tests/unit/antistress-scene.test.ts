@@ -35,7 +35,7 @@ vi.mock("three", async (importOriginal) => ({
 }));
 afterEach(() => vi.unstubAllGlobals());
 
-// Loading the skinned mesh twice and raycasting all 15 tools takes longer with V8 coverage on CI.
+// V8 coverage took 76 seconds to raycast and render all 189 tools on the skinned mesh.
 test("one scene per visible page and no handlers after exit", async () => {
   const browser = Object.assign(new EventTarget(), { performance });
   const button = Object.assign(new EventTarget(), { disabled: true });
@@ -47,7 +47,11 @@ test("one scene per visible page and no handlers after exit", async () => {
     hasPointerCapture: () => false,
     setPointerCapture: vi.fn(),
   });
-  const panel = { insertBefore: vi.fn(), replaceChildren: vi.fn() };
+  const panel = {
+    classList: { toggle: vi.fn() },
+    insertBefore: vi.fn(),
+    replaceChildren: vi.fn(),
+  };
   const status = { hidden: false };
   const observe = vi.fn(),
     disconnect = vi.fn(),
@@ -80,6 +84,7 @@ test("one scene per visible page and no handlers after exit", async () => {
         offsetWidth: 100,
         offsetHeight: 30,
         getContext: () => ({
+          fillText: vi.fn(),
           beginPath: vi.fn(),
           ellipse: vi.fn(),
           fill: vi.fn(),
@@ -275,7 +280,7 @@ test("one scene per visible page and no handlers after exit", async () => {
   show();
   await vi.waitFor(() => expect(status.hidden).toBe(false));
   expect(button.disabled).toBe(true);
-}, 20000);
+}, 150000);
 
 test("GLB rig tracks input, blinks, reaches the floor and recovers", async () => {
   const mesh = (await loadHero()).scene.getObjectByName("Ilsur") as SkinnedMesh;
@@ -673,10 +678,15 @@ test("a grenade swipe bounces off a wall and the floor before the fuse expires",
 // Repeated raycasts against the skinned mesh can exceed 5s under V8 coverage on CI.
 test("drag tools, hit scenery, retain marks, clear active effects and bound repeated shots", async () => {
   await RAPIER.init();
-  const { controls, send, canvas, data } = await setupGesture();
+  const { controls, send, canvas, data, mesh } = await setupGesture();
   const physics = createPhysics(),
     room = createCoop(physics.world);
-  const fx = effects(room, controls, canvas as unknown as HTMLCanvasElement);
+  const fx = effects(
+    room,
+    controls,
+    canvas as unknown as HTMLCanvasElement,
+    mesh,
+  );
   let now = 1000;
   vi.stubGlobal("performance", { now: () => now });
   function advance(ms: number) {
@@ -935,4 +945,70 @@ test.each([
   expect(controls.activeSounds(now + 10000)).toEqual([]);
   controls.reset();
   expect(controls.activeSounds(now)).toEqual([]);
+});
+
+test.each(["kamaz", "ufo", "giant", "mini", "portal", "nitrogen", "clone"])(
+  "%s applies on contact and wears off",
+  async (id) => {
+    const { controls, send, data, mesh } = await setupGesture();
+    const tool = items.find((t) => t.id === id)!;
+    controls.select(tool);
+    send("pointerdown", 1);
+    send("pointerup", 2);
+    const now = performance.now() + 530;
+    let motion = controls.update(0.03, now);
+    expect(data.motion).toBe(id);
+    if (id === "kamaz") expect(motion.x).toBeGreaterThan(0.3);
+    if (id === "portal") expect(motion.x).toBeLessThan(-1);
+    if (id === "nitrogen") expect(controls.icy).toBe(true);
+    if (id === "giant") expect(mesh.scale.x).toBeGreaterThan(1);
+    if (id === "mini") expect(mesh.scale.x).toBeLessThan(1);
+    for (let i = 1; i < 120; i++) {
+      motion = controls.update(0.05, now + 50 * i);
+      if (id === "ufo" && i === 18) expect(motion.height).toBeGreaterThan(1.4);
+    }
+    expect(controls.icy).toBe(false);
+    expect(mesh.scale.x).toBe(1);
+    expect(motion.height).toBe(0);
+    expect(data.motion).toBe("idle");
+  },
+);
+
+test("reverse fire, distant impacts and a truck moving to the left", async () => {
+  await RAPIER.init();
+  const { controls, send, canvas, data, mesh } = await setupGesture();
+  const physics = createPhysics(),
+    room = createCoop(physics.world);
+  const fx = effects(
+    room,
+    controls,
+    canvas as unknown as HTMLCanvasElement,
+    mesh,
+  );
+  const now = performance.now();
+  const motion = controls.update(0, now);
+  controls.blasts.push(new Vector3(6, 0, 0));
+  fx.update(now, motion);
+  expect(data.effects).toContain("scorch");
+  expect(data.effects).not.toContain("feather");
+  fx.clear();
+  for (const id of ["shotgun", "kamaz"]) {
+    const tool = items.find((t) => t.id === id)!;
+    controls.select(tool);
+    send("pointerdown", 0, 505, 190);
+    send("pointerup", 1, 505, 190);
+    const shot = controls.shots[0]!;
+    expect(shot.hero).toBe(false);
+    shot.dir = -1;
+    fx.update(now, controls.update(0, now), tool);
+    expect(data.effects).toContain(id);
+    const end = shot.at + 1;
+    fx.update(end, controls.update(0.03, end), tool);
+    expect(data.motion).toBe("idle");
+    expect(data.effects).toContain(id === "kamaz" ? "tread" : "shell");
+    fx.clear();
+  }
+  fx.dispose();
+  room.dispose();
+  physics.world.free();
 });

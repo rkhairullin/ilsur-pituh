@@ -1,3 +1,4 @@
+import { groups, type Category } from "./arsenal.js";
 import { play, sustain } from "./sounds.js";
 import { items, type Item } from "./items.js";
 
@@ -130,7 +131,7 @@ export function hud(
       select(items.find((i) => stars.has(i.id))!);
     else refresh(true);
   });
-  let rainbow = false,
+  let category: Category | undefined,
     page = 0;
   const more = document.createElement("button");
   more.title = "Следующая страница";
@@ -147,18 +148,57 @@ export function hud(
   folder.addEventListener(
     "click",
     () => {
-      rainbow = !rainbow;
+      const last = category;
+      category = undefined;
+      filtered = false;
       page = 0;
       select();
+      categories.find((b) => last && b.title === groups[last][0])?.focus();
     },
     { signal },
   );
+  folder.title = "Каталог";
+  folder.setAttribute("aria-label", folder.title);
+  folder.textContent = "↩";
+  const categories = (Object.keys(groups) as Category[]).map((key) => {
+    const [name, icon] = groups[key];
+    const button = document.createElement("button");
+    button.className = "category";
+    button.title = name;
+    button.setAttribute("aria-label", name);
+    button.textContent = icon;
+    const label = document.createElement("small");
+    label.textContent =
+      (
+        {
+          guns: "Стрельба",
+          electric: "Разряды",
+          hands: "Удары",
+          melee: "Ближний бой",
+          bombs: "Взрывы",
+        } as Partial<Record<Category, string>>
+      )[key] ?? name;
+    const count = items.filter((item) => item.category === key).length;
+    button.setAttribute("data-count", String(count));
+    button.append(label);
+    button.addEventListener(
+      "click",
+      () => {
+        category = key;
+        page = 0;
+        select();
+        folder.focus();
+      },
+      { signal },
+    );
+    return button;
+  });
   function refresh(follow = false) {
-    if (follow && !filtered && current) rainbow = current.rainbow;
-    folder.hidden = filtered;
-    folder.title = rainbow ? "Основные" : "Радужные";
-    folder.setAttribute("aria-label", folder.title);
-    folder.textContent = rainbow ? "↩" : "🌈";
+    if (follow && !filtered && current) category = current.category;
+    const root = !category && !filtered;
+    folder.hidden = root;
+    for (const button of categories) button.hidden = !root;
+    panel.classList.toggle("catalog", root);
     star.disabled = !current;
     const favorite = !!current && stars.has(current.id);
     star.textContent = favorite ? "★" : "☆";
@@ -166,11 +206,10 @@ export function hud(
     filter.disabled = !stars.size;
     pressed(filter, filtered);
     const group = items.filter((i) =>
-      filtered ? stars.has(i.id) : i.rainbow === rainbow,
+      filtered ? stars.has(i.id) : i.category === category,
     );
-    const size = filtered ? 14 : 12;
-    const pages =
-      group.length > (filtered ? 15 : 14) ? Math.ceil(group.length / size) : 1;
+    const size = 12;
+    const pages = group.length > 14 ? Math.ceil(group.length / size) : 1;
     if (follow && current)
       page = Math.floor(Math.max(0, group.indexOf(current)) / size);
     page %= pages;
@@ -197,6 +236,7 @@ export function hud(
     .querySelector("nav")!
     .insertBefore(bar, document.querySelector("button"));
   return {
+    categories,
     folder,
     more,
     choose(item?: Item) {
@@ -236,7 +276,8 @@ export function hud(
       last = -Infinity;
       rotate(0);
       page = 0;
-      rainbow = slow = filtered = panel.hidden = false;
+      category = undefined;
+      slow = filtered = panel.hidden = false;
       pressed(speed, false);
       toggle.textContent = "⌄";
       toggle.title = "Скрыть панель";

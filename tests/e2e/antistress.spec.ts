@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 test.use({ viewport: { width: 740, height: 360 }, hasTouch: true });
 test.beforeEach(async ({ page }) => {
@@ -85,6 +85,7 @@ test("antistress: filtered catalog @visual", async ({ page }) => {
     window.requestAnimationFrame = (fn) => request(() => fn(0));
   });
   await page.goto("/antistress/");
+  await page.getByTitle("Ближний бой", { exact: true }).click();
   await page.getByTitle("Сковорода").tap();
   await page.locator("summary").tap();
   await page.getByTitle("В избранное").tap();
@@ -280,8 +281,11 @@ for (const touch of [true, false])
         if (touch) await button.tap();
         else await button.click();
       };
-      await expect(page.locator("section button")).toHaveCount(46);
+      await expect(page.locator("section button:visible")).toHaveCount(15);
+      await page.getByTitle("Приколы", { exact: true }).click();
       await pick("Диско-шар");
+      await page.getByTitle("Каталог").click();
+      await page.getByTitle("Лёд", { exact: true }).click();
       await pick("Заморозка");
       await expect(canvas).toHaveAttribute("data-uses", "0");
       if (touch) await page.touchscreen.tap(350, 190);
@@ -292,6 +296,8 @@ for (const touch of [true, false])
         await page.mouse.up();
       }
       await expect(canvas).toHaveAttribute("data-motion", "ice");
+      await page.getByTitle("Каталог").click();
+      await page.getByTitle("Рукопашные", { exact: true }).click();
       await pick("Кулак");
       await expect(canvas).not.toHaveAttribute("data-motion", "ice");
       await page.locator("summary").click();
@@ -301,6 +307,7 @@ for (const touch of [true, false])
         "true",
       );
       await expect(canvas).toHaveAttribute("data-motion", "idle");
+      await page.getByTitle("Рукопашные", { exact: true }).click();
       await page.getByRole("button", { name: "Кулак" }).focus();
       await page.keyboard.press("Space");
       await expect(page.getByRole("button", { name: "Кулак" })).toHaveAttribute(
@@ -310,10 +317,7 @@ for (const touch of [true, false])
     },
   );
 
-test("antistress: opaque mobile impacts and a delayed floor explosion", async ({
-  page,
-}) => {
-  test.setTimeout(75000);
+async function controlTime(page: Page) {
   // Let the game clock advance independently of software WebGL frame times.
   await page.addInitScript(() => {
     const request = window.requestAnimationFrame.bind(window);
@@ -328,7 +332,15 @@ test("antistress: opaque mobile impacts and a delayed floor explosion", async ({
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       );
     }, ms);
+  return advance;
+}
+test("antistress: opaque mobile impacts and a delayed floor explosion", async ({
+  page,
+}) => {
+  test.setTimeout(75000);
+  const advance = await controlTime(page);
   await page.goto("/antistress/");
+  await page.getByTitle("Ближний бой", { exact: true }).click();
   await page.getByTitle("Сковорода").tap();
   await page.touchscreen.tap(350, 190);
   const canvas = page.locator("canvas");
@@ -337,10 +349,13 @@ test("antistress: opaque mobile impacts and a delayed floor explosion", async ({
   await expect(canvas).toHaveAttribute("data-motion", "pan");
   await page.locator("summary").tap();
   await page.locator("nav > button").tap();
+  await page.getByTitle("Взрывчатка", { exact: true }).click();
   await page.getByTitle("Граната").tap();
   await page.touchscreen.tap(442, 260);
   await expect(canvas).toHaveAttribute("data-effects", /grenade/);
   await expect(page.locator("canvas")).toHaveAttribute("data-motion", "idle");
+  await page.getByTitle("Каталог").click();
+  await page.getByTitle("Рукопашные", { exact: true }).click();
   await page.getByTitle("Кулак").tap();
   await advance(1499);
   await expect(canvas).toHaveAttribute("data-effects", /grenade/);
@@ -348,6 +363,8 @@ test("antistress: opaque mobile impacts and a delayed floor explosion", async ({
   await expect(canvas).toHaveAttribute("data-effects", /flame/);
   await expect(canvas).not.toHaveAttribute("data-effects", /grenade/);
   await expect(page.locator("canvas")).not.toHaveAttribute("data-broken", "0");
+  await page.getByTitle("Каталог").click();
+  await page.getByTitle("Взрывчатка", { exact: true }).click();
   await page.getByTitle("Граната").click();
   await page.mouse.click(442, 260);
   await expect(canvas).toHaveAttribute("data-effects", /grenade/);
@@ -360,8 +377,10 @@ test("antistress: opaque mobile impacts and a delayed floor explosion", async ({
 test("antistress: move the funnel, place a trampoline and switch the disco off", async ({
   page,
 }) => {
+  test.slow();
   await page.goto("/antistress/");
   const canvas = page.locator("canvas");
+  await page.getByTitle("Стихии", { exact: true }).click();
   await page.getByTitle("Торнадо", { exact: true }).tap();
   await page.mouse.move(350, 190);
   await page.mouse.down();
@@ -371,6 +390,7 @@ test("antistress: move the funnel, place a trampoline and switch the disco off",
   await page.mouse.up();
   await page.locator("summary").tap();
   await page.locator("nav > button").tap();
+  await page.getByTitle("Приколы", { exact: true }).click();
   await page.getByTitle("Батут").tap();
   await page.touchscreen.tap(350, 254);
   await expect(canvas).toHaveAttribute("data-motion", "spring");
@@ -386,6 +406,7 @@ test("antistress: aim before launching a watermelon and clear marks", async ({
 }) => {
   await page.goto("/antistress/");
   const canvas = page.locator("canvas");
+  await page.getByTitle("Еда", { exact: true }).click();
   await page.getByTitle("Арбуз").click();
   await page.mouse.move(350, 190);
   await page.mouse.down();
@@ -395,6 +416,8 @@ test("antistress: aim before launching a watermelon and clear marks", async ({
   await page.mouse.up();
   await expect(canvas).toHaveAttribute("data-effects", /slice/);
   await expect(canvas).not.toHaveAttribute("data-broken", "0");
+  await page.getByTitle("Каталог").click();
+  await page.getByTitle("Огнестрельные", { exact: true }).click();
   await page.getByTitle("Пистолет").tap();
   await expect(canvas).toHaveAttribute("data-effects", /slice/);
   await page.locator("summary").tap();
@@ -413,6 +436,9 @@ for (const [name, id] of [
       window.requestAnimationFrame = (fn) => request(() => fn(1000));
     });
     await page.goto("/antistress/");
+    await page
+      .getByTitle(id === "bolt" ? "Электричество" : "Стихии", { exact: true })
+      .tap();
     await page.getByTitle(name, { exact: true }).tap();
     await page.touchscreen.tap(350, 190);
     await expect(page.locator("canvas")).toHaveAttribute(
@@ -435,13 +461,14 @@ test("antistress: catalog favorites, controls and coins", async ({ page }) => {
   await expect(reset).toBeEnabled();
   await expect(button("Только избранное")).toBeDisabled();
   await toggle.tap();
+  await page.getByTitle("Ближний бой", { exact: true }).click();
   await button("Сковорода").tap();
   await toggle.tap();
   await page.getByLabel("Показывать подсказки").tap();
   await expect(page.locator("aside img")).toHaveJSProperty("naturalWidth", 96);
   await button("В избранное").tap();
   await button("Только избранное").tap();
-  await expect(page.locator("section button:visible")).toHaveCount(2);
+  await expect(page.locator("section button:visible")).toHaveCount(3);
   await button("Скрыть панель").tap();
   await expect(page.locator("section")).toBeHidden();
   await button("Показать панель").tap();
@@ -469,7 +496,7 @@ test("antistress: catalog favorites, controls and coins", async ({ page }) => {
   await expect(score).toHaveText("🪙 1 ×0");
   await button("В избранное").tap();
   await expect(button("Только избранное")).toBeDisabled();
-  await expect(page.locator("section button:visible")).toHaveCount(16);
+  await expect(page.locator("section button:visible")).toHaveCount(15);
   for (const width of [568, 640, 1280]) {
     await page.setViewportSize({ width, height: width === 1280 ? 590 : 320 });
     await expect(reset).toBeInViewport({ ratio: 1 });
@@ -491,6 +518,7 @@ for (const portrait of [false, true]) {
       await page.goto("/antistress/");
       const canvas = page.locator("canvas");
       await expect(page.locator("nav > button")).toBeEnabled();
+      await page.getByTitle("Рукопашные", { exact: true }).click();
       await page.getByTitle("Кулак").tap();
       for (const size of [sizes[1]!, sizes[0]!]) {
         // Mobile browsers can finish laying out dynamic viewport units after resize.
@@ -528,6 +556,7 @@ test("antistress: dismiss menu without firing and restore keyboard focus", async
   const menu = page.locator("nav");
   const toggle = page.locator("summary");
   const canvas = page.locator("canvas");
+  await page.getByTitle("Рукопашные", { exact: true }).click();
   await page.getByTitle("Кулак").tap();
   await expect(menu).toBeHidden();
   await toggle.tap();
@@ -546,6 +575,7 @@ test("antistress: dismiss menu without firing and restore keyboard focus", async
   await expect(canvas).not.toHaveAttribute("data-uses", "0");
 });
 test("antistress: rainbow pages and touch", async ({ page }) => {
+  test.slow();
   await page.goto("/antistress/");
   const pick = (name: string) =>
     page.getByRole("button", { name, exact: true });
@@ -558,7 +588,7 @@ test("antistress: rainbow pages and touch", async ({ page }) => {
   for (const width of [568, 740, 1280]) {
     await page.setViewportSize({ width, height: width === 568 ? 320 : 360 });
     await expect(pick("Следующая страница")).toBeInViewport({ ratio: 1 });
-    await expect(pick("Основные")).toBeInViewport({ ratio: 1 });
+    await expect(pick("Каталог")).toBeInViewport({ ratio: 1 });
   }
   await page.setViewportSize({ width: 740, height: 360 });
   await pick("Следующая страница").tap();
@@ -574,22 +604,27 @@ test("antistress: rainbow pages and touch", async ({ page }) => {
   await pick("Следующая страница").press("Enter");
 
   await pick("Баклажан").tap();
-  await pick("Основные").tap();
+  await pick("Каталог").tap();
+  await page.getByTitle("Рукопашные", { exact: true }).click();
   await expect(pick("Кулак")).toBeVisible();
 });
 
 test("antistress: rainbow catalog @visual", async ({ page }) => {
   await page.goto("/antistress/");
   await page.getByTitle("Радужные", { exact: true }).tap();
-  await expect(page.locator("section")).toHaveScreenshot("rainbow.png");
+  await expect(page.locator("section")).toHaveScreenshot("rainbow.png", {
+    timeout: 15000,
+  });
 });
 
 test("antistress: landscape hints", async ({ page }) => {
+  test.slow();
   await page.setViewportSize({ width: 852, height: 393 });
   await page.goto("/antistress/");
   const hint = page.locator("aside");
   const menu = page.locator("summary");
   const setting = page.getByLabel("Показывать подсказки");
+  await page.getByTitle("Ближний бой", { exact: true }).click();
   await page.getByRole("button", { name: "Сковорода" }).tap();
   await expect(hint).toBeHidden();
   await menu.tap();
@@ -609,6 +644,8 @@ test("antistress: landscape hints", async ({ page }) => {
 });
 
 test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
+  test.slow();
+  const advance = await controlTime(page);
   await page.addInitScript(() => {
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (when) {
@@ -621,11 +658,13 @@ test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
   await page.goto("/antistress/");
   const menu = page.locator("summary");
   const sound = page.getByTitle("Звук");
+  await page.getByTitle("Еда", { exact: true }).click();
   await page.getByTitle("Яйцо").tap();
   await menu.tap();
   await expect(sound).toHaveAttribute("aria-pressed", "true");
   await menu.tap();
   await page.touchscreen.tap(350, 190);
+  await advance(250);
   const bubble = page.locator("output");
   await expect(bubble).toBeInViewport({ ratio: 1 });
   await expect(bubble).toHaveText("Мам, это ты?!");
@@ -634,8 +673,10 @@ test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
   await sound.tap();
   await page.locator("nav > button").tap();
   await expect(bubble).toBeHidden();
+  await page.getByTitle("Еда", { exact: true }).click();
   await page.getByTitle("Арбуз").tap();
   await page.touchscreen.tap(350, 190);
+  await advance(400);
   await expect(bubble).toHaveText("Я косточку проглотил!");
   await expect(page.locator("html")).toHaveAttribute("data-tones", "2");
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
@@ -643,6 +684,8 @@ test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
 });
 
 test("antistress: first slap, punch and continuous wind", async ({ page }) => {
+  test.slow();
+  const advance = await controlTime(page);
   await page.addInitScript(() => {
     const stats = { hits: 0, started: 0, stopped: 0 };
     Object.assign(window, { stats });
@@ -673,21 +716,26 @@ test("antistress: first slap, punch and continuous wind", async ({ page }) => {
   await page.touchscreen.tap(350, 190);
   await expect(canvas).toHaveAttribute("data-effects", /hand/);
   expect((await stats()).hits).toBe(1);
+  await page.getByTitle("Рукопашные", { exact: true }).click();
   await page.getByTitle("Кулак").tap();
   await page.touchscreen.tap(350, 190);
   await expect(canvas).toHaveAttribute("data-effects", /fist/);
   expect((await stats()).hits).toBeGreaterThanOrEqual(2);
+  await page.getByTitle("Каталог").click();
+  await page.getByTitle("Стихии", { exact: true }).click();
   await page.getByTitle("Торнадо", { exact: true }).tap();
   await page.touchscreen.tap(350, 190);
   await expect(canvas).toHaveAttribute("data-effects", /storm/);
-  await page.waitForTimeout(800);
+  await advance(800);
   expect(await stats()).toMatchObject({ started: 1, stopped: 0 });
+  await advance(1500);
   await expect(canvas).not.toHaveAttribute("data-effects", /storm/);
   expect(await stats()).toMatchObject({ started: 1, stopped: 1 });
 });
 
 test("antistress: first page projectiles and stream", async ({ page }) => {
   test.slow();
+  const advance = await controlTime(page);
   await page.goto("/antistress/");
   const canvas = page.locator("canvas");
   for (const [name, id] of [
@@ -700,6 +748,7 @@ test("antistress: first page projectiles and stream", async ({ page }) => {
 
     await page.getByTitle(name, { exact: true }).tap();
     await page.touchscreen.tap(350, 190);
+    await advance(425);
     await expect(canvas).toHaveAttribute("data-motion", id);
     await expect(page.locator("output")).toBeVisible();
     if (id === "penis")
@@ -710,6 +759,38 @@ test("antistress: first page projectiles and stream", async ({ page }) => {
       "data-effects",
       new RegExp(id === "poop" ? "mud" : id === "pee" ? "puddle" : id),
     );
+    await page.locator("summary").tap();
+    await page.locator("nav > button").tap();
+    await expect(canvas).toHaveAttribute("data-effects", "");
+  }
+});
+
+test("antistress: catalog @visual", async ({ page }) => {
+  await page.goto("/antistress/");
+  await expect(page.locator(".category")).toHaveCount(14);
+  await expect(page.locator("section")).toHaveScreenshot("catalog.png", {
+    timeout: 15000,
+  });
+});
+test("antistress: nested attacks, return focus and reset", async ({ page }) => {
+  test.slow();
+  const advance = await controlTime(page);
+  await page.goto("/antistress/");
+  const pick = (name: string) => page.getByTitle(name, { exact: true });
+  const canvas = page.locator("canvas");
+  for (const [category, item, effect] of [
+    ["Транспорт", "КамАЗ", /tread/],
+    ["Фантастика", "НЛО", /tractorLight/],
+    ["Фантастика", "Клонирование", /double/],
+  ] as const) {
+    await pick(category).tap();
+    await expect(pick("Каталог")).toBeInViewport({ ratio: 1 });
+    await pick(item).tap();
+    await page.touchscreen.tap(350, 190);
+    await advance(550);
+    await expect(canvas).toHaveAttribute("data-effects", effect);
+    await pick("Каталог").press("Enter");
+    await expect(pick(category)).toBeFocused();
     await page.locator("summary").tap();
     await page.locator("nav > button").tap();
     await expect(canvas).toHaveAttribute("data-effects", "");

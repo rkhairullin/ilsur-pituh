@@ -1,3 +1,4 @@
+import { attacks } from "./arsenal.js";
 // Start/end frequency, duration, waveform and optional echo spacing.
 type Cue = [number, number, number, OscillatorType, number?];
 export const sounds: Record<string, Cue> = {
@@ -66,6 +67,68 @@ const noise: Record<string, number> = {
   bat: 1350,
   closet: 480,
 };
+for (const { id, pitch, interval, category, action } of attacks.values()) {
+  const duration = Math.min(0.82, interval * 0.00064);
+  const echo = interval * 0.000154;
+  let cue: Cue = [pitch, pitch * 0.19, duration, "triangle"];
+  let cutoff = 1450;
+  switch (category) {
+    case "guns":
+      cue = [pitch, 65, duration * 0.52, "square"];
+      cutoff = id === "silencer" ? 480 : 4100;
+      break;
+    case "bombs":
+      cue = [pitch, 26, duration, "sawtooth", echo];
+      cutoff = 450;
+      break;
+    case "electric":
+      cue = [pitch, 105, duration, "sawtooth", 0.036];
+      cutoff = 6200;
+      break;
+    case "fire":
+      cue = [pitch, 81, duration, "sawtooth"];
+      cutoff = 2150;
+      break;
+    case "cold":
+      cue = [pitch, pitch * 1.45, duration, "sine", echo];
+      cutoff = 5300;
+      break;
+    case "space":
+      cue = [
+        pitch,
+        action === "shrink" ? 105 : pitch * 2.4,
+        duration,
+        "sine",
+        echo,
+      ];
+      cutoff = 0;
+      break;
+    case "nature":
+      cutoff = 750;
+      break;
+    case "cars":
+      cue = [pitch, pitch * 1.6, duration, "sawtooth", echo];
+      cutoff = 305;
+      break;
+    case "food":
+      cue = [pitch, pitch * 0.27, duration, "sine", 0.062];
+      cutoff = 2560;
+      break;
+    case "fun":
+      cue = [pitch, pitch * 1.7, duration, "triangle", echo];
+      cutoff = 0;
+      break;
+    case "birds":
+      cue = [pitch, pitch * 1.39, duration, "square", echo];
+      cutoff = 3300;
+      break;
+    case "melee":
+      cue = [pitch, pitch * 0.78, duration, "triangle", 0.032];
+      break;
+  }
+  sounds[id] = cue;
+  noise[id] = cutoff;
+}
 const buffers = new WeakMap<AudioContext, AudioBuffer>();
 function noiseBuffer(audio: AudioContext) {
   let buffer = buffers.get(audio);
@@ -136,6 +199,19 @@ export function play(audio: AudioContext, id: string, output: AudioNode) {
     osc.frequency
       .setValueAtTime(from, t)
       .exponentialRampToValueAtTime(to, t + duration * 0.56);
+    // The second voice separates the copies. The truck loses revs as it passes.
+    if (id === "clone" && delay)
+      osc.frequency.exponentialRampToValueAtTime(from * 0.46, t + duration);
+    if (id === "kamaz")
+      osc.frequency.exponentialRampToValueAtTime(48, t + duration);
+    if (id === "ufo" || id === "ambulance" || id === "crow") {
+      const cycles = id === "ufo" ? 12 : id === "crow" ? 4 : 2;
+      for (let i = 1; i <= cycles; i++)
+        osc.frequency.exponentialRampToValueAtTime(
+          i % 2 ? from : to,
+          t + duration * (0.56 + (0.43 * i) / cycles),
+        );
+    }
     gain.gain
       .setValueAtTime(
         (wave === "sine" ? 0.16 : wave === "triangle" ? 0.12 : 0.05) *
