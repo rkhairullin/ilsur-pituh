@@ -10,6 +10,10 @@ import {
 import type { Spot } from "./gestures.js";
 
 const lines: Record<string, string[]> = {
+  penis: ["Опять первая серия?!", "Ловить уже не надо!"],
+  dildo: ["А гарантия есть?", "Кто включил турборежим?!"],
+  poop: ["Я заказывал шоколад!", "Открывай окно!"],
+  pee: ["Это точно не лимонад!", "Где тут душ?!"],
   egg: ["Мам, это ты?!", "Я просил всмятку!", "Завтрак на мне!"],
   melon: ["Я косточку проглотил!", "А дыня будет?", "Теперь я полосатый!"],
   pan: ["У меня в голове звонок!", "Я ещё сырой!"],
@@ -61,6 +65,8 @@ export function dialogue() {
   };
 }
 const stains: Record<string, string> = {
+  pee: "pee",
+  poop: "poop",
   egg: "egg",
   pan: "egg",
   melon: "melon",
@@ -100,6 +106,8 @@ function stamp(kind: string) {
   } else {
     const color = (
       {
+        poop: "#713519",
+        pee: "#ffbf0c",
         egg: "#fff9e4",
         melon: "#ff3350",
         bare: "#fca98b",
@@ -119,6 +127,11 @@ function stamp(kind: string) {
         a,
       );
       if (i % 2) oval(color, 64 + Math.cos(a) * 58, 63 + Math.sin(a) * 54, 4);
+    }
+    if (kind === "pee" || kind === "poop") {
+      oval(color, 47, 94, 6, 25);
+      oval(color, 81, 93, 4, 16);
+      oval(kind === "pee" ? "#fff08a" : "#b56530", 47, 45, 14, 5, -0.5);
     }
     if (kind === "egg") {
       oval("#ff9700", 66, 58, 26);

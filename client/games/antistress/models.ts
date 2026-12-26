@@ -290,6 +290,79 @@ export function models() {
         }
         break;
 
+      case "hand": {
+        const skin = 0xffc18c;
+        orb(skin, 0, -0.08, 0, 0.85, 0.84, 0.32);
+        for (let i = 0; i < 4; i++) {
+          const x = (i - 1.5) * 0.2,
+            h = [0.62, 0.75, 0.69, 0.51][i]!;
+          orb(skin, x, 0.22 + h * 0.32, 0, 0.2, h, 0.21).rotation.z = -x * 0.52;
+        }
+        orb(skin, -0.45, 0.01, 0.03, 0.26, 0.62, 0.27).rotation.z = 0.78;
+        rod(skin, 0, -0.46, 0, 0.48, 0.32);
+        rod(blue, 0, -0.62, 0, 0.56, 0.17);
+        break;
+      }
+      case "penis":
+        rod(0xffc9ac, 0, 0.05, 0, 0.39, 0.84);
+        orb(0xff928d, 0, 0.47, 0, 0.45, 0.39, 0.45);
+        for (const side of [-1, 1])
+          orb(0xffcfb8, 0.19 * side, -0.37, 0, 0.46, 0.5, 0.45);
+        break;
+      case "dildo":
+        // A single curved tube joins the unequal arms of the original sprite.
+        if (!shapes.has("doubleCurve")) {
+          const path = new T.CatmullRomCurve3([
+            new T.Vector3(-0.2, 0.32, 0.04),
+            new T.Vector3(-0.21, -0.18, 0),
+            new T.Vector3(-0.16, -0.32, 0),
+            new T.Vector3(0, -0.39, 0),
+            new T.Vector3(0.16, -0.32, 0),
+            new T.Vector3(0.22, -0.16, 0),
+            new T.Vector3(0.21, 0.24, 0),
+            new T.Vector3(0.18, 0.58, 0.1),
+          ]);
+          shapes.set(
+            "doubleCurve",
+            new T.TubeGeometry(path, 48, 0.112, 16, false),
+          );
+        }
+        part("doubleCurve", 0xff57ce, 0, 0, 0, 1, 1, 1);
+        orb(0xff82df, -0.2, 0.32, 0.04, 0.235, 0.32, 0.24);
+        orb(0xff82df, 0.18, 0.58, 0.1, 0.255, 0.35, 0.25).rotation.x = 0.28;
+        rod(0xf743ce, 0, -0.49, 0, 0.27, 0.19);
+        orb(0xff73e3, 0, -0.59, 0, 0.59, 0.13, 0.56);
+        break;
+      case "poop":
+        for (let i = 0; i < 3; i++)
+          orb(
+            0x814121,
+            i * 0.04,
+            i * 0.23 - 0.23,
+            0,
+            1 - i * 0.23,
+            0.43,
+            0.78 - i * 0.17,
+          );
+        part("cone", 0x814121, 0.1, 0.43, 0, 0.34, 0.36, 0.34).rotation.z =
+          0.45;
+        for (const side of [-1, 1]) {
+          orb(white, side * 0.16, 0.01, 0.29, 0.2, 0.24, 0.1);
+          orb(dark, side * 0.16, 0.02, 0.35, 0.09, 0.13, 0.06);
+        }
+        break;
+      case "mud":
+        orb(0x763b20, 0, 0, 0, 0.21, 0.19, 0.23);
+        break;
+      case "pee":
+        orb(0xffc408, 0, 0, 0, 0.14, 0.24, 0.14);
+        break;
+      case "stream":
+        rod(0xffd32b, 0, 0, 0, 0.074, 1);
+        break;
+      case "puddle":
+        orb(0xffc21c, 0, 0, 0, 1, 0.035, 0.66);
+        break;
       case "fist":
         orb(red, 0, 0.05, 0, 1.28, 1.15, 1.06);
         for (let i = 0; i < 4; i++)

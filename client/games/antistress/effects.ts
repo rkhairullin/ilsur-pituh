@@ -99,6 +99,23 @@ export function effects(
       start = at - flight(id);
     const end = target.clone();
     end.z += 0.65;
+    if (id === "pee") {
+      const point = (u: number) =>
+        new T.Vector3(6.4, 3.45, 3.7)
+          .lerp(end, u)
+          .addScaledVector(up, 2.4 * u * (1 - u));
+      for (let i = 0; i < 10; i++) {
+        const a = point(i / 10),
+          b = point((i + 1) / 10),
+          d = b.clone().sub(a);
+        animate("stream", a.lerp(b, 0.5), start, tool.interval + 60, (g, t) => {
+          g.quaternion.setFromUnitVectors(up, d.clone().normalize());
+          const width = 0.85 + 0.16 * Math.sin(t * 10 + i);
+          g.scale.set(width, d.length() + 0.035, width);
+        });
+      }
+      return;
+    }
     if (id === "gravity" && !hero) {
       coop.lift(target);
       return;
@@ -121,7 +138,7 @@ export function effects(
       });
       return;
     }
-    if (["bat", "pan", "fist"].includes(id)) {
+    if (["bat", "pan", "fist", "hand"].includes(id)) {
       animate(id, end, start, tool.interval, (g, t) => {
         const k = Math.min(1, t / 0.22);
         g.position.x = end.x - dir * (1 - k) * 1.65;
@@ -136,6 +153,10 @@ export function effects(
     const from = new T.Vector3(-dir * 2.95, id === "melon" ? 0.85 : 1, 2.45);
     animate(id, from, start, flight(id), (g, t) => {
       g.position.lerpVectors(from, end, t);
+      if (id === "penis" || id === "dildo") {
+        g.rotation.x = 0.62 * Math.sin(t * Math.PI * 2);
+        g.rotation.y = dir * 0.8 * Math.sin(t * Math.PI);
+      }
       g.position.y +=
         Math.sin(Math.PI * t) * (id === "melon" && end.y < 0.5 ? 0.16 : 1);
       g.rotation.z =
@@ -155,6 +176,29 @@ export function effects(
       ["pistol", "bat", "pan", "fist", "melon", "bolt", "slipper"].includes(id)
     )
       coop.strike(target, id === "bolt" ? 0.9 : 0.38);
+    if (id === "poop" || id === "pee") {
+      const wet = id === "pee";
+      spray(wet ? "pee" : "mud", p, now, wet ? 5 : 10, 0.7);
+      const pool = mark(
+        wet ? "puddle" : "mud",
+        new T.Vector3(p.x, 0.035, 0.54),
+        1,
+      );
+      if (!wet) pool.scale.set(4, 0.32, 3);
+      return;
+    }
+    if (id === "penis" || id === "dildo") {
+      spray("star", p, now, 4, 0.54);
+      animate(id, p, now, 760, (g, t) => {
+        g.position.x = p.x - dir * t * 1.24;
+        g.position.y =
+          p.y * (1 - t) + Math.abs(Math.sin(t * Math.PI * 2)) * (1 - t);
+        g.rotation.z = dir * (6 + t * 9);
+        g.rotation.x = t * 4;
+        g.scale.setScalar(1 - t * t);
+      });
+      return;
+    }
     if (tool.hint) {
       const rain = ["bananas", "shower", "apocalypse"].includes(id);
       const hearts = ["kiss", "ring", "match", "dream", "apocalypse"].includes(
@@ -408,6 +452,7 @@ export function effects(
       .join(" ")
       .trim();
     canvas.dataset.party = String(dancing);
+    return moving.some((entry) => entry.model.name === "stream");
   }
   function clear() {
     layer.clear();
