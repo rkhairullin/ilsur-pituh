@@ -297,3 +297,92 @@ for (const touch of [true, false])
       );
     },
   );
+
+test("antistress: opaque mobile impacts and a delayed floor explosion", async ({
+  page,
+}) => {
+  await page.goto("/antistress/");
+  await page.getByTitle("Сковорода").tap();
+  await page.touchscreen.tap(350, 190);
+  const canvas = page.locator("canvas");
+  await expect(canvas).toHaveAttribute("data-effects", /pan/);
+  await page.getByRole("button", { name: "Сбросить сцену" }).tap();
+  await page.getByTitle("Граната").tap();
+  await page.touchscreen.tap(442, 260);
+  await expect(canvas).toHaveAttribute("data-effects", /grenade/);
+  await expect(page.locator("canvas")).toHaveAttribute("data-motion", "idle");
+  await page.getByTitle("Кулак").tap();
+  await expect(canvas).toHaveAttribute("data-effects", /flame|scorch/);
+  await expect(canvas).not.toHaveAttribute("data-effects", /grenade/);
+  await expect(page.locator("canvas")).not.toHaveAttribute("data-broken", "0");
+  await page.getByTitle("Граната").click();
+  await page.mouse.click(442, 260);
+  await expect(canvas).toHaveAttribute("data-effects", /grenade/);
+  await page.getByRole("button", { name: "Сбросить сцену" }).click();
+  await expect(canvas).toHaveAttribute("data-effects", "");
+  await expect(page.locator("canvas")).toHaveAttribute("data-broken", "0");
+});
+
+test("antistress: move the funnel, place a trampoline and switch the disco off", async ({
+  page,
+}) => {
+  await page.goto("/antistress/");
+  const canvas = page.locator("canvas");
+  await page.getByTitle("Торнадо").tap();
+  await page.mouse.move(350, 190);
+  await page.mouse.down();
+  await page.mouse.move(492, 236);
+  await expect(canvas).toHaveAttribute("data-effects", /storm/);
+  await expect(canvas).not.toHaveAttribute("data-broken", "0");
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Сбросить сцену" }).tap();
+  await page.getByTitle("Батут").tap();
+  await page.touchscreen.tap(350, 254);
+  await expect(canvas).toHaveAttribute("data-motion", "spring");
+  await page.getByTitle("Диско-шар").tap();
+  await page.touchscreen.tap(350, 190);
+  await expect(canvas).toHaveAttribute("data-party", "true");
+  await expect(canvas).toHaveAttribute("data-effects", /spring/);
+  await page.touchscreen.tap(350, 190);
+  await expect(canvas).toHaveAttribute("data-party", "false");
+});
+test("antistress: aim before launching a watermelon and clear marks", async ({
+  page,
+}) => {
+  await page.goto("/antistress/");
+  const canvas = page.locator("canvas");
+  await page.getByTitle("Арбуз").click();
+  await page.mouse.move(350, 190);
+  await page.mouse.down();
+  await expect(canvas).toHaveAttribute("data-effects", /melon/);
+  await expect(canvas).toHaveAttribute("data-uses", "0");
+  await page.mouse.move(487, 230);
+  await page.mouse.up();
+  await expect(canvas).toHaveAttribute("data-effects", /slice/);
+  await expect(canvas).not.toHaveAttribute("data-broken", "0");
+  await page.getByTitle("Пистолет").tap();
+  await expect(canvas).toHaveAttribute("data-effects", /slice/);
+  await page.getByRole("button", { name: "Сбросить сцену" }).tap();
+  await expect(canvas).toHaveAttribute("data-effects", "");
+});
+
+for (const [name, id] of [
+  ["Торнадо", "storm"],
+  ["Молния", "bolt"],
+] as const) {
+  test("antistress: mobile scale " + id + " @visual", async ({ page }) => {
+    await page.addInitScript(() => {
+      const request = window.requestAnimationFrame.bind(window);
+      Object.defineProperty(performance, "now", { value: () => 1000 });
+      window.requestAnimationFrame = (fn) => request(() => fn(1000));
+    });
+    await page.goto("/antistress/");
+    await page.getByTitle(name).tap();
+    await page.touchscreen.tap(350, 190);
+    await expect(page.locator("canvas")).toHaveAttribute(
+      "data-effects",
+      new RegExp(id),
+    );
+    await expect(page).toHaveScreenshot(id + ".png", { timeout: 12000 });
+  });
+}

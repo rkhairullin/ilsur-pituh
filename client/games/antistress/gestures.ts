@@ -1,6 +1,7 @@
 import type { Item } from "./items.js";
 import {
   MathUtils,
+  Plane,
   Raycaster,
   Vector2,
   Vector3,
@@ -14,6 +15,27 @@ const axis = new Vector3(-right.z, 0, right.x);
 const pivot = new Vector3(0, 1.24, 0);
 type Sample = { x: number; y: number; t: number };
 
+const ground = new Plane(new Vector3(0, 1, 0), 0);
+const origin = new Vector3(-0.45, 0, 0);
+export type Charge = { point: Vector3; deadline: number; velocity?: Vector3 };
+export type Shot = {
+  tool: Item;
+  target: Vector3;
+  hero: boolean;
+  dir: number;
+  at: number;
+};
+const times: Record<string, number> = {
+  slipper: 240,
+  egg: 220,
+  melon: 380,
+  love: 280,
+  bat: 115,
+  pan: 95,
+};
+export function flight(id: string) {
+  return times[id] ?? 0;
+}
 export function gestures(
   canvas: HTMLCanvasElement,
   camera: PerspectiveCamera,
@@ -59,29 +81,89 @@ export function gestures(
     until = 0,
     direction = 1,
     count = 0;
-  function fire(now: number) {
-    const tool = selected!;
-    count++;
-    if (["storm", "disco", "bolt", "love"].includes(tool.id)) direction *= -1;
-    vx = tool.push * direction;
+  const charges: Charge[] = [];
+  const blasts: Vector3[] = [];
+  const placement = new Vector3();
+  const contact = new Vector3();
+  const shots: Shot[] = [];
+  const hits: Shot[] = [];
+  const pending: Shot[] = [];
+  const aim = new Vector3();
+  let onHero = false,
+    startX = 0,
+    startY = 0,
+    drag = 0,
+    pull = false;
+  let spring: Vector3 | undefined;
+  let storm: Vector3 | undefined;
+  let dance = 0,
+    charm = 0,
+    stun = 0,
+    wind = 0,
+    bounce = 0,
+    frozenUntil = 0;
+  const puddles: Vector3[] = [];
+  function impact(shot: Shot, now: number) {
+    hits.push(shot);
+    const { tool, target, dir } = shot;
+    if (tool.id === "egg") {
+      puddles.push(target);
+      if (puddles.length > 5) puddles.shift();
+    }
+    if (!shot.hero && !(tool.id === "bolt" && Math.abs(x - target.x) < 0.95))
+      return;
+    if (press) cancel(new Event("cancel"));
+    if (tool.id === "love") charm = now + 3200;
+    if (tool.id === "bolt")
+      hero.skeleton.getBoneByName("Tail")!.rotation.z = 0.8;
+    if (tool.id === "pan") stun = now + 1200;
+    if (tool.id === "ice") frozenUntil = now + 1500;
+    else frozenUntil = 0;
+    vx = tool.push * dir;
     vy = tool.lift;
-    tilt = -direction * tool.tilt;
+    tilt = -dir * tool.tilt;
     rest = 0;
     kick = 1;
-    next = now + tool.interval;
-    until = now + (tool.id === "ice" ? 1500 : tool.interval);
+    until = now + tool.interval;
     state(tool.id);
-    canvas.dataset.uses = String(count);
   }
-  function stop() {
-    if (heldId !== undefined && canvas.hasPointerCapture(heldId))
-      canvas.releasePointerCapture(heldId);
-    heldId = undefined;
+  function fire(now: number) {
+    const tool = selected!;
+    const id = tool.id;
+    next = now + tool.interval;
+    if (id === "grenade") {
+      if (charges.length >= 6) return;
+      charges.push({ point: placement.clone(), deadline: now + 1500 });
+    } else if (id === "spring") {
+      spring = aim.clone().setY(0).setZ(0);
+      next = Infinity;
+    } else if (id === "storm") {
+      storm = aim.clone().setY(0).setZ(0);
+      wind = now + 2200;
+    } else if (id === "disco") {
+      dance = dance > now ? 0 : now + 8000;
+      next = Infinity;
+    } else {
+      const target = aim.clone();
+      if (onHero) target.copy(hero.localToWorld(contact.clone()).sub(origin));
+      if (onHero) target.set(target.dot(right), target.y, target.dot(axis));
+      if (id === "gravity" && !onHero) next = Infinity;
+      const shot = {
+        tool,
+        target,
+        hero: onHero,
+        dir: direction,
+        at: now + flight(id),
+      };
+      shots.push(shot);
+      if (shot.at === now) impact(shot, now);
+      else pending.push(shot);
+    }
+    canvas.dataset.uses = String(++count);
   }
-  function down(e: PointerEvent) {
-    if (press || heldId !== undefined || e.button !== 0) return;
-    hero.updateMatrixWorld(true);
-    hero.computeBoundingSphere();
+  const wall = new Plane().setFromNormalAndCoplanarPoint(axis, origin);
+  const cursor = new Vector3();
+  function aimAt(e: PointerEvent) {
     ray.setFromCamera(
       new Vector2(
         (2 * e.clientX) / canvas.clientWidth - 1,
@@ -89,17 +171,69 @@ export function gestures(
       ),
       camera,
     );
+    ray.ray.intersectPlane(wall, cursor);
+    cursor.sub(origin);
+    aim.set(cursor.dot(right), cursor.y, 0);
+  }
+  function stop() {
+    if (heldId !== undefined && canvas.hasPointerCapture(heldId))
+      canvas.releasePointerCapture(heldId);
+    heldId = undefined;
+    pull = false;
+  }
+  function down(e: PointerEvent) {
+    if (press || heldId !== undefined || e.button !== 0) return;
+    hero.updateMatrixWorld(true);
+    hero.computeBoundingSphere();
+    aimAt(e);
+    startX = e.clientX;
+    startY = e.clientY;
+    drag = 0;
     const hit = ray.intersectObject(hero, false)[0];
-    if (!hit?.face) return;
-    const index = hero.geometry.attributes.skinIndex!.getX(hit.face.a);
-    part = hero.skeleton.bones[index]!.name.replace(/^Eye[LR]$/, "Head");
-    if (selected) {
+    if (selected?.id === "grenade") {
+      if (hit)
+        placement
+          .copy(origin)
+          .addScaledVector(right, x)
+          .addScaledVector(axis, 1.1);
+      else {
+        if (!ray.ray.intersectPlane(ground, placement)) return;
+        const local = placement.clone().sub(origin);
+        if (
+          Math.abs(local.dot(right)) > 3.35 ||
+          Math.abs(local.dot(axis)) > 2.75
+        )
+          return;
+      }
       heldId = e.pointerId;
       canvas.setPointerCapture(heldId);
-      direction = x > 0 ? -1 : 1;
       fire(performance.now());
       return;
     }
+    if (selected) {
+      if (!hit && (Math.abs(aim.x) > 3.65 || aim.y > 5.2 || aim.y < -1.6))
+        return;
+      onHero = !!hit;
+      if (hit) {
+        contact.copy(hero.worldToLocal(hit.point.clone()));
+        part = hero.skeleton.bones[
+          hero.geometry.attributes.skinIndex!.getX(hit.face!.a)
+        ]!.name.replace(/^Eye[LR]$/, "Head");
+      }
+      aim.clamp(new Vector3(-3.3, 0, 0), new Vector3(3.3, 4.4, 0));
+      heldId = e.pointerId;
+      canvas.setPointerCapture(heldId);
+      direction = x > 0 ? -1 : 1;
+      pull = selected.id === "gravity" && onHero;
+      if (["love", "melon"].includes(selected.id)) next = Infinity;
+      else fire(performance.now());
+      return;
+    }
+    if (!hit?.face) return;
+    contact.copy(hero.worldToLocal(hit.point.clone()));
+    const index = hero.geometry.attributes.skinIndex!.getX(hit.face.a);
+    part = hero.skeleton.bones[index]!.name.replace(/^Eye[LR]$/, "Head");
+    frozenUntil = 0;
     const start = sample(e);
     const depth = -hit.point.clone().applyMatrix4(camera.matrixWorldInverse).z;
     const scale =
@@ -119,6 +253,34 @@ export function gestures(
     state("pressed");
   }
   function move(e: PointerEvent) {
+    if (charm > performance.now() && heldId === undefined) aimAt(e);
+    if (heldId === e.pointerId) {
+      const id = selected!.id;
+      const dx = e.clientX - startX;
+      drag = Math.hypot(dx, e.clientY - startY);
+      if (drag < 8) return;
+      direction = dx < 0 ? -1 : 1;
+      if (["bat", "pan", "fist", "slipper"].includes(id)) {
+        if (onHero) {
+          vx = direction * selected!.push;
+          tilt = -direction * selected!.tilt;
+        }
+        for (const shot of pending)
+          if (shot.tool.id === id) shot.dir = direction;
+        return;
+      }
+      aimAt(e);
+      aim.clamp(new Vector3(-3.3, 0, 0), new Vector3(3.3, 4.5, 0));
+      if (id === "storm" && storm) storm.x = aim.x;
+      if (["egg", "melon", "love", "pistol", "ice", "bolt"].includes(id)) {
+        hero.updateMatrixWorld(true);
+        hero.computeBoundingSphere();
+        const hit = ray.intersectObject(hero, false)[0];
+        onHero = !!hit;
+        if (hit) contact.copy(hero.worldToLocal(hit.point.clone()));
+      }
+      return;
+    }
     if (!press || press.id !== e.pointerId) return;
     const p = sample(e),
       { start, samples, scale } = press;
@@ -137,7 +299,28 @@ export function gestures(
     }
   }
   function up(e: PointerEvent) {
-    if (e.pointerId === heldId) return stop();
+    if (e.pointerId === heldId) {
+      move(e);
+      const id = selected!.id;
+      if (["love", "melon"].includes(id)) fire(performance.now());
+      if (drag >= 8 && id === "grenade" && count > 0) {
+        const bomb = charges.at(-1);
+        if (bomb)
+          bomb.velocity = right
+            .clone()
+            .multiplyScalar(
+              clamp(((e.clientX - startX) * 14) / canvas.clientHeight, -8, 8),
+            )
+            .setY(4);
+      }
+      if (pull) {
+        vx = direction * 5;
+        vy = 3;
+        tilt = -direction * 1.3;
+      }
+      stop();
+      return;
+    }
     if (!press || press.id !== e.pointerId) return;
     move(e);
     const { start, samples, scale, held, swiping } = press;
@@ -201,6 +384,49 @@ export function gestures(
   window.addEventListener("blur", cancel, options);
   window.addEventListener("resize", cancel, options);
   return {
+    charges,
+    blasts,
+    shots,
+    hits,
+    aim,
+    puddles,
+    get spring() {
+      return spring;
+    },
+    get storm() {
+      return storm;
+    },
+    get dancing() {
+      return dance > 0;
+    },
+    get charmed() {
+      return charm > 0;
+    },
+    get stunned() {
+      return stun > 0;
+    },
+    knock(speed: number) {
+      vx = speed;
+      vy = 4;
+      tilt = -Math.sign(speed) * 1.4;
+      rest = 0;
+      state("impact");
+    },
+    get grabbingObject() {
+      return heldId !== undefined && selected!.id === "gravity" && !onHero;
+    },
+    get icy() {
+      return frozenUntil > 0;
+    },
+    get compression() {
+      return bounce;
+    },
+    get aiming() {
+      return (
+        heldId !== undefined &&
+        (selected!.id === "love" || selected!.id === "melon")
+      );
+    },
     select(tool?: Item) {
       cancel(new Event("cancel"));
       lastTap = undefined;
@@ -211,13 +437,23 @@ export function gestures(
     },
     reset() {
       this.select();
+      charges.length =
+        blasts.length =
+        shots.length =
+        hits.length =
+        pending.length =
+        puddles.length =
+          0;
+      spring = storm = undefined;
+      dance = charm = stun = wind = bounce = frozenUntil = 0;
+      hero.scale.setScalar(1);
       press = lastTap = undefined;
       x = y = vx = vy = angle = tilt = rest = kick = 0;
       part = "Body";
       state("idle");
     },
     get frozen() {
-      return !!press || canvas.dataset.motion === "ice";
+      return !!press || frozenUntil > 0;
     },
     get busy() {
       return !!(tilt || angle || y || press);
@@ -225,13 +461,95 @@ export function gestures(
     update(seconds: number, now: number) {
       const dt = Math.min(seconds, 0.05);
       if (heldId !== undefined && now >= next) fire(now);
-      const active = now < until;
-      if (active && selected?.id === "ice")
-        return { x, height: y, right, angle };
-      if (!active && canvas.dataset.motion === "ice") state("recover");
-      if (active && selected?.id === "gravity") vx = -x * 3;
-      if (active && selected?.id === "storm")
-        tilt = 1.52 * Math.sin(now * 0.016);
+      blasts.length = 0;
+      for (const shot of pending.filter((s) => s.at <= now)) {
+        pending.splice(pending.indexOf(shot), 1);
+        impact(shot, now);
+      }
+      for (const bomb of charges) {
+        const v = bomb.velocity;
+        if (!v) continue;
+        v.y -= 15 * dt;
+        bomb.point.addScaledVector(v, dt);
+        const side = bomb.point.clone().sub(origin).dot(right);
+        if (Math.abs(side) > 3) {
+          bomb.point.addScaledVector(right, clamp(side, -3, 3) - side);
+          v.addScaledVector(right, -1.64 * v.dot(right));
+        }
+        if (bomb.point.y < 0) {
+          bomb.point.y = 0;
+          v.y *= -0.44;
+          v.multiplyScalar(0.75);
+        }
+      }
+      while (charges.length && charges[0]!.deadline <= now) {
+        const { point } = charges.shift()!;
+        blasts.push(point);
+        const local = point.clone().sub(origin);
+        const dx = x - local.dot(right);
+        const strength = 1 - Math.hypot(dx, local.dot(axis), y) / 4;
+        if (strength <= 0) continue;
+        if (press) cancel(new Event("cancel"));
+        until = frozenUntil = 0;
+        vx = (dx < 0 ? -1 : 1) * 8 * strength;
+        vy = 10 * strength;
+        tilt = -Math.sign(vx) * 1.6;
+        rest = 0;
+        state("blast");
+      }
+      if (now >= dance) dance = 0;
+      if (now >= stun) stun = 0;
+      if (now >= charm) charm = 0;
+      if (storm && now >= wind) {
+        if (Math.abs(x - storm.x) < 2.6) {
+          vx = x < storm.x ? -6 : 6;
+          vy = 4;
+          tilt = -Math.sign(vx) * 1.45;
+          rest = 0;
+        }
+        storm = undefined;
+      }
+      if (now >= frozenUntil) frozenUntil = 0;
+      bounce = Math.max(0, bounce - dt * 5);
+      const active = now < until || !!dance || !!storm || !!charm || pull;
+      if (frozenUntil && !press) return { x, height: y, right, angle };
+      if (canvas.dataset.motion === "ice") state("recover");
+      hero.scale.y = stun
+        ? 1 - 0.36 * clamp((stun - now - 850) / 350, 0, 1)
+        : 1;
+      if (!press) {
+        if (canvas.dataset.motion === "bolt" && now < until)
+          tilt = Math.sin(now * 0.069) * 0.55;
+        if (dance) {
+          tilt = 0.34 * Math.sin(now * 0.012);
+          vy = 2.4 * Math.cos(now * 0.012);
+          state("disco");
+        }
+        if (charm) {
+          vx = clamp((aim.x - x) * 4, -4, 4);
+          tilt = -vx * 0.12;
+          state("love");
+        }
+        if (storm && Math.abs(x - storm.x) < 2.6) {
+          vx = (storm.x - x) * 5 + Math.sin(now * 0.009) * 4;
+          vy = (1.65 - y) * 4 + Math.cos(now * 0.012) * 2;
+          tilt = 1.52 * Math.sin(now * 0.016);
+          state("storm");
+        }
+        if (pull) {
+          vx = (aim.x - x) * 9;
+          vy = (Math.max(0.65, aim.y - 1) - y) * 9;
+          tilt = 0.35;
+          state("gravity");
+        }
+        if (spring && y < 0.24 && vy <= 0 && Math.abs(x - spring.x) < 1) {
+          vy = 8.5;
+          bounce = 1;
+          tilt = 0.15;
+          rest = 0;
+          state("spring");
+        }
+      }
       if (press) {
         if (!press.swiping && !press.held && now - press.start.t >= 220) {
           press.held = true;
@@ -247,13 +565,20 @@ export function gestures(
         }
         if (y <= 0) {
           y = vy = 0;
-          vx *= Math.exp(-10 * dt);
+          if (
+            puddles.some((p) => Math.abs(p.x - x) < 0.75) &&
+            Math.abs(vx) > 0.15
+          ) {
+            vx *= Math.exp(-dt);
+            tilt = -Math.sign(vx) * 1.42;
+          } else vx *= Math.exp(-10 * dt);
           rest += dt;
           if (rest > (Math.abs(tilt) > 1 ? 0.48 : 0.06)) tilt = 0;
         }
         angle = MathUtils.damp(angle, tilt, tilt ? 12 : 7, dt);
         if (!tilt && Math.abs(angle) < 0.004 && y === 0) {
-          angle = vx = 0;
+          angle = 0;
+          if (!active) vx = 0;
           if (!active && canvas.dataset.motion !== "idle") state("idle");
         }
         kick = Math.max(0, kick - dt * 3.5);

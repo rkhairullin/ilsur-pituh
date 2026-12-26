@@ -1,0 +1,361 @@
+import * as T from "three";
+import { models } from "./models.js";
+import { flight, type gestures, type Shot, type Charge } from "./gestures.js";
+import type { createCoop } from "./coop.js";
+import type { Item } from "./items.js";
+
+const up = new T.Vector3(0, 1, 0);
+const clamp = T.MathUtils.clamp;
+type Controls = ReturnType<typeof gestures>;
+type Motion = ReturnType<Controls["update"]>;
+export function effects(
+  coop: ReturnType<typeof createCoop>,
+  controls: Controls,
+  canvas: HTMLCanvasElement,
+) {
+  const library = models();
+  const layer = new T.Group();
+  coop.root.add(layer);
+  const persistent = new Map<string, T.Group>();
+  const bombs = new Map<Charge, T.Group>();
+  const marks: T.Group[] = [];
+  const moving: {
+    model: T.Group;
+    start: number;
+    life: number;
+    step: (g: T.Group, t: number) => void;
+  }[] = [];
+  const light = new T.PointLight(0xffac30, 0, 9);
+  layer.add(light);
+  function spawn(name: string, p: T.Vector3) {
+    const obj = library.get(name);
+    obj.position.copy(p);
+    layer.add(obj);
+    return obj;
+  }
+  function show(key: string, id: string, p: T.Vector3, visible: boolean) {
+    if (!visible) {
+      persistent.get(key)?.removeFromParent();
+      persistent.delete(key);
+      return;
+    }
+    let obj = persistent.get(key);
+    if (!obj) {
+      obj = spawn(id, p);
+      persistent.set(key, obj);
+    }
+    obj.position.copy(p);
+    return obj;
+  }
+  function mark(id: string, p: T.Vector3, scale: number) {
+    const obj = spawn(id, p);
+    obj.scale.setScalar(scale);
+    marks.push(obj);
+    if (marks.length > 32) marks.shift()!.removeFromParent();
+    return obj;
+  }
+  function animate(
+    name: string,
+    p: T.Vector3,
+    start: number,
+    life: number,
+    step: (g: T.Group, t: number) => void,
+  ) {
+    const model = spawn(name, p);
+    moving.push({ model, start, life, step });
+    if (moving.length > 120) moving.shift()!.model.removeFromParent();
+  }
+  function spray(
+    name: string,
+    p: T.Vector3,
+    now: number,
+    count: number,
+    r = 1,
+  ) {
+    for (let i = 0; i < count; i++) {
+      const a = i * 2.4,
+        dx = Math.sin(a) * r * (1 + (i % 3) * 0.36),
+        dy = (1 + (i % 4) * 0.43) * r;
+      animate(name, p, now, 650 + (i % 4) * 115, (g, t) => {
+        g.position.set(
+          p.x + dx * t,
+          Math.max(0.11, p.y + dy * t * 2 - 4 * t * t),
+          p.z + 0.35 + Math.cos(a) * t,
+        );
+        g.rotation.set(t * 7, a, t * 5 + a);
+        g.scale.setScalar(1 - t * t);
+      });
+    }
+  }
+  function beam(from: T.Vector3, to: T.Vector3, now: number, life: number) {
+    const d = to.clone().sub(from);
+    animate("beam", from.clone().lerp(to, 0.5), now, life, (g, t) => {
+      g.quaternion.setFromUnitVectors(up, d.clone().normalize());
+      g.scale.set(2 - t, d.length(), 2 - t);
+    });
+  }
+  function launch({ tool, target, hero, at, dir }: Shot) {
+    const id = tool.id,
+      start = at - flight(id);
+    const end = target.clone();
+    end.z += 0.65;
+    if (id === "gravity" && !hero) {
+      coop.lift(target);
+      return;
+    }
+    if (["ice", "pistol", "gravity"].includes(id)) {
+      const muzzle = new T.Vector3(2.47, 1.4, 1.62);
+      animate(id, muzzle, start, Math.min(tool.interval, 430), (g, t) => {
+        g.position.x = muzzle.x + 0.22 * Math.sin(Math.PI * t);
+        g.rotation.z =
+          Math.atan2(muzzle.y - end.y, muzzle.x - end.x) - 0.18 * (1 - t);
+      });
+      beam(muzzle, end, start, id === "pistol" ? 110 : 350);
+      return;
+    }
+    if (id === "bolt") {
+      animate(id, new T.Vector3(end.x, 0, 1.32), start, 300, (g, t) => {
+        g.scale.x = 1 + 0.2 * Math.sin(25 * t);
+        g.scale.z = 1;
+        g.rotation.y = t * 0.6;
+      });
+      return;
+    }
+    if (["bat", "pan", "fist"].includes(id)) {
+      animate(id, end, start, tool.interval, (g, t) => {
+        const k = Math.min(1, t / 0.22);
+        g.position.x = end.x - dir * (1 - k) * 1.65;
+        g.position.y = end.y + (1 - k) * 0.62;
+        g.position.z = end.z + 0.45 + t * 0.42;
+        g.rotation.z = dir * ((1 - k) * 1.7 - 0.7 - t * 0.56);
+        g.rotation.y = (1 - k) * 0.66;
+        g.scale.setScalar(1.12 * (1 - Math.max(0, t - 0.68) * 3));
+      });
+      return;
+    }
+    const from = new T.Vector3(-dir * 2.95, id === "melon" ? 0.85 : 1, 2.45);
+    animate(id, from, start, flight(id), (g, t) => {
+      g.position.lerpVectors(from, end, t);
+      g.position.y +=
+        Math.sin(Math.PI * t) * (id === "melon" && end.y < 0.5 ? 0.16 : 1);
+      g.rotation.z =
+        id === "love"
+          ? (dir < 0 ? Math.PI : 0) + 0.35 * Math.cos(Math.PI * t)
+          : dir * t * 6;
+    });
+  }
+  function impact({ tool, target, hero, dir }: Shot, now: number) {
+    const id = tool.id;
+    const p = target.clone();
+    p.z += 0.55;
+    if (
+      !hero &&
+      ["pistol", "bat", "pan", "fist", "melon", "bolt", "slipper"].includes(id)
+    )
+      coop.strike(target, id === "bolt" ? 0.9 : 0.38);
+    switch (id) {
+      case "pistol":
+        spray("shell", new T.Vector3(2.4, 1.4, 1.8), now, 1);
+        if (!hero) {
+          const scar = mark("scorch", target, 0.32);
+          scar.rotation.x = Math.PI / 2;
+          scar.position.z = -2.57;
+        }
+        spray("star", p, now, 3, 0.48);
+        break;
+      case "slipper":
+        animate("slipper", p, now, 780, (g, t) => {
+          const wall = dir * 3.11;
+          g.position.x =
+            t < 0.42
+              ? T.MathUtils.lerp(p.x, wall, t / 0.42)
+              : wall - dir * (t - 0.42) * 3;
+          g.position.y = Math.max(0.22, p.y * (1 - t) + 4 * t * (1 - t));
+          g.rotation.z = t * 12;
+          g.rotation.x = t * 1.45;
+        });
+        mark(
+          "scorch",
+          new T.Vector3(clamp(p.x, -3, 3), 0.03, 0.85),
+          0.75,
+        ).scale.x = 0.44;
+        break;
+      case "egg":
+        mark("yolk", new T.Vector3(p.x, 0.03, 0.33), 1);
+        spray("feather", p, now, 7);
+        break;
+      case "melon":
+        spray("slice", p, now, 13, 1.5);
+        for (let i = 0; i < 4; i++)
+          mark(
+            "slice",
+            new T.Vector3(
+              clamp(p.x + Math.cos(i * 2), -3, 3),
+              0.12,
+              0.42 + i * 0.32,
+            ),
+            0.76,
+          ).rotation.z = i;
+        break;
+      case "love":
+        spray("heart", p, now, 6);
+        break;
+      case "bolt":
+        light.color.setHex(0x63cdff);
+        light.position.copy(p);
+        light.intensity = 16;
+        mark("scorch", new T.Vector3(p.x, 0.03, 0), 1.3);
+        spray("star", p, now, 8);
+        break;
+      case "ice":
+        spray("shard", p, now, 6);
+        break;
+      case "gravity":
+        break;
+      case "pan":
+        spray("star", p, now, 8);
+        break;
+      default:
+        spray("feather", p, now, id === "bat" ? 12 : 6);
+    }
+  }
+  let lastIce = false,
+    previousTime = 0;
+  function update(now: number, motion: Motion, selected?: Item) {
+    const { x, height } = motion;
+    const hero = new T.Vector3(x, height, 0);
+    const { aim, spring, storm, dancing, icy } = controls;
+    light.intensity *= Math.exp(-Math.max(0, now - previousTime) * 0.016);
+    previousTime = now;
+    for (const shot of controls.shots) launch(shot);
+    for (const hit of controls.hits) impact(hit, now);
+    controls.shots.length = controls.hits.length = 0;
+    coop.field(aim, controls.grabbingObject, storm, spring);
+    const muzzle = new T.Vector3(2.47, 1.4, 1.62);
+    const gun = show("tractor", "gravity", muzzle, controls.grabbingObject);
+    const tether = show("rope", "beam", aim, controls.grabbingObject);
+    if (gun && tether) {
+      const d = aim.clone().sub(muzzle);
+      gun.rotation.z = Math.atan2(-d.y, -d.x);
+      tether.position.lerp(muzzle, 0.5);
+      tether.quaternion.setFromUnitVectors(up, d.clone().normalize());
+      tether.scale.y = d.length();
+    }
+    for (const [charge, g] of bombs)
+      if (!controls.charges.includes(charge)) {
+        g.removeFromParent();
+        bombs.delete(charge);
+      }
+    for (const charge of controls.charges) {
+      const local = coop.root.worldToLocal(charge.point.clone());
+      let bomb = bombs.get(charge);
+      if (!bomb) {
+        bomb = spawn("grenade", local);
+        bombs.set(charge, bomb);
+      }
+      bomb.position.copy(local);
+      bomb
+        .getObjectByName("spark")!
+        .scale.setScalar(0.26 + 0.15 * Math.sin(now * 0.03));
+    }
+    for (const blast of controls.blasts) {
+      const p = coop.root.worldToLocal(blast.clone());
+      p.y += 0.53;
+      light.position.copy(p);
+      light.color.setHex(0xff7924);
+      light.intensity = 38;
+      animate("flame", p, now, 690, (g, t) => {
+        g.scale.setScalar(3.75 * Math.sin(Math.PI * Math.sqrt(t)));
+        g.position.y = p.y + t * 1.7;
+      });
+      spray("star", p, now, 18, 2);
+      mark("scorch", new T.Vector3(p.x, 0.024, p.z), 2.4);
+    }
+    const trampoline = show("pad", "spring", spring ?? hero, !!spring);
+    if (trampoline) trampoline.scale.y = 1 - controls.compression * 0.72;
+    const funnel = show("wind", "storm", storm ?? hero, !!storm);
+    if (funnel) {
+      funnel.rotation.y = now * 0.009;
+      coop.strike(funnel.position, 0.99);
+    }
+    const globe = show("party", "disco", new T.Vector3(0, 3.73, 0.64), dancing);
+    if (globe) {
+      globe.rotation.y = now * 0.003;
+      light.position.set(0, 3, 1);
+      light.color.setHSL((now * 0.00048) % 1, 1, 0.5);
+      light.intensity = 24;
+    }
+    const ice = show("freeze", "crystal", hero, icy);
+    if (ice)
+      ice.scale.setScalar(lastIce ? Math.min(1, ice.scale.x + 0.12) : 0.7);
+    if (lastIce && !icy)
+      spray("shard", new T.Vector3(x, height + 1, 1), now, 14);
+    lastIce = icy;
+    for (let i = 0; i < 3; i++) {
+      const a = now * 0.007 + (i * 2 * Math.PI) / 3;
+      const star = show(
+        "dizzy" + i,
+        "star",
+        new T.Vector3(
+          x + 0.79 * Math.cos(a),
+          height + 2.53,
+          0.8 + 0.65 * Math.sin(a),
+        ),
+        controls.stunned,
+      );
+      if (star) star.rotation.z = a;
+    }
+    for (const side of [-1, 1]) {
+      const heart = show(
+        "love" + side,
+        "heart",
+        new T.Vector3(
+          x + side * 0.44,
+          height + 2.8 + 0.1 * Math.sin(now * 0.007),
+          1.15,
+        ),
+        controls.charmed,
+      );
+      if (heart) heart.scale.setScalar(0.64);
+    }
+    const preview = show(
+      "aim",
+      selected?.id ?? "egg",
+      new T.Vector3(aim.x, aim.y, 1.23),
+      controls.aiming,
+    );
+    if (preview) preview.scale.setScalar(0.65);
+    for (let i = moving.length - 1; i >= 0; i--) {
+      const entry = moving[i]!;
+      const t = Math.max(0, (now - entry.start) / entry.life);
+      if (t >= 1) {
+        entry.model.removeFromParent();
+        moving.splice(i, 1);
+      } else entry.step(entry.model, t);
+    }
+    canvas.dataset.effects = [...new Set(layer.children.map((g) => g.name))]
+      .join(" ")
+      .trim();
+    canvas.dataset.party = String(dancing);
+  }
+  function clear() {
+    layer.clear();
+    layer.add(light);
+    light.intensity = 0;
+    lastIce = false;
+    moving.length = marks.length = 0;
+    bombs.clear();
+    persistent.clear();
+    canvas.dataset.effects = "";
+    canvas.dataset.party = "false";
+  }
+  return {
+    update,
+    clear,
+    dispose() {
+      clear();
+      layer.removeFromParent();
+      library.dispose();
+    },
+  };
+}

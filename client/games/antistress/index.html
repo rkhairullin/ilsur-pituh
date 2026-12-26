@@ -125,23 +125,39 @@
         grid-template-columns: repeat(8, 1fr);
       }
     }
-    i {
+    canvas[data-party="true"] + i {
       position: absolute;
+      inset: 0;
+      overflow: hidden;
       pointer-events: none;
-      font: normal clamp(30px, 10vh, 86px) system-ui;
-      filter: drop-shadow(0 3px 4px #10193988);
+      mix-blend-mode: screen;
     }
-    canvas[data-motion="ice"] {
-      filter: hue-rotate(170deg) saturate(0.65);
+    canvas[data-party="true"] + i:before {
+      content: "";
+      position: absolute;
+      inset: -120%;
+      background: repeating-conic-gradient(
+        from 0deg,
+        #ff1e8644 0deg,
+        transparent 12deg,
+        #30fcff55 24deg,
+        transparent 40deg
+      );
+      animation: spin 4s linear infinite;
+    }
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
     }
   </style>
   <canvas aria-label="Антистресс · 3D-сцена"></canvas>
+  <i aria-hidden="true"></i>
   <nav>
     <a href="/" draggable="false">← В меню</a
     ><button disabled>Сбросить сцену</button>
   </nav>
   <p role="status">Загрузка сцены…</p>
-  <i aria-hidden="true"></i>
   <section aria-label="Предметы"></section>
   <script type="module" src="./main.ts"></script>
 </html>
