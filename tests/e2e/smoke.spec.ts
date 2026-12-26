@@ -54,9 +54,11 @@ test("antistress: launch, reset, exit and re-enter", async ({ page }) => {
     form: { nickname: "Проверка игры", password: "browser-test-password" },
   });
   await page.goto("/antistress/");
-  const reset = page.getByRole("button", { name: "Сбросить сцену" });
+  const reset = page.locator("nav > button");
   await expect(reset).toBeEnabled();
+  await page.locator("summary").click();
   await reset.click();
+  await page.locator("summary").click();
   await page.getByRole("link", { name: "В меню" }).click();
   await expect(page).toHaveURL("/");
   await page.goBack();

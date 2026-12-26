@@ -48,6 +48,21 @@ test("one scene per visible page and no handlers after exit", async () => {
   });
   const panel = { insertBefore: vi.fn(), replaceChildren: vi.fn() };
   const status = { hidden: false };
+  const observe = vi.fn(),
+    disconnect = vi.fn(),
+    focus = vi.fn();
+  let resized!: () => void;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        resized = callback;
+      }
+      observe = observe;
+      disconnect = disconnect;
+    },
+  );
+  const menu = { open: false, focus };
   vi.stubGlobal("window", browser);
   vi.stubGlobal("devicePixelRatio", 3);
   vi.stubGlobal("document", {
@@ -60,13 +75,15 @@ test("one scene per visible page and no handlers after exit", async () => {
         classList: { toggle: vi.fn() },
       }),
     querySelector: (name: string) =>
-      name === "section" || name === "nav"
-        ? panel
-        : name === "button"
-          ? button
-          : name === "p"
-            ? status
-            : canvas,
+      name === "summary" || name === "details"
+        ? menu
+        : name === "section" || name === "nav"
+          ? panel
+          : name === "button"
+            ? button
+            : name === "p"
+              ? status
+              : canvas,
   });
   vi.spyOn(GLTFLoader.prototype, "loadAsync").mockImplementation(loadHero);
   await import("../../client/games/antistress/main.js");
@@ -90,6 +107,10 @@ test("one scene per visible page and no handlers after exit", async () => {
       expect(browser.dispatchEvent(event)).toBe(!repeat || key === "Tab");
     }
   }
+  menu.open = true;
+  browser.dispatchEvent(Object.assign(new Event("keydown"), { key: "Escape" }));
+  expect(menu.open).toBe(false);
+  expect(focus).toHaveBeenCalledOnce();
   const show = () => browser.dispatchEvent(new Event("pageshow"));
   const hide = () => browser.dispatchEvent(new Event("pagehide"));
   show();
@@ -99,7 +120,8 @@ test("one scene per visible page and no handlers after exit", async () => {
     show();
     await vi.waitFor(() => expect(button.disabled).toBe(false));
     expect(getEventListeners(button, "click")).toHaveLength(1);
-    expect(getEventListeners(browser, "resize")).toHaveLength(2);
+    expect(getEventListeners(browser, "resize")).toHaveLength(1);
+    expect(observe).toHaveBeenCalledWith(canvas);
     expect(getEventListeners(browser, "pointermove")).toHaveLength(1);
     expect(getEventListeners(browser, "pointerdown")).toHaveLength(1);
     browser.dispatchEvent(
@@ -107,7 +129,20 @@ test("one scene per visible page and no handlers after exit", async () => {
     );
     frame!(performance.now());
     expect(render).toHaveBeenCalledTimes(i * 3 + 1);
-    render.mock.lastCall![1].updateMatrixWorld();
+    const lens = render.mock.lastCall![1] as PerspectiveCamera;
+    for (const [width, height] of [
+      [400, 800],
+      [800, 400],
+    ] as const) {
+      canvas.clientWidth = width;
+      canvas.clientHeight = height;
+      resized();
+      expect(lens.aspect).toBe(width / height);
+      expect(
+        lens.projectionMatrix.elements[5] / lens.projectionMatrix.elements[0],
+      ).toBeCloseTo(width / height);
+    }
+    lens.updateMatrixWorld();
     const tapStart = performance.now();
     for (const type of ["pointerdown", "pointerup"]) {
       canvas.dispatchEvent(
@@ -209,6 +244,7 @@ test("one scene per visible page and no handlers after exit", async () => {
     expect(getEventListeners(browser, "pointerdown")).toHaveLength(0);
     expect(getEventListeners(button, "click")).toHaveLength(0);
     expect(getEventListeners(browser, "resize")).toHaveLength(0);
+    expect(disconnect).toHaveBeenCalledTimes(i + 1);
     expect(dispose).toHaveBeenCalledTimes(i + 1);
   }
   vi.mocked(GLTFLoader.prototype.loadAsync).mockRejectedValueOnce(
