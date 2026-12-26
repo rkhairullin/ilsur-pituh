@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
+// Software WebGL on shared Linux runners can exceed the default 30s.
+test.describe.configure({ timeout: 60000 });
 test.use({ viewport: { width: 740, height: 360 }, hasTouch: true });
 test.beforeEach(async ({ page }) => {
   await page.request.post("/login", {
@@ -271,7 +273,8 @@ for (const touch of [true, false])
     "antistress: item panel " + (touch ? "touch" : "mouse"),
     async ({ page }) => {
       // Software WebGL at desktop resolution can take several seconds per interaction.
-      test.setTimeout(75000);
+      test.setTimeout(135000);
+      const advance = await controlTime(page);
       if (!touch) await page.setViewportSize({ width: 1280, height: 720 });
       await page.goto("/antistress/");
       const canvas = page.locator("canvas");
@@ -292,9 +295,11 @@ for (const touch of [true, false])
       else {
         await page.mouse.move(600, 380);
         await page.mouse.down();
+        await advance(760);
         await expect(canvas).toHaveAttribute("data-uses", /^[2-9]/);
         await page.mouse.up();
       }
+      await advance(400);
       await expect(canvas).toHaveAttribute("data-motion", "ice");
       await page.getByTitle("Каталог").click();
       await page.getByTitle("Рукопашные", { exact: true }).click();
