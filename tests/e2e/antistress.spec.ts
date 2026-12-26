@@ -154,3 +154,49 @@ test("antistress: fast swipe", async ({ page }) => {
     timeout: 8000,
   });
 });
+
+test("antistress: long press cannot select the page or open browser menus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/antistress/");
+  const button = page.getByRole("button");
+  await expect(button).toBeEnabled();
+  for (const surface of [
+    page.locator("body"),
+    page.locator("canvas"),
+    page.getByRole("link"),
+    button,
+  ]) {
+    await expect(surface).toHaveCSS("user-select", "none", { timeout: 1200 });
+    expect(
+      await surface.evaluate((el) =>
+        [
+          "selectstart",
+          "contextmenu",
+          "gesturestart",
+          "gesturechange",
+          "dragstart",
+        ].every(
+          (type) =>
+            !el.dispatchEvent(
+              new Event(type, { cancelable: true, bubbles: true }),
+            ),
+        ),
+      ),
+    ).toBe(true);
+  }
+  await page.mouse.move(185, 415);
+  await page.mouse.down();
+  const canvas = page.locator("canvas");
+  await expect(canvas).toHaveAttribute("data-motion", "grab");
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await page.mouse.up();
+  await expect(canvas).toHaveAttribute("data-motion", "idle");
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe("");
+  await button.tap();
+  await page.getByRole("link").tap();
+  await expect(page).toHaveURL("/");
+});

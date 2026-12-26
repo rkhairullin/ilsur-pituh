@@ -9,6 +9,23 @@ import { createPhysics } from "./physics.js";
 const canvas = document.querySelector("canvas")!;
 const reset = document.querySelector("button")!;
 const status = document.querySelector("p")!;
+// Keep the whole game surface protected, including controls and loading states.
+for (const type of [
+  "contextmenu",
+  "selectstart",
+  "dragstart",
+  "gesturestart",
+  "gesturechange",
+]) {
+  window.addEventListener(type, (event) => event.preventDefault(), {
+    capture: true,
+    passive: false,
+  });
+}
+window.addEventListener("keydown", (event) => {
+  if (event.repeat && (event.key === "Enter" || event.key === " "))
+    event.preventDefault();
+});
 const ready = RAPIER.init();
 
 function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {

@@ -3,10 +3,22 @@
   <meta charset="utf-8" />
   <meta
     name="viewport"
-    content="width=device-width, initial-scale=1, viewport-fit=cover"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
   />
   <title>Ильсур · Антистресс</title>
   <style>
+    * {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html,
+    body {
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+    }
     body {
       margin: 0;
       background: #142042;
@@ -15,7 +27,6 @@
     }
     canvas {
       touch-action: none;
-      -webkit-touch-callout: none;
       display: block;
       width: 100vw;
       height: 100dvh;
@@ -31,6 +42,7 @@
     }
     a,
     button {
+      touch-action: manipulation;
       font: inherit;
       padding: 12px 20px;
       border: 0;
@@ -60,7 +72,10 @@
     }
   </style>
   <canvas aria-label="Антистресс · 3D-сцена"></canvas>
-  <nav><a href="/">← В меню</a><button disabled>Сбросить мяч</button></nav>
+  <nav>
+    <a href="/" draggable="false">← В меню</a
+    ><button disabled>Сбросить мяч</button>
+  </nav>
   <p role="status">Загрузка сцены…</p>
   <script type="module" src="./main.ts"></script>
 </html>
