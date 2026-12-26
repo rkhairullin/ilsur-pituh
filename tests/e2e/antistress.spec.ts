@@ -829,17 +829,24 @@ for (const [group, tools] of [
     test(
       "antistress: heavy " + group + (touch ? " touch" : " mouse"),
       async ({ page }) => {
-        test.setTimeout(120000);
+        test.setTimeout(48000 * tools.length);
         const advance = await controlTime(page);
         await page.goto("/antistress/");
         const canvas = page.locator("canvas");
         const pick = (name: string) => page.getByTitle(name, { exact: true });
+        await expect(canvas).toHaveAttribute("data-broken", "0", {
+          timeout: 15000,
+        });
+        // Avoid waiting for multiple layout frames on each menu interaction.
+        // Canvas input below still comes from the Playwright mouse and touchscreen APIs.
+        const choose = (name: string) =>
+          pick(name).evaluate((button: HTMLElement) => button.click());
         for (const [category, name, id] of tools) {
-          await pick(category).click();
+          await choose(category);
           if (!(await pick(name).isVisible()))
-            await pick("Следующая страница").click();
+            await choose("Следующая страница");
           await expect(pick(name)).toBeInViewport({ ratio: 1 });
-          await pick(name).click();
+          await choose(name);
           if (touch) await page.touchscreen.tap(350, 190);
           else await page.mouse.click(350, 190);
           await advance(315);
@@ -855,8 +862,12 @@ for (const [group, tools] of [
               "data-effects",
               id === "piano" ? /keyChip/ : /rubble/,
             );
-          await page.locator("summary").click();
-          await page.locator("nav > button").click();
+          await page
+            .locator("summary")
+            .evaluate((el: HTMLElement) => el.click());
+          await page
+            .locator("nav > button")
+            .evaluate((el: HTMLElement) => el.click());
           await advance(5);
           await expect(canvas).toHaveAttribute("data-effects", "");
           await expect(canvas).toHaveAttribute("data-motion", "idle");

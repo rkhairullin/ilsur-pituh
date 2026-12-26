@@ -31,6 +31,12 @@ export function checkInput(
         });
         await page.goto("/antistress/");
         await expect(page.locator("nav > button")).toBeEnabled();
+        // Reset is enabled before the renderer has positioned the camera.
+        await expect(page.locator("canvas")).toHaveAttribute(
+          "data-broken",
+          "0",
+          { timeout: 15000 },
+        );
         for (const id of Object.keys(profiles)) {
           const tool = items.find((i) => i.id === id)!;
           await page.evaluate(
