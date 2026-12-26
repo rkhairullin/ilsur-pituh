@@ -18,7 +18,9 @@ type Sample = { x: number; y: number; t: number };
 const ground = new Plane(new Vector3(0, 1, 0), 0);
 const origin = new Vector3(-0.45, 0, 0);
 export type Charge = { point: Vector3; deadline: number; velocity?: Vector3 };
+export type Spot = { part: string; point: Vector3 };
 export type Shot = {
+  spot?: Spot;
   tool: Item;
   target: Vector3;
   hero: boolean;
@@ -43,6 +45,8 @@ export function gestures(
   signal: AbortSignal,
   clock = () => performance.now(),
   reward = () => {},
+  react: (id: string, spot?: Spot) => void = () => {},
+  cue: (id: string) => void = () => {},
 ) {
   const ray = new Raycaster();
   const offset = new Vector3();
@@ -107,6 +111,17 @@ export function gestures(
     bounce = 0,
     frozenUntil = 0;
   const puddles: Vector3[] = [];
+  function spot() {
+    const bone = hero.skeleton.getBoneByName(part)!;
+    return {
+      part,
+      point: bone.worldToLocal(
+        hero
+          .localToWorld(contact.clone())
+          .addScaledVector(ray.ray.direction, -0.095),
+      ),
+    };
+  }
   function impact(shot: Shot, now: number) {
     hits.push(shot);
     const { tool, target, dir } = shot;
@@ -124,6 +139,7 @@ export function gestures(
       return;
     if (press) cancel(new Event("cancel"));
     reward();
+    react(id, shot.spot);
     if (id === "party" || id === "mic")
       dance = now + (id === "party" ? 5200 : 1800);
     if (id === "vortex") {
@@ -172,6 +188,7 @@ export function gestures(
       if (id === "gravity" && !onHero) next = Infinity;
       const shot = {
         tool,
+        spot: onHero ? spot() : undefined,
         target,
         hero: onHero,
         dir: direction,
@@ -181,6 +198,8 @@ export function gestures(
       if (shot.at === now) impact(shot, now);
       else pending.push(shot);
     }
+    cue(id);
+    if (id === "disco" && dance) react(id);
     canvas.dataset.uses = String(++count);
   }
   const wall = new Plane().setFromNormalAndCoplanarPoint(axis, origin);
@@ -299,7 +318,12 @@ export function gestures(
         hero.computeBoundingSphere();
         const hit = ray.intersectObject(hero, false)[0];
         onHero = !!hit;
-        if (hit) contact.copy(hero.worldToLocal(hit.point.clone()));
+        if (hit?.face) {
+          contact.copy(hero.worldToLocal(hit.point.clone()));
+          part = hero.skeleton.bones[
+            hero.geometry.attributes.skinIndex!.getX(hit.face.a)
+          ]!.name.replace(/^Eye[LR]$/, "Head");
+        }
       }
       return;
     }
@@ -380,6 +404,8 @@ export function gestures(
       tilt = -dir * (double ? 1.5 : 0.24);
       state(double ? "double" : "tap");
     }
+    cue("hand");
+    react("hand", spot());
     reward();
     kick = 1;
     rest = 0;
@@ -413,6 +439,15 @@ export function gestures(
     hits,
     aim,
     puddles,
+    get dodge() {
+      return (
+        pending.find(
+          (s) =>
+            s.hero &&
+            ["melon", "egg", "bat", "pan", "slipper"].includes(s.tool.id),
+        )?.dir ?? 0
+      );
+    },
     get spring() {
       return spring;
     },
@@ -434,6 +469,8 @@ export function gestures(
       tilt = -Math.sign(speed) * 1.4;
       rest = 0;
       reward();
+      cue("hand");
+      react("impact");
       state("impact");
     },
     get grabbingObject() {
@@ -509,6 +546,7 @@ export function gestures(
       }
       while (charges.length && charges[0]!.deadline <= now) {
         const { point } = charges.shift()!;
+        cue("blast");
         blasts.push(point);
         const local = point.clone().sub(origin);
         const dx = x - local.dot(right);
@@ -521,6 +559,7 @@ export function gestures(
         tilt = -Math.sign(vx) * 1.6;
         rest = 0;
         reward();
+        react("blast");
         state("blast");
       }
       if (now >= dance) dance = 0;
@@ -566,6 +605,7 @@ export function gestures(
           vx = (storm.x - x) * 5 + Math.sin(now * 0.009) * 4;
           vy = (1.65 - y) * 4 + Math.cos(now * 0.012) * 2;
           tilt = 1.52 * Math.sin(now * 0.016);
+          if (canvas.dataset.motion !== "storm") react("storm");
           state("storm");
         }
         if (pull) {
@@ -579,6 +619,8 @@ export function gestures(
           bounce = 1;
           tilt = 0.15;
           rest = 0;
+          cue("spring");
+          react("spring");
           state("spring");
         }
       }
@@ -615,7 +657,7 @@ export function gestures(
         }
         kick = Math.max(0, kick - dt * 3.5);
         const joint = hero.skeleton.getBoneByName(part)!;
-        joint.rotation.z = -Math.sign(tilt) * kick * 0.42;
+        if (kick) joint.rotation.z = -Math.sign(tilt) * kick * 0.42;
       }
       // Leave space for the head as the bird turns onto its side.
       const limit = 2 - 0.8 * Math.abs(Math.sin(angle));

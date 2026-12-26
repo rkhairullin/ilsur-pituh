@@ -312,6 +312,31 @@
         padding: 10px 6px;
       }
     }
+    output {
+      position: fixed;
+      transform: translateX(-50%);
+      pointer-events: none;
+      background: #fff9df;
+      color: #302043;
+      border: 2px solid #302043;
+      border-radius: 18px;
+      padding: 5px 12px;
+      box-shadow: 0 3px #302043;
+      font: bold clamp(13px, 2.3vh, 21px) system-ui;
+      white-space: nowrap;
+    }
+    output::after {
+      content: "";
+      position: absolute;
+      bottom: -9px;
+      left: 47%;
+      width: 12px;
+      height: 12px;
+      background: #fff9df;
+      transform: rotate(45deg);
+      border: solid #302043;
+      border-width: 0 2px 2px 0;
+    }
   </style>
   <canvas aria-label="Антистресс · 3D-сцена"></canvas>
   <i aria-hidden="true"></i>

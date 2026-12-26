@@ -1,3 +1,4 @@
+import { face } from "../../client/games/antistress/face.js";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { createPhysics } from "../../client/games/antistress/physics.js";
 import { createCoop } from "../../client/games/antistress/coop.js";
@@ -66,11 +67,23 @@ test("one scene per visible page and no handlers after exit", async () => {
   const menu = { open: false, focus, querySelector: () => hints };
   vi.stubGlobal("window", browser);
   vi.stubGlobal("devicePixelRatio", 3);
+  vi.stubGlobal("innerWidth", 800);
+  vi.stubGlobal("innerHeight", 400);
+  vi.stubGlobal("Path2D", class {});
   vi.stubGlobal("document", {
+    body: { append: vi.fn() },
     createElement: () =>
       Object.assign(new EventTarget(), {
         setAttribute: vi.fn(),
         append: vi.fn(),
+        style: {},
+        offsetWidth: 100,
+        offsetHeight: 30,
+        getContext: () => ({
+          beginPath: vi.fn(),
+          ellipse: vi.fn(),
+          fill: vi.fn(),
+        }),
         prepend: vi.fn(),
         remove: vi.fn(),
         classList: { toggle: vi.fn() },
@@ -270,6 +283,13 @@ test("GLB rig tracks input, blinks, reaches the floor and recovers", async () =>
   const joint = (name: string) => mesh.skeleton.getBoneByName(name)!;
   for (const name of ["Tail", "WingL", "WingR", "LegL", "LegR"])
     expect(joint(name).isBone).toBe(true);
+  hero.pose(0, 0.12, 0.1, false, true);
+  expect(joint("WingL").rotation.x).toBeGreaterThan(1);
+  expect(joint("LegL").rotation.x).toBeCloseTo(-joint("LegR").rotation.x);
+  hero.pose(0, 0.12, 1, false, false);
+  expect(Math.abs(joint("Tail").rotation.y)).toBeGreaterThan(0.1);
+  hero.pose(0, 0.12, 2, true, false);
+  expect(Math.abs(joint("LegR").rotation.x)).toBeGreaterThan(0.5);
   hero.look(-2, -2);
   hero.pose(1.4);
   expect(joint("Head").rotation.y).toBeCloseTo(-0.27);
@@ -826,4 +846,56 @@ test.each([
   ).toBe(false);
   controls.reset();
   expect(controls.puddles).toHaveLength(0);
+});
+
+test("portrait expressions move the intended features and restore the original mesh", async () => {
+  const mesh = (await loadHero()).scene.getObjectByName("Ilsur") as SkinnedMesh;
+  const pose = face(mesh);
+  const p = mesh.geometry.getAttribute("position"),
+    c = mesh.geometry.getAttribute("color");
+  const original = p.array.slice(),
+    colors = c.array.slice();
+  function nearest(x: number, y: number) {
+    let best = Infinity,
+      index = -1;
+    for (let i = 0; i < p.count; i++) {
+      if (p.getZ(i) < 1) continue;
+      const distance = (p.getX(i) - x) ** 2 + (p.getY(i) - y) ** 2;
+      if (distance < best) {
+        index = i;
+        best = distance;
+      }
+    }
+    return index;
+  }
+  const cheek = nearest(0.31, 2.45),
+    mouth = nearest(0, 2.11),
+    corner = nearest(0.24, 2.14),
+    brow = nearest(-0.24, 2.79),
+    eye = nearest(0.245, 2.685);
+  const dy = (i: number) => p.getY(i) - original[i * 3 + 1]!;
+  pose(0, "kiss", 0.3, false, false, 0, false);
+  expect(c.getX(cheek)).toBeGreaterThan(colors[cheek * 3]!);
+  expect(dy(corner)).toBeGreaterThan(0.07);
+  pose(0, "hand", 0, false, false, 0, false);
+  expect(dy(corner)).toBeLessThan(0);
+  expect(dy(eye)).toBeLessThan(0);
+  pose(0, "", Infinity, false, false, 1, false);
+  expect(dy(eye)).toBeGreaterThan(0);
+  pose(0, "blast", 0.5, false, false, 0, false);
+  expect(p.getX(eye)).toBeGreaterThan(original[eye * 3]!);
+  pose(5.6, "", Infinity, false, false, 0, false);
+  expect(dy(brow)).toBeGreaterThan(0.05);
+  pose(0.6, "disco", 1, false, true, 0, false);
+  expect(dy(eye)).toBeLessThan(0);
+  expect(dy(corner)).toBeGreaterThan(0.07);
+  for (const icy of [false, true]) {
+    pose(0, "ice", 1, !icy, false, 0, icy);
+    const first = dy(mouth);
+    pose(0.03, "ice", 1, !icy, false, 0, icy);
+    expect(dy(mouth)).toBeLessThan(first);
+  }
+  pose(0, "", Infinity, false, false, 0, false);
+  expect(p.array.every((v, i) => v === original[i])).toBe(true);
+  expect(c.array.every((v, i) => v === colors[i])).toBe(true);
 });

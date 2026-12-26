@@ -96,7 +96,8 @@ test.each([null, '{"coins":-1,"stars":false}'])(
   (saved) => {
     const { ui, click, score, abort } = setup(saved);
     expect(score()).toBe("🪙 0  ×0");
-    const start = vi.fn(),
+    const disconnect = vi.fn(),
+      start = vi.fn(),
       stop = vi.fn(),
       close = vi.fn(),
       resume = vi.fn();
@@ -109,7 +110,7 @@ test.each([null, '{"coins":-1,"stars":false}'])(
       resume = resume;
       close = close;
       createGain() {
-        return { gain: param, connect: vi.fn() };
+        return { gain: param, connect: vi.fn(), disconnect };
       }
       createOscillator() {
         return {
@@ -126,6 +127,7 @@ test.each([null, '{"coins":-1,"stars":false}'])(
     expect(start).toHaveBeenCalledWith(2);
     expect(stop).toHaveBeenCalledWith(2.12);
     click("Звук");
+    expect(disconnect).toHaveBeenCalledOnce();
     ui.hit(100);
     expect(start).toHaveBeenCalledTimes(1);
     click("Звук");
