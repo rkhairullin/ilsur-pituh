@@ -148,3 +148,16 @@ test("return from favorites to the selected rainbow page", () => {
   expect(items.filter((i) => i.rainbow)).toHaveLength(25);
   expect(new Set(items.map((i) => i.id)).size).toBe(39);
 });
+test("opening rainbow clears the active tool and returning restores the basic catalog", () => {
+  const { ui, buttons } = setup(null);
+  ui.choose(items[0]);
+  const visible = () => items.filter((_, i) => !buttons[i + 1]!.hidden);
+  ui.folder.dispatchEvent(new Event("click"));
+  expect(visible()).toEqual(items.filter((item) => item.rainbow).slice(0, 13));
+  expect(ui.folder.title).toBe("Основные");
+  ui.more.dispatchEvent(new Event("click"));
+  expect(visible()).toEqual(items.filter((item) => item.rainbow).slice(13));
+  ui.folder.dispatchEvent(new Event("click"));
+  expect(visible()).toEqual(items.filter((item) => !item.rainbow));
+  expect(ui.more.hidden).toBe(true);
+});

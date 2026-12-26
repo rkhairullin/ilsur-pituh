@@ -149,7 +149,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     button.addEventListener("click", () => choose(tool), { signal });
     return button;
   });
-  const ui = hud(signal, panel, buttons, choose, () => choose());
+  const ui = hud(signal, panel, buttons, choose);
   panel.replaceChildren(caption, ui.folder, ...buttons, ui.more);
   choose();
   function follow(event: PointerEvent) {

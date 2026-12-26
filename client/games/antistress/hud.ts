@@ -4,8 +4,7 @@ export function hud(
   signal: AbortSignal,
   panel: HTMLElement,
   buttons: HTMLButtonElement[],
-  select: (item: Item) => void,
-  chooseHand = () => {},
+  select: (item?: Item) => void,
 ) {
   const bar = document.createElement("div");
   const score = document.createElement("span");
@@ -129,7 +128,7 @@ export function hud(
     () => {
       rainbow = !rainbow;
       page = 0;
-      chooseHand();
+      select();
     },
     { signal },
   );
