@@ -34,6 +34,7 @@ vi.mock("three", async (importOriginal) => ({
 }));
 afterEach(() => vi.unstubAllGlobals());
 
+// Loading the skinned mesh twice and raycasting all 15 tools takes longer with V8 coverage on CI.
 test("one scene per visible page and no handlers after exit", async () => {
   const browser = Object.assign(new EventTarget(), { performance });
   const button = Object.assign(new EventTarget(), { disabled: true });
@@ -216,7 +217,7 @@ test("one scene per visible page and no handlers after exit", async () => {
   show();
   await vi.waitFor(() => expect(status.hidden).toBe(false));
   expect(button.disabled).toBe(true);
-});
+}, 20000);
 
 test("GLB rig tracks input, blinks, reaches the floor and recovers", async () => {
   const mesh = (await loadHero()).scene.getObjectByName("Ilsur") as SkinnedMesh;
