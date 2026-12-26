@@ -174,6 +174,23 @@ test.each([null, '{"coins":-1,"stars":false}'])(
       if (id === "crow" || id === "ambulance")
         expect(frequencies.length).toBeGreaterThan(5);
     }
+    const profiles = new Set<string>();
+    const heavy = items.filter(
+      (t) =>
+        t.category === "cars" ||
+        ["rock", "iceberg", "piano", "anvil", "robot"].includes(t.id),
+    );
+    for (const tool of heavy) {
+      curves.mockClear();
+      start.mockClear();
+      ui.cue(tool.id + "-approach");
+      expect(start).toHaveBeenCalled();
+      const before = start.mock.calls.length;
+      ui.cue(tool.id);
+      expect(start.mock.calls.length).toBeGreaterThan(before);
+      profiles.add(JSON.stringify(curves.mock.calls));
+    }
+    expect(profiles.size).toBe(heavy.length);
     state = "running";
     ui.unlock();
     expect(resume).toHaveBeenCalledTimes(2);

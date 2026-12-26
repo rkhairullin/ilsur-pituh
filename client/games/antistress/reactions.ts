@@ -1,3 +1,4 @@
+import { profile } from "./studio/index.js";
 import { attacks } from "./arsenal.js";
 import {
   CanvasTexture,
@@ -11,6 +12,20 @@ import {
 import type { Spot } from "./gestures.js";
 
 const lines: Record<string, string[]> = {
+  train: ["Я на следующей!", "Билет у контролёра!"],
+  ambulance: ["Вот теперь вызывайте вторую!", "Доктор, я плоский?"],
+  bike: ["Звони заранее!", "Кто тут без шлема?!"],
+  moto: ["Глушитель потерял?!", "Я теперь с пробегом!"],
+  taxi: ["Счётчик выключи!", "Я отменил поездку!"],
+  tractor: ["Вспахали вместе с грядкой!", "Я вам не картошка!"],
+  tank: ["Я теперь блинчик!", "Лапы по швам!"],
+  chopper: ["Винт от гребешка убери!", "Заберите меня отсюда!"],
+  skate: ["Кто подложил доску?!", "А где скейтер?"],
+  piano: ["Фа-диез по голове!", "Тише, я сам спою!"],
+  rock: ["Камень с души… на голову!", "Вы меня откопаете?"],
+  robot: ["Верните заводские настройки!", "Уберите эту железяку!"],
+  iceberg: ["Я же не Титаник!", "Подайте плед!"],
+  anvil: ["Подкову забыли!", "Меня в монетку расплющило!"],
   kamaz: ["Номер запомнили?!", "Я же на зелёный!"],
   ufo: ["Передайте, что я не марсианин!", "Земля, приём!"],
   clone: ["Кто из нас теперь главный?", "На троих зерна не хватит!"],
@@ -74,9 +89,11 @@ export function dialogue() {
     if (now < next) return;
     const group = groups[id] ?? id;
     const key = lines[group] ? group : (attacks.get(id)?.category ?? "hand");
-    const choices = lines[key]!;
-    const index = counts.get(key) ?? 0;
-    counts.set(key, (index + 1) % choices.length);
+    const phrase = profile(id)?.[4];
+    const choices = phrase ? [phrase, ...lines[key]!] : lines[key]!;
+    const counter = phrase ? id : key;
+    const index = counts.get(counter) ?? 0;
+    counts.set(counter, (index + 1) % choices.length);
     next = now + 2100;
     return choices[index];
   };
@@ -302,11 +319,25 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
     age: (now: number) => (now - start) / 1000,
     hit(id: string, now: number, spot?: Spot) {
       const action = attacks.get(id)?.action;
+      const response = profile(id)?.[2];
       event =
-        action &&
-        ["blast", "shock", "drive", "stun", "spin", "squash"].includes(action)
-          ? "blast"
-          : id;
+        response === "zap"
+          ? "bolt"
+          : response === "boom"
+            ? "blast"
+            : response === "metal"
+              ? "pan"
+              : action &&
+                  [
+                    "blast",
+                    "shock",
+                    "drive",
+                    "stun",
+                    "spin",
+                    "squash",
+                  ].includes(action)
+                ? "blast"
+                : id;
       start = now;
       const line = speak(id, now);
       if (line) {
@@ -346,7 +377,7 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
           Math.max(
             6,
             ((1 - pos.y) * innerHeight) / 2 -
-              innerHeight * 0.17 -
+              innerHeight * (hero.scale.y < 0.5 ? 0.58 : 0.17) -
               bubble.offsetHeight,
           ) + "px";
       }

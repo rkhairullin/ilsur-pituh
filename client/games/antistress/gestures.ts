@@ -1,3 +1,5 @@
+import { profile } from "./studio/index.js";
+import { crushes, drops } from "./heavy.js";
 import { attacks } from "./arsenal.js";
 import { palm, items, type Item } from "./items.js";
 import {
@@ -41,6 +43,8 @@ const times: Record<string, number> = {
   pan: 95,
 };
 export function flight(id: string) {
+  if (drops.has(id)) return 485;
+  if (id === "skate" || id === "chopper") return 440;
   const a = attacks.get(id);
   if (a)
     return Math.min(
@@ -65,6 +69,9 @@ export function gestures(
   react: (id: string, spot?: Spot) => void = () => {},
   cue: (id: string) => void = () => {},
 ) {
+  let crushedAt = -Infinity,
+    wideStart = -Infinity,
+    wideEnd = -Infinity;
   const ray = new Raycaster();
   const offset = new Vector3();
   let x = 0,
@@ -200,7 +207,12 @@ export function gestures(
       storm = target.clone();
       wind = now + 1900;
     }
-    if (id === "ring" || id === "closet") stun = now + 1300;
+    if (id === "ring") stun = now + 1300;
+    if (id === "closet") {
+      dance = charm = wind = 0;
+      storm = undefined;
+      stun = now + 920;
+    }
     if (tool.id === "love" || id === "dream") {
       loveSound = id;
       charm = now + 3200;
@@ -224,6 +236,12 @@ export function gestures(
         dance = now + 2 * a.interval;
         danceSound = "disco";
       }
+    }
+    crushedAt = crushes(id) ? now : -Infinity;
+    if (crushes(id)) {
+      dance = charm = wind = 0;
+      storm = undefined;
+      stun = now + 950;
     }
     pose = id;
     poseEnd = now + 1800;
@@ -266,6 +284,11 @@ export function gestures(
         dir: direction,
         at: now + flight(id),
       };
+      if (tool.category === "cars" || drops.has(id)) {
+        if (now >= wideEnd) wideStart = now;
+        wideEnd = shot.at + (id === "train" || id === "chopper" ? 1700 : 1250);
+        cue(id + "-approach");
+      }
       shots.push(shot);
       if (shot.at === now) impact(shot, now);
       else pending.push(shot);
@@ -346,7 +369,9 @@ export function gestures(
     contact.copy(hero.worldToLocal(hit.point.clone()));
     const index = hero.geometry.attributes.skinIndex!.getX(hit.face.a);
     part = hero.skeleton.bones[index]!.name.replace(/^Eye[LR]$/, "Head");
+    crushedAt = -Infinity;
     frozenUntil = 0;
+    if (pose === "closet") poseEnd = 0;
     const start = sample(e);
     const depth = -hit.point.clone().applyMatrix4(camera.matrixWorldInverse).z;
     const scale =
@@ -563,6 +588,8 @@ export function gestures(
       return stun > 0;
     },
     knock(speed: number) {
+      crushedAt = -Infinity;
+      if (pose === "closet") poseEnd = 0;
       vx = speed;
       vy = 4;
       tilt = -Math.sign(speed) * 1.4;
@@ -575,9 +602,13 @@ export function gestures(
     get grabbingObject() {
       return heldId !== undefined && selected!.id === "gravity" && !onHero;
     },
+    get timeStopped() {
+      return frozenUntil > 0 && pose === "time";
+    },
     get icy() {
       return (
         frozenUntil > 0 &&
+        pose !== "time" &&
         (pose === "ice" || attacks.get(pose)?.action === "freeze")
       );
     },
@@ -609,6 +640,7 @@ export function gestures(
           0;
       rainEnds.clear();
       spring = storm = undefined;
+      wideStart = wideEnd = crushedAt = -Infinity;
       poseEnd = 0;
       dance = charm = stun = wind = bounce = frozenUntil = 0;
       hero.scale.setScalar(1);
@@ -619,6 +651,12 @@ export function gestures(
     },
     get frozen() {
       return !!press || frozenUntil > 0;
+    },
+    framing(now: number) {
+      return (
+        MathUtils.smoothstep(now - wideStart, 0, 275) *
+        MathUtils.smoothstep(wideEnd - now, 0, 315)
+      );
     },
     get busy() {
       return !!(tilt || angle || y || press);
@@ -656,6 +694,8 @@ export function gestures(
         const strength = 1 - Math.hypot(dx, local.dot(axis), y) / 4;
         if (strength <= 0) continue;
         if (press) cancel(new Event("cancel"));
+        crushedAt = -Infinity;
+        if (pose === "closet") poseEnd = 0;
         until = frozenUntil = 0;
         vx = (dx < 0 ? -1 : 1) * 8 * strength;
         vy = 10 * strength;
@@ -712,8 +752,33 @@ export function gestures(
             tilt = Math.sin(phase * 17) * 0.93;
             break;
           case "squash":
-            hero.scale.x = 1 + 0.48 * (1 - phase);
+            if (!drops.has(pose)) hero.scale.x = 1 + 0.48 * (1 - phase);
             break;
+        }
+      }
+      if (effect && now < until && !press) {
+        const style = profile(pose);
+        if (style) {
+          const progress = 1 - (until - now) / effect.interval;
+          const pulse = Math.sin(Math.PI * clamp(progress, 0, 1));
+          if (style[0] === "swing" || style[0] === "jab") {
+            hero.scale.set(
+              1 + 0.16 * pulse,
+              1 - 0.16 * pulse,
+              1 + 0.06 * pulse,
+            );
+          } else if (style[0] === "rise") {
+            hero.scale.set(1 - 0.12 * pulse, 1 + 0.19 * pulse, 1);
+          } else if (style[0] === "pull") {
+            hero.scale.x *= 1 + 0.28 * pulse;
+            tilt *= 1 - 0.07 * pulse;
+          } else if (style[2] === "zap") {
+            angle += 0.08 * Math.sin(progress * 39) * pulse;
+          } else if (style[0] === "wave" && effect.action === "gust") {
+            tilt = Math.sin(progress * 8) * 0.94;
+          } else if (style[0] === "flap" && effect.action === "peck") {
+            vy = 2.6 * Math.cos(progress * 17);
+          }
         }
       }
       if (stun) hero.scale.y = 1 - 0.36 * clamp((stun - now - 850) / 350, 0, 1);
@@ -794,6 +859,39 @@ export function gestures(
         kick = Math.max(0, kick - dt * 3.5);
         const joint = hero.skeleton.getBoneByName(part)!;
         if (kick) joint.rotation.z = -Math.sign(tilt) * kick * 0.42;
+      }
+      const age = now - crushedAt;
+      if (age < 1150 && !press) {
+        // Compress against the floor, hold the silhouette, then overshoot.
+        const amount =
+          MathUtils.smoothstep(age, 0, 135) *
+          (1 - MathUtils.smoothstep(age, 660, 980));
+        const springBack =
+          Math.sin(Math.PI * clamp((age - 900) / 250, 0, 1)) * 0.19;
+        hero.scale.set(
+          1 + 0.75 * amount - springBack * 0.38,
+          1 - 0.89 * amount + springBack,
+          1 + 0.32 * amount,
+        );
+        y = vy = vx = angle = tilt = 0;
+      }
+      // A wardrobe pins the feet first and springs back after the doors disappear.
+      if (pose === "closet" && now < poseEnd && !press) {
+        const since = now - (poseEnd - 1800);
+        if (since < 1150) {
+          const squash =
+            MathUtils.smoothstep(since, 0, 135) *
+            (1 - MathUtils.smoothstep(since, 660, 980));
+          const rebound =
+            0.19 * Math.sin(Math.PI * clamp((since - 900) / 250, 0, 1));
+          hero.scale.set(
+            1 + 0.75 * squash - rebound * 0.38,
+            1 - 0.89 * squash + rebound,
+            1 + 0.32 * squash,
+          );
+          x = clamp(x, -1.95, 1.95);
+          y = vy = vx = angle = tilt = 0;
+        }
       }
       // Leave space for the head as the bird turns onto its side.
       const limit = 2 - 0.8 * Math.abs(Math.sin(angle));

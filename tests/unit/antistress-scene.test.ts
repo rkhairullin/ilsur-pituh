@@ -1012,3 +1012,50 @@ test("reverse fire, distant impacts and a truck moving to the left", async () =>
   room.dispose();
   physics.world.free();
 });
+
+test.each(["anvil", "tank", "iceberg", "rock", "robot", "piano"])(
+  "%s flattens at floor level, rebounds and resets",
+  async (id) => {
+    const { controls, send, mesh } = await setupGesture();
+    controls.select(items.find((t) => t.id === id));
+    send("pointerdown", 1);
+    send("pointerup", 2);
+    const at = controls.shots[0]!.at;
+    controls.update(0.02, at - 1);
+    expect(mesh.scale.y).toBe(1);
+    expect(controls.framing(at)).toBe(1);
+    controls.update(0.02, at);
+    for (const ms of [135, 440, 650]) {
+      const motion = controls.update(0.05, at + ms);
+      expect(motion.height).toBe(0);
+      expect(mesh.position.y).toBeCloseTo(0);
+      expect(mesh.scale.y).toBeLessThan(0.15);
+      expect(mesh.scale.x).toBeGreaterThan(1.6);
+    }
+    controls.update(0.05, at + 1025);
+    expect(mesh.scale.y).toBeGreaterThan(1);
+    controls.update(0.05, at + 1200);
+    expect(mesh.scale.toArray()).toEqual([1, 1, 1]);
+    controls.reset();
+    expect(controls.framing(at)).toBe(0);
+    expect(mesh.scale.toArray()).toEqual([1, 1, 1]);
+  },
+);
+
+test("wardrobe pins the bird to the floor, rebounds and releases", async () => {
+  const { controls, send, mesh } = await setupGesture();
+  controls.select(items.find((t) => t.id === "closet"));
+  send("pointerdown", 1);
+  send("pointerup", 2);
+  const at = controls.shots[0]!.at;
+  controls.update(0.02, at);
+  expect(controls.update(0.04, at + 310).height).toBe(0);
+  expect(mesh.scale.y).toBeCloseTo(0.11);
+  expect(mesh.scale.x).toBeGreaterThan(1.6);
+  controls.update(0.05, at + 1025);
+  expect(mesh.scale.y).toBeGreaterThan(1);
+  controls.update(0.05, at + 1200);
+  expect(mesh.scale.toArray()).toEqual([1, 1, 1]);
+  controls.reset();
+  expect(controls.update(0.05, at + 1400).height).toBe(0);
+});

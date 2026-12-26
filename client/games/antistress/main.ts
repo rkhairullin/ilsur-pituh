@@ -279,7 +279,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     );
     // Widen the framing for high jumps while keeping the floor in view.
     const rise = Math.max(0, motion.height - 0.18);
-    camera.zoom = 1 / (1 + rise * 0.21);
+    camera.zoom = 1 / (1 + rise * 0.21 + controls.framing(gameTime) * 0.16);
     camera.lookAt(0, 1.55 + rise * 0.47, 0);
     camera.updateProjectionMatrix();
     shade.position.set(-0.45, 0.005, 0).addScaledVector(motion.right, motion.x);

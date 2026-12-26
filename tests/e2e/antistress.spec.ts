@@ -796,3 +796,90 @@ test("antistress: nested attacks, return focus and reset", async ({ page }) => {
     await expect(canvas).toHaveAttribute("data-effects", "");
   }
 });
+
+const vehicles = [
+  ["КамАЗ", "kamaz"],
+  ["Велосипед", "bike"],
+  ["Мотоцикл", "moto"],
+  ["Такси", "taxi"],
+  ["Поезд", "train"],
+  ["Трактор", "tractor"],
+  ["Танк", "tank"],
+  ["Скорая", "ambulance"],
+  ["Вертолёт", "chopper"],
+  ["Скейт", "skate"],
+].map(([name, id]) => ["Транспорт", name!, id!] as const);
+const weights = [
+  ["Ближний бой", "Наковальня", "anvil"],
+  ["Лёд", "Айсберг", "iceberg"],
+  ["Фантастика", "Мех", "robot"],
+  ["Стихии", "Валун", "rock"],
+  ["Приколы", "Рояль", "piano"],
+] as const;
+for (const [group, tools] of [
+  ["vehicles", vehicles],
+  ["weights", weights],
+] as const) {
+  for (const touch of [true, false]) {
+    test(
+      "antistress: heavy " + group + (touch ? " touch" : " mouse"),
+      async ({ page }) => {
+        test.setTimeout(120000);
+        const advance = await controlTime(page);
+        await page.goto("/antistress/");
+        const canvas = page.locator("canvas");
+        const pick = (name: string) => page.getByTitle(name, { exact: true });
+        for (const [category, name, id] of tools) {
+          await pick(category).click();
+          if (!(await pick(name).isVisible()))
+            await pick("Следующая страница").click();
+          await expect(pick(name)).toBeInViewport({ ratio: 1 });
+          await pick(name).click();
+          if (touch) await page.touchscreen.tap(350, 190);
+          else await page.mouse.click(350, 190);
+          await advance(315);
+          await expect(canvas).toHaveAttribute("data-effects", new RegExp(id));
+          await advance(215);
+          await expect(canvas).toHaveAttribute("data-motion", id);
+          await expect(page.locator("output")).toBeVisible();
+          await advance(200);
+          if (group === "weights" || id === "tank")
+            await expect(canvas).toHaveAttribute("data-effects", /dustPuff/);
+          if (id === "piano" || id === "rock")
+            await expect(canvas).toHaveAttribute(
+              "data-effects",
+              id === "piano" ? /keyChip/ : /rubble/,
+            );
+          await page.locator("summary").click();
+          await page.locator("nav > button").click();
+          await advance(5);
+          await expect(canvas).toHaveAttribute("data-effects", "");
+          await expect(canvas).toHaveAttribute("data-motion", "idle");
+        }
+      },
+    );
+  }
+}
+
+test("antistress: transport and pancake silhouette @visual", async ({
+  page,
+}) => {
+  test.slow();
+  const advance = await controlTime(page);
+  await page.goto("/antistress/");
+  const pick = (name: string) => page.getByTitle(name, { exact: true }).tap();
+  for (const [category, name, file, flight, after] of [
+    ["Транспорт", "КамАЗ", "truck", 520, 30],
+    ["Ближний бой", "Наковальня", "pancake", 485, 575],
+  ] as const) {
+    await pick(category);
+    await pick(name);
+    await page.touchscreen.tap(350, 190);
+    await advance(flight);
+    await advance(after);
+    await expect.soft(page).toHaveScreenshot(file + ".png", { timeout: 12000 });
+    await page.locator("summary").tap();
+    await page.locator("nav > button").tap();
+    await advance(30);
+  }
+});
