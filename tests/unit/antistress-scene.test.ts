@@ -992,7 +992,14 @@ test("reverse fire, distant impacts and a truck moving to the left", async () =>
   expect(data.effects).toContain("scorch");
   expect(data.effects).not.toContain("feather");
   fx.clear();
-  for (const id of ["shotgun", "kamaz"]) {
+  for (const id of [
+    "shotgun",
+    "kamaz",
+    "piano",
+    "closet",
+    "unicorn",
+    "chopper",
+  ]) {
     const tool = items.find((t) => t.id === id)!;
     controls.select(tool);
     send("pointerdown", 0, 505, 190);
@@ -1005,8 +1012,22 @@ test("reverse fire, distant impacts and a truck moving to the left", async () =>
     const end = shot.at + 1;
     fx.update(end, controls.update(0.03, end), tool);
     expect(data.motion).toBe("idle");
-    expect(data.effects).toContain(id === "kamaz" ? "tread" : "shell");
+    if (id === "kamaz" || id === "shotgun")
+      expect(data.effects).toContain(id === "kamaz" ? "tread" : "shell");
+    if (id === "piano") expect(data.effects).toContain("piano");
     fx.clear();
+  }
+  controls.reset();
+  const helicopter = items.find((t) => t.id === "chopper")!;
+  controls.select(helicopter);
+  send("pointerdown", 2);
+  send("pointerup", 3);
+  const incoming = controls.shots[0]!;
+  expect(incoming.hero).toBe(true);
+  incoming.dir = -1;
+  for (const time of [incoming.at - 100, incoming.at + 10]) {
+    fx.update(time, controls.update(0.03, time), helicopter);
+    expect(data.effects).toContain("chopper");
   }
   fx.dispose();
   room.dispose();
@@ -1058,4 +1079,18 @@ test("wardrobe pins the bird to the floor, rebounds and releases", async () => {
   expect(mesh.scale.toArray()).toEqual([1, 1, 1]);
   controls.reset();
   expect(controls.update(0.05, at + 1400).height).toBe(0);
+});
+
+test("a knock frees the hero trapped under a wardrobe", async () => {
+  const { controls, send, mesh } = await setupGesture();
+  controls.select(items.find((t) => t.id === "closet"));
+  send("pointerdown", 1);
+  send("pointerup", 2);
+  const at = controls.shots[0]!.at;
+  controls.update(0.02, at);
+  controls.update(0.04, at + 310);
+  expect(mesh.scale.y).toBeCloseTo(0.11);
+  controls.knock(4);
+  expect(controls.update(0.04, at + 350).height).toBeGreaterThan(0);
+  expect(mesh.scale.y).toBeCloseTo(1);
 });

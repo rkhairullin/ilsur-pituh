@@ -6,7 +6,6 @@ import * as T from "three";
 
 // Prototypes share geometry and materials, including transient particles.
 export function models() {
-  const icons: T.SpriteMaterial[] = [];
   const shapes = new Map<string, T.BufferGeometry>();
   const paints = new Map<string, T.Material>();
   const prototypes = new Map<string, T.Group>();
@@ -173,50 +172,12 @@ export function models() {
     }
     if (decorate(id, part)) return g;
     const attack = attacks.get(id);
-    if (attack?.category === "guns") {
-      const long = attack.action === "shot" ? 1.35 : 0.86;
-      const tint =
-        attack.action === "spread"
-          ? 0xcd662b
-          : attack.action === "burst"
-            ? 0x478575
-            : 0x3976b9;
-      bar(tint, 0, 0, 0, 1, 0.38, 0.32);
-      bar(dark, 0.23, -0.33, 0, 0.24, 0.53, 0.25).rotation.z = 0.24;
-      bar(steel, -0.45 - long / 2, 0, 0, long, 0.17, 0.17);
-      if (attack.action === "spread")
-        bar(dark, -0.45 - long / 2, 0.18, 0, long, 0.17, 0.17);
-      if (attack.action === "burst")
-        bar(dark, -0.18, -0.34, 0, 0.29, 0.61, 0.29).rotation.z = -0.14;
-      if (id === "sniper" || id === "rifle")
-        bar(dark, -0.12, 0.31, 0, 0.83, 0.23, 0.25);
-      if (id === "silencer") bar(dark, -1.75, 0, 0, 0.6, 0.26, 0.26);
-      if (id === "minigun")
-        for (const y of [-0.18, 0.18]) bar(steel, -0.9, y, 0, 1, 0.15, 0.15);
-      if (id === "paintball") orb(green, 0, 0.38, 0, 0.58, 0.38, 0.35);
-      return g;
-    }
     if (
       attack?.category === "cars" ||
       drops.has(id) ||
       ["dustPuff", "keyChip", "rubble"].includes(id)
     ) {
       heavyModel(id, part);
-      return g;
-    }
-    if (attack && id !== "ufo") {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 128;
-      const c = canvas.getContext("2d")!;
-      c.font = "96px system-ui";
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText(attack.icon, 64, 64);
-      const map = new T.CanvasTexture(canvas);
-      map.colorSpace = T.SRGBColorSpace;
-      const material = new T.SpriteMaterial({ map, depthWrite: false });
-      icons.push(material);
-      g.add(new T.Sprite(material));
       return g;
     }
     switch (id) {
@@ -792,10 +753,6 @@ export function models() {
       return prototypes.get(id)!.clone();
     },
     dispose() {
-      for (const m of icons) {
-        m.map!.dispose();
-        m.dispose();
-      }
       for (const g of shapes.values()) g.dispose();
       for (const m of paints.values()) m.dispose();
     },

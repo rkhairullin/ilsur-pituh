@@ -317,6 +317,10 @@ export function gestures(
     heldId = undefined;
     pull = false;
   }
+  function releaseCrush() {
+    crushedAt = -Infinity;
+    if (pose === "closet") poseEnd = 0;
+  }
   function down(e: PointerEvent) {
     if (press || heldId !== undefined || e.button !== 0) return;
     hero.updateMatrixWorld(true);
@@ -369,9 +373,9 @@ export function gestures(
     contact.copy(hero.worldToLocal(hit.point.clone()));
     const index = hero.geometry.attributes.skinIndex!.getX(hit.face.a);
     part = hero.skeleton.bones[index]!.name.replace(/^Eye[LR]$/, "Head");
-    crushedAt = -Infinity;
+    releaseCrush();
     frozenUntil = 0;
-    if (pose === "closet") poseEnd = 0;
+
     const start = sample(e);
     const depth = -hit.point.clone().applyMatrix4(camera.matrixWorldInverse).z;
     const scale =
@@ -588,8 +592,8 @@ export function gestures(
       return stun > 0;
     },
     knock(speed: number) {
-      crushedAt = -Infinity;
-      if (pose === "closet") poseEnd = 0;
+      releaseCrush();
+
       vx = speed;
       vy = 4;
       tilt = -Math.sign(speed) * 1.4;
@@ -694,8 +698,8 @@ export function gestures(
         const strength = 1 - Math.hypot(dx, local.dot(axis), y) / 4;
         if (strength <= 0) continue;
         if (press) cancel(new Event("cancel"));
-        crushedAt = -Infinity;
-        if (pose === "closet") poseEnd = 0;
+        releaseCrush();
+
         until = frozenUntil = 0;
         vx = (dx < 0 ? -1 : 1) * 8 * strength;
         vy = 10 * strength;

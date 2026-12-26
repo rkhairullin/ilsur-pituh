@@ -111,7 +111,6 @@ export function effects(
     }
     const attack = attacks.get(id);
     if (attack) {
-      const { action, category } = attack;
       if (road(id)) {
         const nose =
           id === "bike" || id === "moto" || id === "skate" ? 1.64 : 2.12;
@@ -133,41 +132,21 @@ export function effects(
         });
         return;
       }
-      const from = new T.Vector3(-dir * 4, 1.1, 1.5);
-      const overhead = ["rain", "peck", "squash", "hover"].includes(action);
-      if (overhead) from.set(end.x, 5.4, 1);
-      const count = action === "rain" ? 5 : action === "spread" ? 7 : 1;
-      for (let i = 0; i < count; i++) {
-        const offset = i - (count - 1) / 2;
-        const to = end.clone();
-        if (overhead) to.x += offset * 0.51;
-        else to.y += offset * 0.17;
-        if (action === "hover")
-          to.set(end.x + 2.55 * dir, id === "chopper" ? 1.74 : 2.75, 0);
-        if (category === "guns") {
-          from.set(-dir * 2.5, 1.55, 1.65);
-          if (!i)
-            animate(id, from, start, 165, (g, t) => {
-              g.rotation.y = dir > 0 ? Math.PI : 0;
-              g.position.x = from.x - dir * 0.2 * Math.sin(t * Math.PI);
-              g.scale.setScalar(0.72);
-            });
-          beam(from, to, start, 115);
-          continue;
+      // Only the helicopter and UFO still approach from overhead here.
+      const from = new T.Vector3(end.x, 5.4, 1);
+      const to = new T.Vector3(
+        end.x + 2.55 * dir,
+        id === "chopper" ? 1.74 : 2.75,
+        0,
+      );
+      animate(id, from, start, at - start, (g, t) => {
+        g.position.lerpVectors(from, to, t);
+        if (id === "ufo") g.scale.setScalar(1.31);
+        else {
+          rotors(g, t * (at - start));
+          g.rotation.y = dir > 0 ? Math.PI : 0;
         }
-        if (action === "shot" || action === "shock") beam(from, to, start, 135);
-        animate(id, from, start, at - start, (g, t) => {
-          g.position.lerpVectors(from, to, t);
-          if (id === "ufo" && profile(id)) g.scale.setScalar(1.31);
-          if (id === "chopper") {
-            rotors(g, t * (at - start));
-            g.rotation.y = dir > 0 ? Math.PI : 0;
-          }
-          if (category === "food" || category === "bombs")
-            g.position.y += Math.sin(t * Math.PI);
-          if (count > 1) g.scale.setScalar(0.48);
-        });
-      }
+      });
       return;
     }
     if (spec && tool.rainbow && tool.hint) {
@@ -384,11 +363,9 @@ export function effects(
       }
       if (action === "slip" && id !== "skate") mark("puddle", floor, 1.3);
       if (action === "splash") {
-        if (profile(id)) {
-          const spot = mark("chip-" + id, floor, 1);
-          spot.scale.set(4, 0.14, 2.65);
-          spray("chip-" + id, p, now, 6, 0.8);
-        } else mark(id === "tomato" ? "slice" : "whiteSplash", floor, 1);
+        const spot = mark("chip-" + id, floor, 1);
+        spot.scale.set(4, 0.14, 2.65);
+        spray("chip-" + id, p, now, 6, 0.8);
       }
       if (action === "hover" && hero) {
         animate(id, p, now, tool.interval, (g, t) => {
@@ -495,9 +472,7 @@ export function effects(
           : action === "freeze" || category === "cold"
             ? "shard"
             : action === "splash" || action === "rain"
-              ? style
-                ? "chip-" + id
-                : id
+              ? "chip-" + id
               : category === "guns"
                 ? "shell"
                 : action === "gust" || category === "birds"
