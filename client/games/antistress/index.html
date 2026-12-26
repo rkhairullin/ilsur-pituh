@@ -150,6 +150,101 @@
         transform: rotate(360deg);
       }
     }
+    [hidden] {
+      display: none !important;
+    }
+    nav div {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      padding: 4px;
+      background: #101a39ed;
+      border-radius: 24px;
+    }
+    nav span {
+      padding: 0 8px;
+      color: #ffe69a;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    nav div button {
+      background: #30406a;
+      color: white;
+      box-shadow: none;
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      font-size: 20px;
+    }
+    nav div button[aria-pressed="true"] {
+      background: #ffd65a;
+      color: #182041;
+    }
+    button:disabled {
+      opacity: 0.48;
+      cursor: default;
+    }
+    .favorite {
+      position: relative;
+    }
+    .favorite:after {
+      content: "★";
+      position: absolute;
+      right: 1px;
+      top: 0;
+      font-size: 12px;
+      color: gold;
+      text-shadow: 0 1px 3px #000;
+    }
+    aside {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    aside img {
+      border-radius: 9px;
+      width: 42px;
+      height: 42px;
+    }
+    @media (max-width: 850px) {
+      nav {
+        inset: max(5px, env(safe-area-inset-top))
+          max(5px, env(safe-area-inset-right)) auto
+          max(5px, env(safe-area-inset-left));
+        font-size: 12px;
+      }
+      nav a,
+      nav button {
+        padding: 9px 7px;
+      }
+      nav div button {
+        width: 34px;
+        height: 34px;
+        font-size: 16px;
+      }
+      nav span {
+        padding: 0 3px;
+      }
+      aside img {
+        width: 28px;
+        height: 28px;
+      }
+    }
+    @media (max-width: 560px) {
+      nav {
+        flex-wrap: wrap;
+      }
+      nav div {
+        order: 3;
+        margin: 4px auto;
+        flex-basis: 100%;
+        justify-content: center;
+      }
+      nav div button {
+        width: 9vw;
+      }
+    }
   </style>
   <canvas aria-label="Антистресс · 3D-сцена"></canvas>
   <i aria-hidden="true"></i>

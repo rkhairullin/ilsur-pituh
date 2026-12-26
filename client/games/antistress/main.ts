@@ -1,3 +1,5 @@
+import { models } from "./models.js";
+import { hud } from "./hud.js";
 import { effects } from "./effects.js";
 import { items, type Item } from "./items.js";
 import { createCoop } from "./coop.js";
@@ -66,9 +68,43 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   shade.scale.set(1.9, 2.1, 1);
   shade.position.x = hero.position.x;
   scene.add(hero, shade);
-  const controls = gestures(canvas, camera, hero, signal);
+  let previous = performance.now(),
+    gameTime = previous;
+  const clock = () => gameTime + (performance.now() - previous) * ui.rate;
+  const controls = gestures(canvas, camera, hero, signal, clock, () =>
+    ui.hit(clock()),
+  );
   const panel = document.querySelector("section")!;
   const caption = document.createElement("aside");
+  const previews = models();
+  const thumbnail = document.createElement("img");
+  const cache = new Map<string, string>();
+  thumbnail.width = thumbnail.height = 96;
+  function preview(tool: Item) {
+    const cached = cache.get(tool.id);
+    if (cached) {
+      thumbnail.src = cached;
+      caption.prepend(thumbnail);
+      return;
+    }
+    const object = previews.get(tool.id);
+    object.rotation.set(0.18, -0.35, 0.12);
+    const box = new THREE.Box3().setFromObject(object);
+    object.position.sub(box.getCenter(new THREE.Vector3()));
+    const size = box.getSize(new THREE.Vector3());
+    const r = Math.max(size.x, size.y) * 0.56;
+    const lens = new THREE.OrthographicCamera(-r, r, r, -r, 0.01, 50);
+    lens.position.z = 10;
+    const studio = new THREE.Scene();
+    studio.background = new THREE.Color(0x7795be);
+    studio.add(object, key.clone(), new THREE.AmbientLight(0xffffff, 1.8));
+    renderer.setSize(96, 96, false);
+    renderer.render(studio, lens);
+    thumbnail.src = canvas.toDataURL();
+    cache.set(tool.id, thumbnail.src);
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    caption.prepend(thumbnail);
+  }
   const fx = effects(coop, controls, canvas);
   let selected: Item | undefined;
   const hints: Record<string, string> = {
@@ -91,9 +127,11 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   function choose(tool?: Item) {
     controls.select(tool);
     selected = tool;
+    ui.choose(tool);
     caption.textContent = tool
       ? tool.name + " · " + hints[tool.id]
       : "Рука · Удерживай для захвата";
+    if (tool) preview(tool);
     buttons.forEach((button, index) =>
       button.setAttribute("aria-pressed", String(items[index - 1] === tool)),
     );
@@ -106,6 +144,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     button.addEventListener("click", () => choose(tool), { signal });
     return button;
   });
+  const ui = hud(signal, panel, buttons, choose);
   panel.replaceChildren(caption, ...buttons);
   choose();
   function follow(event: PointerEvent) {
@@ -122,15 +161,17 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.position
+    home
       .set(3.8, 3.6, 6.3)
       .multiplyScalar(Math.max(1.12, 1.28 / camera.aspect));
+    camera.position.copy(home);
     camera.lookAt(0, 1.55, 0);
     camera.updateProjectionMatrix();
   }
-  let previous = performance.now();
+  const home = new THREE.Vector3();
   let elapsed = 0;
   function restart() {
+    ui.reset();
     controls.reset();
     fx.clear();
     choose();
@@ -140,10 +181,16 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     elapsed = 0;
   }
   function render(now: number) {
-    const delta = Math.max(0, now - previous) / 1000;
+    const delta = (Math.max(0, now - previous) * ui.rate) / 1000;
+    gameTime += (now - previous) * ui.rate;
+    ui.update(gameTime);
+    camera.position
+      .copy(home)
+      .applyAxisAngle(THREE.Object3D.DEFAULT_UP, ui.angle);
+
     if (!controls.busy) elapsed += delta;
     if (!controls.frozen) rooster.pose(controls.busy ? 0 : elapsed);
-    const motion = controls.update(delta, now);
+    const motion = controls.update(delta, gameTime, now);
     // Widen the framing for high jumps while keeping the floor in view.
     const rise = Math.max(0, motion.height - 0.18);
     camera.zoom = 1 / (1 + rise * 0.21);
@@ -160,7 +207,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
       controls.spring,
     );
     if (impact) controls.knock(impact);
-    fx.update(now, motion, selected);
+    fx.update(gameTime, motion, selected);
     key.intensity = controls.dancing ? 0.45 : 3;
     coop.update(motion);
     canvas.dataset.broken = String(coop.broken);
@@ -176,6 +223,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     reset.removeEventListener("click", restart);
 
     panel.replaceChildren();
+    previews.dispose();
     fx.dispose();
     coop.dispose();
     for (const mesh of [ball, shadow]) {

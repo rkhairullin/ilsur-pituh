@@ -1,0 +1,136 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { hud } from "../../client/games/antistress/hud.js";
+import { items } from "../../client/games/antistress/items.js";
+
+afterEach(() => vi.unstubAllGlobals());
+function setup(saved: string | null, write = vi.fn()) {
+  const children: HTMLElement[] = [];
+  const node = () =>
+    Object.assign(new EventTarget(), {
+      append: (child: HTMLElement) => children.push(child),
+      remove: vi.fn(),
+      setAttribute: vi.fn(),
+      classList: { toggle: vi.fn() },
+    });
+  vi.stubGlobal("window", {});
+  vi.stubGlobal("document", {
+    createElement: node,
+    querySelector: () => ({ insertBefore: vi.fn() }),
+  });
+  vi.stubGlobal("localStorage", { getItem: () => saved, setItem: write });
+  const abort = new AbortController();
+  const panel = node() as unknown as HTMLElement;
+  const buttons = Array.from(
+    { length: items.length + 1 },
+    node,
+  ) as unknown as HTMLButtonElement[];
+  const ui = hud(abort.signal, panel, buttons, (item) => ui.choose(item));
+  const click = (name: string) =>
+    children.find((b) => b.title === name)!.dispatchEvent(new Event("click"));
+  const score = () => children[0]!.textContent;
+  return { ui, click, score, abort, panel, buttons };
+}
+test("combo boundary, camera limits, slow motion and reset with unavailable storage", () => {
+  const { ui, click, score, abort, panel } = setup(
+    "{",
+    vi.fn(() => {
+      throw Error("quota");
+    }),
+  );
+  ui.hit(0);
+  ui.hit(1499);
+  expect(score()).toBe("🪙 3  ×2");
+  ui.update(2998);
+  expect(score()).toBe("🪙 3  ×2");
+  ui.hit(2999);
+  expect(score()).toBe("🪙 4  ×1");
+  ui.update(4499);
+  expect(score()).toBe("🪙 4  ×0");
+  for (let i = 0; i < 6; i++) click("Камера влево");
+  expect(ui.angle).toBeCloseTo((-25 * Math.PI) / 180);
+  click("Камера вправо");
+  expect(ui.angle).toBeCloseTo((-20 * Math.PI) / 180);
+  click("Замедление");
+  expect(ui.rate).toBe(0.5);
+  click("Скрыть панель");
+  expect(panel.hidden).toBe(true);
+  click("Показать панель");
+  expect(panel.hidden).toBe(false);
+  click("Скрыть панель");
+  ui.hit(5000);
+  ui.reset();
+  expect(panel.hidden).toBe(false);
+  expect(ui.rate).toBe(1);
+  expect(ui.angle).toBe(0);
+  expect(score()).toBe("🪙 5  ×0");
+  abort.abort();
+});
+
+test("restore only known favorites, switch tools and exit an empty filter", () => {
+  const write = vi.fn();
+  const { ui, click, score, buttons } = setup(
+    JSON.stringify({ coins: 8, stars: ["pan", "invalid"] }),
+    write,
+  );
+  expect(score()).toBe("🪙 8  ×0");
+  ui.choose();
+  click("В избранное");
+  expect(write).not.toHaveBeenCalled();
+  click("Только избранное");
+  expect(buttons[1]!.hidden).toBe(true);
+  expect(buttons[3]!.hidden).toBe(false);
+  click("Только избранное");
+  ui.choose(items[0]);
+  click("В избранное");
+  expect(JSON.parse(write.mock.lastCall![1]).stars).toEqual(["pan", "fist"]);
+  click("Только избранное");
+  expect(buttons[2]!.hidden).toBe(true);
+  click("В избранное");
+  expect(buttons[1]!.hidden).toBe(true);
+  click("В избранное");
+  expect(buttons[1]!.hidden).toBe(false);
+  expect(JSON.parse(write.mock.lastCall![1])).toEqual({ coins: 8, stars: [] });
+});
+test.each([null, '{"coins":-1,"stars":false}'])(
+  "sound only plays while enabled, closes on exit (%s)",
+  (saved) => {
+    const { ui, click, score, abort } = setup(saved);
+    expect(score()).toBe("🪙 0  ×0");
+    const start = vi.fn(),
+      stop = vi.fn(),
+      close = vi.fn(),
+      resume = vi.fn();
+    const param = {
+      setValueAtTime: vi.fn().mockReturnThis(),
+      exponentialRampToValueAtTime: vi.fn(),
+    };
+    class Context {
+      currentTime = 2;
+      resume = resume;
+      close = close;
+      createGain() {
+        return { gain: param, connect: vi.fn() };
+      }
+      createOscillator() {
+        return {
+          frequency: param,
+          connect: (gain: unknown) => gain,
+          start,
+          stop,
+        };
+      }
+    }
+    vi.stubGlobal("AudioContext", Context);
+    click("Звук");
+    ui.hit(0);
+    expect(start).toHaveBeenCalledWith(2);
+    expect(stop).toHaveBeenCalledWith(2.12);
+    click("Звук");
+    ui.hit(100);
+    expect(start).toHaveBeenCalledTimes(1);
+    click("Звук");
+    expect(resume).toHaveBeenCalledTimes(2);
+    abort.abort();
+    expect(close).toHaveBeenCalledOnce();
+  },
+);

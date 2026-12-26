@@ -80,6 +80,19 @@ test("antistress: initial scene @visual", async ({ page }) => {
   await expect(page).toHaveScreenshot("scene.png", { timeout: 12000 });
 });
 
+test("antistress: filtered catalog @visual", async ({ page }) => {
+  await page.addInitScript(() => {
+    const request = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (fn) => request(() => fn(0));
+  });
+  await page.goto("/antistress/");
+  await page.getByTitle("Сковорода").tap();
+  await page.getByTitle("В избранное").tap();
+  await page.getByTitle("Только избранное").tap();
+  await page.getByTitle("Замедление").tap();
+  await expect(page).toHaveScreenshot("favorites.png", { timeout: 12000 });
+});
+
 test("antistress: failed model download leaves menu accessible", async ({
   page,
 }) => {
@@ -408,3 +421,49 @@ for (const [name, id] of [
     await expect(page).toHaveScreenshot(id + ".png", { timeout: 12000 });
   });
 }
+
+test("antistress: catalog favorites, controls and coins", async ({ page }) => {
+  test.slow();
+  await page.goto("/antistress/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const score = page.locator("nav span");
+  const reset = button("Сбросить сцену");
+  await expect(reset).toBeEnabled();
+  await expect(button("Только избранное")).toBeDisabled();
+  await button("Сковорода").tap();
+  await expect(page.locator("aside img")).toHaveJSProperty("naturalWidth", 96);
+  await button("В избранное").tap();
+  await button("Только избранное").tap();
+  await expect(page.locator("section button:visible")).toHaveCount(2);
+  await button("Скрыть панель").tap();
+  await expect(page.locator("section")).toBeHidden();
+  await button("Показать панель").tap();
+  await button("Звук").tap();
+  await button("Замедление").tap();
+  await expect(button("Замедление")).toHaveAttribute("aria-pressed", "true");
+  await expect(button("Звук")).toHaveAttribute("aria-pressed", "true");
+  for (let i = 0; i < 5; i++) await button("Камера вправо").tap();
+  await expect(button("Камера вправо")).toBeDisabled();
+  await button("Камера влево").tap();
+  await expect(button("Камера вправо")).toBeEnabled();
+  await expect(score).toHaveText("🪙 0 ×0");
+  await expect(page.locator("canvas")).toHaveAttribute("data-uses", "0");
+  await reset.tap();
+  await expect(button("Замедление")).toHaveAttribute("aria-pressed", "false");
+  await page.touchscreen.tap(350, 190);
+  await expect(score).toHaveText("🪙 1 ×1");
+  await expect(score).toHaveText("🪙 1 ×0");
+  await page.reload();
+  await button("Только избранное").tap();
+  await expect(button("Сковорода")).toHaveAttribute("aria-pressed", "true");
+  await expect(score).toHaveText("🪙 1 ×0");
+  await button("В избранное").tap();
+  await expect(button("Только избранное")).toBeDisabled();
+  await expect(page.locator("section button:visible")).toHaveCount(16);
+  for (const width of [568, 640, 1280]) {
+    await page.setViewportSize({ width, height: width === 1280 ? 590 : 320 });
+    await expect(reset).toBeInViewport({ ratio: 1 });
+    await expect(button("Скрыть панель")).toBeInViewport({ ratio: 1 });
+  }
+});
