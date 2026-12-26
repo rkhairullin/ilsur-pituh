@@ -193,10 +193,8 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
   });
 
   registerRooms(app, database);
-  registerPreview(
-    app,
-    (request) => Boolean(findSession.get(sessionHash(request), Date.now())),
-    options.secureCookie,
+  registerPreview(app, (request) =>
+    Boolean(findSession.get(sessionHash(request), Date.now())),
   );
   async function catalog(request: FastifyRequest, reply: FastifyReply) {
     const player = findSession.get(sessionHash(request), Date.now()) as
