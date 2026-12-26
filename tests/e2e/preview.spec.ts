@@ -11,6 +11,7 @@ test("private preview opens after login and stays out of catalog", async ({
   await page.locator('[name="password"]').fill("browser-test-password");
   await page.getByRole("button").click();
   await expect(page).toHaveURL("/preview/game/");
+  await page.locator("summary").click();
   await expect(
     page.getByRole("button", { name: "Сбросить сцену" }),
   ).toBeEnabled();
@@ -20,6 +21,7 @@ test("private preview opens after login and stays out of catalog", async ({
     page.locator('a[href*="preview/game"],a[href*="antistress"]'),
   ).toHaveCount(0);
   await page.goto("/preview/#" + key);
+  await page.locator("summary").click();
   await expect(
     page.getByRole("button", { name: "Сбросить сцену" }),
   ).toBeEnabled();
@@ -29,6 +31,7 @@ test("private preview opens after login and stays out of catalog", async ({
     (await page.context().cookies()).some((c) => c.name === "preview"),
   ).toBe(false);
   await page.reload();
+  await page.locator("summary").click();
   await expect(
     page.getByRole("button", { name: "Сбросить сцену" }),
   ).toBeEnabled();
