@@ -14,6 +14,7 @@ export function animateRooster(mesh: SkinnedMesh) {
       pitch = -0.12 + MathUtils.clamp(y, -1, 1) * 0.38;
     },
     pose(time: number) {
+      for (const bone of mesh.skeleton.bones) bone.rotation.z = 0;
       // Smoothly fold the neck and lower the breast until the nose meets the grid.
       const peck = MathUtils.smoothstep(Math.abs((time % 5) - 3.5), 0, 0.52);
       const bend = 1 - peck;

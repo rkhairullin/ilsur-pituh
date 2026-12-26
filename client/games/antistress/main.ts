@@ -1,3 +1,4 @@
+import { gestures } from "./gestures.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import modelUrl from "./ilsur.glb?url";
 import { animateRooster } from "./rooster.js";
@@ -47,6 +48,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   shade.scale.set(1.9, 2.1, 1);
   shade.position.x = hero.position.x;
   scene.add(hero, shade);
+  const controls = gestures(canvas, camera, hero, signal);
   function follow(event: PointerEvent) {
     rooster.look(
       (2 * event.clientX) / canvas.clientWidth - 1,
@@ -71,8 +73,11 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   let elapsed = 0;
   function render(now: number) {
     const delta = Math.max(0, now - previous) / 1000;
-    elapsed += delta;
-    rooster.pose(elapsed);
+    if (!controls.busy) elapsed += delta;
+    if (!controls.frozen) rooster.pose(controls.busy ? 0 : elapsed);
+    const motion = controls.update(delta, now);
+    shade.position.set(-0.45, 0.005, 0).addScaledVector(motion.right, motion.x);
+    shade.material.opacity = 0.42 / (1 + motion.height);
     ball.position.y = physics.advance(delta);
     previous = now;
     shadow.material.opacity = 0.45 / ball.position.y;
