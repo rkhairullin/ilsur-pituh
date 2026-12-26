@@ -27,7 +27,7 @@ test("antistress: landscape and lifecycle", async ({ page }) => {
     Object.assign(window, { pendingFrames });
   });
   await page.goto("/antistress/");
-  const button = page.getByRole("button");
+  const button = page.getByRole("button", { name: "Сбросить сцену" });
   await expect(button).toBeEnabled();
   await page.mouse.move(100, 120);
   await page.touchscreen.tap(510, 175);
@@ -61,7 +61,9 @@ test("antistress: menu remains available without WebGL", async ({ page }) => {
   });
   await page.goto("/antistress/");
   await expect(page.getByRole("status")).toContainText("WebGL");
-  await expect(page.getByRole("button")).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Сбросить сцену" }),
+  ).toBeDisabled();
   await page.getByRole("link").click();
   await expect(page).toHaveURL("/");
 });
@@ -72,7 +74,9 @@ test("antistress: initial scene @visual", async ({ page }) => {
     window.requestAnimationFrame = (fn) => request(() => fn(0));
   });
   await page.goto("/antistress/");
-  await expect(page.getByRole("button")).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Сбросить сцену" }),
+  ).toBeEnabled();
   await expect(page).toHaveScreenshot("scene.png", { timeout: 12000 });
 });
 
@@ -82,7 +86,9 @@ test("antistress: failed model download leaves menu accessible", async ({
   await page.route("**/*.glb", (route) => route.abort());
   await page.goto("/antistress/");
   await expect(page.getByRole("status")).toContainText("загрузку модели");
-  await expect(page.getByRole("button")).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Сбросить сцену" }),
+  ).toBeDisabled();
   await page.getByRole("link").click();
   await expect(page).toHaveURL("/");
 });
@@ -92,7 +98,9 @@ test("antistress: mouse hits and touch double tap", async ({ page }) => {
   test.slow();
   await page.clock.install();
   await page.goto("/antistress/");
-  await expect(page.getByRole("button")).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Сбросить сцену" }),
+  ).toBeEnabled();
   const canvas = page.locator("canvas");
   const motion = (name: string) =>
     expect(canvas).toHaveAttribute("data-motion", name, {
@@ -127,7 +135,9 @@ test("antistress: grab head, ignore second pointer, cancel and throw", async ({
   page,
 }) => {
   await page.goto("/antistress/");
-  await expect(page.getByRole("button")).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Сбросить сцену" }),
+  ).toBeEnabled();
   const canvas = page.locator("canvas");
   const motion = (name: string) =>
     expect(canvas).toHaveAttribute("data-motion", name, { timeout: 8000 });
@@ -156,7 +166,9 @@ test("antistress: fast swipe", async ({ page }) => {
   // Software WebGL on CI can take several hundred milliseconds per frame.
   test.slow();
   await page.goto("/antistress/");
-  await expect(page.getByRole("button")).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Сбросить сцену" }),
+  ).toBeEnabled();
   // Dispatch the move and release in the same task as the native press.
   await page.locator("canvas").evaluate((canvas) =>
     canvas.addEventListener(
@@ -204,7 +216,7 @@ test("antistress: long press cannot select the page or open browser menus", asyn
 }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/antistress/");
-  const button = page.getByRole("button");
+  const button = page.getByRole("button", { name: "Сбросить сцену" });
   await expect(button).toBeEnabled();
   for (const surface of [
     page.locator("body"),
@@ -244,3 +256,44 @@ test("antistress: long press cannot select the page or open browser menus", asyn
   await page.getByRole("link").tap();
   await expect(page).toHaveURL("/");
 });
+for (const touch of [true, false])
+  test(
+    "antistress: item panel " + (touch ? "touch" : "mouse"),
+    async ({ page }) => {
+      if (!touch) await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto("/antistress/");
+      const canvas = page.locator("canvas");
+      const pick = async (name: string) => {
+        const button = page.getByRole("button", { name, exact: true });
+        await expect(button).toBeInViewport({ ratio: 1 });
+        if (touch) await button.tap();
+        else await button.click();
+      };
+      await expect(page.locator("section button")).toHaveCount(16);
+      await pick("Диско-шар");
+      await pick("Заморозка");
+      await expect(canvas).toHaveAttribute("data-uses", "0");
+      if (touch) await page.touchscreen.tap(350, 190);
+      else {
+        await page.mouse.move(600, 380);
+        await page.mouse.down();
+        await expect(canvas).toHaveAttribute("data-uses", /^[2-9]/);
+        await page.mouse.up();
+      }
+      await expect(canvas).toHaveAttribute("data-motion", "ice");
+      await pick("Кулак");
+      await expect(canvas).not.toHaveAttribute("data-motion", "ice");
+      await pick("Сбросить сцену");
+      await expect(page.getByRole("button", { name: "Рука" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(canvas).toHaveAttribute("data-motion", "idle");
+      await page.getByRole("button", { name: "Кулак" }).focus();
+      await page.keyboard.press("Space");
+      await expect(page.getByRole("button", { name: "Кулак" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    },
+  );

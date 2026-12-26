@@ -70,6 +70,70 @@
       width: 100%;
       text-align: center;
     }
+    section {
+      position: absolute;
+      bottom: max(6px, env(safe-area-inset-bottom));
+      left: max(6px, env(safe-area-inset-left));
+      right: max(6px, env(safe-area-inset-right));
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      max-width: 960px;
+      margin: auto;
+      background: #101a39ed;
+      border: 1px solid #ffffff40;
+      border-radius: 17px;
+      padding: 5px;
+      gap: 3px;
+    }
+    section:empty {
+      display: none;
+    }
+    section button {
+      min-width: 0;
+      padding: 0;
+      height: clamp(38px, 7vh, 56px);
+      font-size: clamp(19px, 3vw, 30px);
+      background: #30406a;
+      color: white;
+      border-radius: 12px;
+      box-shadow: none;
+    }
+    section button:hover {
+      background: #526ba0;
+    }
+    section button[aria-pressed="true"] {
+      background: #ffd65a;
+      box-shadow: inset 0 -3px #df8e34;
+    }
+    section button:focus-visible {
+      outline: 2px solid white;
+    }
+    aside {
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #101a39ed;
+      border-radius: 12px 12px 0 0;
+      padding: 3px 12px;
+      font-size: 12px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    @media (max-width: 560px) {
+      section {
+        grid-template-columns: repeat(8, 1fr);
+      }
+    }
+    i {
+      position: absolute;
+      pointer-events: none;
+      font: normal clamp(30px, 10vh, 86px) system-ui;
+      filter: drop-shadow(0 3px 4px #10193988);
+    }
+    canvas[data-motion="ice"] {
+      filter: hue-rotate(170deg) saturate(0.65);
+    }
   </style>
   <canvas aria-label="Антистресс · 3D-сцена"></canvas>
   <nav>
@@ -77,5 +141,7 @@
     ><button disabled>Сбросить сцену</button>
   </nav>
   <p role="status">Загрузка сцены…</p>
+  <i aria-hidden="true"></i>
+  <section aria-label="Предметы"></section>
   <script type="module" src="./main.ts"></script>
 </html>

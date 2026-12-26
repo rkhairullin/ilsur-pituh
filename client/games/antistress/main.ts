@@ -1,3 +1,4 @@
+import { items, type Item } from "./items.js";
 import { createCoop } from "./coop.js";
 import { gestures } from "./gestures.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -65,6 +66,56 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   shade.position.x = hero.position.x;
   scene.add(hero, shade);
   const controls = gestures(canvas, camera, hero, signal);
+  const panel = document.querySelector("section")!;
+  const caption = document.createElement("aside");
+  const effect = document.querySelector("i")!;
+  let selected: Item | undefined;
+  let shown = 0;
+  function choose(tool?: Item) {
+    controls.select(tool);
+    selected = tool;
+    shown = 0;
+    effect.textContent = "";
+    caption.textContent = tool
+      ? tool.name + " · Удерживай на Ильсуре"
+      : "Рука · Удерживай для захвата";
+    buttons.forEach((button, index) =>
+      button.setAttribute("aria-pressed", String(items[index - 1] === tool)),
+    );
+  }
+  const buttons = [undefined, ...items].map((tool) => {
+    const button = document.createElement("button");
+    button.title = tool?.name ?? "Рука";
+    button.setAttribute("aria-label", button.title);
+    button.textContent = tool?.icon ?? "✋";
+    button.addEventListener("click", () => choose(tool), { signal });
+    return button;
+  });
+  panel.replaceChildren(caption, ...buttons);
+  choose();
+  const point = new THREE.Vector3();
+  let animation: Animation | undefined;
+  function drawEffect() {
+    if (!selected || shown === Number(canvas.dataset.uses)) return;
+    shown = Number(canvas.dataset.uses);
+    point.set(0, 1.4, 0).applyMatrix4(hero.matrixWorld).project(camera);
+    effect.style.left = (point.x + 1) * 50 + "%";
+    effect.style.top = (1 - point.y) * 50 + "%";
+    effect.textContent = selected.icon + selected.burst;
+    animation?.cancel();
+    animation = effect.animate(
+      [
+        { transform: "translate(-85%,-80%) scale(1.3)" },
+        { transform: "translate(-50%,-50%)", offset: 0.25 },
+        { transform: "translate(-40%,-125%) scale(.7)", opacity: 0 },
+      ],
+      {
+        duration:
+          selected.id === "ice" ? 1500 : Math.min(600, selected.interval),
+        fill: "forwards",
+      },
+    );
+  }
   function follow(event: PointerEvent) {
     rooster.look(
       (2 * event.clientX) / canvas.clientWidth - 1,
@@ -89,6 +140,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   let elapsed = 0;
   function restart() {
     controls.reset();
+    choose();
     coop.reset();
     physics.reset();
     rooster.look(0, 0);
@@ -107,6 +159,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     previous = now;
     shadow.material.opacity = 0.45 / ball.position.y;
     renderer.render(scene, camera);
+    drawEffect();
   }
   signal.addEventListener("abort", () => {
     renderer.setAnimationLoop(null);
@@ -114,6 +167,9 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     window.removeEventListener("pointerdown", follow);
     window.removeEventListener("resize", resize);
     reset.removeEventListener("click", restart);
+    animation?.cancel();
+    panel.replaceChildren();
+    effect.textContent = "";
     coop.dispose();
     for (const mesh of [ball, shadow]) {
       mesh.geometry.dispose();
