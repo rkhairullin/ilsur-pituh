@@ -62,7 +62,8 @@ test("one scene per visible page and no handlers after exit", async () => {
       disconnect = disconnect;
     },
   );
-  const menu = { open: false, focus };
+  const hints = Object.assign(new EventTarget(), { checked: false });
+  const menu = { open: false, focus, querySelector: () => hints };
   vi.stubGlobal("window", browser);
   vi.stubGlobal("devicePixelRatio", 3);
   vi.stubGlobal("document", {
@@ -137,6 +138,7 @@ test("one scene per visible page and no handlers after exit", async () => {
       canvas.clientWidth = width;
       canvas.clientHeight = height;
       resized();
+      expect(lens.fov).toBe(width > height ? 36 : 40);
       expect(lens.aspect).toBe(width / height);
       expect(
         lens.projectionMatrix.elements[5] / lens.projectionMatrix.elements[0],
@@ -164,6 +166,8 @@ test("one scene per visible page and no handlers after exit", async () => {
     button.dispatchEvent(new Event("click"));
     expect(canvas.dataset.motion).toBe("idle");
     if (i === 1) {
+      hints.checked = true;
+      hints.dispatchEvent(new Event("change"));
       const buttons = panel.replaceChildren.mock
         .lastCall! as HTMLButtonElement[];
       const data = canvas.dataset as Record<string, string>;

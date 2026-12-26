@@ -437,6 +437,7 @@ test("antistress: catalog favorites, controls and coins", async ({ page }) => {
   await toggle.tap();
   await button("Сковорода").tap();
   await toggle.tap();
+  await page.getByLabel("Показывать подсказки").tap();
   await expect(page.locator("aside img")).toHaveJSProperty("naturalWidth", 96);
   await button("В избранное").tap();
   await button("Только избранное").tap();
@@ -531,7 +532,7 @@ test("antistress: dismiss menu without firing and restore keyboard focus", async
   await expect(menu).toBeHidden();
   await toggle.tap();
   await expect(menu).toBeVisible();
-  await page.touchscreen.tap(350, 190);
+  await page.touchscreen.tap(395, 190);
   await expect(menu).toBeHidden();
   await expect(canvas).toHaveAttribute("data-uses", "0");
   await toggle.focus();
@@ -541,7 +542,7 @@ test("antistress: dismiss menu without firing and restore keyboard focus", async
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(toggle).toBeFocused();
-  await page.touchscreen.tap(350, 190);
+  await page.touchscreen.tap(395, 190);
   await expect(canvas).not.toHaveAttribute("data-uses", "0");
 });
 test("antistress: rainbow pages and touch", async ({ page }) => {
@@ -575,4 +576,28 @@ test("antistress: rainbow catalog @visual", async ({ page }) => {
   await page.goto("/antistress/");
   await page.getByTitle("Радужные", { exact: true }).tap();
   await expect(page.locator("section")).toHaveScreenshot("rainbow.png");
+});
+
+test("antistress: landscape hints", async ({ page }) => {
+  await page.setViewportSize({ width: 852, height: 393 });
+  await page.goto("/antistress/");
+  const hint = page.locator("aside");
+  const menu = page.locator("summary");
+  const setting = page.getByLabel("Показывать подсказки");
+  await page.getByRole("button", { name: "Сковорода" }).tap();
+  await expect(hint).toBeHidden();
+  await menu.tap();
+  await setting.tap();
+  await menu.tap();
+  await expect(hint).toBeVisible();
+  await expect(hint).toContainText("Сковорода");
+  await page.reload();
+  await expect(hint).toBeVisible();
+  await menu.tap();
+  await setting.tap();
+  await expect(hint).toBeHidden();
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.setViewportSize({ width: 852, height: 340 });
+  await expect(page.locator("canvas")).toHaveCSS("height", "340px");
+  await expect(setting).toBeInViewport();
 });
