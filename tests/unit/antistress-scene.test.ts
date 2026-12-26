@@ -40,12 +40,13 @@ test("one scene per visible page and no handlers after exit", async () => {
   const button = Object.assign(new EventTarget(), { disabled: true });
   const canvas = Object.assign(new EventTarget(), {
     clientWidth: 800,
+    toDataURL: () => "data:image/png",
     clientHeight: 400,
     dataset: { motion: "" },
     hasPointerCapture: () => false,
     setPointerCapture: vi.fn(),
   });
-  const panel = { replaceChildren: vi.fn() };
+  const panel = { insertBefore: vi.fn(), replaceChildren: vi.fn() };
   const status = { hidden: false };
   vi.stubGlobal("window", browser);
   vi.stubGlobal("devicePixelRatio", 3);
@@ -53,9 +54,13 @@ test("one scene per visible page and no handlers after exit", async () => {
     createElement: () =>
       Object.assign(new EventTarget(), {
         setAttribute: vi.fn(),
+        append: vi.fn(),
+        prepend: vi.fn(),
+        remove: vi.fn(),
+        classList: { toggle: vi.fn() },
       }),
     querySelector: (name: string) =>
-      name === "section"
+      name === "section" || name === "nav"
         ? panel
         : name === "button"
           ? button

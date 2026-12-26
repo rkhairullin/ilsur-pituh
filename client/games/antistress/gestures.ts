@@ -41,6 +41,8 @@ export function gestures(
   camera: PerspectiveCamera,
   hero: SkinnedMesh,
   signal: AbortSignal,
+  clock = () => performance.now(),
+  reward = () => {},
 ) {
   const ray = new Raycaster();
   const offset = new Vector3();
@@ -113,6 +115,7 @@ export function gestures(
     if (!shot.hero && !(tool.id === "bolt" && Math.abs(x - target.x) < 0.95))
       return;
     if (press) cancel(new Event("cancel"));
+    reward();
     if (tool.id === "love") charm = now + 3200;
     if (tool.id === "bolt")
       hero.skeleton.getBoneByName("Tail")!.rotation.z = 0.8;
@@ -207,7 +210,7 @@ export function gestures(
       }
       heldId = e.pointerId;
       canvas.setPointerCapture(heldId);
-      fire(performance.now());
+      fire(clock());
       return;
     }
     if (selected) {
@@ -226,7 +229,7 @@ export function gestures(
       direction = x > 0 ? -1 : 1;
       pull = selected.id === "gravity" && onHero;
       if (["love", "melon"].includes(selected.id)) next = Infinity;
-      else fire(performance.now());
+      else fire(clock());
       return;
     }
     if (!hit?.face) return;
@@ -253,7 +256,7 @@ export function gestures(
     state("pressed");
   }
   function move(e: PointerEvent) {
-    if (charm > performance.now() && heldId === undefined) aimAt(e);
+    if (charm > clock() && heldId === undefined) aimAt(e);
     if (heldId === e.pointerId) {
       const id = selected!.id;
       const dx = e.clientX - startX;
@@ -302,7 +305,7 @@ export function gestures(
     if (e.pointerId === heldId) {
       move(e);
       const id = selected!.id;
-      if (["love", "melon"].includes(id)) fire(performance.now());
+      if (["love", "melon"].includes(id)) fire(clock());
       if (drag >= 8 && id === "grenade" && count > 0) {
         const bomb = charges.at(-1);
         if (bomb)
@@ -358,6 +361,7 @@ export function gestures(
       tilt = -dir * (double ? 1.5 : 0.24);
       state(double ? "double" : "tap");
     }
+    reward();
     kick = 1;
     rest = 0;
   }
@@ -410,6 +414,7 @@ export function gestures(
       vy = 4;
       tilt = -Math.sign(speed) * 1.4;
       rest = 0;
+      reward();
       state("impact");
     },
     get grabbingObject() {
@@ -458,7 +463,7 @@ export function gestures(
     get busy() {
       return !!(tilt || angle || y || press);
     },
-    update(seconds: number, now: number) {
+    update(seconds: number, now: number, realTime = now) {
       const dt = Math.min(seconds, 0.05);
       if (heldId !== undefined && now >= next) fire(now);
       blasts.length = 0;
@@ -495,6 +500,7 @@ export function gestures(
         vy = 10 * strength;
         tilt = -Math.sign(vx) * 1.6;
         rest = 0;
+        reward();
         state("blast");
       }
       if (now >= dance) dance = 0;
@@ -551,7 +557,7 @@ export function gestures(
         }
       }
       if (press) {
-        if (!press.swiping && !press.held && now - press.start.t >= 220) {
+        if (!press.swiping && !press.held && realTime - press.start.t >= 220) {
           press.held = true;
           state("grab");
         }
