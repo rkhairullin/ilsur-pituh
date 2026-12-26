@@ -652,6 +652,11 @@ test("drag tools, hit scenery, retain marks, clear active effects and bound repe
   send("pointerup", 4, 218, 231);
   advance(3000);
   expect(controls.storm).toBeUndefined();
+  pick("storm");
+  send("pointerdown", 1, 440, 190);
+  send("pointerup", 2, 440, 190);
+  expect(controls.storm!.x).toBeGreaterThan(0);
+  expect(advance(2300).x).toBeLessThan(0);
   pick("love");
   send("pointerdown", 10, 460, 180);
   advance(10);
