@@ -4,7 +4,7 @@ export function hud(
   signal: AbortSignal,
   panel: HTMLElement,
   buttons: HTMLButtonElement[],
-  select: (item: Item) => void,
+  select: (item?: Item) => void,
 ) {
   const bar = document.createElement("div");
   const score = document.createElement("span");
@@ -99,24 +99,68 @@ export function hud(
     save();
     if (filtered && !stars.size) filtered = false;
     if (filtered) select(items.find((i) => stars.has(i.id))!);
-    else refresh();
+    else refresh(true);
   });
   const filter = action("Только избранное", "☰", () => {
     filtered = !filtered;
+    page = 0;
+
     if (filtered && (!current || !stars.has(current.id)))
       select(items.find((i) => stars.has(i.id))!);
-    else refresh();
+    else refresh(true);
   });
-  function refresh() {
+  let rainbow = false,
+    page = 0;
+  const more = document.createElement("button");
+  more.title = "Следующая страница";
+  more.setAttribute("aria-label", more.title);
+  more.addEventListener(
+    "click",
+    () => {
+      page++;
+      refresh();
+    },
+    { signal },
+  );
+  const folder = document.createElement("button");
+  folder.addEventListener(
+    "click",
+    () => {
+      rainbow = !rainbow;
+      page = 0;
+      select();
+    },
+    { signal },
+  );
+  function refresh(follow = false) {
+    if (follow && !filtered && current) rainbow = current.rainbow;
+    folder.hidden = filtered;
+    folder.title = rainbow ? "Основные" : "Радужные";
+    folder.setAttribute("aria-label", folder.title);
+    folder.textContent = rainbow ? "↩" : "🌈";
     star.disabled = !current;
     const favorite = !!current && stars.has(current.id);
     star.textContent = favorite ? "★" : "☆";
     pressed(star, favorite);
     filter.disabled = !stars.size;
     pressed(filter, filtered);
+    const group = items.filter((i) =>
+      filtered ? stars.has(i.id) : i.rainbow === rainbow,
+    );
+    const size = filtered ? 14 : 13;
+    const pages =
+      group.length > (filtered ? 15 : 14) ? Math.ceil(group.length / size) : 1;
+    if (follow && current)
+      page = Math.floor(Math.max(0, group.indexOf(current)) / size);
+    page %= pages;
+    more.hidden = pages === 1;
+    more.textContent = page + 1 + "/" + pages + " ›";
+    const visible = new Set(
+      pages === 1 ? group : group.slice(page * size, (page + 1) * size),
+    );
     items.forEach((item, i) => {
       const b = buttons[i + 1]!;
-      b.hidden = filtered && !stars.has(item.id);
+      b.hidden = !visible.has(item);
       b.classList.toggle("favorite", stars.has(item.id));
     });
   }
@@ -132,9 +176,11 @@ export function hud(
     .querySelector("nav")!
     .insertBefore(bar, document.querySelector("button"));
   return {
+    folder,
+    more,
     choose(item?: Item) {
       current = item;
-      refresh();
+      refresh(true);
     },
     get angle() {
       return (angle * Math.PI) / 180;
@@ -160,7 +206,8 @@ export function hud(
       angle = combo = 0;
       last = -Infinity;
       rotate(0);
-      slow = filtered = panel.hidden = false;
+      page = 0;
+      rainbow = slow = filtered = panel.hidden = false;
       pressed(speed, false);
       toggle.textContent = "⌄";
       toggle.title = "Скрыть панель";

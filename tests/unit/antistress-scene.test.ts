@@ -785,3 +785,41 @@ test("a projectile interrupts a grab, distant wind misses, and a full grenade ra
   send("pointerup", 4, 427, 220);
   expect(controls.shots.map((s) => s.dir)).toEqual([1, -1]);
 });
+test.each([
+  "wand",
+  "cuffs",
+  "party",
+  "vortex",
+  "dream",
+  "oil",
+  "spa",
+  "pole",
+  "closet",
+])("rainbow %s expires and resets", async (id) => {
+  const { controls, send, mesh } = await setupGesture();
+  controls.select(items.find((i) => i.id === id));
+  send("pointerdown", 0);
+  send("pointerup", 1);
+  const now = performance.now();
+  controls.update(0.03, now + 300);
+  expect(controls.hits.at(-1)?.tool.id).toBe(id);
+  expect(controls.icy).toBe(false);
+  expect(controls.frozen).toBe(id === "cuffs");
+  expect(controls.dancing).toBe(id === "party");
+  expect(controls.charmed).toBe(id === "dream");
+  expect(controls.stunned).toBe(id === "closet");
+  expect(!!controls.storm).toBe(id === "vortex");
+  expect(mesh.scale.x).toBe(id === "wand" ? 0.55 : 1);
+  expect(controls.puddles.length).toBe(id === "oil" ? 1 : 0);
+  controls.update(0.03, now + 6500);
+  expect(mesh.scale.x).toBe(1);
+  expect(
+    controls.frozen ||
+      controls.charmed ||
+      controls.dancing ||
+      controls.stunned ||
+      !!controls.storm,
+  ).toBe(false);
+  controls.reset();
+  expect(controls.puddles).toHaveLength(0);
+});

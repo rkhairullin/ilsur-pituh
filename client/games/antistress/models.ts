@@ -103,7 +103,193 @@ export function models() {
       ring.rotation.x = Math.PI / 2;
       return ring;
     }
+    const pink = 0xff338c,
+      purple = 0x9633db,
+      green = 0x48dc88;
+    const spectrum = [red, 0xff871b, gold, green, blue, purple];
     switch (id) {
+      case "aubergine":
+        orb(purple, 0, -0.13, 0, 0.65, 1.1, 0.6);
+        orb(purple, 0.1, 0.28, 0, 0.42, 0.7, 0.4);
+        rod(green, 0.1, 0.64, 0, 0.29, 0.21);
+        g.rotation.z = -0.48;
+        break;
+      case "prism":
+      case "kiss":
+        bar(dark, 0.25, -0.25, 0, 0.23, 0.63, 0.23);
+        spectrum.forEach(
+          (c, i) =>
+            (rod(
+              id === "kiss" ? pink : c,
+              (i - 2.5) * 0.2,
+              0.15,
+              0,
+              id === "kiss" ? 0.66 : 0.44,
+              0.21,
+            ).rotation.z = 1.57),
+        );
+        rod(steel, -0.65, 0.15, 0, 0.69, 0.1).rotation.z = 1.57;
+        if (id === "kiss")
+          for (const k of [-1, 1])
+            orb(red, 0, 0.15 + k * 0.07, 0.32, 0.48, 0.15, 0.09);
+        break;
+      case "unicorn":
+      case "dream":
+        orb(white, 0, 0, 0, 0.83, 1, 0.7);
+        orb(id === "dream" ? gold : pink, -0.35, -0.13, 0.18, 0.58, 0.34, 0.42);
+        for (const k of [-1, 1])
+          orb(dark, -0.15, 0.14, k * 0.32, 0.13, 0.14, 0.11);
+        spectrum.forEach((c, i) =>
+          orb(
+            id === "dream" ? red : c,
+            0.38 - i * 0.09,
+            0.28 + i * 0.066,
+            0,
+            0.23,
+            0.36,
+            0.3,
+          ),
+        );
+        if (id === "unicorn")
+          part("gem", gold, -0.25, 0.63, 0, 0.19, 0.78, 0.19);
+        else
+          for (const k of [-1, 1])
+            orb(red, -0.24, -0.39, 0.13 * k, 0.17, 0.32, 0.19);
+        break;
+      case "party":
+      case "vortex":
+        spectrum.forEach((c, i) =>
+          loop(
+            c,
+            (i - 2.5) * 0.19,
+            id === "party"
+              ? 1.18 - Math.pow(i - 2.5, 2) * 0.085
+              : 0.22 + i * 0.21,
+          ),
+        );
+        break;
+      case "nails":
+        rod(pink, 0, -0.25, 0, 0.66, 0.63);
+        rod(dark, 0, 0.33, 0, 0.29, 0.65);
+        bar(white, 0, -0.2, 0.33, 0.32, 0.22, 0.03);
+        break;
+      case "heels":
+        orb(red, -0.28, -0.32, 0, 0.74, 0.25, 0.45);
+        bar(red, 0.12, 0, 0, 0.84, 0.16, 0.41).rotation.z = 0.87;
+        rod(dark, 0.39, -0.09, 0, 0.09, 0.74);
+        break;
+      case "peach":
+        for (const k of [-1, 1]) orb(0xff8459, k * 0.2, 0, 0, 0.72, 0.98, 0.86);
+        orb(green, 0.2, 0.54, 0, 0.55, 0.19, 0.22).rotation.z = 0.5;
+        rod(dark, 0, 0.55, 0, 0.07, 0.34);
+        break;
+      case "muscle":
+        rod(steel, 0, 0, 0, 0.12, 1.52).rotation.z = 1.57;
+        for (const k of [-1, 1])
+          rod(dark, k * 0.54, 0, 0, 0.9, 0.31).rotation.z = 1.57;
+        break;
+      case "oil":
+        rod(gold, 0, -0.14, 0, 0.53, 0.94);
+        rod(green, 0, 0.47, 0, 0.25, 0.31);
+        bar(white, 0, -0.16, 0.26, 0.35, 0.33, 0.04);
+        break;
+      case "glam":
+        loop(gold, -0.23, 1);
+        for (let i = 0; i < 6; i++)
+          part(
+            "gem",
+            i % 2 ? gold : pink,
+            0.46 * Math.cos(i),
+            0.03,
+            0.46 * Math.sin(i),
+            0.26,
+            0.86,
+            0.26,
+          );
+        break;
+      case "bananas":
+        for (let i = -4; i <= 4; i++)
+          orb(
+            Math.abs(i) === 4 ? green : gold,
+            i * 0.14,
+            i * i * 0.028 - 0.16,
+            0,
+            0.26,
+            0.31,
+            0.27,
+          );
+        break;
+      case "spa":
+        rod(white, 0, -0.18, 0, 1.35, 0.59);
+        rod(blue, 0, 0.13, 0, 1.25, 0.07);
+        for (let i = 0; i < 7; i++)
+          orb(
+            white,
+            0.42 * Math.cos(i),
+            0.21 + i * 0.04,
+            0.38 * Math.sin(i),
+            0.21,
+            0.21,
+            0.21,
+          );
+        break;
+      case "match":
+        bar(dark, 0, 0, 0, 0.77, 1.34, 0.13);
+        bar(pink, 0, 0.03, 0.08, 0.66, 1.08, 0.02);
+        g.add(build("heart"));
+        break;
+      case "ring":
+      case "cuffs":
+        for (const k of id === "ring" ? [0] : [-1, 1])
+          part(
+            "ring",
+            k ? pink : gold,
+            k * 0.33,
+            0,
+            0,
+            k ? 0.68 : 1,
+            k ? 0.68 : 1,
+            0.66,
+          );
+        if (id === "ring") part("gem", blue, 0, 0.54, 0, 0.41, 0.47, 0.4);
+        else bar(steel, 0, 0, 0, 0.27, 0.15, 0.16);
+        break;
+      case "pole":
+        rod(steel, 0, 0, 0, 0.1, 1.8);
+        rod(pink, 0, -0.87, 0, 1, 0.12);
+        orb(gold, 0, 0.88, 0, 0.22, 0.22, 0.22);
+        break;
+      case "mic":
+      case "wand":
+        rod(dark, 0, -0.19, 0, id === "mic" ? 0.21 : 0.11, 1.13);
+        if (id === "mic") orb(steel, 0, 0.44, 0, 0.59, 0.61, 0.59);
+        else
+          for (let i = 0; i < 4; i++)
+            bar(gold, 0, 0.41, 0, 0.12, 0.72, 0.13).rotation.z = i * 0.785;
+        break;
+      case "shower":
+        rod(steel, 0.39, 0, 0, 0.14, 1.34);
+        bar(steel, 0.08, 0.61, 0, 0.73, 0.14, 0.14);
+        rod(steel, -0.23, 0.47, 0, 0.62, 0.19);
+        for (let i = -1; i <= 1; i++)
+          rod(blue, -0.23 + i * 0.19, 0, 0, 0.055, 0.6);
+        break;
+      case "closet":
+        bar(0x713828, 0, 0, 0, 1.16, 1.59, 0.54);
+        for (const k of [-1, 1]) {
+          bar(0xbd7042, k * 0.28, 0, 0.29, 0.51, 1.47, 0.07);
+          orb(gold, k * 0.1, 0, 0.36, 0.1, 0.1, 0.1);
+        }
+        break;
+      case "apocalypse":
+        for (const k of [-1, 0, 1]) {
+          const heart = build("heart");
+          heart.position.set(k * 0.42, k * k * 0.43, 0);
+          heart.scale.setScalar(2);
+          g.add(heart);
+        }
+        break;
+
       case "fist":
         orb(red, 0, 0.05, 0, 1.28, 1.15, 1.06);
         for (let i = 0; i < 4; i++)

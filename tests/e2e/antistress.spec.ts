@@ -280,7 +280,7 @@ for (const touch of [true, false])
         if (touch) await button.tap();
         else await button.click();
       };
-      await expect(page.locator("section button")).toHaveCount(16);
+      await expect(page.locator("section button")).toHaveCount(42);
       await pick("Диско-шар");
       await pick("Заморозка");
       await expect(canvas).toHaveAttribute("data-uses", "0");
@@ -362,7 +362,7 @@ test("antistress: move the funnel, place a trampoline and switch the disco off",
 }) => {
   await page.goto("/antistress/");
   const canvas = page.locator("canvas");
-  await page.getByTitle("Торнадо").tap();
+  await page.getByTitle("Торнадо", { exact: true }).tap();
   await page.mouse.move(350, 190);
   await page.mouse.down();
   await page.mouse.move(492, 236);
@@ -413,7 +413,7 @@ for (const [name, id] of [
       window.requestAnimationFrame = (fn) => request(() => fn(1000));
     });
     await page.goto("/antistress/");
-    await page.getByTitle(name).tap();
+    await page.getByTitle(name, { exact: true }).tap();
     await page.touchscreen.tap(350, 190);
     await expect(page.locator("canvas")).toHaveAttribute(
       "data-effects",
@@ -543,4 +543,36 @@ test("antistress: dismiss menu without firing and restore keyboard focus", async
   await expect(toggle).toBeFocused();
   await page.touchscreen.tap(350, 190);
   await expect(canvas).not.toHaveAttribute("data-uses", "0");
+});
+test("antistress: rainbow pages and touch", async ({ page }) => {
+  await page.goto("/antistress/");
+  const pick = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await pick("Радужные").tap();
+  const visible = page.locator("section button:visible");
+  await expect(visible).toHaveCount(16);
+  await expect(pick("Стрела Купидона")).toBeVisible();
+  for (const width of [568, 740, 1280]) {
+    await page.setViewportSize({ width, height: width === 568 ? 320 : 360 });
+    await expect(pick("Следующая страница")).toBeInViewport({ ratio: 1 });
+    await expect(pick("Основные")).toBeInViewport({ ratio: 1 });
+  }
+  await page.setViewportSize({ width: 740, height: 360 });
+  await pick("Следующая страница").tap();
+  await expect(visible).toHaveCount(15);
+  await pick("Любовный апокалипсис").tap();
+  const canvas = page.locator("canvas");
+  await expect(canvas).toHaveAttribute("data-uses", "0");
+  await page.touchscreen.tap(350, 190);
+  await expect(canvas).toHaveAttribute("data-motion", "apocalypse");
+  await pick("Следующая страница").press("Enter");
+  await pick("Баклажан").tap();
+  await pick("Основные").tap();
+  await expect(pick("Кулак")).toBeVisible();
+});
+
+test("antistress: rainbow catalog @visual", async ({ page }) => {
+  await page.goto("/antistress/");
+  await page.getByTitle("Радужные", { exact: true }).tap();
+  await expect(page.locator("section")).toHaveScreenshot("rainbow.png");
 });

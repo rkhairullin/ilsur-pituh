@@ -144,6 +144,8 @@ export function effects(
           : dir * t * 6;
     });
   }
+  let heroX = 0,
+    heroY = 0;
   function impact({ tool, target, hero, dir }: Shot, now: number) {
     const id = tool.id;
     const p = target.clone();
@@ -153,6 +155,71 @@ export function effects(
       ["pistol", "bat", "pan", "fist", "melon", "bolt", "slipper"].includes(id)
     )
       coop.strike(target, id === "bolt" ? 0.9 : 0.38);
+    if (tool.hint) {
+      const rain = ["bananas", "shower", "apocalypse"].includes(id);
+      const hearts = ["kiss", "ring", "match", "dream", "apocalypse"].includes(
+        id,
+      );
+      const blast = ["apocalypse", "peach"].includes(id);
+      if (blast) coop.strike(target, id === "peach" ? 1.6 : 5);
+      if (rain)
+        for (let i = 0; i < 14; i++) {
+          const drop = new T.Vector3(((i * 2.37) % 6) - 3, 5 + (i % 3), 1);
+          animate(
+            id === "bananas" ? id : hearts ? "heart" : "shard",
+            drop,
+            now,
+            820 + i * 55,
+            (g, t) => {
+              g.position.y = drop.y * (1 - t);
+              g.rotation.z = t * 7;
+              g.scale.setScalar(id === "bananas" ? 0.48 : 1.6);
+            },
+          );
+        }
+      spray(
+        hearts ? "heart" : id === "spa" || id === "shower" ? "shard" : "star",
+        p,
+        now,
+        blast ? 20 : 6,
+        blast ? 2 : 1,
+      );
+      if (id === "prism" || id === "party" || id === "vortex")
+        spray("vortex", p, now, 5, 0.68);
+      if (
+        hero &&
+        [
+          "glam",
+          "cuffs",
+          "spa",
+          "pole",
+          "closet",
+          "nails",
+          "mic",
+          "heels",
+          "muscle",
+        ].includes(id)
+      ) {
+        animate(id, p, now, 1600, (g, t) => {
+          g.position.set(
+            heroX +
+              (["mic", "muscle", "pole", "nails"].includes(id) ? 0.68 : 0),
+            heroY +
+              (id === "glam"
+                ? 2.45
+                : ["heels", "spa"].includes(id)
+                  ? 0.22
+                  : 1.1),
+            0.8,
+          );
+          g.scale.setScalar(
+            (id === "spa" || id === "closet" ? 1.55 : 0.83) *
+              Math.min(1, 5 * (1 - t)),
+          );
+        });
+      }
+      return;
+    }
     switch (id) {
       case "pistol":
         spray("shell", new T.Vector3(2.4, 1.4, 1.8), now, 1);
@@ -223,6 +290,8 @@ export function effects(
     previousTime = 0;
   function update(now: number, motion: Motion, selected?: Item) {
     const { x, height } = motion;
+    heroX = x;
+    heroY = height;
     const hero = new T.Vector3(x, height, 0);
     const { aim, spring, storm, dancing, icy } = controls;
     light.intensity *= Math.exp(-Math.max(0, now - previousTime) * 0.016);
