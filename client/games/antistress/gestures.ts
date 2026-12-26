@@ -1,3 +1,4 @@
+import type { Item } from "./items.js";
 import {
   MathUtils,
   Raycaster,
@@ -52,8 +53,33 @@ export function gestures(
     canvas.dataset.motion = name;
     canvas.dataset.part = part;
   };
+  let selected: Item | undefined,
+    heldId: number | undefined,
+    next = 0,
+    until = 0,
+    direction = 1,
+    count = 0;
+  function fire(now: number) {
+    const tool = selected!;
+    count++;
+    if (["storm", "disco", "bolt", "love"].includes(tool.id)) direction *= -1;
+    vx = tool.push * direction;
+    vy = tool.lift;
+    tilt = -direction * tool.tilt;
+    rest = 0;
+    kick = 1;
+    next = now + tool.interval;
+    until = now + (tool.id === "ice" ? 1500 : tool.interval);
+    state(tool.id);
+    canvas.dataset.uses = String(count);
+  }
+  function stop() {
+    if (heldId !== undefined && canvas.hasPointerCapture(heldId))
+      canvas.releasePointerCapture(heldId);
+    heldId = undefined;
+  }
   function down(e: PointerEvent) {
-    if (press || e.button !== 0) return;
+    if (press || heldId !== undefined || e.button !== 0) return;
     hero.updateMatrixWorld(true);
     hero.computeBoundingSphere();
     ray.setFromCamera(
@@ -67,6 +93,13 @@ export function gestures(
     if (!hit?.face) return;
     const index = hero.geometry.attributes.skinIndex!.getX(hit.face.a);
     part = hero.skeleton.bones[index]!.name.replace(/^Eye[LR]$/, "Head");
+    if (selected) {
+      heldId = e.pointerId;
+      canvas.setPointerCapture(heldId);
+      direction = x > 0 ? -1 : 1;
+      fire(performance.now());
+      return;
+    }
     const start = sample(e);
     const depth = -hit.point.clone().applyMatrix4(camera.matrixWorldInverse).z;
     const scale =
@@ -104,6 +137,7 @@ export function gestures(
     }
   }
   function up(e: PointerEvent) {
+    if (e.pointerId === heldId) return stop();
     if (!press || press.id !== e.pointerId) return;
     move(e);
     const { start, samples, scale, held, swiping } = press;
@@ -145,7 +179,10 @@ export function gestures(
     rest = 0;
   }
   function cancel(e: Event) {
+    if (!("pointerId" in e) || e.pointerId === heldId) stop();
     if (!press || ("pointerId" in e && e.pointerId !== press.id)) return;
+    if (canvas.hasPointerCapture(press.id))
+      canvas.releasePointerCapture(press.id);
     press = undefined;
     lastTap = undefined;
     vx = vy = tilt = rest = 0;
@@ -164,22 +201,37 @@ export function gestures(
   window.addEventListener("blur", cancel, options);
   window.addEventListener("resize", cancel, options);
   return {
+    select(tool?: Item) {
+      cancel(new Event("cancel"));
+      lastTap = undefined;
+      selected = tool;
+      until = count = 0;
+      canvas.dataset.uses = "0";
+      if (canvas.dataset.motion === "ice") state("recover");
+    },
     reset() {
-      if (press && canvas.hasPointerCapture(press.id))
-        canvas.releasePointerCapture(press.id);
+      this.select();
       press = lastTap = undefined;
       x = y = vx = vy = angle = tilt = rest = kick = 0;
       part = "Body";
       state("idle");
     },
     get frozen() {
-      return !!press;
+      return !!press || canvas.dataset.motion === "ice";
     },
     get busy() {
       return !!(tilt || angle || y || press);
     },
     update(seconds: number, now: number) {
       const dt = Math.min(seconds, 0.05);
+      if (heldId !== undefined && now >= next) fire(now);
+      const active = now < until;
+      if (active && selected?.id === "ice")
+        return { x, height: y, right, angle };
+      if (!active && canvas.dataset.motion === "ice") state("recover");
+      if (active && selected?.id === "gravity") vx = -x * 3;
+      if (active && selected?.id === "storm")
+        tilt = 1.52 * Math.sin(now * 0.016);
       if (press) {
         if (!press.swiping && !press.held && now - press.start.t >= 220) {
           press.held = true;
@@ -202,7 +254,7 @@ export function gestures(
         angle = MathUtils.damp(angle, tilt, tilt ? 12 : 7, dt);
         if (!tilt && Math.abs(angle) < 0.004 && y === 0) {
           angle = vx = 0;
-          if (canvas.dataset.motion !== "idle") state("idle");
+          if (!active && canvas.dataset.motion !== "idle") state("idle");
         }
         kick = Math.max(0, kick - dt * 3.5);
         const joint = hero.skeleton.getBoneByName(part)!;

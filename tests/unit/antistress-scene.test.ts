@@ -47,8 +47,16 @@ test("one scene per visible page and no handlers after exit", async () => {
   vi.stubGlobal("window", browser);
   vi.stubGlobal("devicePixelRatio", 3);
   vi.stubGlobal("document", {
+    createElement: () =>
+      Object.assign(new EventTarget(), { setAttribute: vi.fn() }),
     querySelector: (name: string) =>
-      name === "button" ? button : name === "p" ? status : canvas,
+      name === "section"
+        ? { replaceChildren: vi.fn() }
+        : name === "button"
+          ? button
+          : name === "p"
+            ? status
+            : canvas,
   });
   vi.spyOn(GLTFLoader.prototype, "loadAsync").mockImplementation(loadHero);
   await import("../../client/games/antistress/main.js");
@@ -349,5 +357,49 @@ test.each([true, false])(
       height: 0,
       angle: 0,
     });
+  },
+);
+
+import { items } from "../../client/games/antistress/items.js";
+test.each(items)(
+  "$name hits only the hero, repeats and stops on cancellation",
+  async (tool) => {
+    const { controls, send, data } = await setupGesture();
+    controls.select(tool);
+    send("pointerdown", 0, 20, 20);
+    expect(data.uses).toBe("0");
+    send("pointerdown", 1);
+    const now = performance.now();
+    expect(data.motion).toBe(tool.id);
+    send("pointerdown", 2, 350, 190, 2);
+    send("pointercancel", 3, 350, 190, 2);
+    const motion = controls.update(0.03, now + 10);
+    expect(data.uses).toBe("1");
+    expect(motion.height).toBeCloseTo(Math.max(0, tool.lift - 0.45) * 0.03);
+    controls.update(0.03, now + tool.interval + 1);
+    expect(data.uses).toBe("2");
+    send("pointercancel", 5);
+    controls.update(0.03, now + 3000);
+    expect(data.uses).toBe("2");
+    controls.reset();
+    expect(controls.update(0.03, now + 4000).height).toBe(0);
+    expect(data.motion).toBe("idle");
+  },
+);
+
+test.each(["release", "switch", "reset"])(
+  "%s stops a held freeze",
+  async (mode) => {
+    const { controls, send, data, canvas } = await setupGesture();
+    controls.select(items.find((tool) => tool.id === "ice"));
+    send("pointerdown", 0);
+    expect(controls.frozen).toBe(true);
+    if (mode === "release") send("pointerup", 5);
+    else if (mode === "switch") controls.select(items[0]);
+    else controls.reset();
+    expect(canvas.releasePointerCapture).toHaveBeenCalledWith(1);
+    controls.update(0.05, performance.now() + 2000);
+    expect(controls.frozen).toBe(false);
+    expect(data.uses).toBe(mode === "release" ? "1" : "0");
   },
 );
