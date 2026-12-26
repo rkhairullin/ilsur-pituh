@@ -1,3 +1,5 @@
+import { face } from "./face.js";
+import { reactions } from "./reactions.js";
 import { models } from "./models.js";
 import { hud } from "./hud.js";
 import { effects } from "./effects.js";
@@ -62,6 +64,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.005;
   coop.root.add(ball, shadow);
+  const express = face(hero);
   const rooster = animateRooster(hero);
   hero.position.x = -0.45;
   hero.rotation.y = 0.09;
@@ -76,8 +79,16 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   let previous = performance.now(),
     gameTime = previous;
   const clock = () => gameTime + (performance.now() - previous) * ui.rate;
-  const controls = gestures(canvas, camera, hero, signal, clock, () =>
-    ui.hit(clock()),
+  const response = reactions(hero, signal);
+  const controls = gestures(
+    canvas,
+    camera,
+    hero,
+    signal,
+    clock,
+    () => ui.hit(clock(), false),
+    (id, spot) => response.hit(id, clock(), spot),
+    (id) => ui.cue(id),
   );
   const panel = document.querySelector("section")!;
   const caption = document.createElement("aside");
@@ -205,6 +216,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     ui.reset();
     controls.reset();
     fx.clear();
+    response.reset();
     choose();
     coop.reset();
     physics.reset();
@@ -220,8 +232,26 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
       .applyAxisAngle(THREE.Object3D.DEFAULT_UP, ui.angle);
 
     if (!controls.busy) elapsed += delta;
-    if (!controls.frozen) rooster.pose(controls.busy ? 0 : elapsed);
+    if (!controls.frozen)
+      rooster.pose(
+        controls.busy ? 0 : elapsed,
+        gameTime / 1000,
+        response.age(gameTime),
+        controls.dancing,
+        controls.busy,
+        controls.dodge,
+        response.plucked(gameTime),
+      );
     const motion = controls.update(delta, gameTime, now);
+    express(
+      gameTime / 1000,
+      response.event,
+      response.age(gameTime),
+      response.speaking(gameTime),
+      controls.dancing,
+      controls.dodge,
+      controls.icy,
+    );
     // Widen the framing for high jumps while keeping the floor in view.
     const rise = Math.max(0, motion.height - 0.18);
     camera.zoom = 1 / (1 + rise * 0.21);
@@ -244,6 +274,8 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     canvas.dataset.broken = String(coop.broken);
     previous = now;
     shadow.material.opacity = 0.45 / ball.position.y;
+    camera.updateMatrixWorld();
+    response.update(gameTime, camera);
     renderer.render(scene, camera);
   }
   signal.addEventListener("abort", () => {

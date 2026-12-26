@@ -601,3 +601,37 @@ test("antistress: landscape hints", async ({ page }) => {
   await expect(page.locator("canvas")).toHaveCSS("height", "340px");
   await expect(setting).toBeInViewport();
 });
+
+test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
+  await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      document.documentElement.dataset.tones = String(
+        Number(document.documentElement.dataset.tones ?? 0) + 1,
+      );
+      start.call(this, when);
+    };
+  });
+  await page.goto("/antistress/");
+  const menu = page.locator("summary");
+  const sound = page.getByTitle("Звук");
+  await page.getByTitle("Яйцо").tap();
+  await menu.tap();
+  await sound.tap();
+  await menu.tap();
+  await page.touchscreen.tap(350, 190);
+  const bubble = page.locator("output");
+  await expect(bubble).toBeInViewport({ ratio: 1 });
+  await expect(bubble).toHaveText("Мам, это ты?!");
+  await expect(page.locator("html")).toHaveAttribute("data-tones", "2");
+  await menu.tap();
+  await sound.tap();
+  await page.locator("nav > button").tap();
+  await expect(bubble).toBeHidden();
+  await page.getByTitle("Арбуз").tap();
+  await page.touchscreen.tap(350, 190);
+  await expect(bubble).toHaveText("Я косточку проглотил!");
+  await expect(page.locator("html")).toHaveAttribute("data-tones", "2");
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await expect(bubble).toHaveCount(0);
+});

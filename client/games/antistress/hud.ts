@@ -1,3 +1,4 @@
+import { play } from "./sounds.js";
 import { items, type Item } from "./items.js";
 
 export function hud(
@@ -59,12 +60,19 @@ export function hud(
   const speed = action("Замедление", "½×", () =>
     pressed(speed, (slow = !slow)),
   );
+  let master: GainNode | undefined;
   let audio: AudioContext | undefined,
     enabled = false;
   const sound = action("Звук", "🔇", () => {
     if (!enabled) {
       audio ??= new AudioContext();
+      master = audio.createGain();
+      master.connect(audio.destination);
       void audio.resume();
+      lastSound = -Infinity;
+    } else {
+      master?.disconnect();
+      master = undefined;
     }
     enabled = !enabled;
     sound.textContent = enabled ? "🔊" : "🔇";
@@ -76,20 +84,11 @@ export function hud(
     bar.remove();
     panel.hidden = false;
   });
-  function thump() {
-    if (!enabled || !audio) return;
-    const osc = audio.createOscillator(),
-      gain = audio.createGain(),
-      t = audio.currentTime;
-    osc.frequency
-      .setValueAtTime(170, t)
-      .exponentialRampToValueAtTime(45, t + 0.09);
-    gain.gain
-      .setValueAtTime(0.18, t)
-      .exponentialRampToValueAtTime(0.001, t + 0.11);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(t);
-    osc.stop(t + 0.12);
+  let lastSound = -Infinity;
+  function cue(id: string) {
+    if (!enabled || !audio || audio.currentTime - lastSound < 0.065) return;
+    lastSound = audio.currentTime;
+    play(audio, id, master!);
   }
   let current: Item | undefined,
     filtered = false;
@@ -188,13 +187,14 @@ export function hud(
     get rate() {
       return slow ? 0.5 : 1;
     },
-    hit(now: number) {
+    cue,
+    hit(now: number, audible = true) {
       combo = now - last < 1500 ? combo + 1 : 1;
       last = now;
       coins += combo;
       display();
       save();
-      thump();
+      if (audible) cue("hand");
     },
     update(now: number) {
       if (combo && now - last >= 1500) {

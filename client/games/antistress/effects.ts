@@ -337,6 +337,8 @@ export function effects(
         g.scale.setScalar(3.75 * Math.sin(Math.PI * Math.sqrt(t)));
         g.position.y = p.y + t * 1.7;
       });
+      if (p.distanceTo(hero) < 4)
+        spray("feather", hero.clone().setY(height + 1), now, 14, 2);
       spray("star", p, now, 18, 2);
       mark("scorch", new T.Vector3(p.x, 0.024, p.z), 2.4);
     }
