@@ -164,6 +164,14 @@ export function gestures(
   window.addEventListener("blur", cancel, options);
   window.addEventListener("resize", cancel, options);
   return {
+    reset() {
+      if (press && canvas.hasPointerCapture(press.id))
+        canvas.releasePointerCapture(press.id);
+      press = lastTap = undefined;
+      x = y = vx = vy = angle = tilt = rest = kick = 0;
+      part = "Body";
+      state("idle");
+    },
     get frozen() {
       return !!press;
     },
@@ -179,12 +187,12 @@ export function gestures(
         }
       } else {
         x += vx * dt;
-        if (Math.abs(x) > 2) {
-          x = clamp(x, -2, 2);
-          vx *= -0.42;
-        }
         vy -= 15 * dt;
         y += vy * dt;
+        if (y > 2.6) {
+          y = 2.6;
+          vy = -vy * 0.35;
+        }
         if (y <= 0) {
           y = vy = 0;
           vx *= Math.exp(-10 * dt);
@@ -200,6 +208,12 @@ export function gestures(
         const joint = hero.skeleton.getBoneByName(part)!;
         joint.rotation.z = -Math.sign(tilt) * kick * 0.42;
       }
+      // Leave space for the head as the bird turns onto its side.
+      const limit = 2 - 0.8 * Math.abs(Math.sin(angle));
+      if (Math.abs(x) > limit) {
+        x = clamp(x, -limit, limit);
+        if (x * vx > 0) vx *= -0.42;
+      }
       // Rotate about the breast, lowering the centre as the bird lands on its side.
       hero.quaternion.setFromAxisAngle(axis, angle);
       hero.rotateY(0.09);
@@ -207,7 +221,7 @@ export function gestures(
       hero.position.x -= 0.45;
       hero.position.y = y + 1.24 - 0.32 * Math.sin(angle) ** 2;
       hero.position.sub(offset.copy(pivot).applyQuaternion(hero.quaternion));
-      return { x, height: y, right };
+      return { x, height: y, right, angle };
     },
   };
 }

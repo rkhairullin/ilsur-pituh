@@ -1,3 +1,6 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import { createPhysics } from "../../client/games/antistress/physics.js";
+import { createCoop } from "../../client/games/antistress/coop.js";
 import { readFileSync } from "node:fs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { PerspectiveCamera, Vector3, type SkinnedMesh } from "three";
@@ -87,18 +90,26 @@ test("one scene per visible page and no handlers after exit", async () => {
     frame!(performance.now());
     expect(render).toHaveBeenCalledTimes(i * 3 + 1);
     render.mock.lastCall![1].updateMatrixWorld();
+    const tapStart = performance.now();
     for (const type of ["pointerdown", "pointerup"]) {
       canvas.dispatchEvent(
-        Object.assign(new Event(type), {
-          clientX: 423,
-          clientY: 210,
-          pointerId: 1,
-          button: 0,
-        }),
+        Object.assign(
+          Object.defineProperty(new Event(type), "timeStamp", {
+            value: tapStart + (type === "pointerdown" ? 0 : 50),
+          }),
+          {
+            clientX: 423,
+            clientY: 210,
+            pointerId: 1,
+            button: 0,
+          },
+        ),
       );
-      frame!(performance.now() + 30);
+      frame!(tapStart + (type === "pointerdown" ? 30 : 60));
     }
     expect(canvas.dataset.motion).toBe("tap");
+    button.dispatchEvent(new Event("click"));
+    expect(canvas.dataset.motion).toBe("idle");
     hide();
     expect(frame).toBeNull();
     expect(getEventListeners(browser, "pointermove")).toHaveLength(0);
@@ -154,7 +165,7 @@ test("GLB rig tracks input, blinks, reaches the floor and recovers", async () =>
 });
 
 import { gestures } from "../../client/games/antistress/gestures.js";
-async function setupGesture() {
+async function setupGesture(captured = true) {
   vi.stubGlobal("window", new EventTarget());
   const mesh = (await loadHero()).scene.getObjectByName("Ilsur") as SkinnedMesh;
   const camera = new PerspectiveCamera(40, 740 / 360, 0.1, 60);
@@ -165,6 +176,8 @@ async function setupGesture() {
     clientWidth: 740,
     clientHeight: 360,
     dataset: {} as Record<string, string>,
+    hasPointerCapture: () => captured,
+    releasePointerCapture: vi.fn(),
     setPointerCapture: vi.fn(),
   });
   const controls = gestures(
@@ -191,7 +204,7 @@ async function setupGesture() {
     Object.defineProperty(e, "timeStamp", { value: t });
     return canvas.dispatchEvent(e);
   };
-  return { controls, send, data: canvas.dataset, mesh };
+  return { controls, send, data: canvas.dataset, mesh, canvas };
 }
 test.each([
   [325, 120, "Head"],
@@ -277,3 +290,64 @@ test("a swipe begun before the hold threshold remains a swipe", async () => {
   send("pointerup", 260, 240);
   expect(data.motion).toBe("swipe");
 });
+
+test.each([-1, 1])(
+  "strong throw toward side %i stays inside the coop",
+  async (side) => {
+    const { controls, send, mesh } = await setupGesture();
+    await RAPIER.init();
+    const physics = createPhysics();
+    const coop = createCoop(physics.world);
+    send("pointerdown", 0);
+    send("pointermove", 300, 350 + side * 600, -300);
+    send("pointerup", 310, 350 + side * 630, -330);
+    for (let frame = 0; frame < 55; frame++) {
+      const motion = controls.update(0.05, 310 + frame * 50);
+      coop.update(motion);
+      const { height, right } = motion;
+      expect(height).toBeLessThanOrEqual(2.6);
+      expect(height).toBeGreaterThanOrEqual(0);
+      mesh.updateMatrixWorld(true);
+      const point = new Vector3();
+      let extent = 0;
+      for (let i = 0; i < mesh.geometry.attributes.position!.count; i += 5) {
+        mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
+        point.x += 0.45;
+        extent = Math.max(extent, Math.abs(point.dot(right)));
+      }
+      expect(extent).toBeLessThan(3.53);
+    }
+    expect(
+      coop.root.children.some((o) => o.name === "wall" && !o.visible),
+    ).toBe(true);
+    coop.dispose();
+    physics.dispose();
+    controls.reset();
+    expect(controls.update(0.05, 4000)).toMatchObject({
+      x: 0,
+      height: 0,
+      angle: 0,
+    });
+  },
+);
+
+test.each([true, false])(
+  "reset during grab with capture %s cancels release",
+  async (captured) => {
+    const { controls, send, canvas } = await setupGesture(captured);
+    send("pointerdown", 0);
+    send("pointermove", 300, 600, 40);
+    expect(controls.frozen).toBe(true);
+    controls.reset();
+    expect(canvas.releasePointerCapture).toHaveBeenCalledTimes(
+      captured ? 1 : 0,
+    );
+    send("pointerup", 310, 680, 50);
+    expect(controls.busy).toBe(false);
+    expect(controls.update(0.05, 350)).toMatchObject({
+      x: 0,
+      height: 0,
+      angle: 0,
+    });
+  },
+);

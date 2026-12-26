@@ -88,17 +88,38 @@ test("antistress: failed model download leaves menu accessible", async ({
 });
 
 test("antistress: mouse hits and touch double tap", async ({ page }) => {
+  // Software WebGL on CI can take several hundred milliseconds per frame.
+  test.slow();
+  await page.clock.install();
   await page.goto("/antistress/");
   await expect(page.getByRole("button")).toBeEnabled();
   const canvas = page.locator("canvas");
   const motion = (name: string) =>
-    expect(canvas).toHaveAttribute("data-motion", name, { timeout: 8000 });
+    expect(canvas).toHaveAttribute("data-motion", name, {
+      timeout: name === "idle" ? 35000 : 8000,
+    });
   await page.mouse.click(350, 190);
   await motion("tap");
   await motion("idle");
+  // Keep the two native taps 120 ms apart regardless of WebGL latency on CI.
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await canvas.evaluate((element) => {
+    let start = performance.now();
+    for (const type of ["pointerdown", "pointerup"]) {
+      element.addEventListener(
+        type,
+        (event) => {
+          Object.defineProperty(event, "timeStamp", { value: start });
+          start += 60;
+        },
+        true,
+      );
+    }
+  });
   await page.touchscreen.tap(350, 190);
   await page.touchscreen.tap(350, 190);
   await motion("double");
+  await page.clock.resume();
   await motion("idle");
 });
 
@@ -132,6 +153,8 @@ test("antistress: grab head, ignore second pointer, cancel and throw", async ({
 });
 
 test("antistress: fast swipe", async ({ page }) => {
+  // Software WebGL on CI can take several hundred milliseconds per frame.
+  test.slow();
   await page.goto("/antistress/");
   await expect(page.getByRole("button")).toBeEnabled();
   // Dispatch the move and release in the same task as the native press.
@@ -142,7 +165,11 @@ test("antistress: fast swipe", async ({ page }) => {
         const pointerId = (e as PointerEvent).pointerId;
         for (const type of ["pointermove", "pointerup"])
           canvas.dispatchEvent(
-            new PointerEvent(type, { pointerId, clientX: 240, clientY: 150 }),
+            Object.defineProperty(
+              new PointerEvent(type, { pointerId, clientX: 240, clientY: 150 }),
+              "timeStamp",
+              { value: e.timeStamp + (type === "pointermove" ? 30 : 50) },
+            ),
           );
       },
       { once: true },
@@ -151,8 +178,25 @@ test("antistress: fast swipe", async ({ page }) => {
   await page.mouse.click(350, 190);
   await expect(page.locator("canvas")).toHaveAttribute("data-motion", "swipe");
   await expect(page.locator("canvas")).toHaveAttribute("data-motion", "idle", {
-    timeout: 8000,
+    timeout: 35000,
   });
+});
+
+test("antistress: break the coop and reset during play", async ({ page }) => {
+  await page.goto("/antistress/");
+  const canvas = page.locator("canvas");
+  await expect(canvas).toHaveAttribute("data-broken", "0");
+  await page.mouse.move(350, 190);
+  await page.mouse.down();
+  await expect(canvas).toHaveAttribute("data-motion", "grab");
+  await page.mouse.move(700, 190);
+  await expect(canvas).toHaveAttribute("data-broken", /^[2-9]/);
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Сбросить сцену" }).tap();
+  await expect(canvas).toHaveAttribute("data-broken", "0");
+  await expect(canvas).toHaveAttribute("data-motion", "idle");
+  await page.mouse.click(350, 190);
+  await expect(canvas).toHaveAttribute("data-motion", "tap");
 });
 
 test("antistress: long press cannot select the page or open browser menus", async ({

@@ -18,7 +18,7 @@ test("private preview opens after login and stays out of catalog", async ({
   ).toHaveCount(0);
   await page.goto("/preview/#" + key);
   await expect(
-    page.getByRole("button", { name: "Сбросить мяч" }),
+    page.getByRole("button", { name: "Сбросить сцену" }),
   ).toBeEnabled();
   expect(requests.join(" ")).not.toContain(key);
   await page.context().clearCookies({ name: "preview" });

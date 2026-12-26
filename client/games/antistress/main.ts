@@ -1,3 +1,4 @@
+import { createCoop } from "./coop.js";
 import { gestures } from "./gestures.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import modelUrl from "./ilsur.glb?url";
@@ -37,13 +38,10 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   const key = new THREE.DirectionalLight(0xffeddb, 3);
   key.position.set(4, 7, 3);
   scene.add(key, new THREE.HemisphereLight(0xf1f2f5, 0xe4d7cc, 1.8));
-  const platform = new THREE.Mesh(
-    new THREE.BoxGeometry(6, 0.3, 6),
-    new THREE.MeshStandardMaterial({ color: 0x318caa }),
-  );
-  platform.position.y = -0.15;
-  const grid = new THREE.GridHelper(6, 12, 0x80dadd, 0x53b3cc);
-  grid.position.y = 0.002;
+  const coop = createCoop(physics.world);
+  coop.root.rotation.y = Math.atan2(3.8, 6.3);
+  coop.root.position.x = -0.45;
+  scene.add(coop.root);
   const ball = new THREE.Mesh(
     new THREE.SphereGeometry(0.55, 48, 32),
     new THREE.MeshStandardMaterial({ color: 0xff622e, roughness: 0.28 }),
@@ -54,11 +52,12 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   );
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.005;
-  scene.add(platform, grid, ball, shadow);
+  coop.root.add(ball, shadow);
   const rooster = animateRooster(hero);
   hero.position.x = -0.45;
   hero.rotation.y = 0.09;
-  ball.position.x = shadow.position.x = 1.85;
+  ball.position.x = shadow.position.x = 2.2;
+  ball.position.z = shadow.position.z = -1.65;
   const shade = shadow.clone();
   shade.material = shadow.material.clone();
   shade.material.opacity = 0.42;
@@ -88,6 +87,13 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   }
   let previous = performance.now();
   let elapsed = 0;
+  function restart() {
+    controls.reset();
+    coop.reset();
+    physics.reset();
+    rooster.look(0, 0);
+    elapsed = 0;
+  }
   function render(now: number) {
     const delta = Math.max(0, now - previous) / 1000;
     if (!controls.busy) elapsed += delta;
@@ -96,6 +102,8 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     shade.position.set(-0.45, 0.005, 0).addScaledVector(motion.right, motion.x);
     shade.material.opacity = 0.42 / (1 + motion.height);
     ball.position.y = physics.advance(delta);
+    coop.update(motion);
+    canvas.dataset.broken = String(coop.broken);
     previous = now;
     shadow.material.opacity = 0.45 / ball.position.y;
     renderer.render(scene, camera);
@@ -105,8 +113,9 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     window.removeEventListener("pointermove", follow);
     window.removeEventListener("pointerdown", follow);
     window.removeEventListener("resize", resize);
-    reset.removeEventListener("click", physics.reset);
-    for (const mesh of [platform, grid, ball, shadow]) {
+    reset.removeEventListener("click", restart);
+    coop.dispose();
+    for (const mesh of [ball, shadow]) {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
@@ -120,7 +129,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   });
   resize();
   window.addEventListener("resize", resize);
-  reset.addEventListener("click", physics.reset);
+  reset.addEventListener("click", restart);
   renderer.setAnimationLoop(render);
   reset.disabled = false;
   status.hidden = true;
