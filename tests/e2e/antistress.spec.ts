@@ -86,3 +86,71 @@ test("antistress: failed model download leaves menu accessible", async ({
   await page.getByRole("link").click();
   await expect(page).toHaveURL("/");
 });
+
+test("antistress: mouse hits and touch double tap", async ({ page }) => {
+  await page.goto("/antistress/");
+  await expect(page.getByRole("button")).toBeEnabled();
+  const canvas = page.locator("canvas");
+  const motion = (name: string) =>
+    expect(canvas).toHaveAttribute("data-motion", name, { timeout: 8000 });
+  await page.mouse.click(350, 190);
+  await motion("tap");
+  await motion("idle");
+  await page.touchscreen.tap(350, 190);
+  await page.touchscreen.tap(350, 190);
+  await motion("double");
+  await motion("idle");
+});
+
+test("antistress: grab head, ignore second pointer, cancel and throw", async ({
+  page,
+}) => {
+  await page.goto("/antistress/");
+  await expect(page.getByRole("button")).toBeEnabled();
+  const canvas = page.locator("canvas");
+  const motion = (name: string) =>
+    expect(canvas).toHaveAttribute("data-motion", name, { timeout: 8000 });
+  await page.mouse.move(325, 120);
+  await page.mouse.down();
+  await motion("grab");
+  await expect(canvas).toHaveAttribute("data-part", "Head");
+  await canvas.dispatchEvent("pointercancel", {
+    pointerId: 9,
+    pointerType: "touch",
+  });
+  await motion("grab");
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await page.mouse.up();
+  await motion("idle");
+  await page.mouse.move(350, 190);
+  await page.mouse.down();
+  await motion("grab");
+  await page.mouse.move(410, 120);
+  await page.mouse.up();
+  await motion("throw");
+  await motion("idle");
+});
+
+test("antistress: fast swipe", async ({ page }) => {
+  await page.goto("/antistress/");
+  await expect(page.getByRole("button")).toBeEnabled();
+  // Dispatch the move and release in the same task as the native press.
+  await page.locator("canvas").evaluate((canvas) =>
+    canvas.addEventListener(
+      "pointerdown",
+      (e) => {
+        const pointerId = (e as PointerEvent).pointerId;
+        for (const type of ["pointermove", "pointerup"])
+          canvas.dispatchEvent(
+            new PointerEvent(type, { pointerId, clientX: 240, clientY: 150 }),
+          );
+      },
+      { once: true },
+    ),
+  );
+  await page.mouse.click(350, 190);
+  await expect(page.locator("canvas")).toHaveAttribute("data-motion", "swipe");
+  await expect(page.locator("canvas")).toHaveAttribute("data-motion", "idle", {
+    timeout: 8000,
+  });
+});
