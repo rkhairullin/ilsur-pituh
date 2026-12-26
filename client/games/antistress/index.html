@@ -31,14 +31,94 @@
       width: 100vw;
       height: 100dvh;
     }
+    details {
+      position: fixed;
+      z-index: 2;
+      top: max(8px, env(safe-area-inset-top));
+      left: max(8px, env(safe-area-inset-left));
+    }
+    summary {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      cursor: pointer;
+      border-radius: 50%;
+      background: #101a39e8;
+      box-shadow: inset 0 0 0 1px #ffffff50;
+      touch-action: manipulation;
+    }
+    summary::-webkit-details-marker {
+      display: none;
+    }
+    summary::after {
+      content: "";
+      width: 20px;
+      height: 2px;
+      background: white;
+      box-shadow:
+        0 6px white,
+        0 -6px white;
+    }
+    details[open] summary::after {
+      content: "×";
+      background: none;
+      box-shadow: none;
+      width: auto;
+      height: auto;
+      font: 28px/1 system-ui;
+    }
+    details[open] summary::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      cursor: default;
+    }
     nav {
       position: absolute;
-      inset: max(14px, env(safe-area-inset-top))
-        max(18px, env(safe-area-inset-right)) auto
-        max(18px, env(safe-area-inset-left));
-      display: flex;
-      justify-content: space-between;
+      top: 50px;
+      left: 0;
+      width: min(
+        360px,
+        calc(
+          100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)
+        )
+      );
+      box-sizing: border-box;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       align-items: center;
+      gap: 10px 6px;
+      background: #101a39f7;
+      border: 1px solid #ffffff40;
+      border-radius: 20px;
+      box-shadow: 0 6px 18px #0004;
+      font-size: 13px;
+    }
+    nav a,
+    nav > button {
+      padding: 10px 0;
+      text-align: center;
+      grid-row: 1;
+      white-space: nowrap;
+    }
+    nav a {
+      grid-column: 1/3;
+    }
+    nav > button {
+      grid-column: 5/8;
+    }
+    nav div {
+      display: contents;
+    }
+    nav span {
+      grid-area: 1/3/2/5;
+      text-align: center;
+      color: #ffe69a;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
     }
     a,
     button {
@@ -153,25 +233,11 @@
     [hidden] {
       display: none !important;
     }
-    nav div {
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      padding: 4px;
-      background: #101a39ed;
-      border-radius: 24px;
-    }
-    nav span {
-      padding: 0 8px;
-      color: #ffe69a;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
     nav div button {
       background: #30406a;
       color: white;
       box-shadow: none;
-      width: 42px;
+      width: 100%;
       height: 42px;
       padding: 0;
       font-size: 20px;
@@ -208,50 +274,30 @@
       height: 42px;
     }
     @media (max-width: 850px) {
-      nav {
-        inset: max(5px, env(safe-area-inset-top))
-          max(5px, env(safe-area-inset-right)) auto
-          max(5px, env(safe-area-inset-left));
-        font-size: 12px;
-      }
-      nav a,
-      nav button {
-        padding: 9px 7px;
-      }
-      nav div button {
-        width: 34px;
-        height: 34px;
-        font-size: 16px;
-      }
-      nav span {
-        padding: 0 3px;
-      }
       aside img {
         width: 28px;
         height: 28px;
       }
     }
-    @media (max-width: 560px) {
+    @media (max-width: 370px) {
       nav {
-        flex-wrap: wrap;
+        font-size: 12px;
       }
-      nav div {
-        order: 3;
-        margin: 4px auto;
-        flex-basis: 100%;
-        justify-content: center;
-      }
-      nav div button {
-        width: 9vw;
+      nav a,
+      nav > button {
+        padding: 10px 6px;
       }
     }
   </style>
   <canvas aria-label="Антистресс · 3D-сцена"></canvas>
   <i aria-hidden="true"></i>
-  <nav>
-    <a href="/" draggable="false">← В меню</a
-    ><button disabled>Сбросить сцену</button>
-  </nav>
+  <details>
+    <summary aria-label="Меню игры"></summary>
+    <nav aria-label="Управление">
+      <a href="/" draggable="false">← В меню</a
+      ><button disabled>Сбросить сцену</button>
+    </nav>
+  </details>
   <p role="status">Загрузка сцены…</p>
   <section aria-label="Предметы"></section>
   <script type="module" src="./main.ts"></script>

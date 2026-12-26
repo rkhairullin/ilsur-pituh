@@ -12,6 +12,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { createPhysics } from "./physics.js";
 
 const canvas = document.querySelector("canvas")!;
+const menu = document.querySelector("details")!;
 const reset = document.querySelector("button")!;
 const status = document.querySelector("p")!;
 // Keep the whole game surface protected, including controls and loading states.
@@ -28,6 +29,10 @@ for (const type of [
   });
 }
 window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && menu.open) {
+    menu.open = false;
+    document.querySelector("summary")!.focus();
+  }
   if (event.repeat && (event.key === "Enter" || event.key === " "))
     event.preventDefault();
 });
@@ -171,6 +176,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   const home = new THREE.Vector3();
   let elapsed = 0;
   function restart() {
+    menu.open = false;
     ui.reset();
     controls.reset();
     fx.clear();
@@ -219,7 +225,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     renderer.setAnimationLoop(null);
     window.removeEventListener("pointermove", follow);
     window.removeEventListener("pointerdown", follow);
-    window.removeEventListener("resize", resize);
+    observer.disconnect();
     reset.removeEventListener("click", restart);
 
     panel.replaceChildren();
@@ -239,7 +245,9 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     reset.disabled = true;
   });
   resize();
-  window.addEventListener("resize", resize);
+  // Dynamic viewport units may settle after the window resize event.
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
   reset.addEventListener("click", restart);
   renderer.setAnimationLoop(render);
   reset.disabled = false;
