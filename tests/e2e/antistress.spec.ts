@@ -260,6 +260,8 @@ for (const touch of [true, false])
   test(
     "antistress: item panel " + (touch ? "touch" : "mouse"),
     async ({ page }) => {
+      // Software WebGL at desktop resolution can take several seconds per interaction.
+      test.setTimeout(75000);
       if (!touch) await page.setViewportSize({ width: 1280, height: 720 });
       await page.goto("/antistress/");
       const canvas = page.locator("canvas");
@@ -301,18 +303,38 @@ for (const touch of [true, false])
 test("antistress: opaque mobile impacts and a delayed floor explosion", async ({
   page,
 }) => {
+  test.setTimeout(75000);
+  // Let the game clock advance independently of software WebGL frame times.
+  await page.addInitScript(() => {
+    const request = window.requestAnimationFrame.bind(window);
+    const clock = Object.assign(window, { sceneTime: 1000 });
+    Object.defineProperty(performance, "now", { value: () => clock.sceneTime });
+    window.requestAnimationFrame = (fn) => request(() => fn(clock.sceneTime));
+  });
+  const advance = (ms: number) =>
+    page.evaluate((amount) => {
+      (window as unknown as { sceneTime: number }).sceneTime += amount;
+      return new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+    }, ms);
   await page.goto("/antistress/");
   await page.getByTitle("Сковорода").tap();
   await page.touchscreen.tap(350, 190);
   const canvas = page.locator("canvas");
+  await advance(130);
   await expect(canvas).toHaveAttribute("data-effects", /pan/);
+  await expect(canvas).toHaveAttribute("data-motion", "pan");
   await page.getByRole("button", { name: "Сбросить сцену" }).tap();
   await page.getByTitle("Граната").tap();
   await page.touchscreen.tap(442, 260);
   await expect(canvas).toHaveAttribute("data-effects", /grenade/);
   await expect(page.locator("canvas")).toHaveAttribute("data-motion", "idle");
   await page.getByTitle("Кулак").tap();
-  await expect(canvas).toHaveAttribute("data-effects", /flame|scorch/);
+  await advance(1499);
+  await expect(canvas).toHaveAttribute("data-effects", /grenade/);
+  await advance(1);
+  await expect(canvas).toHaveAttribute("data-effects", /flame/);
   await expect(canvas).not.toHaveAttribute("data-effects", /grenade/);
   await expect(page.locator("canvas")).not.toHaveAttribute("data-broken", "0");
   await page.getByTitle("Граната").click();
