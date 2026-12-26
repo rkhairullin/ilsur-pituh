@@ -88,12 +88,16 @@ test("antistress: failed model download leaves menu accessible", async ({
 });
 
 test("antistress: mouse hits and touch double tap", async ({ page }) => {
+  // Software WebGL on CI can take several hundred milliseconds per frame.
+  test.slow();
   await page.clock.install();
   await page.goto("/antistress/");
   await expect(page.getByRole("button")).toBeEnabled();
   const canvas = page.locator("canvas");
   const motion = (name: string) =>
-    expect(canvas).toHaveAttribute("data-motion", name, { timeout: 8000 });
+    expect(canvas).toHaveAttribute("data-motion", name, {
+      timeout: name === "idle" ? 35000 : 8000,
+    });
   await page.mouse.click(350, 190);
   await motion("tap");
   await motion("idle");
@@ -149,6 +153,8 @@ test("antistress: grab head, ignore second pointer, cancel and throw", async ({
 });
 
 test("antistress: fast swipe", async ({ page }) => {
+  // Software WebGL on CI can take several hundred milliseconds per frame.
+  test.slow();
   await page.goto("/antistress/");
   await expect(page.getByRole("button")).toBeEnabled();
   // Dispatch the move and release in the same task as the native press.
@@ -172,7 +178,7 @@ test("antistress: fast swipe", async ({ page }) => {
   await page.mouse.click(350, 190);
   await expect(page.locator("canvas")).toHaveAttribute("data-motion", "swipe");
   await expect(page.locator("canvas")).toHaveAttribute("data-motion", "idle", {
-    timeout: 8000,
+    timeout: 35000,
   });
 });
 
