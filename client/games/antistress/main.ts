@@ -123,7 +123,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     caption.prepend(thumbnail);
   }
-  const fx = effects(coop, controls, canvas);
+  const fx = effects(coop, controls, canvas, hero);
   let selected: Item | undefined;
   const hints: Record<string, string> = {
     fist: "Бей или удерживай для серии",
@@ -204,7 +204,13 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
       capture: true,
     }),
   );
-  panel.replaceChildren(caption, ui.folder, ...buttons, ui.more);
+  panel.replaceChildren(
+    caption,
+    ui.folder,
+    ...ui.categories,
+    ...buttons,
+    ui.more,
+  );
   choose();
   function follow(event: PointerEvent) {
     rooster.look(

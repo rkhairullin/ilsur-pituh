@@ -1,3 +1,4 @@
+import { attacks } from "./arsenal.js";
 import {
   CanvasTexture,
   Sprite,
@@ -10,6 +11,22 @@ import {
 import type { Spot } from "./gestures.js";
 
 const lines: Record<string, string[]> = {
+  kamaz: ["Номер запомнили?!", "Я же на зелёный!"],
+  ufo: ["Передайте, что я не марсианин!", "Земля, приём!"],
+  clone: ["Кто из нас теперь главный?", "На троих зерна не хватит!"],
+  hands: ["По гребешку не бей!", "Тайм-аут, судья!"],
+  melee: ["Всё, сдаю металлолом!", "Кто открыл сарай?!"],
+  guns: ["Мишень левее!", "Перья пуленепробиваемые!"],
+  bombs: ["Меня до соседей слышно!", "Уши ещё звенят!"],
+  electric: ["Теперь я ночник!", "Хвост искрит!"],
+  fire: ["Я ещё не гриль!", "Где огнетушитель?!"],
+  cold: ["Клюв примёрз!", "Мороз по крыльям!"],
+  space: ["Верните гравитацию!", "Земля ушла из-под лап!"],
+  nature: ["Прогноз был без осадков!", "Закройте форточку!"],
+  cars: ["Права покажи!", "Тут вообще-то переход!"],
+  food: ["А вилку дадут?", "На вынос просил!"],
+  fun: ["Очень смешно!", "Теперь моя очередь!"],
+  birds: ["Свои же!", "Кто тут раскукарекался?!"],
   penis: ["Опять первая серия?!", "Ловить уже не надо!"],
   dildo: ["А гарантия есть?", "Кто включил турборежим?!"],
   poop: ["Я заказывал шоколад!", "Открывай окно!"],
@@ -56,7 +73,7 @@ export function dialogue() {
   return (id: string, now: number) => {
     if (now < next) return;
     const group = groups[id] ?? id;
-    const key = lines[group] ? group : "hand";
+    const key = lines[group] ? group : (attacks.get(id)?.category ?? "hand");
     const choices = lines[key]!;
     const index = counts.get(key) ?? 0;
     counts.set(key, (index + 1) % choices.length);
@@ -86,6 +103,43 @@ const stains: Record<string, string> = {
   slipper: "bruise",
   muscle: "bruise",
 };
+const residue: Record<string, string> = {
+  hands: "bruise",
+  melee: "bruise",
+  guns: "soot",
+  bombs: "soot",
+  fire: "soot",
+  cold: "frost",
+  electric: "soot",
+  cars: "tire",
+  nature: "bare",
+  birds: "bare",
+  food: "cream",
+  space: "plasma",
+  fun: "bruise",
+};
+for (const a of attacks.values()) {
+  stains[a.id] =
+    a.action === "burn"
+      ? "soot"
+      : a.action === "freeze"
+        ? "frost"
+        : a.action === "gust"
+          ? "bare"
+          : residue[a.category]!;
+}
+Object.assign(stains, {
+  tomato: "sauce",
+  pizza: "sauce",
+  paintball: "paint",
+  berries: "plasma",
+  lemon: "syrup",
+  honey: "syrup",
+  butter: "syrup",
+  rain: "frost",
+  hail: "frost",
+  sand: "syrup",
+});
 function stamp(kind: string) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
@@ -107,6 +161,13 @@ function stamp(kind: string) {
   } else {
     const color = (
       {
+        cream: "#fff2da",
+        sauce: "#e03623",
+        syrup: "#ffba17",
+        paint: "#65e53b",
+        plasma: "#954bfc",
+        frost: "#a8e8ff",
+        tire: "#372d32",
         whiteSplash: "#f4f4ec",
         poop: "#713519",
         pee: "#ffbf0c",
@@ -117,18 +178,29 @@ function stamp(kind: string) {
         bruise: "#75458c",
       } as Record<string, string>
     )[kind]!;
-    oval(color, 64, 63, 43, 36);
-    for (let i = 0; i < 11; i++) {
-      const a = i * 2.4;
-      oval(
-        color,
-        64 + Math.cos(a) * 41,
-        63 + Math.sin(a) * 34,
-        12 + (i % 6),
-        7,
-        a,
-      );
-      if (i % 2) oval(color, 64 + Math.cos(a) * 58, 63 + Math.sin(a) * 54, 4);
+    if (kind === "tire") {
+      for (let i = 0; i < 6; i++)
+        for (const side of [-1, 1])
+          oval(color, 64 + side * 13, 19 + i * 17, 16, 5, side * 0.44);
+    } else {
+      if (["sauce", "cream", "paint", "syrup"].includes(kind))
+        oval(color, 55, 88, 7, 36);
+      oval(color, 64, 63, 43, 36);
+      for (let i = 0; i < 11; i++) {
+        const a = i * 2.4;
+        oval(
+          color,
+          64 + Math.cos(a) * 41,
+          63 + Math.sin(a) * 34,
+          12 + (i % 6),
+          7,
+          a,
+        );
+        if (i % 2) oval(color, 64 + Math.cos(a) * 58, 63 + Math.sin(a) * 54, 4);
+      }
+      if (kind === "frost" || kind === "plasma")
+        for (let i = 0; i < 4; i++)
+          oval("#fff", 64, 64, 42, 3, (i * Math.PI) / 4);
     }
     if (kind === "whiteSplash") {
       oval(color, 43, 91, 6, 24);
@@ -229,7 +301,12 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
       Math.min(1, Math.max(0, (pluckedUntil - now) / 1000)),
     age: (now: number) => (now - start) / 1000,
     hit(id: string, now: number, spot?: Spot) {
-      event = id;
+      const action = attacks.get(id)?.action;
+      event =
+        action &&
+        ["blast", "shock", "drive", "stun", "spin", "squash"].includes(action)
+          ? "blast"
+          : id;
       start = now;
       const line = speak(id, now);
       if (line) {

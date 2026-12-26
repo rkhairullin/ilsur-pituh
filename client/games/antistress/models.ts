@@ -1,7 +1,9 @@
+import { attacks } from "./arsenal.js";
 import * as T from "three";
 
 // Prototypes share geometry and materials, including transient particles.
 export function models() {
+  const icons: T.SpriteMaterial[] = [];
   const shapes = new Map<string, T.BufferGeometry>();
   const paints = new Map<string, T.Material>();
   const prototypes = new Map<string, T.Group>();
@@ -107,7 +109,78 @@ export function models() {
       purple = 0x9633db,
       green = 0x48dc88;
     const spectrum = [red, 0xff871b, gold, green, blue, purple];
+    const attack = attacks.get(id);
+    if (attack?.category === "guns") {
+      const long = attack.action === "shot" ? 1.35 : 0.86;
+      const tint =
+        attack.action === "spread"
+          ? 0xcd662b
+          : attack.action === "burst"
+            ? 0x478575
+            : 0x3976b9;
+      bar(tint, 0, 0, 0, 1, 0.38, 0.32);
+      bar(dark, 0.23, -0.33, 0, 0.24, 0.53, 0.25).rotation.z = 0.24;
+      bar(steel, -0.45 - long / 2, 0, 0, long, 0.17, 0.17);
+      if (attack.action === "spread")
+        bar(dark, -0.45 - long / 2, 0.18, 0, long, 0.17, 0.17);
+      if (attack.action === "burst")
+        bar(dark, -0.18, -0.34, 0, 0.29, 0.61, 0.29).rotation.z = -0.14;
+      if (id === "sniper" || id === "rifle")
+        bar(dark, -0.12, 0.31, 0, 0.83, 0.23, 0.25);
+      if (id === "silencer") bar(dark, -1.75, 0, 0, 0.6, 0.26, 0.26);
+      if (id === "minigun")
+        for (const y of [-0.18, 0.18]) bar(steel, -0.9, y, 0, 1, 0.15, 0.15);
+      if (id === "paintball") orb(green, 0, 0.38, 0, 0.58, 0.38, 0.35);
+      return g;
+    }
+    if (attack && id !== "kamaz" && id !== "ufo") {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 128;
+      const c = canvas.getContext("2d")!;
+      c.font = "96px system-ui";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(attack.icon, 64, 64);
+      const map = new T.CanvasTexture(canvas);
+      map.colorSpace = T.SRGBColorSpace;
+      const material = new T.SpriteMaterial({ map, depthWrite: false });
+      icons.push(material);
+      g.add(new T.Sprite(material));
+      return g;
+    }
     switch (id) {
+      case "gate":
+        part("ring", purple, 0, 0, 0, 0.85, 1.45, 0.8, true);
+        part("ring", blue, 0, 0, 0.03, 0.72, 1.34, 0.8, true);
+        break;
+      case "kamaz":
+        bar(dark, 0, -0.21, 0, 2.7, 0.25, 0.9);
+        bar(0xec7023, 0.91, 0.19, 0, 0.91, 0.95, 0.96);
+        bar(0x416c80, 0.97, 0.37, 0, 0.82, 0.39, 0.99);
+        bar(steel, -0.5, 0.26, 0, 1.74, 0.82, 1);
+        for (let x = -1.24; x < 0.4; x += 0.33)
+          bar(dark, x, 0.28, 0, 0.045, 0.79, 1.03);
+        for (const x of [-1, -0.45, 0.95])
+          for (const z of [-0.48, 0.48]) {
+            orb(dark, x, -0.34, z, 0.51, 0.51, 0.22);
+            orb(steel, x, -0.34, z, 0.24, 0.24, 0.26);
+          }
+        for (const z of [-0.33, 0.33]) orb(gold, 1.36, -0.09, z, 0.18);
+        break;
+      case "ufo":
+        orb(blue, 0, 0.17, 0, 0.96, 0.69, 0.96);
+        orb(steel, 0, 0, 0, 1.98, 0.37, 1.38);
+        for (let i = -2; i <= 2; i++)
+          orb(green, i * 0.35, 0, 0.65 - i * i * 0.05, 0.14);
+        break;
+      case "tractorLight":
+        part("cone", green, 0, 0, 0, 1.95, 3.1, 1.95, true, 0.25);
+        break;
+      case "tread":
+        for (let i = -4; i <= 4; i++)
+          for (const z of [-0.42, 0.42])
+            bar(dark, i * 0.22, 0, z, 0.13, 0.025, 0.21).rotation.y = 0.32;
+        break;
       case "aubergine":
         orb(purple, 0, -0.13, 0, 0.65, 1.1, 0.6);
         orb(purple, 0.1, 0.28, 0, 0.42, 0.7, 0.4);
@@ -311,7 +384,8 @@ export function models() {
         break;
       case "dildo":
         // A single curved tube joins the unequal arms of the original sprite.
-        if (!shapes.has("doubleCurve")) {
+        {
+          // build runs once per cached prototype.
           const path = new T.CatmullRomCurve3([
             new T.Vector3(-0.2, 0.32, 0.04),
             new T.Vector3(-0.21, -0.18, 0),
@@ -661,6 +735,10 @@ export function models() {
       return prototypes.get(id)!.clone();
     },
     dispose() {
+      for (const m of icons) {
+        m.map!.dispose();
+        m.dispose();
+      }
       for (const g of shapes.values()) g.dispose();
       for (const m of paints.values()) m.dispose();
     },

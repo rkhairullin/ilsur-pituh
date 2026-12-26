@@ -1,3 +1,4 @@
+import { groups, attacks, actions, type Category } from "./arsenal.js";
 function item(
   id: string,
   name: string,
@@ -8,7 +9,17 @@ function item(
   tilt: number,
   hint?: string,
 ) {
+  const attack = attacks.get(id);
+  const rainbow = !attack && (!!hint || id === "love");
+  const category =
+    attack?.category ??
+    (rainbow
+      ? "rainbow"
+      : (Object.keys(groups) as Category[]).find((k) =>
+          groups[k][2].split(" ").includes(id),
+        ));
   return {
+    category,
     id,
     name,
     icon,
@@ -17,7 +28,7 @@ function item(
     lift,
     tilt,
     hint,
-    rainbow: !!hint || id === "love",
+    rainbow,
   };
 }
 export const palm = item("hand", "Рука", "✋", 320, 0, 0, 0);
@@ -35,12 +46,24 @@ export const items = [
   item("gravity", "Гравипушка", "🧲", 240, 0, 4, 0.2),
   item("spring", "Батут", "🥁", 1150, 0, 8.5, 0.12),
   item("storm", "Торнадо", "🌪️", 300, 3, 3, 1.5),
+  item("disco", "Диско-шар", "🪩", 340, 2, 2.6, 0.65),
+  ...Array.from(attacks.values(), (a) =>
+    item(
+      a.id,
+      a.name,
+      a.icon,
+      a.interval,
+      a.push,
+      a.lift,
+      Math.min(1.55, 0.18 + Math.abs(a.push) * 0.15),
+      actions[a.action],
+    ),
+  ),
   item("penis", "Член", "🍌", 470, 3, 3, 0.8, "Брось с отскоком"),
   item("dildo", "Дилдо", "🩷", 590, 4, 4, 1.2, "Запусти вращением"),
   item("poop", "Какашка", "💩", 630, 1.6, 2, 0.55, "Брось в Ильсура"),
   item("pee", "Моча", "🟡", 220, 0.5, 0.3, 0.15, "Удерживай и веди струю"),
   item("love", "Стрела Купидона", "💘", 540, 1, 3, 0.35),
-  item("disco", "Диско-шар", "🪩", 340, 2, 2.6, 0.65),
   item("aubergine", "Баклажан", "🍆", 490, 3, 5, 1.3, "Подбрось Ильсура"),
   item(
     "prism",

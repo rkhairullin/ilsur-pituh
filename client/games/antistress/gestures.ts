@@ -1,3 +1,4 @@
+import { attacks } from "./arsenal.js";
 import { palm, items, type Item } from "./items.js";
 import {
   MathUtils,
@@ -40,6 +41,18 @@ const times: Record<string, number> = {
   pan: 95,
 };
 export function flight(id: string) {
+  const a = attacks.get(id);
+  if (a)
+    return Math.min(
+      a.interval * 0.65,
+      a.action === "drive"
+        ? 520
+        : a.action === "rain"
+          ? 410
+          : a.category === "hands" || a.category === "guns"
+            ? 85
+            : 255,
+    );
   return times[id] ?? (items.find((i) => i.id === id)?.hint ? 210 : 0);
 }
 export function gestures(
@@ -137,7 +150,34 @@ export function gestures(
       rainEnds.set(shot.tool.id, now + 1535);
     const { tool, target, dir } = shot;
     const id = tool.id;
-    if (id === "oil" || id === "bananas" || tool.id === "egg") {
+    const a = attacks.get(id),
+      action = a?.action;
+    if (
+      a &&
+      (a.category === "bombs" ||
+        action === "blast" ||
+        action === "spread" ||
+        action === "rain" ||
+        action === "drive")
+    ) {
+      const radius =
+        action === "drive"
+          ? 1.1
+          : action === "spread"
+            ? 0.85
+            : 0.85 + Math.abs(a.push) * 0.13;
+      if (
+        Math.hypot(x - target.x, Math.max(0, Math.abs(y + 1 - target.y) - 1)) <
+        radius
+      )
+        shot.hero = true;
+    }
+    if (
+      action === "slip" ||
+      id === "oil" ||
+      id === "bananas" ||
+      tool.id === "egg"
+    ) {
       puddles.push(target);
       if (puddles.length > 5) puddles.shift();
     }
@@ -172,11 +212,24 @@ export function gestures(
       frozenUntil = now + (id === "cuffs" ? 1700 : 540);
     else if (tool.id === "ice") frozenUntil = now + 1500;
     else frozenUntil = 0;
+    if (a) {
+      if (action === "freeze") {
+        hero.scale.setScalar(1);
+        frozenUntil = now + 350 + a.interval;
+      }
+      if (action === "stun" || action === "squash")
+        stun = now + 900 + a.interval * 0.55;
+      if (action === "teleport") x = x >= 0 ? -1.65 : 1.65;
+      if (action === "dance") {
+        dance = now + 2 * a.interval;
+        danceSound = "disco";
+      }
+    }
     pose = id;
     poseEnd = now + 1800;
     vx = tool.push * dir;
     vy = tool.lift;
-    tilt = -dir * tool.tilt;
+    tilt = -dir * (action === "drive" || action === "slip" ? 1.54 : tool.tilt);
     rest = 0;
     kick = 1;
     until = now + tool.interval;
@@ -320,7 +373,7 @@ export function gestures(
       drag = Math.hypot(dx, e.clientY - startY);
       if (drag < 8) return;
       direction = dx < 0 ? -1 : 1;
-      if (["bat", "pan", "fist", "slipper"].includes(id)) {
+      if (selected!.category === "hands" || selected!.category === "melee") {
         if (onHero) {
           vx = direction * selected!.push;
           tilt = -direction * selected!.tilt;
@@ -333,6 +386,7 @@ export function gestures(
       aim.clamp(new Vector3(-3.3, 0, 0), new Vector3(3.3, 4.5, 0));
       if (id === "storm" && storm) storm.x = aim.x;
       if (
+        attacks.has(id) ||
         ["egg", "melon", "love", "pistol", "ice", "bolt", "pee"].includes(id)
       ) {
         hero.updateMatrixWorld(true);
@@ -488,7 +542,8 @@ export function gestures(
         pending.find(
           (s) =>
             s.hero &&
-            ["melon", "egg", "bat", "pan", "slipper"].includes(s.tool.id),
+            (attacks.has(s.tool.id) ||
+              ["melon", "egg", "bat", "pan", "slipper"].includes(s.tool.id)),
         )?.dir ?? 0
       );
     },
@@ -521,7 +576,10 @@ export function gestures(
       return heldId !== undefined && selected!.id === "gravity" && !onHero;
     },
     get icy() {
-      return frozenUntil > 0 && pose === "ice";
+      return (
+        frozenUntil > 0 &&
+        (pose === "ice" || attacks.get(pose)?.action === "freeze")
+      );
     },
     get compression() {
       return bounce;
@@ -624,7 +682,40 @@ export function gestures(
       const active = now < until || !!dance || !!storm || !!charm || pull;
       if (frozenUntil && !press) return { x, height: y, right, angle };
       if (canvas.dataset.motion === "ice") state("recover");
-      hero.scale.setScalar(pose === "wand" && now < poseEnd ? 0.55 : 1);
+      const effect = now < poseEnd ? attacks.get(pose) : undefined;
+      hero.scale.setScalar(
+        effect?.action === "grow"
+          ? 1.32
+          : effect?.action === "shrink" || (pose === "wand" && now < poseEnd)
+            ? 0.55
+            : 1,
+      );
+      if (effect && now < until && !press) {
+        const phase = (now + effect.interval - until) / effect.interval;
+        switch (effect.action) {
+          case "hover":
+            vy = (1.9 - y) * 5 + Math.sin(phase * 13);
+            vx *= 0.94;
+            tilt = Math.sin(phase * 7) * 0.32;
+            break;
+          case "shock":
+            tilt = Math.sin(phase * 35) * 0.64;
+            break;
+          case "spin":
+            tilt = Math.sin(phase * Math.PI * 3) * 1.6;
+            break;
+          case "burn":
+            if (y < 0.1) vy = 3;
+            tilt = Math.sin(phase * 18) * 0.48;
+            break;
+          case "peck":
+            tilt = Math.sin(phase * 17) * 0.93;
+            break;
+          case "squash":
+            hero.scale.x = 1 + 0.48 * (1 - phase);
+            break;
+        }
+      }
       if (stun) hero.scale.y = 1 - 0.36 * clamp((stun - now - 850) / 350, 0, 1);
       if (!press) {
         if (canvas.dataset.motion === "bolt" && now < until)
