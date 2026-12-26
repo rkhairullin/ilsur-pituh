@@ -188,7 +188,10 @@ export function effects(
       return;
     }
     if (id === "penis" || id === "dildo") {
-      spray("star", p, now, 4, 0.54);
+      if (id === "penis") {
+        spray("whiteDrop", p, now, 10, 0.68);
+        mark("whiteSplash", new T.Vector3(p.x, 0.025, 0.54), 1);
+      } else spray("star", p, now, 4, 0.54);
       animate(id, p, now, 760, (g, t) => {
         g.position.x = p.x - dir * t * 1.24;
         g.position.y =
