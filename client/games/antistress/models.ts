@@ -1,9 +1,11 @@
+import { decorate, profile } from "./studio/index.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { heavyModel, drops } from "./heavy.js";
 import { attacks } from "./arsenal.js";
 import * as T from "three";
 
 // Prototypes share geometry and materials, including transient particles.
 export function models() {
-  const icons: T.SpriteMaterial[] = [];
   const shapes = new Map<string, T.BufferGeometry>();
   const paints = new Map<string, T.Material>();
   const prototypes = new Map<string, T.Group>();
@@ -30,17 +32,23 @@ export function models() {
     ) {
       if (!shapes.has(shape)) {
         const geometry =
-          shape === "round"
-            ? new T.SphereGeometry(0.5, 20, 14)
-            : shape === "tube"
-              ? new T.CylinderGeometry(0.5, 0.5, 1, 24)
-              : shape === "ring"
-                ? new T.TorusGeometry(0.46, 0.04, 8, 36)
-                : shape === "gem"
-                  ? new T.OctahedronGeometry(0.5)
-                  : shape === "cone"
-                    ? new T.ConeGeometry(0.5, 1, 16)
-                    : new T.BoxGeometry();
+          shape === "soft"
+            ? new RoundedBoxGeometry(1, 1, 1, 1, 0.09)
+            : shape === "stone"
+              ? new T.DodecahedronGeometry(0.5)
+              : shape === "crystal"
+                ? new T.ConeGeometry(0.5, 1, 5)
+                : shape === "round"
+                  ? new T.SphereGeometry(0.5, 20, 14)
+                  : shape === "tube"
+                    ? new T.CylinderGeometry(0.5, 0.5, 1, 24)
+                    : shape === "ring"
+                      ? new T.TorusGeometry(0.46, 0.04, 8, 36)
+                      : shape === "gem"
+                        ? new T.OctahedronGeometry(0.5)
+                        : shape === "cone"
+                          ? new T.ConeGeometry(0.5, 1, 16)
+                          : new T.BoxGeometry();
         shapes.set(shape, geometry);
       }
       const key = [color, lit, alpha].join("/");
@@ -109,63 +117,73 @@ export function models() {
       purple = 0x9633db,
       green = 0x48dc88;
     const spectrum = [red, 0xff871b, gold, green, blue, purple];
-    const attack = attacks.get(id);
-    if (attack?.category === "guns") {
-      const long = attack.action === "shot" ? 1.35 : 0.86;
-      const tint =
-        attack.action === "spread"
-          ? 0xcd662b
-          : attack.action === "burst"
-            ? 0x478575
-            : 0x3976b9;
-      bar(tint, 0, 0, 0, 1, 0.38, 0.32);
-      bar(dark, 0.23, -0.33, 0, 0.24, 0.53, 0.25).rotation.z = 0.24;
-      bar(steel, -0.45 - long / 2, 0, 0, long, 0.17, 0.17);
-      if (attack.action === "spread")
-        bar(dark, -0.45 - long / 2, 0.18, 0, long, 0.17, 0.17);
-      if (attack.action === "burst")
-        bar(dark, -0.18, -0.34, 0, 0.29, 0.61, 0.29).rotation.z = -0.14;
-      if (id === "sniper" || id === "rifle")
-        bar(dark, -0.12, 0.31, 0, 0.83, 0.23, 0.25);
-      if (id === "silencer") bar(dark, -1.75, 0, 0, 0.6, 0.26, 0.26);
-      if (id === "minigun")
-        for (const y of [-0.18, 0.18]) bar(steel, -0.9, y, 0, 1, 0.15, 0.15);
-      if (id === "paintball") orb(green, 0, 0.38, 0, 0.58, 0.38, 0.35);
+    if (id === "clockFace") {
+      part("ring", gold, 0, 0, 0, 3.27, 3.27, 1, true);
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6;
+        part(
+          "box",
+          i % 3 === 0 ? gold : white,
+          1.38 * Math.cos(a),
+          1.38 * Math.sin(a),
+          0,
+          i % 3 === 0 ? 0.31 : 0.18,
+          0.065,
+          0.05,
+          true,
+        ).rotation.z = a;
+      }
+      for (const x of [-0.16, 0.16]) bar(gold, x, -0.62, 0, 0.18, 0.64, 0.09);
       return g;
     }
-    if (attack && id !== "kamaz" && id !== "ufo") {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 128;
-      const c = canvas.getContext("2d")!;
-      c.font = "96px system-ui";
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText(attack.icon, 64, 64);
-      const map = new T.CanvasTexture(canvas);
-      map.colorSpace = T.SRGBColorSpace;
-      const material = new T.SpriteMaterial({ map, depthWrite: false });
-      icons.push(material);
-      g.add(new T.Sprite(material));
+    if (id === "cannonball") {
+      orb(dark, 0, 0, 0, 0.52);
+      orb(steel, -0.08, 0.09, 0.22, 0.1);
+      return g;
+    }
+    if (id.startsWith("chip-")) {
+      const color = profile(id.slice(5))![1];
+      if (id === "chip-confetti" || id === "chip-fireworks") {
+        bar(color, 0, 0, 0, 0.12, 0.37, 0.045);
+        bar(gold, 0, 0.12, 0.04, 0.12, 0.09, 0.045);
+      } else if (id === "chip-smoke") orb(color, 0, 0, 0, 0.73, 0.64, 0.57);
+      else orb(color, 0, 0, 0, 0.28, 0.37, 0.24);
+      orb(white, -0.04, 0.07, 0.09, 0.07);
+      return g;
+    }
+    if (id.startsWith("aura-")) {
+      const color = profile(id.slice(5))![1];
+      part("ring", color, 0, 0, 0, 1, 1, 1, true);
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        part(
+          "box",
+          color,
+          Math.cos(a) * 0.6,
+          Math.sin(a) * 0.6,
+          0,
+          0.22,
+          0.045,
+          0.04,
+          true,
+        ).rotation.z = a;
+      }
+      return g;
+    }
+    if (decorate(id, part)) return g;
+    const attack = attacks.get(id);
+    if (
+      attack?.category === "cars" ||
+      drops.has(id) ||
+      ["dustPuff", "keyChip", "rubble"].includes(id)
+    ) {
+      heavyModel(id, part);
       return g;
     }
     switch (id) {
       case "gate":
         part("ring", purple, 0, 0, 0, 0.85, 1.45, 0.8, true);
         part("ring", blue, 0, 0, 0.03, 0.72, 1.34, 0.8, true);
-        break;
-      case "kamaz":
-        bar(dark, 0, -0.21, 0, 2.7, 0.25, 0.9);
-        bar(0xec7023, 0.91, 0.19, 0, 0.91, 0.95, 0.96);
-        bar(0x416c80, 0.97, 0.37, 0, 0.82, 0.39, 0.99);
-        bar(steel, -0.5, 0.26, 0, 1.74, 0.82, 1);
-        for (let x = -1.24; x < 0.4; x += 0.33)
-          bar(dark, x, 0.28, 0, 0.045, 0.79, 1.03);
-        for (const x of [-1, -0.45, 0.95])
-          for (const z of [-0.48, 0.48]) {
-            orb(dark, x, -0.34, z, 0.51, 0.51, 0.22);
-            orb(steel, x, -0.34, z, 0.24, 0.24, 0.26);
-          }
-        for (const z of [-0.33, 0.33]) orb(gold, 1.36, -0.09, z, 0.18);
         break;
       case "ufo":
         orb(blue, 0, 0.17, 0, 0.96, 0.69, 0.96);
@@ -735,10 +753,6 @@ export function models() {
       return prototypes.get(id)!.clone();
     },
     dispose() {
-      for (const m of icons) {
-        m.map!.dispose();
-        m.dispose();
-      }
       for (const g of shapes.values()) g.dispose();
       for (const m of paints.values()) m.dispose();
     },

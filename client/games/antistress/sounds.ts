@@ -1,3 +1,4 @@
+import { accent } from "./studio/audio.js";
 import { attacks } from "./arsenal.js";
 // Start/end frequency, duration, waveform and optional echo spacing.
 type Cue = [number, number, number, OscillatorType, number?];
@@ -161,7 +162,162 @@ function burst(
   src.connect(filter).connect(gain).connect(output);
   src.start(t, 0, duration);
 }
+// Start, end, duration, offset, waveform and gain of each mechanical voice.
+type Voice = [number, number, number, number, OscillatorType, number];
+const approach: Record<string, Voice[]> = {
+  piano: [
+    [680, 95, 0.48, 0, "triangle", 0.11],
+    [543, 81, 0.45, 0.02, "sine", 0.13],
+  ],
+  rock: [[153, 42, 0.48, 0, "sawtooth", 0.06]],
+  anvil: [[1500, 98, 0.485, 0, "sine", 0.12]],
+  robot: [
+    [360, 180, 0.31, 0, "square", 0.04],
+    [255, 75, 0.23, 0.26, "sawtooth", 0.055],
+  ],
+  iceberg: [
+    [2000, 870, 0.41, 0, "sine", 0.055],
+    [2670, 1640, 0.37, 0.09, "sine", 0.05],
+  ],
+  kamaz: [
+    [43, 91, 0.64, 0, "sawtooth", 0.06],
+    [147, 138, 0.42, 0.1, "square", 0.05],
+    [185, 175, 0.43, 0.1, "triangle", 0.14],
+  ],
+  bike: [
+    [1980, 1900, 0.34, 0, "sine", 0.15],
+    [2850, 2800, 0.22, 0.03, "sine", 0.07],
+    [1990, 1940, 0.3, 0.16, "sine", 0.12],
+  ],
+  moto: [
+    [88, 430, 0.49, 0, "sawtooth", 0.07],
+    [176, 850, 0.46, 0.05, "triangle", 0.1],
+  ],
+  taxi: [
+    [412, 387, 0.19, 0.05, "square", 0.05],
+    [514, 491, 0.21, 0.05, "triangle", 0.13],
+    [412, 380, 0.25, 0.28, "square", 0.06],
+  ],
+  train: [
+    [392, 328, 0.83, 0, "triangle", 0.15],
+    [465, 396, 0.85, 0, "triangle", 0.11],
+    [586, 490, 0.78, 0.04, "triangle", 0.085],
+  ],
+  tractor: [],
+  tank: [],
+  chopper: [],
+  skate: [],
+  ambulance: [
+    [645, 1260, 0.32, 0, "triangle", 0.16],
+    [1260, 645, 0.32, 0.28, "triangle", 0.16],
+  ],
+};
+for (let i = 0; i < 8; i++) {
+  approach.tractor!.push([112, 42, 0.106, i * 0.091, "square", 0.048]);
+  approach.tank!.push(
+    [59, 37, 0.22, i * 0.11, "sawtooth", 0.09],
+    [370, 118, 0.06, i * 0.11, "triangle", 0.095],
+  );
+  approach.chopper!.push([164, 47, 0.145, i * 0.079, "sawtooth", 0.06]);
+  approach.skate!.push([475, 83, 0.045, i * 0.06, "triangle", 0.083]);
+}
+const collisions: Record<string, Voice[]> = {
+  anvil: [
+    [113, 28, 0.36, 0, "sine", 0.41],
+    [1174, 1172, 0.89, 0, "sine", 0.13],
+    [1672, 1660, 0.57, 0.01, "sine", 0.07],
+  ],
+  piano: [129, 156, 219, 269, 322, 386, 656].map((f, i) => [
+    f,
+    f * 0.95,
+    0.78,
+    i * 0.013,
+    "triangle",
+    0.091,
+  ]),
+  rock: [
+    [85, 26, 0.49, 0, "sine", 0.4],
+    [162, 34, 0.28, 0.11, "square", 0.06],
+    [104, 40, 0.27, 0.24, "triangle", 0.18],
+  ],
+  iceberg: [
+    [121, 31, 0.42, 0, "triangle", 0.31],
+    [1240, 2860, 0.19, 0.08, "sine", 0.12],
+    [1860, 770, 0.38, 0.17, "sine", 0.08],
+  ],
+  robot: [
+    [89, 25, 0.37, 0, "sawtooth", 0.12],
+    [1180, 420, 0.18, 0.11, "square", 0.038],
+    [395, 410, 0.15, 0.32, "sine", 0.13],
+  ],
+  skate: [
+    [580, 180, 0.11, 0, "triangle", 0.2],
+    [350, 135, 0.13, 0.13, "triangle", 0.16],
+  ],
+  tank: [
+    [71, 25, 0.69, 0, "sine", 0.42],
+    [108, 32, 0.36, 0.13, "sawtooth", 0.09],
+  ],
+  bike: [
+    [820, 180, 0.15, 0, "triangle", 0.17],
+    [1320, 980, 0.39, 0.045, "sine", 0.08],
+  ],
+  moto: [
+    [390, 64, 0.65, 0, "sawtooth", 0.085],
+    [127, 28, 0.24, 0, "sine", 0.33],
+  ],
+  taxi: [
+    [140, 32, 0.31, 0, "sine", 0.3],
+    [980, 350, 0.45, 0.06, "triangle", 0.11],
+  ],
+  train: [
+    [110, 32, 0.32, 0, "sine", 0.36],
+    [256, 63, 0.14, 0.18, "square", 0.048],
+    [245, 61, 0.14, 0.3, "square", 0.048],
+    [215, 54, 0.13, 0.61, "square", 0.05],
+  ],
+  tractor: [
+    [91, 27, 0.43, 0, "triangle", 0.36],
+    [225, 42, 0.27, 0.14, "sawtooth", 0.07],
+  ],
+  chopper: [
+    [211, 77, 0.53, 0, "triangle", 0.2],
+    [316, 113, 0.47, 0.12, "sawtooth", 0.055],
+  ],
+};
+function mechanical(audio: AudioContext, id: string, output: AudioNode) {
+  const incoming = id.endsWith("-approach");
+  const key = incoming ? id.slice(0, -9) : id;
+  const voices = incoming ? approach[key] : collisions[key];
+  if (!voices) return false;
+  if (!incoming)
+    burst(
+      audio,
+      output,
+      key === "iceberg" ? 6200 : key === "rock" ? 1600 : 620,
+      0.32,
+    );
+  for (const [from, to, duration, offset, wave, volume] of voices) {
+    const osc = audio.createOscillator(),
+      gain = audio.createGain(),
+      start = audio.currentTime + offset;
+    osc.type = wave;
+    osc.frequency
+      .setValueAtTime(from, start)
+      .exponentialRampToValueAtTime(to, start + duration);
+    gain.gain
+      .setValueAtTime(0, start)
+      .linearRampToValueAtTime(volume, start + 0.007)
+      .exponentialRampToValueAtTime(0.001, start + duration);
+    osc.connect(gain).connect(output);
+    osc.start(start);
+    osc.stop(start + duration);
+  }
+  return true;
+}
 export function play(audio: AudioContext, id: string, output: AudioNode) {
+  if (mechanical(audio, id, output)) return;
+  accent(audio, output, id);
   const [from, to, duration, wave, echo] = sounds[id] ?? sounds.hand!;
   if (noise[id]) burst(audio, output, noise[id], duration);
   if (id === "poop") {

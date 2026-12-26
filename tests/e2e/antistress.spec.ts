@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
+// Software WebGL on shared Linux runners can exceed the default 30s.
+test.describe.configure({ timeout: 60000 });
 test.use({ viewport: { width: 740, height: 360 }, hasTouch: true });
 test.beforeEach(async ({ page }) => {
   await page.request.post("/login", {
@@ -271,7 +273,8 @@ for (const touch of [true, false])
     "antistress: item panel " + (touch ? "touch" : "mouse"),
     async ({ page }) => {
       // Software WebGL at desktop resolution can take several seconds per interaction.
-      test.setTimeout(75000);
+      test.setTimeout(135000);
+      const advance = await controlTime(page);
       if (!touch) await page.setViewportSize({ width: 1280, height: 720 });
       await page.goto("/antistress/");
       const canvas = page.locator("canvas");
@@ -292,9 +295,11 @@ for (const touch of [true, false])
       else {
         await page.mouse.move(600, 380);
         await page.mouse.down();
+        await advance(760);
         await expect(canvas).toHaveAttribute("data-uses", /^[2-9]/);
         await page.mouse.up();
       }
+      await advance(400);
       await expect(canvas).toHaveAttribute("data-motion", "ice");
       await page.getByTitle("Каталог").click();
       await page.getByTitle("Рукопашные", { exact: true }).click();
@@ -794,5 +799,103 @@ test("antistress: nested attacks, return focus and reset", async ({ page }) => {
     await page.locator("summary").tap();
     await page.locator("nav > button").tap();
     await expect(canvas).toHaveAttribute("data-effects", "");
+  }
+});
+
+const vehicles = [
+  ["КамАЗ", "kamaz"],
+  ["Велосипед", "bike"],
+  ["Мотоцикл", "moto"],
+  ["Такси", "taxi"],
+  ["Поезд", "train"],
+  ["Трактор", "tractor"],
+  ["Танк", "tank"],
+  ["Скорая", "ambulance"],
+  ["Вертолёт", "chopper"],
+  ["Скейт", "skate"],
+].map(([name, id]) => ["Транспорт", name!, id!] as const);
+const weights = [
+  ["Ближний бой", "Наковальня", "anvil"],
+  ["Лёд", "Айсберг", "iceberg"],
+  ["Фантастика", "Мех", "robot"],
+  ["Стихии", "Валун", "rock"],
+  ["Приколы", "Рояль", "piano"],
+] as const;
+for (const [group, tools] of [
+  ["vehicles", vehicles],
+  ["weights", weights],
+] as const) {
+  for (const touch of [true, false]) {
+    test(
+      "antistress: heavy " + group + (touch ? " touch" : " mouse"),
+      async ({ page }) => {
+        test.setTimeout(48000 * tools.length);
+        const advance = await controlTime(page);
+        await page.goto("/antistress/");
+        const canvas = page.locator("canvas");
+        const pick = (name: string) => page.getByTitle(name, { exact: true });
+        await expect(canvas).toHaveAttribute("data-broken", "0", {
+          timeout: 15000,
+        });
+        // Avoid waiting for multiple layout frames on each menu interaction.
+        // Canvas input below still comes from the Playwright mouse and touchscreen APIs.
+        const choose = (name: string) =>
+          pick(name).evaluate((button: HTMLElement) => button.click());
+        for (const [category, name, id] of tools) {
+          await choose(category);
+          if (!(await pick(name).isVisible()))
+            await choose("Следующая страница");
+          await expect(pick(name)).toBeInViewport({ ratio: 1 });
+          await choose(name);
+          if (touch) await page.touchscreen.tap(350, 190);
+          else await page.mouse.click(350, 190);
+          await advance(315);
+          await expect(canvas).toHaveAttribute("data-effects", new RegExp(id));
+          await advance(215);
+          await expect(canvas).toHaveAttribute("data-motion", id);
+          await expect(page.locator("output")).toBeVisible();
+          await advance(200);
+          if (group === "weights" || id === "tank")
+            await expect(canvas).toHaveAttribute("data-effects", /dustPuff/);
+          if (id === "piano" || id === "rock")
+            await expect(canvas).toHaveAttribute(
+              "data-effects",
+              id === "piano" ? /keyChip/ : /rubble/,
+            );
+          await page
+            .locator("summary")
+            .evaluate((el: HTMLElement) => el.click());
+          await page
+            .locator("nav > button")
+            .evaluate((el: HTMLElement) => el.click());
+          await advance(5);
+          await expect(canvas).toHaveAttribute("data-effects", "");
+          await expect(canvas).toHaveAttribute("data-motion", "idle");
+        }
+      },
+    );
+  }
+}
+
+test("antistress: transport and pancake silhouette @visual", async ({
+  page,
+}) => {
+  test.slow();
+  const advance = await controlTime(page);
+  await page.goto("/antistress/");
+  const pick = (name: string) => page.getByTitle(name, { exact: true }).tap();
+  for (const [category, name, file, flight, after] of [
+    ["Транспорт", "КамАЗ", "truck", 520, 30],
+    ["Ближний бой", "Наковальня", "pancake", 485, 575],
+  ] as const) {
+    await pick(category);
+    await pick(name);
+    await page.touchscreen.tap(350, 190);
+    await advance(flight);
+    await advance(after);
+    await expect.soft(page).toHaveScreenshot(file + ".png", { timeout: 12000 });
+    await page.locator("summary").tap();
+    await page.locator("nav > button").tap();
+    await advance(30);
   }
 });

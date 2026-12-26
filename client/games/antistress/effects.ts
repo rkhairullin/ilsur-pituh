@@ -1,3 +1,6 @@
+import { profile } from "./studio/index.js";
+import { perform } from "./studio/motion.js";
+import { drops, road, driveModel, rotors } from "./heavy.js";
 import { attacks } from "./arsenal.js";
 import * as T from "three";
 import { models } from "./models.js";
@@ -101,43 +104,106 @@ export function effects(
       start = at - flight(id);
     const end = target.clone();
     end.z += 0.65;
+    const spec = profile(id);
+    if (spec && spec[0] !== "classic") {
+      perform(id, spec, end, dir, start, at - start, animate, beam);
+      return;
+    }
     const attack = attacks.get(id);
     if (attack) {
-      const { action, category } = attack;
-      const from = new T.Vector3(-dir * 4, 1.1, 1.5);
-      const overhead = ["rain", "peck", "squash", "hover"].includes(action);
-      if (overhead) from.set(end.x, 5.4, 1);
-      if (action === "drive") {
-        from.y = end.y = 0.62;
-        end.z = 1.2;
+      if (road(id)) {
+        const nose =
+          id === "bike" || id === "moto" || id === "skate" ? 1.64 : 2.12;
+        animate(id, end, start, at - start, (g, t) =>
+          driveModel(
+            g,
+            dir,
+            end.x - dir * (nose + 4.8 * (1 - t)),
+            4.8 * t,
+            t * (at - start),
+          ),
+        );
+        return;
       }
-      const count = action === "rain" ? 5 : action === "spread" ? 7 : 1;
-      for (let i = 0; i < count; i++) {
-        const offset = i - (count - 1) / 2;
-        const to = end.clone();
-        if (overhead) to.x += offset * 0.51;
-        else to.y += offset * 0.17;
-        if (action === "hover") to.set(end.x + 2.55 * dir, 2.75, 0);
-        if (category === "guns") {
-          from.set(-dir * 2.5, 1.55, 1.65);
-          if (!i)
-            animate(id, from, start, 165, (g, t) => {
-              g.rotation.y = dir > 0 ? Math.PI : 0;
-              g.position.x = from.x - dir * 0.2 * Math.sin(t * Math.PI);
-              g.scale.setScalar(0.72);
-            });
-          beam(from, to, start, 115);
-          continue;
-        }
-        if (action === "shot" || action === "shock") beam(from, to, start, 135);
-        animate(id, from, start, at - start, (g, t) => {
-          g.position.lerpVectors(from, to, t);
-          if (action === "drive") g.rotation.y = dir < 0 ? Math.PI : 0;
-          if (category === "food" || category === "bombs")
-            g.position.y += Math.sin(t * Math.PI);
-          if (count > 1) g.scale.setScalar(0.48);
+      if (drops.has(id)) {
+        animate(id, end, start, at - start, (g, t) => {
+          g.position.set(end.x, 5.6 - (hero ? 2.72 : 5.35) * t * t, 0.42);
+          g.rotation.set(0.06 * (1 - t), -0.3 * dir, 0.22 * dir * (1 - t));
         });
+        return;
       }
+      // Only the helicopter and UFO still approach from overhead here.
+      const from = new T.Vector3(end.x, 5.4, 1);
+      const to = new T.Vector3(
+        end.x + 2.55 * dir,
+        id === "chopper" ? 1.74 : 2.75,
+        0,
+      );
+      animate(id, from, start, at - start, (g, t) => {
+        g.position.lerpVectors(from, to, t);
+        if (id === "ufo") g.scale.setScalar(1.31);
+        else {
+          rotors(g, t * (at - start));
+          g.rotation.y = dir > 0 ? Math.PI : 0;
+        }
+      });
+      return;
+    }
+    if (spec && tool.rainbow && tool.hint) {
+      const gun = id === "prism" || id === "kiss";
+      const rush = id === "unicorn" || id === "dream";
+      if (id === "closet") {
+        const flightMs = at - start;
+        animate(id, end, start, flightMs + 550, (g, t) => {
+          const elapsed = (flightMs + 550) * t;
+          const u = Math.min(1, elapsed / flightMs);
+          const since = Math.max(0, elapsed - flightMs);
+          const squash = T.MathUtils.smoothstep(since, 0, 135);
+          const scale = 1.68 * (1 - T.MathUtils.smoothstep(since, 300, 550));
+          g.scale.setScalar(scale);
+          g.position.set(
+            end.x,
+            0.81 * scale +
+              (hero ? 2.88 * (1 - squash) + 0.33 * squash : 0) +
+              3.26 * (1 - u * u),
+            0.51,
+          );
+          g.rotation.y = -dir * 0.22;
+          g.rotation.z = 0.22 * (1 - u);
+        });
+        return;
+      }
+      const fall = id === "shower" || id === "heels";
+      const whirl = id === "vortex" || id === "party" || id === "wand";
+      const duration = at - start;
+      animate(id, end, start, duration + 210, (g, t) => {
+        const u = Math.min(1, (t * (duration + 210)) / duration);
+        const v = Math.max(0, (t * (duration + 210) - duration) / 210);
+        g.position.copy(end);
+        g.position.z = Math.max(1, end.z);
+        g.scale.setScalar((rush ? 1.8 : 1.42) * (1 - v * v));
+        if (gun) {
+          g.position.set(2.5 + 0.22 * Math.sin(v * Math.PI), 1.42, 1.69);
+          g.rotation.z = Math.atan2(1.42 - end.y, 2.5 - end.x);
+        } else if (fall) {
+          g.position.y += 3.63 * (1 - u * u) - v * 0.6;
+        } else if (whirl) {
+          g.position.x += Math.sin(t * 6.28) * 0.96;
+          g.position.y += 1.79 * (1 - u);
+          g.rotation.y = t * 5.1;
+        } else {
+          g.position.x -= dir * (1 - u) * 4.25;
+          g.position.y += Math.sin(Math.PI * u) * (rush ? 0.52 : 1.54);
+          g.rotation.z = rush
+            ? 0.15 * Math.sin(t * 10)
+            : 1.43 * (1 - u) - v * 0.42;
+          if (rush) {
+            g.scale.multiplyScalar(0.83);
+            if (dir > 0) g.rotation.y = Math.PI;
+          }
+        }
+      });
+      if (gun) beam(new T.Vector3(1.68, 1.59, 1.55), end, start, duration);
       return;
     }
     if (id === "pee") {
@@ -219,32 +285,102 @@ export function effects(
       const explosive = category === "bombs" || action === "blast";
       if (explosive || !hero)
         coop.strike(target, explosive ? 1 + Math.abs(tool.push) * 0.13 : 0.45);
-      if (explosive || action === "burn") {
+      if (
+        (explosive || action === "burn") &&
+        !["smoke", "flash", "confetti", "implosion"].includes(id)
+      ) {
         mark("scorch", floor, 1 + Math.abs(tool.push) * 0.14);
         light.position.copy(p);
         light.intensity = 14;
+        light.color.setHex(0xffac30);
         animate("flame", p, now, 420, (g, t) =>
           g.scale.setScalar((1 - t) * (explosive ? 2.2 : 0.84)),
         );
       }
-      if (action === "drive") {
-        mark("tread", floor, 1.4);
-        animate(id, p, now, 420, (g, t) => {
-          g.position.set(p.x + dir * t * 6, 0.62, 1.2);
-          g.rotation.y = dir < 0 ? Math.PI : 0;
+      if (drops.has(id)) {
+        const fractured = id === "piano" || id === "rock" || id === "iceberg";
+        animate(id, floor, now, fractured ? 370 : 530, (g, t) => {
+          const age = t * (fractured ? 370 : 530);
+          const landing = T.MathUtils.smoothstep(age, 0, 135);
+          g.rotation.y = -0.3 * dir;
+          g.position.set(
+            p.x,
+            (hero ? 2.88 : 0.25) * (1 - landing) +
+              (0.06 + (hero ? 0.29 : 0)) * landing,
+            0.42,
+          );
+          g.scale.setScalar(1 - T.MathUtils.smoothstep(t, 0.59, 1));
         });
+        spray("dustPuff", floor, now + 135, 9, 1.22);
+        spray(
+          id === "piano"
+            ? "keyChip"
+            : id === "rock"
+              ? "rubble"
+              : id === "iceberg"
+                ? "shard"
+                : "star",
+          floor,
+          now + 145,
+          fractured ? 15 : 6,
+          1.55,
+        );
+        return;
       }
-      if (action === "slip") mark("puddle", floor, 1.3);
-      if (action === "splash")
-        mark(id === "tomato" ? "slice" : "whiteSplash", floor, 1);
+      if (road(id)) {
+        const nose =
+          id === "bike" || id === "moto" || id === "skate" ? 1.64 : 2.12;
+        if (id !== "skate") mark("tread", floor, 1.4);
+        const length = id === "train" ? 16 : 10;
+        const life = id === "train" ? 1620 : id === "tank" ? 1170 : 780;
+        animate(id, p, now, life, (g, t) => {
+          const distance =
+            length *
+            (id === "ambulance" ? t - 0.09 * Math.sin(t * Math.PI) : t);
+          driveModel(
+            g,
+            dir,
+            p.x + dir * (distance - nose),
+            4.8 + distance,
+            flight(id) + t * life,
+          );
+        });
+        spray("dustPuff", floor, now, 7, 0.77);
+        if (id === "train" || id === "kamaz" || id === "tractor") {
+          for (let i = 0; i < 6; i++) {
+            const chimney = id === "train" ? 1.2 : id === "kamaz" ? 0.47 : 0.69;
+            animate("dustPuff", p, now + i * 55, 520, (g, t) => {
+              g.position.set(
+                p.x +
+                  dir * (chimney - nose + (i * 55 * length) / life - t * 0.49),
+                2.51 + t * 1.46,
+                1,
+              );
+              g.scale.setScalar(Math.sin(t * Math.PI) * 1.38);
+            });
+          }
+        }
+      }
+      if (action === "slip" && id !== "skate") mark("puddle", floor, 1.3);
+      if (action === "splash") {
+        const spot = mark("chip-" + id, floor, 1);
+        spot.scale.set(4, 0.14, 2.65);
+        spray("chip-" + id, p, now, 6, 0.8);
+      }
       if (action === "hover" && hero) {
-        animate(id, p, now, tool.interval, (g, t) =>
+        animate(id, p, now, tool.interval, (g, t) => {
+          if (id === "ufo" && profile(id)) g.scale.setScalar(1.31);
+          if (id === "chopper") {
+            rotors(g, flight(id) + t * tool.interval);
+            g.rotation.y = dir > 0 ? Math.PI : 0;
+          }
           g.position.set(
             heroX + 2.55 * dir,
-            heroY + 2.75 + Math.sin(t * 9) * 0.1,
+            (id === "chopper" ? 1.74 + heroY * 0.56 : heroY + 2.75) +
+              Math.sin(t * 9) * 0.1,
             0,
-          ),
-        );
+          );
+        });
         if (id === "ufo")
           animate("tractorLight", p, now, tool.interval, (g, t) => {
             g.position.set(heroX + 1.33 * dir, heroY + 1.86, 0.18);
@@ -284,13 +420,59 @@ export function effects(
           });
         }
       }
+      const style = profile(id);
+      if (style) {
+        if (
+          [
+            "smoke",
+            "flash",
+            "napalm",
+            "atom",
+            "fireworks",
+            "implosion",
+          ].includes(id)
+        ) {
+          for (let i = 0; i < 7; i++) {
+            const a = i * 2.4;
+            animate("aura-" + id, p, now + i * 44, 610, (g, t) => {
+              const distance = (id === "implosion" ? 1 - t : t) * 1.75;
+              g.position.set(
+                p.x + distance * Math.sin(a),
+                p.y + distance * Math.cos(a),
+                p.z + 0.43,
+              );
+              g.scale.setScalar((1 - t) * (id === "atom" ? 3 : 1.07));
+            });
+          }
+        }
+        if (id === "flash" || style[0] === "ray" || style[0] === "blast") {
+          light.color.setHex(style[1]);
+          light.position.copy(p);
+          light.intensity = 6;
+        }
+      }
+      if (
+        style &&
+        [
+          "confetti",
+          "fireworks",
+          "smoke",
+          "soda",
+          "snowball",
+          "sand",
+          "avalanche",
+          "soap",
+        ].includes(id)
+      ) {
+        spray("chip-" + id, p, now, id === "confetti" ? 18 : 10, 1.42);
+      }
       const particle =
         action === "burn" || category === "fire"
           ? "flame"
           : action === "freeze" || category === "cold"
             ? "shard"
             : action === "splash" || action === "rain"
-              ? id
+              ? "chip-" + id
               : category === "guns"
                 ? "shell"
                 : action === "gust" || category === "birds"
@@ -375,7 +557,6 @@ export function effects(
           "cuffs",
           "spa",
           "pole",
-          "closet",
           "nails",
           "mic",
           "heels",
@@ -395,8 +576,7 @@ export function effects(
             0.8,
           );
           g.scale.setScalar(
-            (id === "spa" || id === "closet" ? 1.55 : 0.83) *
-              Math.min(1, 5 * (1 - t)),
+            (id === "spa" ? 1.55 : 0.83) * Math.min(1, 5 * (1 - t)),
           );
         });
       }
@@ -531,13 +711,20 @@ export function effects(
       funnel.rotation.y = now * 0.009;
       coop.strike(funnel.position, 0.99);
     }
-    const globe = show("party", "disco", new T.Vector3(0, 3.73, 0.64), dancing);
+    const globe = show("party", "disco", new T.Vector3(0, 3.26, 0.64), dancing);
     if (globe) {
       globe.rotation.y = now * 0.003;
       light.position.set(0, 3, 1);
       light.color.setHSL((now * 0.00048) % 1, 1, 0.5);
       light.intensity = 24;
     }
+    const dial = show(
+      "clock",
+      "clockFace",
+      new T.Vector3(x, height + 1.67, 1.03),
+      controls.timeStopped,
+    );
+    if (dial) dial.scale.setScalar(0.94 + 0.018 * Math.cos(now * 0.009));
     const ice = show("freeze", "crystal", hero, icy);
     if (ice)
       ice.scale.setScalar(lastIce ? Math.min(1, ice.scale.x + 0.12) : 0.7);
@@ -580,6 +767,7 @@ export function effects(
     if (preview) preview.scale.setScalar(0.65);
     for (let i = moving.length - 1; i >= 0; i--) {
       const entry = moving[i]!;
+      entry.model.visible = now >= entry.start;
       const t = Math.max(0, (now - entry.start) / entry.life);
       if (t >= 1) {
         entry.model.removeFromParent();
