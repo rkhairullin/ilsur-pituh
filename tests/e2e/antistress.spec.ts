@@ -362,7 +362,7 @@ test("antistress: move the funnel, place a trampoline and switch the disco off",
 }) => {
   await page.goto("/antistress/");
   const canvas = page.locator("canvas");
-  await page.getByTitle("Торнадо").tap();
+  await page.getByTitle("Торнадо", { exact: true }).tap();
   await page.mouse.move(350, 190);
   await page.mouse.down();
   await page.mouse.move(492, 236);
@@ -413,7 +413,7 @@ for (const [name, id] of [
       window.requestAnimationFrame = (fn) => request(() => fn(1000));
     });
     await page.goto("/antistress/");
-    await page.getByTitle(name).tap();
+    await page.getByTitle(name, { exact: true }).tap();
     await page.touchscreen.tap(350, 190);
     await expect(page.locator("canvas")).toHaveAttribute(
       "data-effects",
@@ -569,4 +569,10 @@ test("antistress: rainbow pages and touch", async ({ page }) => {
   await pick("Баклажан").tap();
   await pick("Основные").tap();
   await expect(pick("Кулак")).toBeVisible();
+});
+
+test("antistress: rainbow catalog @visual", async ({ page }) => {
+  await page.goto("/antistress/");
+  await page.getByTitle("Радужные", { exact: true }).tap();
+  await expect(page.locator("section")).toHaveScreenshot("rainbow.png");
 });
