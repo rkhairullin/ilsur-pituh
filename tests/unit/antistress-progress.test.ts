@@ -90,3 +90,11 @@ test("saturation and unavailable storage", () => {
   expect(local.temporary).toBe(true);
   expect(local.coins).toBe(1);
 });
+
+test("a null save starts fresh and can be replaced", () => {
+  db.set(key, "null");
+  const p = new Progress();
+  expect(p.temporary).toBe(false);
+  p.hit(1, "hand");
+  expect(new Progress().coins).toBe(1);
+});

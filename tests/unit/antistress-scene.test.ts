@@ -1,3 +1,4 @@
+import { outfits } from "../../client/games/antistress/progress.js";
 import { face } from "../../client/games/antistress/face.js";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { createPhysics } from "../../client/games/antistress/physics.js";
@@ -47,7 +48,10 @@ vi.mock("three", async (importOriginal) => ({
     dispose = dispose;
   },
 }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 // V8 coverage took 76 seconds to raycast and render all 189 tools on the skinned mesh.
 test("one scene per visible page and no handlers after exit", async () => {
@@ -91,11 +95,59 @@ test("one scene per visible page and no handlers after exit", async () => {
   );
   const hints = Object.assign(new EventTarget(), { checked: false });
   const menu = { open: false, focus, querySelector: () => hints };
-  Object.assign(browser, { setTimeout });
+  let dismiss: () => void = () => {};
+  Object.assign(browser, {
+    setTimeout: (callback: () => void, delay: number) => {
+      expect(delay).toBe(3200);
+      dismiss = callback;
+      return 1;
+    },
+  });
+  const mounted = vi.spyOn(
+    await import("../../client/games/antistress/shop.js"),
+    "shop",
+  );
+  const appendBody = vi.fn();
+  let quotaExceeded = false;
+  let saved = JSON.stringify({ coins: 1500, owned: ["tux"], wearing: "tux" });
+  const goods = {
+    children: [] as HTMLButtonElement[],
+    replaceChildren() {
+      this.children = [];
+    },
+    append(b: HTMLButtonElement) {
+      this.children.push(b);
+    },
+  };
+  const controls = Array.from({ length: 5 }, () => ({
+    setAttribute: vi.fn(),
+    focus: vi.fn(),
+    onclick: () => {},
+  }));
+  const note = { textContent: "" };
+  const wallet = vi.fn();
+  const dialog = {
+    open: false,
+    showModal() {
+      this.open = true;
+    },
+    close() {
+      this.open = false;
+      this.onclose();
+    },
+    onclose: () => {},
+    querySelector: (q: string) =>
+      q === ".goods" ? goods : q === "small" ? note : {},
+    querySelectorAll: () => controls,
+    setAttribute: vi.fn(),
+    remove: vi.fn(),
+  };
   vi.stubGlobal("localStorage", {
-    getItem: (key: string) =>
-      key === "antistress.catalog.v1" ? '{"free":true}' : null,
-    setItem: vi.fn(),
+    getItem: (key: string) => (key === "antistress.catalog.v1" ? saved : null),
+    setItem: (key: string, value: string) => {
+      if (quotaExceeded) throw Error("quota");
+      if (key === "antistress.catalog.v1") saved = value;
+    },
   });
   vi.stubGlobal("window", browser);
   vi.stubGlobal("devicePixelRatio", 3);
@@ -103,27 +155,29 @@ test("one scene per visible page and no handlers after exit", async () => {
   vi.stubGlobal("innerHeight", 400);
   vi.stubGlobal("Path2D", class {});
   vi.stubGlobal("document", {
-    body: { append: vi.fn() },
-    createElement: () =>
-      Object.assign(new EventTarget(), {
-        setAttribute: vi.fn(),
-        replaceWith: vi.fn(),
-        querySelector: () => ({}),
-        querySelectorAll: () => [{}, {}],
-        append: vi.fn(),
-        style: {},
-        offsetWidth: 100,
-        offsetHeight: 30,
-        getContext: () => ({
-          fillText: vi.fn(),
-          beginPath: vi.fn(),
-          ellipse: vi.fn(),
-          fill: vi.fn(),
-        }),
-        prepend: vi.fn(),
-        remove: vi.fn(),
-        classList: { toggle: vi.fn() },
-      }),
+    body: { append: appendBody },
+    createElement: (tag: string) =>
+      tag === "dialog"
+        ? dialog
+        : Object.assign(new EventTarget(), {
+            setAttribute: vi.fn(),
+            focus: vi.fn(),
+            replaceWith: wallet,
+            querySelector: () => ({ style: {} }),
+            append: vi.fn(),
+            style: {},
+            offsetWidth: 100,
+            offsetHeight: 30,
+            getContext: () => ({
+              fillText: vi.fn(),
+              beginPath: vi.fn(),
+              ellipse: vi.fn(),
+              fill: vi.fn(),
+            }),
+            prepend: vi.fn(),
+            remove: vi.fn(),
+            classList: { toggle: vi.fn() },
+          }),
     querySelector: (name: string) =>
       name === "#special"
         ? special
@@ -241,6 +295,57 @@ test("one scene per visible page and no handlers after exit", async () => {
     expect(canvas.dataset.motion).toBe("tap");
     button.dispatchEvent(new Event("click"));
     expect(canvas.dataset.motion).toBe("idle");
+    if (i === 0) {
+      const click = (label: string) => {
+        const card = goods.children.find((b) => b.innerHTML.includes(label))!;
+        expect(card.disabled).toBe(false);
+        card.onclick!(new Event("click") as PointerEvent);
+      };
+      const store = mounted.mock.results.at(-1)!.value as ReturnType<
+        typeof mounted
+      >;
+      const toast = appendBody.mock.calls.find(
+        (args) => args[0] === dialog,
+      )![1];
+      store.announce("Лаборатория +15");
+      expect(toast.hidden).toBe(false);
+      expect(toast.textContent).toContain("+15");
+      dismiss();
+      expect(toast.hidden).toBe(true);
+      wallet.mock.lastCall![0].onclick();
+      store.announce("Без антракта +25");
+      expect(note.textContent).toContain("+25");
+      expect(goods.children[0]!.innerHTML).toContain("Снять");
+      click("Смокинг");
+      expect(JSON.parse(saved).wearing).toBe("");
+      click("Смокинг");
+      controls[4]!.onclick();
+      expect(
+        goods.children.filter((row) => row.innerHTML.includes("Секретное")),
+      ).toHaveLength(2);
+      controls[2]!.onclick();
+      for (const [, name] of outfits.slice(1)) click(name);
+      expect(note.textContent).toContain("Каминг-аут");
+      controls[4]!.onclick();
+      expect(goods.children.at(-1)!.innerHTML).toContain("✓");
+      controls[1]!.onclick();
+      const buttons = panel.replaceChildren.mock
+        .lastCall! as HTMLButtonElement[];
+      buttons
+        .find((b) => b.title === "Стая")!
+        .dispatchEvent(new Event("click"));
+      expect(dialog.open).toBe(true);
+      click("Стая");
+      expect(JSON.parse(saved).owned).toContain("flock");
+      quotaExceeded = true;
+      click("Кубик");
+      expect(JSON.parse(saved).owned).not.toContain("dice");
+      quotaExceeded = false;
+      expect(note.textContent).toContain("Без сохранения");
+      controls[0]!.onclick();
+      expect(JSON.parse(saved).free).toBe(true);
+      controls[1]!.onclick();
+    }
     if (i === 1) {
       hints.checked = true;
       hints.dispatchEvent(new Event("change"));
