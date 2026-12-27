@@ -893,6 +893,9 @@ test("antistress: transport and pancake silhouette @visual", async ({
     await page.touchscreen.tap(350, 190);
     await advance(flight);
     await advance(after);
+    const meter = await page.locator(".absurdity").boundingBox();
+    const reply = await page.locator("output").boundingBox();
+    expect(reply!.y).toBeGreaterThan(meter!.y + meter!.height);
     await expect.soft(page).toHaveScreenshot(file + ".png", { timeout: 12000 });
     await page.locator("summary").tap();
     await page.locator("nav > button").tap();

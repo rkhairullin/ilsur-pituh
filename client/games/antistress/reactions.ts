@@ -360,7 +360,7 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
           now,
         );
     },
-    update(now: number, camera: Camera) {
+    update(now: number, camera: Camera, minTop = 6) {
       while (marks.length && marks[0]!.end <= now) remove();
       for (const { sprite, end } of marks)
         sprite.material.opacity = Math.min(1, (end - now) / 1300);
@@ -375,7 +375,7 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
           ) + "px";
         bubble.style.top =
           Math.max(
-            6,
+            minTop,
             ((1 - pos.y) * innerHeight) / 2 -
               innerHeight * (hero.scale.y < 0.5 ? 0.58 : 0.17) -
               bubble.offsetHeight,

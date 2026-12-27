@@ -316,7 +316,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     previous = now;
     shadow.material.opacity = 0.45 / ball.position.y;
     camera.updateMatrixWorld();
-    response.update(gameTime, camera);
+    response.update(gameTime, camera, gauge.offsetTop + gauge.offsetHeight + 6);
     renderer.render(scene, camera);
   }
   signal.addEventListener("abort", () => {
