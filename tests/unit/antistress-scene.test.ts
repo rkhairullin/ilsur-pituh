@@ -1116,3 +1116,23 @@ test("absurdity floor rebounds only during the event and reset cancels it", asyn
     random.mockRestore();
   }
 });
+
+test("Icebreaker releases a frozen hero and launches him on the second hit", async () => {
+  const { controls, send } = await setupGesture();
+  let now = 1000;
+  vi.stubGlobal("performance", { now: () => now });
+  function strike(id: string) {
+    controls.select(items.find((t) => t.id === id)!);
+    send("pointerdown", now);
+    send("pointerup", now + 1);
+    now = controls.shots.at(-1)!.at + 1;
+    return controls.update(0.03, now);
+  }
+  strike("ice");
+  expect(controls.icy).toBe(true);
+  expect(controls.meter.value).toBe(5);
+  const motion = strike("hammer");
+  expect(controls.icy).toBe(false);
+  expect(controls.meter.label(now)).toBe("Ледокол! Абсурд · 30%");
+  expect(motion.height).toBeGreaterThan(0.25);
+});
