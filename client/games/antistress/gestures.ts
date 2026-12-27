@@ -66,7 +66,7 @@ export function gestures(
   hero: SkinnedMesh,
   signal: AbortSignal,
   clock = () => performance.now(),
-  reward = () => {},
+  reward: (id: string) => void = () => {},
   react: (id: string, spot?: Spot) => void = () => {},
   cue: (id: string) => void = () => {},
 ) {
@@ -206,7 +206,7 @@ export function gestures(
     if (!shot.hero && !(tool.id === "bolt" && Math.abs(x - target.x) < 0.95))
       return;
     if (press) cancel(new Event("cancel"));
-    reward();
+    reward(id);
     react(id, shot.spot);
     if (id === "party" || id === "mic") {
       danceSound = id;
@@ -528,7 +528,7 @@ export function gestures(
     }
     cue("hand");
     react("hand", spot());
-    reward();
+    reward("hand");
     register("hand", clock());
     kick = 1;
     rest = 0;
@@ -612,7 +612,7 @@ export function gestures(
       vy = 4;
       tilt = -Math.sign(speed) * 1.4;
       rest = 0;
-      reward();
+      reward("impact");
       cue("hand");
       register("impact", clock());
       react("impact");
@@ -725,7 +725,7 @@ export function gestures(
         vy = 10 * strength;
         tilt = -Math.sign(vx) * 1.6;
         rest = 0;
-        reward();
+        reward("blast");
         register("blast", now);
         react("blast");
         state("blast");

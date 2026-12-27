@@ -90,7 +90,10 @@ test("restore only known favorites, switch tools and exit an empty filter", () =
   expect(buttons[1]!.hidden).toBe(true);
   click("В избранное");
   expect(buttons[3]!.hidden).toBe(false);
-  expect(JSON.parse(write.mock.lastCall![1])).toEqual({ coins: 8, stars: [] });
+  expect(JSON.parse(write.mock.lastCall![1])).toMatchObject({
+    coins: 8,
+    stars: [],
+  });
 });
 test.each([null, '{"coins":-1,"stars":false}'])(
   "sound only plays while enabled, closes on exit (%s)",

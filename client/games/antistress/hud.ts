@@ -1,3 +1,4 @@
+import { Progress } from "./progress.js";
 import { groups, type Category } from "./arsenal.js";
 import { play, sustain } from "./sounds.js";
 import { items, type Item } from "./items.js";
@@ -10,32 +11,16 @@ export function hud(
 ) {
   const bar = document.createElement("div");
   const score = document.createElement("span");
-  let coins = 0,
-    combo = 0,
+  const progress = new Progress();
+  const { stars } = progress;
+  let combo = 0,
     last = -Infinity,
     angle = 0,
     slow = false;
-  const stars = new Set<string>();
-  const key = "antistress.catalog.v1";
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
-    if (Number.isSafeInteger(saved.coins) && saved.coins > 0)
-      coins = saved.coins;
-    for (const item of items)
-      if (Array.isArray(saved.stars) && saved.stars.includes(item.id))
-        stars.add(item.id);
-  } catch {
-    /* Storage can be disabled in private browsing. */
-  }
-  function save() {
-    try {
-      localStorage.setItem(key, JSON.stringify({ coins, stars: [...stars] }));
-    } catch {
-      /* Keep session progress. */
-    }
-  }
   function display() {
-    score.textContent = "🪙 " + coins + "  ×" + combo;
+    score.textContent = progress.free
+      ? "∞ Свободная"
+      : "🪙 " + progress.coins + "  ×" + combo;
   }
   display();
   bar.append(score);
@@ -115,20 +100,26 @@ export function hud(
   }
   let current: Item | undefined,
     filtered = false;
+  function selectFavorite() {
+    select(
+      items.find(
+        (i) => stars.has(i.id) && (progress.free || progress.unlocked(i.id)),
+      ),
+    );
+  }
   const star = action("В избранное", "☆", () => {
     if (!current) return;
     if (!stars.delete(current.id)) stars.add(current.id);
-    save();
+    progress.save();
     if (filtered && !stars.size) filtered = false;
-    if (filtered) select(items.find((i) => stars.has(i.id))!);
+    if (filtered) selectFavorite();
     else refresh(true);
   });
   const filter = action("Только избранное", "☰", () => {
     filtered = !filtered;
     page = 0;
 
-    if (filtered && (!current || !stars.has(current.id)))
-      select(items.find((i) => stars.has(i.id))!);
+    if (filtered && (!current || !stars.has(current.id))) selectFavorite();
     else refresh(true);
   });
   let category: Category | undefined,
@@ -220,6 +211,10 @@ export function hud(
     );
     items.forEach((item, i) => {
       const b = buttons[i + 1]!;
+      b.classList.toggle(
+        "locked",
+        !progress.free && !progress.unlocked(item.id),
+      );
       b.hidden = !visible.has(item);
       b.classList.toggle("favorite", stars.has(item.id));
     });
@@ -237,6 +232,10 @@ export function hud(
     .insertBefore(bar, document.querySelector("button"));
   return {
     categories,
+    progress,
+    score,
+    display,
+    refresh,
     folder,
     more,
     choose(item?: Item) {
@@ -256,13 +255,13 @@ export function hud(
     },
     sync,
     cue,
-    hit(now: number, audible = true) {
+    hit(now: number, audible = true, id = "hand") {
       combo = now - last < 1500 ? combo + 1 : 1;
       last = now;
-      coins += combo;
+      const bonus = progress.hit(combo, id);
       display();
-      save();
       if (audible) cue("hand");
+      return bonus;
     },
     update(now: number) {
       if (combo && now - last >= 1500) {
