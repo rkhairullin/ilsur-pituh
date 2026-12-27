@@ -1,5 +1,6 @@
 import { profile } from "./studio/index.js";
 import { crushes, drops } from "./heavy.js";
+import { Absurdity } from "./absurdity.js";
 import { attacks } from "./arsenal.js";
 import { palm, items, type Item } from "./items.js";
 import {
@@ -72,6 +73,15 @@ export function gestures(
   let crushedAt = -Infinity,
     wideStart = -Infinity,
     wideEnd = -Infinity;
+  let meter = new Absurdity();
+  function register(id: string, now: number) {
+    if (!meter.hit(id, now)) return;
+    frozenUntil = 0;
+    vy = 11;
+    tilt = 1.55;
+    rest = 0;
+    cue("spring");
+  }
   const ray = new Raycaster();
   const offset = new Vector3();
   let x = 0,
@@ -252,6 +262,7 @@ export function gestures(
     kick = 1;
     until = now + tool.interval;
     state(tool.id);
+    register(id, now);
   }
   function fire(now: number) {
     const tool = selected!;
@@ -295,6 +306,8 @@ export function gestures(
     }
     if (!flight(id) && !["storm", "disco", "pee"].includes(id)) cue(id);
     if (id === "disco" && dance) react(id);
+    if (id === "spring" || id === "storm" || (id === "disco" && dance))
+      register(id, now);
     canvas.dataset.uses = String(++count);
   }
   const wall = new Plane().setFromNormalAndCoplanarPoint(axis, origin);
@@ -516,6 +529,7 @@ export function gestures(
     cue("hand");
     react("hand", spot());
     reward();
+    register("hand", clock());
     kick = 1;
     rest = 0;
   }
@@ -600,6 +614,7 @@ export function gestures(
       rest = 0;
       reward();
       cue("hand");
+      register("impact", clock());
       react("impact");
       state("impact");
     },
@@ -633,7 +648,11 @@ export function gestures(
       canvas.dataset.uses = "0";
       if (canvas.dataset.motion === "ice") state("recover");
     },
+    get meter() {
+      return meter;
+    },
     reset() {
+      meter = new Absurdity();
       this.select();
       charges.length =
         blasts.length =
@@ -666,6 +685,7 @@ export function gestures(
       return !!(tilt || angle || y || press);
     },
     update(seconds: number, now: number, realTime = now) {
+      meter.update(now);
       const dt = Math.min(seconds, 0.05);
       if (heldId !== undefined && now >= next) fire(now);
       blasts.length = 0;
@@ -706,6 +726,7 @@ export function gestures(
         tilt = -Math.sign(vx) * 1.6;
         rest = 0;
         reward();
+        register("blast", now);
         react("blast");
         state("blast");
       }
@@ -836,14 +857,15 @@ export function gestures(
         }
       } else {
         x += vx * dt;
-        vy -= 15 * dt;
+        vy -= meter.gravity * dt;
         y += vy * dt;
         if (y > 2.6) {
           y = 2.6;
           vy = -vy * 0.35;
         }
         if (y <= 0) {
-          y = vy = 0;
+          y = 0;
+          vy = meter.rebound;
           if (
             puddles.some((p) => Math.abs(p.x - x) < 0.75) &&
             Math.abs(vx) > 0.15
