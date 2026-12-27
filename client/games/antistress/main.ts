@@ -1,3 +1,4 @@
+import { locations } from "./locations.js";
 import firstIcon from "../ilsur-lovit-chleny/assets/banana.webp?url";
 import doubleIcon from "../ilsur-lovit-chleny/assets/banana-golden.webp?url";
 import { face } from "./face.js";
@@ -15,6 +16,11 @@ import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { createPhysics } from "./physics.js";
 
+const walls = import.meta.glob<string>("./walls/*.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
 const canvas = document.querySelector("canvas")!;
 const menu = document.querySelector("details")!;
 const reset = document.querySelector("button")!;
@@ -46,7 +52,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const physics = createPhysics();
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x182448);
+
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
   const key = new THREE.DirectionalLight(0xffeddb, 3);
   key.position.set(4, 7, 3);
@@ -55,6 +61,32 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   coop.root.rotation.y = Math.atan2(3.8, 6.3);
   coop.root.position.x = -0.45;
   scene.add(coop.root);
+  const mural = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.2, 5),
+    new THREE.MeshBasicMaterial(),
+  );
+  mural.position.set(0, 2.5, -2.28);
+  coop.root.add(mural);
+  const loader = new THREE.TextureLoader();
+  function backdrop(id: number) {
+    mural.visible = false;
+    delete canvas.dataset.location;
+    const image = loader.load(walls[`./walls/${id}.webp`]!, (loaded) => {
+      if (signal.aborted || mural.material.map !== loaded) return;
+      mural.visible = true;
+      canvas.dataset.location = locations[id]![0];
+    });
+    image.colorSpace = THREE.SRGBColorSpace;
+    mural.material.map?.dispose();
+    mural.material.map = image;
+    scene.background = new THREE.Color(
+      [
+        0x351a24, 0x45263b, 0x142338, 0x3e211c, 0x222345, 0x171327, 0x72bcf5,
+        0x100b30, 0x0b3048, 0x270619, 0x0f0529,
+      ][id]!,
+    );
+  }
+  backdrop(0);
   const ball = new THREE.Mesh(
     new THREE.SphereGeometry(0.55, 48, 32),
     new THREE.MeshStandardMaterial({ color: 0xff622e, roughness: 0.28 }),
@@ -242,6 +274,31 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   }
   const home = new THREE.Vector3();
   let elapsed = 0;
+  const picker = document.querySelector("select")!;
+  const special = document.querySelector<HTMLButtonElement>("#special")!;
+  special.hidden = true;
+  const options = locations.map(([title], i) => {
+    const option = document.createElement("option");
+    option.textContent =
+      i === locations.length - 1 ? "Секретная локация" : title;
+    return option;
+  });
+  picker.replaceChildren(...options);
+  picker.addEventListener(
+    "change",
+    () => {
+      const id = picker.selectedIndex;
+      const [title, action] = locations[id]!;
+      options[id]!.textContent = title;
+      ball.visible = shadow.visible = special.hidden = !action;
+      special.textContent = action;
+      restart();
+      coop.select(id);
+      backdrop(id);
+    },
+    { signal },
+  );
+  special.addEventListener("click", () => coop.activate(), { signal });
   function restart() {
     menu.open = false;
     ui.reset();
@@ -311,6 +368,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     if (pouring) active.push("pee");
     ui.sync(active);
     key.intensity = controls.dancing ? 0.45 : 3;
+    coop.tick(delta);
     coop.update(motion);
     canvas.dataset.broken = String(coop.broken);
     previous = now;
@@ -329,6 +387,9 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     panel.replaceChildren();
     previews.dispose();
     fx.dispose();
+    mural.material.map!.dispose();
+    mural.material.dispose();
+    mural.geometry.dispose();
     coop.dispose();
     for (const mesh of [ball, shadow]) {
       mesh.geometry.dispose();
