@@ -34,6 +34,22 @@
       width: 100vw;
       height: 100dvh;
     }
+    .absurdity {
+      position: fixed;
+      pointer-events: none;
+      top: max(8px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(320px, 68vw);
+      padding: 6px;
+      border: 1px solid #ffffff55;
+      border-radius: 16px;
+      text-align: center;
+      font: bold 13px/16px system-ui;
+      color: white;
+      text-shadow: 0 1px 3px #180925;
+      background: #141630e8 linear-gradient(100deg, #623ac0, #bd246f) no-repeat;
+    }
     details {
       position: fixed;
       z-index: 2;

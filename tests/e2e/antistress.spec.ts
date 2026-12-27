@@ -899,3 +899,37 @@ test("antistress: transport and pancake silhouette @visual", async ({
     await advance(30);
   }
 });
+
+test("antistress: absurdity combinations and event timer", async ({ page }) => {
+  test.slow();
+  const advance = await controlTime(page);
+  await page.goto("/antistress/");
+  const gauge = page.locator(".absurdity");
+  const choose = async (name: string) =>
+    page.getByTitle(name, { exact: true }).tap();
+  await choose("Лёд");
+  await choose("Заморозка");
+  await page.touchscreen.tap(350, 190);
+  await advance(600);
+  await expect(gauge).toHaveText("Абсурд · 5%");
+  await choose("Каталог");
+  await choose("Ближний бой");
+  await choose("Молоток");
+  await page.mouse.click(350, 190);
+  await advance(400);
+  await expect(gauge).toHaveText("Ледокол! Абсурд · 30%");
+  expect((await gauge.boundingBox())!.x).toBeGreaterThan(52);
+  const reset = async () => {
+    await page.locator("summary").tap();
+    await page.locator("nav > button").tap();
+    await expect(gauge).toBeHidden();
+  };
+  await reset();
+  for (let i = 0; i < 20; i++) await page.mouse.click(350, 190);
+  await advance(0);
+  await expect(gauge).toHaveText(/ · 15 с$/);
+  await advance(14999);
+  await expect(gauge).toHaveText(/ · 1 с$/);
+  await advance(1);
+  await expect(gauge).toBeHidden();
+});

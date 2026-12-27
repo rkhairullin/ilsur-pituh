@@ -92,6 +92,12 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     (id, spot) => response.hit(id, clock(), spot),
     (id) => ui.cue(id),
   );
+  const gauge = document.createElement("div");
+  gauge.setAttribute("aria-live", "polite");
+  gauge.className = "absurdity";
+  gauge.hidden = true;
+  document.body.append(gauge);
+  signal.addEventListener("abort", () => gauge.remove());
   const panel = document.querySelector("section")!;
   const caption = document.createElement("aside");
   const previews = models();
@@ -268,6 +274,13 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
         response.plucked(gameTime),
       );
     const motion = controls.update(delta, gameTime, now);
+    const meter = controls.meter;
+    const label = meter.label(gameTime);
+    if (label !== gauge.textContent) {
+      gauge.hidden = !meter.value;
+      gauge.textContent = label;
+      gauge.style.backgroundSize = meter.value + "% 100%";
+    }
     express(
       gameTime / 1000,
       response.event,

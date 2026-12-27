@@ -1094,3 +1094,25 @@ test("a knock frees the hero trapped under a wardrobe", async () => {
   expect(controls.update(0.04, at + 350).height).toBeGreaterThan(0);
   expect(mesh.scale.y).toBeCloseTo(1);
 });
+
+test("absurdity floor rebounds only during the event and reset cancels it", async () => {
+  const { controls } = await setupGesture();
+  const random = vi.spyOn(Math, "random").mockReturnValue(0.95);
+  try {
+    const fill = (now: number) => {
+      for (let i = 0; i < 20; i++) controls.meter.hit("hand", now);
+    };
+    fill(0);
+    controls.update(0.02, 20);
+    expect(controls.update(0.02, 40).height).toBeGreaterThan(0);
+    for (let i = 0; i < 30; i++) controls.update(0.05, 15000 + i * 50);
+    expect(controls.update(0.05, 17000).height).toBe(0);
+    fill(18000);
+    expect(controls.meter.rebound).toBeGreaterThan(0);
+    controls.reset();
+    expect(controls.meter.value).toBe(0);
+    expect(controls.meter.rebound).toBe(0);
+  } finally {
+    random.mockRestore();
+  }
+});
