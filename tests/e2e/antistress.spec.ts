@@ -968,3 +968,51 @@ test("antistress: location action keeps the gauge at the top", async ({
     expect(boxes.right).toBeLessThan(width);
   }
 });
+
+test("antistress: broken wing after a tap @visual", async ({ page }) => {
+  await page.addInitScript(() => {
+    let now = 1000;
+    const frame = window.requestAnimationFrame.bind(window);
+    Object.defineProperty(performance, "now", { value: () => now });
+    window.requestAnimationFrame = (fn) => frame(() => fn(now));
+    window.addEventListener("advance", () => (now += 2000));
+  });
+  await page.goto("/antistress/");
+  await expect(page.locator("nav > button")).toBeEnabled();
+  await page.touchscreen.tap(403, 193);
+  await expect(page.locator("canvas")).toHaveAttribute("data-part", "WingR");
+  await page.evaluate(() => window.dispatchEvent(new Event("advance")));
+  await expect(page).toHaveScreenshot("broken-wing.png", { timeout: 12000 });
+});
+
+test("antistress: freeze then shatter with buckshot @visual", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    let now = 1000;
+    const frame = window.requestAnimationFrame.bind(window);
+    Object.defineProperty(performance, "now", { value: () => now });
+    window.requestAnimationFrame = (fn) => frame(() => fn(now));
+    window.addEventListener("advance", () => (now += 2000));
+  });
+  await page.goto("/antistress/");
+  const canvas = page.locator("canvas");
+  await expect(canvas).toHaveAttribute("data-broken", "0");
+  const pick = (title: string) => page.getByTitle(title, { exact: true }).tap();
+  await pick("Лёд");
+  await pick("Заморозка");
+  await page.touchscreen.tap(350, 190);
+  await expect(canvas).toHaveAttribute("data-effects", /crystal/);
+  await page.evaluate(() => window.dispatchEvent(new Event("advance")));
+  await expect(canvas).not.toHaveAttribute("data-effects", /crystal/);
+  await page.evaluate(() => window.dispatchEvent(new Event("advance")));
+  await expect(canvas).not.toHaveAttribute("data-effects", /shard/);
+  await pick("Каталог");
+  await pick("Огнестрельные");
+  await pick("Дробовик");
+  await page.touchscreen.tap(350, 190);
+  await page.evaluate(() => window.dispatchEvent(new Event("advance")));
+  await expect(canvas).toHaveAttribute("data-effects", /shard/);
+  await page.evaluate(() => window.dispatchEvent(new Event("advance")));
+  await expect(page).toHaveScreenshot("ice-shotgun.png", { timeout: 12000 });
+});

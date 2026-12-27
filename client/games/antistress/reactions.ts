@@ -1,3 +1,4 @@
+import { paintTrauma, detailSize } from "./trauma.js";
 import { profile } from "./studio/index.js";
 import { attacks } from "./arsenal.js";
 import {
@@ -98,6 +99,7 @@ export function dialogue() {
     return choices[index];
   };
 }
+export const recovery = 30000;
 const stains: Record<string, string> = {
   penis: "whiteSplash",
   pee: "pee",
@@ -167,7 +169,55 @@ function stamp(kind: string) {
     c.ellipse(x, y, w, h, r, 0, Math.PI * 2);
     c.fill();
   }
-  if (kind === "kiss") {
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  if (paintTrauma(c, kind)) return texture;
+  if (kind === "blood" || kind === "eye" || kind === "ear" || kind === "bone") {
+    const shape = (color: string, path: string) => {
+      c.fillStyle = color;
+      c.fill(new Path2D(path));
+    };
+    shape(
+      "#820d24",
+      "M27 42 Q43 31 53 37 Q78 17 94 32 L86 44 Q82 49 83 80 C85 96 71 97 74 81 L71 58 Q55 44 51 68 L49 99 C54 124 29 123 37 100 L36 61 Z",
+    );
+    shape("#ed233b", "M34 41 Q47 36 67 37 Q45 42 44 58 L42 104 L39 52 Z");
+    oval("#ff9090", 42, 107, 3, 5);
+    oval("#ac0925", 98, 64, 5, 8);
+    if (kind === "bone") {
+      for (const [color, w] of [
+        ["#612537", 13],
+        ["#ffdfaf", 10],
+        ["#fff8df", 7],
+      ] as const) {
+        oval(color, 76, 32, w, 31, 0.81);
+        oval(color, 87, 12, w);
+        oval(color, 101, 24, w);
+      }
+      oval("#9c1325", 57, 51, 21, 8, -0.32);
+      oval("#ff4350", 51, 50, 13, 3, -0.32);
+    }
+    if (kind === "eye") {
+      oval("#511633", 60, 32, 47, 27, -0.13);
+      oval("#210e23", 60, 33, 37, 19, -0.13);
+      shape("#c62547", "M52 31 Q89 47 73 82 L63 80 Q75 52 48 37 Z");
+      oval("#8e2c47", 69, 87, 30);
+      oval("#f5c8bc", 69, 85, 27);
+      oval("#fff5df", 65, 80, 22);
+      oval("#428b88", 76, 91, 14);
+      oval("#21152b", 78, 93, 9);
+      oval("#fff", 72, 86, 5);
+    }
+    if (kind === "ear") {
+      shape(
+        "#722640",
+        "M26 17 Q106 -1 99 47 L79 53 L100 60 Q98 104 57 101 Q17 88 26 17",
+      );
+      shape("#ec887c", "M32 21 Q95 7 92 42 L61 57 L93 66 Q80 112 46 86 Z");
+      shape("#a44456", "M39 30 Q67 14 81 37 L48 57 L65 79 Q42 77 39 30");
+      oval("#ffbf96", 68, 72, 18, 7, -0.5);
+    }
+  } else if (kind === "kiss") {
     c.fillStyle = "#e50850";
     c.fill(
       new Path2D(
@@ -254,8 +304,6 @@ function stamp(kind: string) {
       for (let i = 0; i < 3; i++) oval("#543868", 48 + i * 12, 60, 2, 12, 0.45);
     }
   }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
   return texture;
 }
 export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
@@ -267,17 +315,37 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
   let event = "",
     speak = dialogue(),
     until = 0,
+    shattered = false,
     pluckedUntil = 0,
     start = -Infinity;
+  const healthy = {
+    cutL: 0,
+    cutR: 0,
+    burn: 0,
+    flat: 0,
+    frost: 0,
+    nose: 0,
+    wingL: 0,
+    wingR: 0,
+    left: 0,
+    right: 0,
+    leg: 0,
+    head: 0,
+    side: 1,
+  };
+  const injuries = { ...healthy };
   const head = hero.skeleton.getBoneByName("Head")!;
   const pos = new Vector3();
-  function remove() {
-    const { sprite } = marks.shift()!;
+  function remove(index = 0) {
+    const { sprite } = marks.splice(index, 1)[0]!;
     sprite.removeFromParent();
     sprite.material.dispose();
   }
   function clean() {
     while (marks.length) remove();
+    shattered = false;
+    Object.assign(injuries, healthy);
+    pluckedUntil = 0;
   }
   function reset() {
     clean();
@@ -294,6 +362,11 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
     textures.forEach((t) => t.dispose());
   });
   function add(kind: string, spot: Spot, now: number) {
+    const key = kind + spot.part + Math.sign(spot.point.x);
+    if (detailSize[kind]) {
+      const index = marks.findIndex((m) => m.sprite.name === key);
+      if (index >= 0) remove(index);
+    }
     if (marks.length >= 10) remove();
     if (!textures.has(kind)) textures.set(kind, stamp(kind));
     const sprite = new Sprite(
@@ -303,13 +376,24 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
         rotation: marks.length % 2 ? 0.24 : -0.3,
       }),
     );
+    const detail = detailSize[kind];
+    if (detail) sprite.material.rotation = 0;
+    if (kind === "bone" && spot.part === "WingL")
+      sprite.material.rotation = 1.55;
+    sprite.name = key;
     sprite.position.copy(spot.point);
-    sprite.scale.setScalar(kind === "kiss" ? 0.56 : 0.69);
+    sprite.scale.setScalar(detail ?? (kind === "kiss" ? 0.56 : 0.69));
     hero.skeleton.getBoneByName(spot.part)!.add(sprite);
-    marks.push({ sprite, end: now + 15000 });
+    marks.push({ sprite, end: now + (kind === "ribs" ? 1650 : recovery) });
   }
   return {
     reset,
+    injuries,
+    takeShatter() {
+      const pending = shattered;
+      shattered = false;
+      return pending;
+    },
     get event() {
       return event;
     },
@@ -346,24 +430,200 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
       }
       if (id === "spa" || id === "shower") clean();
       const kind = stains[id];
-      if (kind)
+      const category = attacks.get(id)?.category;
+      const end = now + recovery;
+      const chest = { part: "Body", point: new Vector3(0.36, 0.035, 1.02) };
+      const blast = [
+        "blast",
+        "apocalypse",
+        "tnt",
+        "missile",
+        "atom",
+        "cannon",
+        "barrel",
+        "grenade",
+        "mine",
+        "airstrike",
+        "cluster",
+        "torpedo",
+        "implosion",
+      ].includes(id);
+      const blade = ["chainsaw", "axe", "sword", "saber"].includes(id);
+      const heavy = [
+        "tank",
+        "train",
+        "kamaz",
+        "tractor",
+        "piano",
+        "rock",
+        "anvil",
+        "robot",
+        "iceberg",
+        "closet",
+        "avalanche",
+      ].includes(id);
+      const cold =
+        id === "ice" ||
+        category === "cold" ||
+        id === "hail" ||
+        id === "avalanche";
+      const violent =
+        blast ||
+        blade ||
+        heavy ||
+        [
+          "hand",
+          "pan",
+          "pistol",
+          "coconut",
+          "beak",
+          "flock",
+          "impact",
+          "boomerang",
+        ].includes(id) ||
+        kind === "bruise" ||
+        kind === "tire" ||
+        (category === "guns" && kind === "soot");
+      const shatter = injuries.frost > now && (violent || cold);
+      if (heavy) injuries.flat = end;
+      if (shatter) {
+        shattered = true;
+        injuries.frost = 0;
+        for (let i = marks.length - 1; i >= 0; i--)
+          if (marks[i]!.sprite.name.startsWith("cracks")) remove(i);
+      } else if (cold) {
+        injuries.frost = end;
+        add("cracks", chest, now);
+        return;
+      }
+      if (category === "electric" || id === "bolt") {
+        add("soot", spot ?? chest, now);
+        add("ribs", chest, now);
+        return;
+      }
+      if (category === "fire" || action === "burn" || id === "laser") {
+        if (id !== "pepper" && id !== "matchstick" && id !== "laser") {
+          injuries.burn = pluckedUntil = end;
+        }
+        add("burn", spot ?? chest, now);
+        return;
+      }
+      if (
+        id === "vacuum" ||
+        id === "plunger" ||
+        id === "gravity" ||
+        id === "blackhole"
+      ) {
+        pluckedUntil = end;
+        add("bare", spot ?? chest, now);
+        return;
+      }
+      if (action === "spread") {
+        pluckedUntil = end;
+        add("pellets", spot ?? chest, now);
+        if (!shatter) return;
+      }
+      if ((blade || shatter) && !spot?.part.startsWith("Leg")) {
+        const left =
+          spot?.part === "WingL" ||
+          (spot?.part !== "WingR" &&
+            (injuries.cutR > now ||
+              ((spot?.point.x ?? 1) < 0 && injuries.cutL <= now)));
+        const key = left ? "cutL" : "cutR";
+        if (injuries[key] <= now) injuries[key] = end;
         add(
-          kind,
+          shatter ? "cracks" : "cut",
+          { part: "Body", point: new Vector3(left ? -0.71 : 0.82, 0.02, 0.74) },
+          now,
+        );
+        return;
+      }
+      if (heavy || kind === "tire") {
+        add(kind === "tire" ? "tire" : "bruise", chest, now);
+        if (heavy) return;
+      }
+      if (id === "whip" || id === "beak" || id === "flock") {
+        add("cut", spot ?? chest, now);
+        return;
+      }
+      if (violent && (spot?.part === "WingR" || spot?.part === "WingL")) {
+        const side = spot.part === "WingR" ? 1 : -1;
+        injuries[side > 0 ? "wingR" : "wingL"] = now + recovery;
+        add(
+          "bone",
+          { part: spot.part, point: new Vector3(side * 0.45, -0.16, 0.42) },
+          now,
+        );
+      } else if (
+        violent &&
+        spot?.part === "Head" &&
+        Math.abs(spot.point.x) < 0.15 &&
+        spot.point.y < 0.02
+      ) {
+        injuries.nose = now + recovery;
+        add(
+          "blood",
+          { part: "Head", point: new Vector3(0.085, -0.42, 0.81) },
+          now,
+        );
+      } else if (violent && spot?.part === "Head") {
+        const side = spot.point.x < 0 ? -1 : 1;
+        const key = side < 0 ? "left" : "right";
+        const repeat = injuries[key] > now;
+        injuries[key] = now + recovery;
+        const ear = Math.abs(spot.point.x) > 0.47;
+        add(
+          ear ? "ear" : repeat ? "eye" : "blood",
+          {
+            part: "Head",
+            point: ear
+              ? new Vector3(side * 0.55, -0.09, 0.32)
+              : repeat
+                ? new Vector3(side * 0.24, -0.1, 0.76)
+                : new Vector3(side * 0.14, -0.53, 0.72),
+          },
+          now,
+        );
+      } else if (violent && (blast || spot?.part.startsWith("Leg"))) {
+        if (injuries.leg <= now) {
+          injuries.side = spot?.part === "LegL" ? -1 : 1;
+          injuries.leg = now + recovery;
+        } else if (blast && injuries.head <= now)
+          injuries.head = now + recovery;
+        add(
+          "blood",
+          {
+            part: "Body",
+            point: new Vector3(injuries.side * 0.4, -0.47, 0.66),
+          },
+          now,
+        );
+      } else if (kind || violent)
+        add(
+          violent ? "blood" : kind!,
           spot ?? { part: "Body", point: new Vector3(0.39, -0.17, 1.04) },
           now,
         );
-      if (kind === "bare") pluckedUntil = now + 15000;
+      if (kind === "bare" || blast) pluckedUntil = now + recovery;
       if (kind === "bare")
         add(
-          "soot",
+          "bare",
           { part: "Body", point: new Vector3(-0.19, 0.19, 1.1) },
           now,
         );
     },
     update(now: number, camera: Camera, minTop = 6) {
-      while (marks.length && marks[0]!.end <= now) remove();
-      for (const { sprite, end } of marks)
-        sprite.material.opacity = Math.min(1, (end - now) / 1300);
+      for (let i = marks.length - 1; i >= 0; i--) {
+        const { sprite, end } = marks[i]!;
+        if (end <= now) {
+          remove(i);
+          continue;
+        }
+        const pulse = sprite.name.startsWith("ribs")
+          ? 0.83 + 0.17 * Math.cos((end - now) * 0.024)
+          : 1;
+        sprite.material.opacity = pulse * Math.min(1, (end - now) / 1300);
+      }
       bubble.hidden = now >= until;
       if (!bubble.hidden) {
         head.getWorldPosition(pos).project(camera);

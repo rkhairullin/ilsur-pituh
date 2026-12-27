@@ -27,13 +27,20 @@ test("stains follow the hit bone, wash off, expire and stay bounded", () => {
     hero = new SkinnedMesh();
   body.name = "Body";
   head.name = "Head";
-  hero.bind(new Skeleton([body, head]));
+  const wing = new Bone();
+  wing.name = "WingL";
+  hero.bind(new Skeleton([body, head, wing]));
   const remove = vi.fn();
   vi.stubGlobal("document", {
     body: { append: vi.fn() },
     createElement: () => ({
       remove,
       getContext: () => ({
+        save: vi.fn(),
+        restore: vi.fn(),
+        translate: vi.fn(),
+        scale: vi.fn(),
+        rotate: vi.fn(),
         fill: vi.fn(),
         beginPath: vi.fn(),
         ellipse: vi.fn(),
@@ -59,9 +66,78 @@ test("stains follow the hit bone, wash off, expire and stay bounded", () => {
     for (let i = 0; i < 12; i++) fx.hit("kiss", 4, spot);
     expect(head.children).toHaveLength(10);
     fx.update(15004, new PerspectiveCamera());
+    expect(head.children).toHaveLength(10);
+    fx.update(30004, new PerspectiveCamera());
     expect(head.children).toHaveLength(0);
     expect(fx.plucked(15004)).toBe(0);
-    fx.hit("blast", 16000);
+    fx.hit("blast", 31000);
+    fx.hit("blast", 32000);
+    expect(fx.injuries.head).toBe(62000);
+    expect(fx.plucked(61000)).toBe(1);
+    expect(fx.plucked(62000)).toBe(0);
+    fx.hit("hand", 33000, { part: "Head", point: new Vector3(0.24, 0, 0.6) });
+    fx.hit("hand", 34000, { part: "Head", point: new Vector3(0.24, 0, 0.6) });
+    expect(fx.injuries.right).toBe(64000);
+    fx.hit("hand", 35000, { part: "Head", point: new Vector3(0, -0.2, 0.7) });
+    expect(fx.injuries.nose).toBe(65000);
+    fx.hit("hand", 36000, { part: "Head", point: new Vector3(-0.55, 0, 0.3) });
+    expect(head.children.some((s) => s.name === "earHead-1")).toBe(true);
+    fx.hit("hand", 37000, {
+      part: "Head",
+      point: new Vector3(0.23, 0.03, 0.6),
+    });
+    expect(head.children.filter((s) => s.name === "eyeHead1")).toHaveLength(1);
+    fx.reset();
+    expect(fx.injuries.right).toBe(0);
+    fx.hit("ice", 41000);
+    expect(fx.injuries.frost).toBe(71000);
+    fx.hit("pan", 42000);
+    expect(fx.takeShatter()).toBe(true);
+    expect(fx.takeShatter()).toBe(false);
+    expect(fx.injuries.cutR).toBe(72000);
+    fx.hit("chainsaw", 43000);
+    expect(fx.injuries.cutL).toBe(73000);
+    fx.hit("train", 44000);
+    fx.hit("flamer", 45000);
+    fx.hit("shotgun", 46000);
+    fx.hit("bolt", 47000);
+    expect(fx.injuries).toMatchObject({
+      flat: 74000,
+      burn: 75000,
+      cutL: 73000,
+      cutR: 72000,
+    });
+    const has = (kind: string) =>
+      body.children.some((s) => s.name.startsWith(kind));
+    for (const kind of ["pellets", "burn", "tire", "ribs"])
+      expect(has(kind), kind).toBe(true);
+    fx.update(49000, new PerspectiveCamera());
+    expect(has("ribs")).toBe(false);
+    expect(has("pellets")).toBe(true);
+    fx.hit("shower", 49100);
+    expect(fx.injuries).toMatchObject({ flat: 0, burn: 0, cutL: 0, cutR: 0 });
+    fx.hit("ice", 50000);
+    fx.hit("hand", 80000);
+    expect(fx.takeShatter()).toBe(false);
+    fx.hit("vacuum", 81000);
+    expect(fx.plucked(82000)).toBe(1);
+    fx.hit("whip", 83000);
+    fx.hit("hand", 84000, { part: "WingL", point: new Vector3() });
+    expect(wing.children[0]?.name).toBe("boneWingL-1");
+    expect(fx.injuries.wingL).toBe(114000);
+    fx.hit("ice", 85000);
+    fx.hit("nitrogen", 86000, { part: "Body", point: new Vector3(-0.5, 0, 0) });
+    expect(fx.injuries.cutL).toBe(116000);
+    expect(has("cut")).toBe(true);
+    fx.hit("axe", 87000, { part: "WingL", point: new Vector3() });
+    expect(fx.injuries.cutL).toBe(116000);
+    fx.hit("ice", 88000);
+    fx.hit("shotgun", 89000);
+    expect(fx.injuries.cutR).toBe(119000);
+    expect(has("pellets")).toBe(true);
+    fx.hit("axe", 90000, { part: "LegL", point: new Vector3() });
+    fx.hit("hand", 91000, { part: "LegL", point: new Vector3() });
+    expect(fx.injuries).toMatchObject({ leg: 120000, side: -1, head: 0 });
     controller.abort();
     expect(body.children).toHaveLength(0);
     expect(remove).toHaveBeenCalledOnce();

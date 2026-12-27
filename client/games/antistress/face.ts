@@ -23,13 +23,16 @@ export function face(mesh: SkinnedMesh) {
     const cheek = mask(dx - 0.065, dy + 0.19, 0.21, 0.17);
     const jaw = mask(x, lip + 0.06, 0.41, 0.32),
       corner = mask(dx, lip, 0.22, 0.2);
-    if (!(eye || brow || cheek || jaw || corner)) continue;
+    const nose = mask(x, y - 2.39, 0.19, 0.245);
+    if (!(nose || eye || brow || cheek || jaw || corner)) continue;
     points.push({
       i,
       x,
       y,
       z,
       side,
+      nose,
+      bruise: mask(dx, dy + 0.04, 0.255, 0.194) * (1 - 0.55 * eye),
       eye,
       dy,
       brow,
@@ -45,7 +48,10 @@ export function face(mesh: SkinnedMesh) {
     });
   }
   const vertices = points;
-  let neutral = true;
+  let neutral = true,
+    lastLeft = 0,
+    lastRight = 0,
+    lastNose = 0;
   return (
     t: number,
     id: string,
@@ -54,6 +60,9 @@ export function face(mesh: SkinnedMesh) {
     dancing: boolean,
     dodge: number,
     icy: boolean,
+    left = 0,
+    right = 0,
+    nose = 0,
   ) => {
     const strength = 1 - MathUtils.smoothstep(age, 1.2, 1.95);
     const blush = ["kiss", "love", "dream", "ring", "match"].includes(id)
@@ -80,7 +89,17 @@ export function face(mesh: SkinnedMesh) {
       ? 0.52 + 0.48 * Math.sin(t * 55)
       : Math.max(talk, 0.65 * dazed, 0.65 * fear);
     const still = !(happy || dazed || hurt || fear || idle || blink || open);
-    if (still && neutral) return;
+    if (
+      still &&
+      neutral &&
+      left === lastLeft &&
+      right === lastRight &&
+      nose === lastNose
+    )
+      return;
+    lastLeft = left;
+    lastRight = right;
+    lastNose = nose;
     neutral = still;
     for (const p of vertices) {
       const {
@@ -102,7 +121,9 @@ export function face(mesh: SkinnedMesh) {
         g,
         b,
       } = p;
+      const damage = side < 0 ? left : right;
       const close = Math.max(
+        0.78 * damage,
         blink,
         hurt,
         0.45 * blush,
@@ -116,9 +137,11 @@ export function face(mesh: SkinnedMesh) {
       position.setXYZ(
         i,
         x +
+          0.108 * nose * p.nose +
           corner * side * (happy * 0.052 - hurt * 0.035) +
           iris * gaze * 0.044,
         y +
+          -0.052 * nose * p.nose +
           eye * dy * stretch +
           brow *
             (0.067 * fear +
@@ -129,14 +152,18 @@ export function face(mesh: SkinnedMesh) {
           corner * grin +
           cheek * happy * 0.03 +
           gap * lipMotion,
-        z + eye * 0.044 * (fear + dazed) + cheek * 0.025 * happy,
+        z +
+          eye * 0.044 * (fear + dazed) +
+          cheek * 0.025 * happy +
+          damage * p.bruise * 0.055,
       );
-      const shade = 1 - 0.88 * seam * open;
+      const bruise = Math.max(damage * p.bruise, 0.55 * nose * p.nose);
+      const shade = (1 - 0.88 * seam * open) * (1 - 0.92 * bruise);
       color.setXYZ(
         i,
-        r * shade + cheek * blush * 0.32,
+        r * shade + 0.09 * bruise + cheek * blush * 0.32,
         g * shade * (1 - 0.5 * cheek * blush),
-        b * shade + cheek * blush * 0.035,
+        b * shade + 0.145 * bruise + cheek * blush * 0.035,
       );
     }
     position.needsUpdate = color.needsUpdate = true;

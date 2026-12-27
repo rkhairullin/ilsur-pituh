@@ -252,7 +252,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
         document.querySelector<HTMLAnchorElement>("nav a")!,
       )
     : undefined;
-  const store = shop(signal, ui, hero, restart);
+  const store = shop(signal, ui, hero, restart, rooster.outfitChanged);
   for (const name of ["pointerdown", "pointerup", "touchend", "keydown"]) {
     window.addEventListener(name, ui.unlock, true);
     signal.addEventListener("abort", () =>
@@ -364,6 +364,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
         controls.busy,
         controls.dodge,
         response.plucked(gameTime),
+        response.injuries,
       );
     const motion = controls.update(delta, gameTime, now);
     const meter = controls.meter;
@@ -381,11 +382,20 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
       controls.dancing,
       controls.dodge,
       controls.icy,
+      THREE.MathUtils.smoothstep(response.injuries.left - gameTime, 0, 1300),
+      THREE.MathUtils.smoothstep(response.injuries.right - gameTime, 0, 1300),
+      THREE.MathUtils.smoothstep(response.injuries.nose - gameTime, 0, 1300),
     );
     // Widen the framing for high jumps while keeping the floor in view.
     const rise = Math.max(0, motion.height - 0.18);
-    camera.zoom = 1 / (1 + rise * 0.21 + controls.framing(gameTime) * 0.16);
-    camera.lookAt(0, 1.55 + rise * 0.47, 0);
+    const lift = THREE.MathUtils.smoothstep(
+      response.injuries.head - gameTime,
+      0,
+      1200,
+    );
+    camera.zoom =
+      1 / (1 + 0.24 * lift + rise * 0.21 + controls.framing(gameTime) * 0.16);
+    camera.lookAt(0, 1.55 + 0.38 * lift + rise * 0.47, 0);
     camera.updateProjectionMatrix();
     shade.position.set(-0.45, 0.005, 0).addScaledVector(motion.right, motion.x);
     shade.material.opacity = 0.42 / (1 + motion.height);
@@ -398,7 +408,12 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
       controls.spring,
     );
     if (impact) controls.knock(impact);
-    const pouring = fx.update(gameTime, motion, selected);
+    const pouring = fx.update(
+      gameTime,
+      motion,
+      selected,
+      response.takeShatter(),
+    );
     const active = controls.activeSounds(gameTime);
     if (pouring) active.push("pee");
     ui.sync(active);
