@@ -326,6 +326,8 @@ test("one scene per visible page and no handlers after exit", async () => {
       controls[2]!.onclick();
       for (const [, name] of outfits.slice(1)) click(name);
       expect(note.textContent).toContain("Каминг-аут");
+      click("Прайд пера");
+      expect(JSON.parse(saved).wearing).toBe("");
       controls[4]!.onclick();
       expect(goods.children.at(-1)!.innerHTML).toContain("✓");
       controls[1]!.onclick();
