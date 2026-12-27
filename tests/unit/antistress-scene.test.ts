@@ -91,6 +91,12 @@ test("one scene per visible page and no handlers after exit", async () => {
   );
   const hints = Object.assign(new EventTarget(), { checked: false });
   const menu = { open: false, focus, querySelector: () => hints };
+  Object.assign(browser, { setTimeout });
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) =>
+      key === "antistress.catalog.v1" ? '{"free":true}' : null,
+    setItem: vi.fn(),
+  });
   vi.stubGlobal("window", browser);
   vi.stubGlobal("devicePixelRatio", 3);
   vi.stubGlobal("innerWidth", 800);
@@ -101,6 +107,9 @@ test("one scene per visible page and no handlers after exit", async () => {
     createElement: () =>
       Object.assign(new EventTarget(), {
         setAttribute: vi.fn(),
+        replaceWith: vi.fn(),
+        querySelector: () => ({}),
+        querySelectorAll: () => [{}, {}],
         append: vi.fn(),
         style: {},
         offsetWidth: 100,

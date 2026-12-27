@@ -1,3 +1,4 @@
+import { shop } from "./shop.js";
 import { locations } from "./locations.js";
 import firstIcon from "../ilsur-lovit-chleny/assets/banana.webp?url";
 import doubleIcon from "../ilsur-lovit-chleny/assets/banana-golden.webp?url";
@@ -120,7 +121,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     hero,
     signal,
     clock,
-    () => ui.hit(clock(), false),
+    (id) => store.announce(ui.hit(clock(), false, id)),
     (id, spot) => response.hit(id, clock(), spot),
     (id) => ui.cue(id),
   );
@@ -208,6 +209,8 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     { signal },
   );
   function choose(tool?: Item) {
+    if (tool && !ui.progress.free && !ui.progress.unlocked(tool.id))
+      return store.show(tool.id);
     controls.select(tool);
     selected = tool;
     ui.choose(tool);
@@ -230,6 +233,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     return button;
   });
   const ui = hud(signal, panel, buttons, choose);
+  const store = shop(signal, ui, hero, restart);
   for (const name of ["pointerdown", "pointerup", "touchend", "keydown"]) {
     window.addEventListener(name, ui.unlock, true);
     signal.addEventListener("abort", () =>

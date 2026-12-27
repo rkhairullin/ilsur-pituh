@@ -1,0 +1,69 @@
+import { test, expect } from "@playwright/test";
+test.use({ hasTouch: true, viewport: { width: 740, height: 360 } });
+test.beforeEach(async ({ page }) => {
+  await page.request.post("/login", {
+    form: { nickname: "Тест магазина", password: "browser-test-password" },
+  });
+  await page.goto("/antistress/");
+  await page.evaluate(() => {
+    localStorage.setItem("other.game", "safe");
+    localStorage.setItem(
+      "antistress.catalog.v1",
+      '{"coins":25,"stars":["pan"]}',
+    );
+  });
+  await page.reload();
+  await page.locator("summary").tap();
+  await page.locator(".wallet").tap();
+});
+test("antistress shop: buy, reload, switch modes and restore locks", async ({
+  page,
+}) => {
+  test.slow();
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const free = page.getByRole("button", { name: /Свободная игра/ });
+  const wallet = page.locator(".wallet");
+  const balance = page.locator("dialog b");
+  await expect(page.locator(".goods button")).toHaveCount(9);
+  await expect(page.getByText("Прайд пера").locator("..")).toBeDisabled();
+  await page.getByText("Смокинг").tap();
+  await expect(balance).toHaveText("🪙 15");
+  await button("Арсенал").tap();
+  await page.getByText("Кубик", { exact: true }).tap();
+  await expect(balance).toHaveText("🪙 0");
+  await button("Достижения").tap();
+  await expect(page.getByText("Секретное достижение")).toHaveCount(2);
+  await free.tap();
+  await expect(page.locator("section .locked")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("summary")).toBeFocused();
+  await page.reload();
+  await page.locator("summary").tap();
+  await wallet.press("Enter");
+  await expect(free).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Снять")).toBeVisible();
+  await free.tap();
+  await button("Закрыть").tap();
+  await expect(page.locator("section .locked")).toHaveCount(5);
+  await page.getByTitle("Петушиные", { exact: true }).tap();
+  await page.getByTitle("Стая", { exact: true }).tap();
+  await expect(page.locator("dialog .featured")).toContainText("Стая");
+  await expect(balance).toHaveText("🪙 0");
+  expect(await page.evaluate(() => localStorage.getItem("other.game"))).toBe(
+    "safe",
+  );
+});
+test("antistress shop: narrow landscape layout", async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.getByText("Прайд пера").scrollIntoViewIfNeeded();
+  await expect(page.getByText("Прайд пера")).toBeInViewport();
+  expect(
+    await page
+      .locator("dialog")
+      .evaluate((d) => d.scrollWidth <= d.clientWidth),
+  ).toBe(true);
+});
+test("antistress shop @visual", async ({ page }) => {
+  await expect(page.locator("dialog")).toHaveScreenshot("wardrobe.png");
+});
