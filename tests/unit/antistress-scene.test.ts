@@ -4,7 +4,12 @@ import { createPhysics } from "../../client/games/antistress/physics.js";
 import { createCoop } from "../../client/games/antistress/coop.js";
 import { readFileSync } from "node:fs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { PerspectiveCamera, Vector3, type SkinnedMesh } from "three";
+import {
+  PerspectiveCamera,
+  Vector3,
+  type Scene,
+  type SkinnedMesh,
+} from "three";
 import { animateRooster } from "../../client/games/antistress/rooster.js";
 const loadHero = () =>
   new GLTFLoader().parseAsync(
@@ -14,12 +19,21 @@ const loadHero = () =>
 import { getEventListeners } from "node:events";
 import { test, expect, vi, afterEach } from "vitest";
 
+const finishWall: Array<() => void> = [];
 const render = vi.fn();
 const dispose = vi.fn();
 let frame: ((now: number) => void) | null;
 let unavailable = false;
 vi.mock("three", async (importOriginal) => ({
   ...(await importOriginal<typeof import("three")>()),
+  TextureLoader: class {
+    load(url: string, onLoad: (image: object) => void) {
+      expect(url).toContain(".webp");
+      const image = { dispose: vi.fn() };
+      finishWall.push(() => onLoad(image));
+      return image;
+    }
+  },
   WebGLRenderer: class {
     constructor() {
       if (unavailable) throw Error("No WebGL");
@@ -46,6 +60,14 @@ test("one scene per visible page and no handlers after exit", async () => {
     dataset: { motion: "" },
     hasPointerCapture: () => false,
     setPointerCapture: vi.fn(),
+  });
+  const special = Object.assign(new EventTarget(), {
+    hidden: true,
+    textContent: "",
+  });
+  const picker = Object.assign(new EventTarget(), {
+    replaceChildren: vi.fn(),
+    selectedIndex: 1,
   });
   const panel = {
     classList: { toggle: vi.fn() },
@@ -94,15 +116,19 @@ test("one scene per visible page and no handlers after exit", async () => {
         classList: { toggle: vi.fn() },
       }),
     querySelector: (name: string) =>
-      name === "summary" || name === "details"
-        ? menu
-        : name === "section" || name === "nav"
-          ? panel
-          : name === "button"
-            ? button
-            : name === "p"
-              ? status
-              : canvas,
+      name === "#special"
+        ? special
+        : name === "summary" || name === "details"
+          ? menu
+          : name === "select"
+            ? picker
+            : name === "section" || name === "nav"
+              ? panel
+              : name === "button"
+                ? button
+                : name === "p"
+                  ? status
+                  : canvas,
   });
   vi.spyOn(GLTFLoader.prototype, "loadAsync").mockImplementation(loadHero);
   await import("../../client/games/antistress/main.js");
@@ -138,6 +164,13 @@ test("one scene per visible page and no handlers after exit", async () => {
     show();
     show();
     await vi.waitFor(() => expect(button.disabled).toBe(false));
+    picker.selectedIndex = 1;
+    picker.dispatchEvent(new Event("change"));
+    finishWall.shift()!();
+    expect(canvas.dataset).not.toHaveProperty("location");
+    finishWall.shift()!();
+    expect(canvas.dataset).toHaveProperty("location", "Хрущёвка");
+
     expect(getEventListeners(button, "click")).toHaveLength(1);
     expect(getEventListeners(browser, "resize")).toHaveLength(1);
     expect(observe).toHaveBeenCalledWith(canvas);
@@ -148,6 +181,22 @@ test("one scene per visible page and no handlers after exit", async () => {
     );
     frame!(performance.now());
     expect(render).toHaveBeenCalledTimes(i * 3 + 1);
+    const scene = render.mock.lastCall![0] as Scene;
+    const visibleObjects = () => {
+      const objects = new Set();
+      scene.traverseVisible((object) => objects.add(object));
+      return objects.size;
+    };
+    expect(special.textContent).toBe("Включить телевизор");
+    expect(special.hidden).toBe(false);
+    const off = visibleObjects();
+    special.dispatchEvent(new Event("click"));
+    expect(visibleObjects()).toBe(off - 1);
+    button.dispatchEvent(new Event("click"));
+    expect(visibleObjects()).toBe(off);
+    picker.selectedIndex = 0;
+    picker.dispatchEvent(new Event("change"));
+    expect(special.hidden).toBe(true);
     const lens = render.mock.lastCall![1] as PerspectiveCamera;
     for (const [width, height] of [
       [400, 800],
@@ -264,6 +313,9 @@ test("one scene per visible page and no handlers after exit", async () => {
     expect(frame).toBeNull();
     expect(getEventListeners(browser, "pointermove")).toHaveLength(0);
     expect(getEventListeners(browser, "pointerdown")).toHaveLength(0);
+    expect(getEventListeners(picker, "change")).toHaveLength(0);
+    finishWall.shift()!();
+    expect(canvas.dataset).not.toHaveProperty("location");
     expect(getEventListeners(button, "click")).toHaveLength(0);
     expect(getEventListeners(browser, "resize")).toHaveLength(0);
     expect(disconnect).toHaveBeenCalledTimes(i + 1);

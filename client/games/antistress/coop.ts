@@ -1,3 +1,4 @@
+import { decorate } from "./locations.js";
 import * as T from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 
@@ -6,6 +7,11 @@ export function createCoop(world: RAPIER.World) {
   const root = new T.Group();
   const cube = new T.BoxGeometry(),
     oval = new T.SphereGeometry(0.5, 16, 12);
+  const shapes = {
+    tube: new T.CylinderGeometry(0.5, 0.5, 1, 24),
+    cone: new T.ConeGeometry(0.5, 1, 24),
+    ring: new T.TorusGeometry(0.45, 0.05, 8, 36),
+  };
   const materials = new Map<number, T.MeshStandardMaterial>();
   function piece(
     parent: T.Group,
@@ -68,28 +74,28 @@ export function createCoop(world: RAPIER.World) {
       0.22,
       0.45,
     );
-  // Rear planks and a small crossbar window looking out over the pasture.
-  for (let i = 0; i < 16; i++)
-    piece(
-      root,
-      i % 3 ? 0x965331 : 0xa96039,
-      (i - 7.5) * 0.45,
-      3,
-      -2.85,
-      0.44,
-      6,
-      0.18,
-    );
-  for (const x of [-3.35, 0, 3.35])
-    piece(root, timber, x, 3, -2.66, 0.22, 6, 0.25);
-  for (const y of [0.2, 3.95]) piece(root, timber, 0, y, -2.57, 7, 0.26, 0.25);
-  piece(root, 0x83d8ed, -1.73, 2.55, -2.56, 2, 1.65, 0.1);
-  piece(root, 0xffe59b, -2.25, 2.94, -2.48, 0.4, 0.4, 0.06, oval);
-  for (const x of [-2.73, -1.73, -0.73])
-    piece(root, 0x542917, x, 2.55, -2.4, 0.1, 1.8, 0.15);
-  for (const y of [1.7, 2.55, 3.4])
-    piece(root, 0x542917, -1.73, y, -2.4, 2.15, 0.1, 0.16);
-  piece(root, trim, -1.73, 1.62, -2.32, 2.36, 0.14, 0.46);
+  // The painted wall sits behind the sill and the breakable side boards.
+  piece(root, trim, -1.76, 1.42, -2.1, 3.18, 0.13, 0.42);
+  for (const x of [-3.18, -0.39]) {
+    piece(root, timber, x, 1.28, -2.11, 0.14, 0.3, 0.28);
+    piece(root, 0xf3b24f, x, 1.3, -1.95, 0.065, 0.065, 0.04, oval);
+  }
+  for (const x of [-2.92, -2.57, -2.22]) {
+    piece(root, 0x9d3927, x, 1.62, -2, 0.26, 0.28, 0.26);
+    for (const side of [-1, 1])
+      piece(
+        root,
+        0x539836,
+        x + side * 0.06,
+        1.83,
+        -2,
+        0.14,
+        0.3,
+        0.12,
+        oval,
+      ).rotation.z = -side * 0.52;
+    piece(root, 0xffc23d, x, 1.98, -2, 0.19, 0.19, 0.18, oval);
+  }
   for (const side of [-1, 1]) {
     piece(root, 0x492519, side * 3.53, 3, -1, 0.12, 6, 4);
     for (let i = 0; i < 11; i++) {
@@ -130,6 +136,18 @@ export function createCoop(world: RAPIER.World) {
   for (const x of [-2.62, -2.07, 1.47]) {
     const egg = target("egg", 0xffefd0, x, x < 0 ? 1.39 : 0.29, 0.45, 0.58);
     piece(egg, 0xffefd0, 0, 0, 0, 0.45, 0.58, 0.45, oval);
+  }
+  for (const [i, color] of [
+    0xe93351, 0xff9529, 0xffd638, 0x25b769, 0x2699ed, 0x903acf,
+  ].entries()) {
+    piece(crate, color, 0.33, 0.36 - i * 0.051, 0.615, 0.29, 0.052, 0.018);
+  }
+  const original = [...root.children];
+  let setting: ReturnType<typeof decorate> | undefined;
+  let time = 0;
+  function activate() {
+    time = 0.001;
+    setting?.animate(time);
   }
   const debris: { mesh: T.Mesh; body: RAPIER.RigidBody }[] = [];
   function shatter({ group, kind, color }: (typeof targets)[number]) {
@@ -177,7 +195,10 @@ export function createCoop(world: RAPIER.World) {
   const homes = targets.map((t) => t.group.position.clone());
   function available(t: (typeof targets)[number]) {
     return (
-      t.group.visible && t !== held && !airborne.some((f) => f.object === t)
+      !setting &&
+      t.group.visible &&
+      t !== held &&
+      !airborne.some((f) => f.object === t)
     );
   }
   function reset() {
@@ -189,11 +210,23 @@ export function createCoop(world: RAPIER.World) {
       root.remove(mesh);
     }
     debris.length = 0;
-    for (const { group } of targets) group.visible = true;
+    for (const child of original) child.visible = !setting;
+    time = 0;
+    setting?.animate(0);
   }
   return {
     root,
     reset,
+    select(id: number) {
+      if (setting) root.remove(setting.room);
+      setting = id ? decorate(id, piece, oval, shapes) : undefined;
+      if (setting) root.add(setting.room);
+      reset();
+    },
+    activate,
+    tick(delta: number) {
+      if (setting && time) setting.animate((time += delta));
+    },
     strike(p: T.Vector3, radius: number) {
       const touch = new T.Vector2(p.x, p.y);
       for (const t of targets)
@@ -321,6 +354,7 @@ export function createCoop(world: RAPIER.World) {
       reset();
       cube.dispose();
       oval.dispose();
+      for (const shape of Object.values(shapes)) shape.dispose();
       for (const material of materials.values()) material.dispose();
     },
   };

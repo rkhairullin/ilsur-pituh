@@ -52,3 +52,42 @@ test("coop impacts break only nearby objects, reset removes every shard", async 
   room.dispose();
   physics.dispose();
 });
+
+test("all ten new rooms animate, restore geometry and isolate coop damage", async () => {
+  await RAPIER.init();
+  const physics = createPhysics(),
+    coop = createCoop(physics.world);
+  const crate = coop.root.getObjectByName("crate")!;
+  coop.strike(crate.position, 1);
+  expect(coop.broken).toBeGreaterThan(0);
+  for (let i = 1; i <= 10; i++) {
+    coop.select(i);
+    expect(crate.visible).toBe(false);
+    coop.strike(crate.position, 10);
+    expect(coop.broken).toBe(0);
+    const room = coop.root.children.at(-1)!;
+    const state = () => {
+      room.updateMatrixWorld();
+      const meshes: number[][] = [];
+      room.traverseVisible((o) => meshes.push([...o.matrixWorld.elements]));
+      return meshes;
+    };
+    const initial = state();
+    coop.activate();
+    coop.tick(0.61);
+    const changed = state();
+    expect(changed).not.toEqual(initial);
+    coop.activate();
+    coop.tick(0.61);
+    expect(state()).toEqual(changed);
+    coop.reset();
+    coop.tick(1);
+    expect(state()).toEqual(initial);
+  }
+  coop.select(0);
+  expect(crate.visible).toBe(true);
+  coop.strike(crate.position, 1);
+  expect(coop.broken).toBeGreaterThan(0);
+  coop.dispose();
+  physics.dispose();
+});
