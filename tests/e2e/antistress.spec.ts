@@ -936,3 +936,35 @@ test("antistress: absurdity combinations and event timer", async ({ page }) => {
   await advance(1);
   await expect(gauge).toBeHidden();
 });
+
+test("antistress: location action keeps the gauge at the top", async ({
+  page,
+}) => {
+  await page.goto("/antistress/");
+  const gauge = page.locator(".absurdity");
+  await gauge.waitFor({ state: "attached" });
+  for (const width of [852, 740, 568, 375]) {
+    await page.setViewportSize({ width, height: 360 });
+    const boxes = await page.evaluate(() => {
+      const meter = document.querySelector<HTMLElement>(".absurdity")!;
+      const action = document.querySelector<HTMLButtonElement>("#special")!;
+      meter.hidden = false;
+      meter.textContent = "Абсурд · 30%";
+      action.hidden = true;
+      const top = meter.offsetTop;
+      action.textContent = "Разжечь пламя";
+      action.hidden = false;
+      return {
+        top,
+        after: meter.offsetTop,
+        gap:
+          meter.getBoundingClientRect().left -
+          action.getBoundingClientRect().right,
+        right: meter.getBoundingClientRect().right,
+      };
+    });
+    expect(boxes.after).toBe(boxes.top);
+    expect(boxes.gap).toBeGreaterThanOrEqual(4);
+    expect(boxes.right).toBeLessThan(width);
+  }
+});

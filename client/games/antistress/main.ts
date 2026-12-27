@@ -11,7 +11,7 @@ import { items, type Item } from "./items.js";
 import { createCoop } from "./coop.js";
 import { gestures } from "./gestures.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import modelUrl from "./ilsur.glb?url";
+
 import { animateRooster } from "./rooster.js";
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
@@ -47,7 +47,10 @@ window.addEventListener("keydown", (event) => {
   if (event.repeat && (event.key === "Enter" || event.key === " "))
     event.preventDefault();
 });
-const ready = RAPIER.init();
+performance.mark("physics-start");
+const ready = RAPIER.init().then(() => {
+  performance.measure("physics-init", "physics-start");
+});
 
 function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -265,8 +268,19 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(w, h, false);
+    // Keep the drawing buffer below 2 MP, including high-DPI tablets.
+    if (!w || !h) return;
+    const ratio = Math.min(
+      devicePixelRatio,
+      h <= 500 ? 1.5 : 2,
+      Math.sqrt(2_000_000 / (w * h)),
+    );
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    if (
+      canvas.width !== Math.floor(w * ratio) ||
+      canvas.height !== Math.floor(h * ratio)
+    )
+      renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.fov = h <= 500 && camera.aspect >= 1.8 ? 36 : 40;
     home
@@ -315,6 +329,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     rooster.look(0, 0);
     elapsed = 0;
   }
+  let firstFrame = true;
   function render(now: number) {
     const delta = (Math.max(0, now - previous) * ui.rate) / 1000;
     gameTime += (now - previous) * ui.rate;
@@ -379,7 +394,20 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     shadow.material.opacity = 0.45 / ball.position.y;
     camera.updateMatrixWorld();
     response.update(gameTime, camera, gauge.offsetTop + gauge.offsetHeight + 6);
+    if (firstFrame) performance.mark("render-start");
     renderer.render(scene, camera);
+    if (firstFrame) {
+      firstFrame = false;
+      performance.measure("first-render", "render-start");
+      performance.mark("scene-ready");
+      status.textContent = "100% · Готово!";
+      reset.disabled = false;
+    } else if (!status.hidden) {
+      status.hidden = true;
+    }
+    if (import.meta.env.VITE_E2E_TEST && location.search.includes("profile")) {
+      canvas.dataset.memory = JSON.stringify(renderer.info.memory);
+    }
   }
   signal.addEventListener("abort", () => {
     renderer.setAnimationLoop(null);
@@ -413,31 +441,17 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   observer.observe(canvas);
   reset.addEventListener("click", restart);
   renderer.setAnimationLoop(render);
-  reset.disabled = false;
-  status.hidden = true;
 }
 
-let active: AbortController | undefined;
-window.addEventListener("pagehide", () => {
-  active?.abort();
-  active = undefined;
-});
-window.addEventListener("pageshow", async () => {
-  if (active) return;
-  active = new AbortController();
-  const { signal } = active;
-  try {
-    const [, model] = await Promise.all([
-      ready,
-      new GLTFLoader().loadAsync(modelUrl),
-    ]);
-    if (!signal.aborted)
-      mount(signal, model.scene.getObjectByName("Ilsur") as THREE.SkinnedMesh);
-  } catch {
-    if (signal.aborted) return;
-    active?.abort();
-    status.hidden = false;
-    status.textContent =
-      "Не удалось открыть сцену. Проверьте загрузку модели и поддержку WebGL 2.";
-  }
-});
+export async function start(signal: AbortSignal, bytes: ArrayBuffer) {
+  performance.mark("parse-start");
+  const [, model] = await Promise.all([
+    ready,
+    new GLTFLoader().parseAsync(bytes, "").then((model) => {
+      performance.measure("model-parse", "parse-start");
+      return model;
+    }),
+  ]);
+  if (!signal.aborted)
+    mount(signal, model.scene.getObjectByName("Ilsur") as THREE.SkinnedMesh);
+}

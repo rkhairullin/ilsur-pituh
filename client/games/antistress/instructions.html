@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Как играть — Ильсур — Антистресс</title>
+    <link rel="icon" href="/icons/icon-192.png" />
+    <link rel="stylesheet" href="../packman/packman-instructions.css" />
+    <link rel="stylesheet" href="../../shared/loading.css" />
+    <script type="module" src="../../shared/start-game.ts"></script>
+    <style>
+      header {
+        max-width: none;
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        gap: 1.5rem;
+        align-items: center;
+      }
+      header img {
+        width: 100%;
+        height: auto;
+        border-radius: 1rem;
+        box-shadow: 0 12px 36px #12052b85;
+      }
+      h2 {
+        color: #ffe27c;
+        font-size: 1.25rem;
+      }
+      @media (max-width: 699px) {
+        header {
+          grid-template-columns: 1fr;
+          gap: 0.5rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="game-loading" role="status" hidden>Открываем курятник…</div>
+    <main>
+      <header>
+        <div>
+          <a class="back" href="/">← В каталог</a>
+          <h1>Ильсур — Антистресс</h1>
+          <p>
+            Ильсур вышел из шкафа. Шкаф вышел из строя. Теперь у вас целый
+            курятник и ни одного соседа снизу.
+          </p>
+          <p>
+            <strong>На телефоне поверни экран горизонтально.</strong> На
+            компьютере играй мышью.
+          </p>
+        </div>
+        <picture
+          ><source
+            media="(max-width: 960px)"
+            srcset="/catalog/antistress-mobile.webp" />
+          <img
+            src="/catalog/antistress-cover.webp"
+            width="1200"
+            height="675"
+            alt="Ильсур и перчатка на пружине"
+        /></picture>
+      </header>
+      <div class="rules">
+        <section>
+          <h2>Дай пять. Или сразу две</h2>
+          <ul>
+            <li>
+              <strong>Коснись Ильсура</strong> для удара. Два быстрых попадания
+              подряд усилят второй удар.
+            </li>
+            <li>
+              <strong>Проведи по герою</strong>, чтобы задать направление удара.
+            </li>
+            <li>
+              <strong>Зажми крыло, лапу или хвост</strong>, потяни и отпусти.
+              Чем резче взмах, тем дальше полёт.
+            </li>
+          </ul>
+        </section>
+        <section>
+          <h2>Радужная химия</h2>
+          <p>
+            Выбери категорию внизу, затем предмет и цель. Кнопка «Каталог»
+            вернёт тебя к категориям.
+          </p>
+          <p>
+            Для первого комбо попробуй «Лёд» → «Заморозка», затем «Ближний бой»
+            → «Молоток». Попади обоими за 8 секунд и получишь «Ледокол».
+          </p>
+        </section>
+        <section>
+          <h2>Когда между вами 100% абсурда</h2>
+          <p>
+            Каждое попадание добавляет 5%, удачная пара предметов — ещё 20%. На
+            полной шкале на 15 секунд включится лунная гравитация, сверхтяжесть
+            или пружинный пол. Ильсур просил лёгких отношений. Иногда ему везёт.
+          </p>
+          <p>
+            Загляни в <strong>☰ → Локация</strong>, чтобы сменить обстановку. В
+            некоторых комнатах сверху появится особая кнопка. А если после
+            прайда остались одни перья, выбери
+            <strong>«Сбросить сцену»</strong>.
+          </p>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <a class="start" data-start-game href="/antistress/">Начать петушить</a>
+    </footer>
+  </body>
+</html>

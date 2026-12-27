@@ -154,15 +154,27 @@
       padding: 7px;
       max-width: 68%;
     }
+    body {
+      --action-left: calc(max(8px, env(safe-area-inset-left)) + 50px);
+      --action-width: min(180px, 34vw);
+    }
     #special {
       position: fixed;
       top: max(8px, env(safe-area-inset-top));
-      left: calc(56px + env(safe-area-inset-left));
+      left: var(--action-left);
       font: bold 13px system-ui;
-      max-width: 60vw;
+      max-width: var(--action-width);
+      padding: 10px 8px;
     }
     #special:not([hidden]) ~ .absurdity {
-      top: calc(60px + env(safe-area-inset-top));
+      left: max(
+        calc(50% - 167px),
+        calc(var(--action-left) + var(--action-width) + 8px)
+      );
+      right: max(8px, env(safe-area-inset-right));
+      transform: none;
+      width: auto;
+      max-width: 320px;
     }
     nav input {
       accent-color: #ffd65a;
@@ -204,6 +216,8 @@
       box-shadow: none;
     }
     p {
+      pointer-events: none;
+      text-shadow: 0 2px 6px #080424;
       position: absolute;
       top: 45%;
       width: 100%;
@@ -454,7 +468,7 @@
     </nav>
   </details>
   <button hidden id="special"></button>
-  <p role="status">Загрузка сцены…</p>
+  <p role="status">0% · Открываем курятник…</p>
   <section aria-label="Предметы"></section>
-  <script type="module" src="./main.ts"></script>
+  <script type="module" src="./boot.ts"></script>
 </html>

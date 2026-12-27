@@ -1,3 +1,4 @@
+import { RoosterVoice } from "./voice.js";
 import { Progress } from "./progress.js";
 import { groups, type Category } from "./arsenal.js";
 import { play, sustain } from "./sounds.js";
@@ -47,6 +48,7 @@ export function hud(
     pressed(speed, (slow = !slow)),
   );
   let master: GainNode | undefined, audio: AudioContext | undefined;
+  const voice = new RoosterVoice();
   let enabled = !!window.AudioContext;
   const loops = new Map<string, () => void>();
   function unlock() {
@@ -63,6 +65,7 @@ export function hud(
     if (!master) {
       master = audio.createGain();
       master.connect(audio.destination);
+      void voice.load(audio, signal);
     }
     if (audio.state !== "running") void audio.resume().catch(() => {});
   }
@@ -261,6 +264,7 @@ export function hud(
       const bonus = progress.hit(combo, id);
       display();
       if (audible) cue("hand");
+      if (audio && master) voice.hit(audio, master, combo);
       return bonus;
     },
     update(now: number) {
