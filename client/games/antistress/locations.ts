@@ -1,5 +1,20 @@
 import * as T from "three";
 
+// Horizontal and vertical launch speeds in scene units per second.
+export const impacts = [
+  undefined,
+  { vx: -3, vy: 3, reaction: "bolt" },
+  { vx: -8, vy: 3 },
+  { vx: -2, vy: 5, reaction: "torch" },
+  { vx: -1.5, vy: 2 },
+  { vx: -9, vy: 3 },
+  { vx: -10, vy: 6, mill: true },
+  { vx: -1, vy: 11, reaction: "blast" },
+  { vx: -4, vy: 5, reaction: "matchstick" },
+  { vx: 2, vy: 7, reaction: "lava" },
+  { vx: -3, vy: 2, head: true },
+] as const;
+
 export const locations = [
   ["Курятник", ""],
   ["Хрущёвка", "Включить телевизор"],
@@ -95,6 +110,13 @@ export function decorate(
     d = 0.2,
     z = 0,
   ) => piece(prop, c, x, y, z, w, h, d);
+  // Probe points follow the moving parts in the same plane as the hero.
+  const probes: T.Vector3[] = [];
+  let radius = 0.25;
+  function probe(x: number, y: number, r: number) {
+    probes.push(new T.Vector3(x, y, 0));
+    radius = r;
+  }
   let animate: (t: number) => void;
   switch (id) {
     case 1: {
@@ -116,7 +138,12 @@ export function decorate(
           0.43,
         );
       const screen = part(0x394455, 0, 0, 1.4, 1, 0.04, 0.49);
+      const spark = part(gold, 0, 0, 0.34, 0.12, 0.1, 0.6);
+      probes.push(spark.position);
       animate = (t) => {
+        spark.visible = t > 0.01 && t < 0.9;
+        spark.position.x = -6 * t;
+        spark.rotation.z = Math.sin(45 * t);
         screen.visible = !t;
       };
       break;
@@ -143,12 +170,15 @@ export function decorate(
       piece(prop, steel, 0, 0, 0.38, 1.38, 1.38, 0.65, ring);
       piece(prop, gold, 0, 0, 0.46, 0.28, 0.28, 0.16, sphere);
       part(gold, 0, 0.65, 0.22, 0.18, 0.1, 0.45);
+      probe(0, 0, 1);
       animate = (t) => {
-        prop.rotation.z = -t * 7;
+        prop.position.x = 2.12 - 4.6 * Math.sin((Math.min(t, 2) * Math.PI) / 2);
+        prop.rotation.z = 2.12 - prop.position.x;
       };
       break;
     }
     case 3: {
+      probe(0, 0, 0.55);
       for (let i = 0; i < 4; i++)
         box(0xe6aa66, -1.4, 0.23 + i * 0.32, 3.8, 0.26, -1.6, 1.7);
       box(dark, 2.12, 0.55, 1.5, 1.1, 0, 1);
@@ -168,6 +198,7 @@ export function decorate(
         );
       animate = (t) => {
         prop.visible = t > 0;
+        prop.position.x = 2.12 - Math.min(t * 4, 4);
         prop.position.y = 1.4 + (t % 1.8);
       };
       break;
@@ -194,12 +225,13 @@ export function decorate(
       const papers = Array.from({ length: 12 }, () =>
         part(white, 0, 0, 0.76, 0.018, 0.53),
       );
+      probes.push(...papers.map((p) => p.position));
       animate = (t) =>
         papers.forEach((p, i) => {
           const a = Math.min(t, 1);
           p.position.set(
             -a * i * 0.37,
-            i * 0.022 + Math.sin(a * Math.PI) * (1 + i * 0.17),
+            i * 0.022 + Math.sin(a * Math.PI) * (0.85 + i * 0.07),
             a * Math.sin(i),
           );
           p.rotation.z = a * Math.PI * 2;
@@ -207,6 +239,7 @@ export function decorate(
       break;
     }
     case 5: {
+      probe(0, -2.76, 0.5);
       for (const y of [0.55, 1.45]) {
         box(steel, -1.9, y, 2.55, 0.09, -1);
         for (const x of [-2.9, -0.9]) box(dark, x, y, 0.33, 0.87, -1, 0.86);
@@ -222,7 +255,7 @@ export function decorate(
       for (const y of [-1.8, -3.7])
         piece(prop, dark, 0, y, 0, 1.04, 0.24, 1.04, tube);
       animate = (t) => {
-        prop.rotation.z = Math.sin(t * 4) * 0.31 * Math.exp(-t * 0.3);
+        prop.rotation.z = -Math.sin(t * 4) * 0.91 * Math.exp(-t * 0.3);
       };
       break;
     }
@@ -265,6 +298,7 @@ export function decorate(
       }
       for (let i = 0; i < 4; i++) {
         const a = (i * Math.PI) / 2;
+        probe(-Math.sin(a) * 1.46, Math.cos(a) * 1.46, 0.19);
         for (const r of [0.65, 0.92, 1.19, 1.46])
           part(
             white,
@@ -278,11 +312,12 @@ export function decorate(
       }
       piece(prop, gold, 0, 0, 0.14, 0.49, 0.49, 0.34, sphere);
       animate = (t) => {
-        prop.rotation.z = t * 2;
+        prop.rotation.z = -t * Math.PI;
       };
       break;
     }
     case 7: {
+      probe(0, 0, 0.48);
       orb(0xb587ff, -1.9, 2.56, 1.65);
       piece(room, gold, -1.9, 2.56, -1.84, 2.94, 2.94, 0.66, ring).rotation.set(
         1.32,
@@ -300,12 +335,15 @@ export function decorate(
       for (const x of [-0.5, 0.5]) part(0xf54732, x, -0.66, 0.25, 0.72);
       const flame = part(gold, 0, -1.18, 0.42, 0.72);
       animate = (t) => {
-        prop.position.y = 1.25 + ((t * t) % 5);
+        const flight = Math.min(t, 1.5);
+        prop.position.x = 2.12 - 2.12 * Math.min(1, flight * 1.8);
+        prop.position.y = 1.25 + flight * flight * 3;
         flame.visible = t > 0;
       };
       break;
     }
     case 8: {
+      probe(0, 0, 0.46);
       box(white, 0, 0.5, 6, 1, -0.75, 1.5);
       for (let i = 0; i < 4; i++) {
         const x = -2.8 + i * 0.52;
@@ -332,7 +370,8 @@ export function decorate(
         );
       animate = (t) => {
         prop.visible = t > 0;
-        prop.position.y = 2.6 + Math.sin(t * 6) * 0.24;
+        prop.position.x = 2.12 - t * 4;
+        prop.position.y = 2.6 + 1.6 * t - 5 * t * t;
       };
       break;
     }
@@ -404,7 +443,7 @@ export function decorate(
         box(side === 1 ? pink : blue, side * 3.38, 2.4, 0.07, 4.6, 0.72);
       }
       const wire = box(steel, 1.78, 4.45, 0.035, 2.4, 0);
-      prop.position.x = 1.78;
+      probe(0, 0, 0.66);
       piece(prop, steel, 0, 0, 0, 1.32, 1.32, 1.32, sphere);
       for (let i = 0; i < 7; i++)
         for (let j = 0; j < 14; j++) {
@@ -423,6 +462,7 @@ export function decorate(
         }
       animate = (t) => {
         wire.visible = !t;
+        prop.position.x = 1.78 - Math.min(t * 4.8, 2.8);
         prop.rotation.y = t * 3;
         prop.position.y =
           t < 0.6
@@ -433,5 +473,17 @@ export function decorate(
     }
   }
   animate(0);
-  return { room, animate };
+  const point = new T.Vector3();
+  function touches(x: number, height: number) {
+    if (id === 6 && prop.rotation.z > -0.5) return false;
+    if (id === 9) return height < prop.scale.y * 2;
+    for (const probe of probes) {
+      point.copy(probe).applyQuaternion(prop.quaternion).add(prop.position);
+      const dy =
+        point.y - T.MathUtils.clamp(point.y, height + 0.5, height + 2.1);
+      if ((point.x - x) ** 2 + dy ** 2 <= (0.55 + radius) ** 2) return true;
+    }
+    return false;
+  }
+  return { room, animate, touches };
 }

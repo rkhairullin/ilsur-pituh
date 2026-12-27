@@ -1,4 +1,4 @@
-import { decorate } from "./locations.js";
+import { decorate, impacts } from "./locations.js";
 import * as T from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 
@@ -144,8 +144,11 @@ export function createCoop(world: RAPIER.World) {
   }
   const original = [...root.children];
   let setting: ReturnType<typeof decorate> | undefined;
-  let time = 0;
+  let time = 0,
+    roomId = 0,
+    scored = false;
   function activate() {
+    scored = false;
     time = 0.001;
     setting?.animate(time);
   }
@@ -219,13 +222,28 @@ export function createCoop(world: RAPIER.World) {
     reset,
     select(id: number) {
       if (setting) root.remove(setting.room);
+      roomId = id;
       setting = id ? decorate(id, piece, oval, shapes) : undefined;
       if (setting) root.add(setting.room);
       reset();
     },
     activate,
-    tick(delta: number) {
-      if (setting && time) setting.animate((time += delta));
+    tick(delta: number, motion?: { x: number; height: number }) {
+      if (!setting || !time) return;
+      const end = Math.min(2, time + delta);
+      let hit;
+      // Sample fast swings even when a frame spans the entire contact.
+      while (!scored && motion && time < Math.min(end, 1)) {
+        time = Math.min(time + 1 / 60, end, 1);
+        setting.animate(time);
+        if (setting.touches(motion.x, motion.height)) {
+          scored = true;
+          hit = impacts[roomId];
+        }
+      }
+      time = end === 2 ? 0 : end;
+      setting.animate(time);
+      return hit;
     },
     strike(p: T.Vector3, radius: number) {
       const touch = new T.Vector2(p.x, p.y);
