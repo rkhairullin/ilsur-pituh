@@ -57,7 +57,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// V8 coverage took 76 seconds to raycast and render all 189 tools on the skinned mesh.
+// V8 coverage took 76 seconds to raycast and render all 190 tools on the skinned mesh.
 test("one scene per visible page and no handlers after exit", async () => {
   const browser = Object.assign(new EventTarget(), { performance });
   const button = Object.assign(new EventTarget(), { disabled: true });
@@ -173,6 +173,11 @@ test("one scene per visible page and no handlers after exit", async () => {
             offsetWidth: 100,
             offsetHeight: 30,
             getContext: () => ({
+              save: vi.fn(),
+              restore: vi.fn(),
+              translate: vi.fn(),
+              scale: vi.fn(),
+              rotate: vi.fn(),
               fillText: vi.fn(),
               beginPath: vi.fn(),
               ellipse: vi.fn(),
@@ -488,6 +493,60 @@ test("GLB rig tracks input, blinks, reaches the floor and recovers", async () =>
   expect(Math.abs(joint("Tail").rotation.y)).toBeGreaterThan(0.1);
   hero.pose(0, 0.12, 2, true, false);
   expect(Math.abs(joint("LegR").rotation.x)).toBeGreaterThan(0.5);
+  const neck = joint("Head").position.clone(),
+    foot = joint("LegR").position.clone();
+  const damage = {
+    cutL: 0,
+    cutR: 0,
+    burn: 0,
+    flat: 0,
+    head: 30000,
+    leg: 30000,
+    side: 1,
+    wingR: 30000,
+    wingL: 0,
+  };
+  hero.pose(0, 0.4, 3, false, false, 0, 1, damage);
+  expect(joint("LegR").position.x).toBeGreaterThan(foot.x + 0.5);
+  expect(joint("Head").position.y).toBeGreaterThan(neck.y + 1);
+  expect(joint("WingR").scale.y).toBeGreaterThan(joint("WingL").scale.y);
+  hero.pose(0, 15, 3, false, false, 0, 1, damage);
+  expect(joint("LegR").scale.x).toBeLessThan(0.01);
+  hero.pose(0, 30, 3, false, false, 0, 0, damage);
+  expect(joint("LegR").position).toEqual(foot);
+  expect(joint("LegR").scale.x).toBe(1);
+  expect(joint("Head").position).toEqual(neck);
+  expect(joint("WingR").scale.y).toBe(1);
+  const colors = mesh.geometry.getAttribute("color");
+  const original = colors.array.slice();
+  Object.assign(damage, { burn: 60000, cutR: 60000, flat: 60000 });
+  const shoulder = joint("WingR").position.clone();
+  hero.pose(0, 30.4, 3, false, false, 0, 1, damage);
+  expect(joint("WingR").position.x).toBeGreaterThan(shoulder.x + 0.7);
+  expect(joint("Body").scale.y).toBeLessThan(0.7);
+  expect(colors.array.some((v, i) => v !== original[i])).toBe(true);
+  hero.pose(0, 45, 3, false, false, 0, 1, damage);
+  expect(joint("WingR").scale.x).toBeLessThan(0.01);
+  hero.pose(0, 59.3, 3, false, false, 0, 0.7, damage);
+  expect(joint("WingR").scale.x).toBeGreaterThan(0.1);
+  hero.pose(0, 60, 3, false, false, 0, 0, damage);
+  expect(joint("WingR").position).toEqual(shoulder);
+  expect(joint("WingR").scale.x).toBe(1);
+  expect(joint("Body").scale.y).toBe(1);
+  expect(colors.array.every((v, i) => v === original[i])).toBe(true);
+  const torso =
+    mesh.geometry
+      .getAttribute("skinIndex")
+      .array.findIndex(
+        (v, i) =>
+          i % 4 === 0 && v === mesh.skeleton.bones.indexOf(joint("Body")),
+      ) / 4;
+  colors.setXYZ(torso, 0.25, 0.5, 0.75);
+  hero.outfitChanged();
+  hero.pose(0, 45, 3, false, false, 0, 1, damage);
+  expect(colors.getX(torso)).toBeLessThan(0.25);
+  hero.pose(0, 60, 3, false, false, 0, 0, damage);
+  expect(colors.getX(torso)).toBe(0.25);
   hero.look(-2, -2);
   hero.pose(1.4);
   expect(joint("Head").rotation.y).toBeCloseTo(-0.27);
@@ -1077,6 +1136,10 @@ test("portrait expressions move the intended features and restore the original m
     brow = nearest(-0.24, 2.79),
     eye = nearest(0.245, 2.685);
   const dy = (i: number) => p.getY(i) - original[i * 3 + 1]!;
+  const nose = nearest(0, 2.39);
+  pose(0, "", Infinity, false, false, 0, false, 0, 1, 1);
+  expect(p.getX(nose)).toBeGreaterThan(original[nose * 3]! + 0.06);
+  expect(dy(eye)).toBeLessThan(0);
   pose(0, "kiss", 0.3, false, false, 0, false);
   expect(c.getX(cheek)).toBeGreaterThan(colors[cheek * 3]!);
   expect(dy(corner)).toBeGreaterThan(0.07);

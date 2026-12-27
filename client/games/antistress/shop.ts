@@ -52,6 +52,7 @@ export function shop(
   ui: ReturnType<typeof hud>,
   hero: SkinnedMesh,
   restart: () => void,
+  onDress: () => void,
 ) {
   const { progress: p, score } = ui;
   const dress = wardrobe(hero);
@@ -137,7 +138,10 @@ export function shop(
       b.disabled = available ? !palette : p.free || price > p.coins;
       b.onclick = () => {
         const bonus = p.use(id);
-        if (palette) dress(p.wearing);
+        if (palette) {
+          dress(p.wearing);
+          onDress();
+        }
         ui.display();
         ui.refresh();
         draw();

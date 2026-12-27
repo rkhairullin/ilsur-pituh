@@ -30,6 +30,7 @@ export const profiles: Record<string, Profile> = {
   throw: ["rise", sea, "motor", 143, "Где у вас приземляются?"],
   hammer: ["swing", metal, "metal", 1170, "Гвоздь в соседней стене!"],
   sword: ["swing", blue, "metal", 1784, "Дуэль до первого пера!"],
+  chainsaw: ["swing", orange, "motor", 119, "Я не дрова!"],
   axe: ["swing", red, "crunch", 179, "Пень в другом углу!"],
   broom: ["swing", gold, "jet", 414, "Я ещё живой, не выметай!"],
   racket: ["swing", green, "pop", 590, "А сетка где?"],
@@ -62,6 +63,37 @@ export function draw(
 ) {
   const color = profiles[id]![1];
 
+  if (id === "chainsaw") {
+    // Two-tone guide bar, sprocket, staggered cutters and a guarded grip.
+    b(ink, 0, 0.54, 0, 0.58, 1.68, 0.16);
+    d(ink, 0, 1.37, 0, 0.58, 0.16);
+    b(metal, 0, 0.54, 0, 0.45, 1.68, 0.19);
+    d(metal, 0, 1.37, 0, 0.45, 0.19);
+    d(ink, 0, 1.37, 0.1, 0.18);
+    d(gold, 0, 1.37, 0.155, 0.08);
+    for (const s of sides) {
+      for (let i = 0; i < 8; i++)
+        b(
+          i % 2 ? metal : snow,
+          s * 0.298,
+          -0.04 + i * 0.19,
+          0,
+          0.105,
+          0.115,
+          0.16,
+          -s * 0.35,
+        );
+      b(ink, s * 0.43, -0.81, 0, 0.13, 0.83, 0.42);
+    }
+    b(ink, 0, -1.22, 0, 0.96, 0.16, 0.4);
+    b(orange, 0, -0.54, 0, 1.13, 0.77, 0.58);
+    b(ink, 0, -0.2, 0, 1.26, 0.14, 0.69);
+    d(ink, -0.2, -0.55, 0.32, 0.52);
+    d(gold, -0.2, -0.55, 0.38, 0.32);
+    for (let i = 0; i < 4; i++)
+      b(ink, 0.29, -0.76 + i * 0.126, 0.3, 0.32, 0.054, 0.05);
+    return;
+  }
   if (id === "fist") {
     for (let i = -2; i <= 2; i++)
       b(snow, 0.085 * i, -0.4, 0.474, 0.031, 0.108, 0.04, 0.51);

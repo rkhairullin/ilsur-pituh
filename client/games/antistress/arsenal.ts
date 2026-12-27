@@ -71,6 +71,7 @@ const rows: Record<Exclude<Category, "rainbow">, Row[]> = {
     ["whip", "Кнут", "➰", "smack", 6, 1, 300, 1400],
     ["shovel", "Лопата", "⛏️", "launch", 3, 8, 705, 523],
     ["club", "Дубина", "🪵", "stun", 7, 2, 855, 177],
+    ["chainsaw", "Бензопила", "🪚", "spin", 3, 2, 490, 127],
     ["chain", "Цепь", "⛓️", "pull", -5, 4, 650, 1180],
   ],
   guns: [

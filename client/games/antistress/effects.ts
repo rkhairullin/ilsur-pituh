@@ -279,6 +279,23 @@ export function effects(
     const p = target.clone();
     p.z += 0.55;
     const attack = attacks.get(id);
+    if (
+      hero &&
+      (attack?.action === "spread" ||
+        ["axe", "chainsaw", "sword", "saber", "vacuum", "flamer"].includes(id))
+    )
+      spray("feather", p, now, 7, 1.12);
+    if (hero && (id === "bolt" || attack?.category === "electric")) {
+      for (let i = 0; i < 5; i++)
+        animate("dustPuff", p, now + 180 + i * 115, 860, (g, t) => {
+          g.position.set(
+            p.x + 0.26 * Math.sin(i * 4 + t * 3),
+            p.y + 0.3 + 1.65 * t,
+            p.z,
+          );
+          g.scale.setScalar(Math.sin(Math.PI * t) * (0.42 + 0.08 * i));
+        });
+    }
     if (attack) {
       const { action, category } = attack;
       const floor = p.clone().setY(0.026).setZ(0);
@@ -650,7 +667,12 @@ export function effects(
   }
   let lastIce = false,
     previousTime = 0;
-  function update(now: number, motion: Motion, selected?: Item) {
+  function update(
+    now: number,
+    motion: Motion,
+    selected?: Item,
+    shattered = false,
+  ) {
     const { x, height } = motion;
     heroX = x;
     heroY = height;
@@ -728,7 +750,7 @@ export function effects(
     const ice = show("freeze", "crystal", hero, icy);
     if (ice)
       ice.scale.setScalar(lastIce ? Math.min(1, ice.scale.x + 0.12) : 0.7);
-    if (lastIce && !icy)
+    if (shattered || (lastIce && !icy))
       spray("shard", new T.Vector3(x, height + 1, 1), now, 14);
     lastIce = icy;
     for (let i = 0; i < 3; i++) {
