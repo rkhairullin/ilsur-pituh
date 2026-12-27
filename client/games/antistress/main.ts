@@ -1,3 +1,4 @@
+import { trackRanking } from "./ranking.js";
 import { shop } from "./shop.js";
 import { locations } from "./locations.js";
 import firstIcon from "../ilsur-lovit-chleny/assets/banana.webp?url";
@@ -124,9 +125,15 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     hero,
     signal,
     clock,
-    (id) => store.announce(ui.hit(clock(), false, id)),
+    (id) => {
+      store.announce(ui.hit(clock(), false, id));
+      stats?.hit(ui.combo);
+    },
     (id, spot) => response.hit(id, clock(), spot),
     (id) => ui.cue(id),
+    () => {
+      if (stats) stats.meters++;
+    },
   );
   const gauge = document.createElement("div");
   gauge.setAttribute("aria-live", "polite");
@@ -235,7 +242,16 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     button.addEventListener("click", () => choose(tool), { signal });
     return button;
   });
-  const ui = hud(signal, panel, buttons, choose);
+  const player = Number(document.documentElement?.dataset.player);
+  const ui = hud(signal, panel, buttons, choose, player);
+  const stats = player
+    ? trackRanking(
+        player,
+        ui.progress.earned,
+        signal,
+        document.querySelector<HTMLAnchorElement>("nav a")!,
+      )
+    : undefined;
   const store = shop(signal, ui, hero, restart);
   for (const name of ["pointerdown", "pointerup", "touchend", "keydown"]) {
     window.addEventListener(name, ui.unlock, true);

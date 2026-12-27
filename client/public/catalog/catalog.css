@@ -425,3 +425,35 @@ button:focus-visible {
   position: relative;
   object-fit: contain;
 }
+
+.antistress-rating {
+  max-width: 58rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.antistress-rating h1 {
+  font-size: clamp(1.6rem, 5vw, 3rem);
+  line-height: 1.1;
+}
+.antistress-rating section:first-of-type {
+  padding: 1rem 1.25rem;
+  border: 1px solid #b166bf;
+  border-radius: 1rem;
+  background: linear-gradient(115deg, #5e236f88, #21315c99);
+}
+.antistress-rating section:first-of-type h2,
+.antistress-rating section:first-of-type p {
+  margin: 0;
+}
+.antistress-rating li {
+  border-bottom: 1px solid #ffffff24;
+  padding: 0.65rem 0;
+}
+.antistress-rating strong {
+  display: block;
+  color: #ffe27c;
+  font-size: 1.1rem;
+}
+.antistress-rating span {
+  color: #e8d7f4;
+}

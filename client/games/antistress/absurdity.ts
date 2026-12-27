@@ -41,6 +41,7 @@ function ingredient(id: string) {
 
 const events = ["Лунная гравитация", "Сверхтяжесть", "Пружинный пол"] as const;
 export class Absurdity {
+  constructor(private readonly onFull?: () => void) {}
   private previous?: string;
   private last = 0;
   private combo = "";
@@ -68,6 +69,7 @@ export class Absurdity {
     if (!this.event) {
       this.value = Math.min(100, this.value + (pair ? 25 : 5));
       if (this.value === 100) {
+        this.onFull?.();
         this.event = events[Math.floor(Math.random() * events.length)];
         this.end = now + 15000;
         this.previous = undefined;
