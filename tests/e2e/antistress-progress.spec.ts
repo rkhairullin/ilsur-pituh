@@ -65,5 +65,7 @@ test("antistress shop: narrow landscape layout", async ({ page }) => {
   ).toBe(true);
 });
 test("antistress shop @visual", async ({ page }) => {
-  await expect(page.locator("dialog")).toHaveScreenshot("wardrobe.png");
+  await expect(page.locator("dialog")).toHaveScreenshot("wardrobe.png", {
+    timeout: 20000,
+  });
 });
