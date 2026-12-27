@@ -21,6 +21,10 @@ export function checkInput(
           },
         });
         await page.addInitScript(() => {
+          localStorage.setItem(
+            "antistress.catalog.v1",
+            JSON.stringify({ free: true }),
+          );
           const clock = Object.assign(window, { sceneTime: 1000 }),
             frame = requestAnimationFrame;
           Object.defineProperty(performance, "now", {
