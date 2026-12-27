@@ -40,10 +40,14 @@ vi.mock("three", async (importOriginal) => ({
     constructor() {
       if (unavailable) throw Error("No WebGL");
     }
+    info = { memory: { textures: 1 } };
+    ratio = 1;
     getPixelRatio() {
-      return 1;
+      return this.ratio;
     }
-    setPixelRatio() {}
+    setPixelRatio(value: number) {
+      this.ratio = value;
+    }
     setSize() {}
     setAnimationLoop(callback: typeof frame) {
       frame = callback;
@@ -55,13 +59,19 @@ vi.mock("three", async (importOriginal) => ({
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 // V8 coverage took 76 seconds to raycast and render all 190 tools on the skinned mesh.
 test("one scene per visible page and no handlers after exit", async () => {
-  const browser = Object.assign(new EventTarget(), { performance });
+  const browser = Object.assign(new EventTarget(), {
+    performance,
+    setInterval,
+  });
   const button = Object.assign(new EventTarget(), { disabled: true });
   const canvas = Object.assign(new EventTarget(), {
+    width: 1200,
+    height: 600,
     clientWidth: 800,
     toDataURL: () => "data:image/png",
     clientHeight: 400,
@@ -158,7 +168,15 @@ test("one scene per visible page and no handlers after exit", async () => {
   vi.stubGlobal("innerWidth", 800);
   vi.stubGlobal("innerHeight", 400);
   vi.stubGlobal("Path2D", class {});
+  const player = { player: "" };
+  const save = vi.fn().mockResolvedValue({ ok: true });
+  vi.stubGlobal("fetch", save);
+  vi.stubGlobal("location", { search: "?profile" });
+  vi.stubEnv("VITE_E2E_TEST", "1");
+  const doc = new EventTarget();
   vi.stubGlobal("document", {
+    documentElement: { dataset: player },
+    addEventListener: doc.addEventListener.bind(doc),
     body: { append: appendBody },
     createElement: (tag: string) =>
       tag === "dialog"
@@ -215,7 +233,15 @@ test("one scene per visible page and no handlers after exit", async () => {
     },
   );
   await import("../../client/games/antistress/boot.js");
-  await import("../../client/games/antistress/main.js");
+  const { start } = await import("../../client/games/antistress/main.js");
+  const abort = new AbortController();
+  const parsing = start(
+    abort.signal,
+    Uint8Array.from(readFileSync("client/games/antistress/ilsur.glb")).buffer,
+  );
+  abort.abort();
+  await parsing;
+  expect(frame).toBeFalsy();
   for (const type of [
     "contextmenu",
     "selectstart",
@@ -242,9 +268,18 @@ test("one scene per visible page and no handlers after exit", async () => {
   expect(focus).toHaveBeenCalledOnce();
   const show = () => browser.dispatchEvent(new Event("pageshow"));
   const hide = () => browser.dispatchEvent(new Event("pagehide"));
+  vi.mocked(FileLoader.prototype.loadAsync).mockImplementationOnce(
+    async (_, progress) => {
+      hide();
+      progress?.({ loaded: 2, total: 3 } as ProgressEvent);
+      return new ArrayBuffer(0);
+    },
+  );
   show();
-  hide();
+  expect(status).toHaveProperty("textContent", "Подготовка модели…");
   for (let i = 0; i < 2; i++) {
+    player.player = i === 0 ? "17" : "";
+    location.search = i === 0 ? "?profile" : "";
     show();
     show();
     await vi.waitFor(() => expect(frame).toBeTypeOf("function"));
@@ -285,6 +320,17 @@ test("one scene per visible page and no handlers after exit", async () => {
     picker.selectedIndex = 0;
     picker.dispatchEvent(new Event("change"));
     expect(special.hidden).toBe(true);
+    if (i === 0)
+      expect(canvas.dataset).toHaveProperty(
+        "memory",
+        JSON.stringify({ textures: 1 }),
+      );
+    canvas.clientHeight = 0;
+    resized();
+    canvas.clientHeight = 400;
+    canvas.height = 599;
+    resized();
+    canvas.height = 600;
     const lens = render.mock.lastCall![1] as PerspectiveCamera;
     for (const [width, height] of [
       [400, 800],
@@ -318,6 +364,17 @@ test("one scene per visible page and no handlers after exit", async () => {
       frame!(tapStart + (type === "pointerdown" ? 30 : 60));
     }
     expect(canvas.dataset.motion).toBe("tap");
+    // Fill the meter without advancing physics between taps.
+    for (let tap = 0; tap < 19; tap++)
+      for (const type of ["pointerdown", "pointerup"])
+        canvas.dispatchEvent(
+          Object.assign(new Event(type), {
+            clientX: 423,
+            clientY: 190,
+            pointerId: 1,
+            button: 0,
+          }),
+        );
     button.dispatchEvent(new Event("click"));
     expect(canvas.dataset.motion).toBe("idle");
     if (i === 0) {
@@ -451,6 +508,12 @@ test("one scene per visible page and no handlers after exit", async () => {
       ).toBeGreaterThan(0);
     }
     hide();
+    if (i === 0)
+      expect(
+        save.mock.calls.some(
+          ([, request]) => request.body && JSON.parse(request.body).meters >= 1,
+        ),
+      ).toBe(true);
     expect(frame).toBeNull();
     expect(getEventListeners(browser, "pointermove")).toHaveLength(0);
     expect(getEventListeners(browser, "pointerdown")).toHaveLength(0);

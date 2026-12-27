@@ -1,3 +1,11 @@
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+} from "node:fs";
+import { gzipSync } from "node:zlib";
 import { afterEach, expect, test, vi } from "vitest";
 import { createApp } from "../../server/app.js";
 
@@ -65,5 +73,38 @@ test.each([
   } finally {
     vi.unstubAllEnvs();
     vi.resetModules();
+  }
+});
+
+test("mobile model download reports decoded size and caches fingerprinted assets only", async () => {
+  const root = mkdtempSync("client/model-download-");
+  const url = root.slice("client".length) + "/assets";
+  const name = "ilsur-ABC12345.glb";
+  const bytes = readFileSync("client/games/antistress/ilsur.glb");
+  try {
+    mkdirSync(root + "/assets");
+    writeFileSync(root + "/assets/" + name, bytes);
+    writeFileSync(root + "/assets/" + name + ".gz", gzipSync(bytes));
+    writeFileSync(root + "/assets/preview.glb", bytes);
+    const app = createApp({
+      password: "test",
+      databasePath: ":memory:",
+      secureCookie: false,
+    });
+    apps.push(app);
+    const compressed = await app.inject({
+      url: url + "/" + name,
+      headers: { "accept-encoding": "gzip" },
+    });
+    expect(compressed.statusCode).toBe(200);
+    expect(compressed.headers["content-encoding"]).toBe("gzip");
+    expect(Number(compressed.headers["x-file-size"])).toBe(bytes.length);
+    expect(compressed.headers["cache-control"]).toContain("immutable");
+    const preview = await app.inject(url + "/preview.glb");
+    expect(preview.statusCode).toBe(200);
+    expect(preview.headers["cache-control"]).not.toContain("immutable");
+    expect(preview.headers["x-file-size"]).toBeUndefined();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

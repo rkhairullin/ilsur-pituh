@@ -29,6 +29,7 @@ test("crow only on eligible hits, with a longer lower call for combos and a shar
   const request = vi
     .fn()
     .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce({ ok: false })
     .mockResolvedValue({
       ok: true,
       arrayBuffer: async () => new ArrayBuffer(1),
@@ -41,7 +42,8 @@ test("crow only on eligible hits, with a longer lower call for combos and a shar
   expect(roll).not.toHaveBeenCalled();
   await voice.load(audio, signal);
   await voice.load(audio, signal);
-  expect(request).toHaveBeenCalledTimes(2);
+  await voice.load(audio, signal);
+  expect(request).toHaveBeenCalledTimes(3);
   voice.hit(audio, output, 2);
   expect(source.start).not.toHaveBeenCalled();
   voice.hit(audio, output, 3);

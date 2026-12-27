@@ -27,7 +27,9 @@ test("stains follow the hit bone, wash off, expire and stay bounded", () => {
     hero = new SkinnedMesh();
   body.name = "Body";
   head.name = "Head";
-  hero.bind(new Skeleton([body, head]));
+  const wing = new Bone();
+  wing.name = "WingL";
+  hero.bind(new Skeleton([body, head, wing]));
   const remove = vi.fn();
   vi.stubGlobal("document", {
     body: { append: vi.fn() },
@@ -119,6 +121,23 @@ test("stains follow the hit bone, wash off, expire and stay bounded", () => {
     expect(fx.takeShatter()).toBe(false);
     fx.hit("vacuum", 81000);
     expect(fx.plucked(82000)).toBe(1);
+    fx.hit("whip", 83000);
+    fx.hit("hand", 84000, { part: "WingL", point: new Vector3() });
+    expect(wing.children[0]?.name).toBe("boneWingL-1");
+    expect(fx.injuries.wingL).toBe(114000);
+    fx.hit("ice", 85000);
+    fx.hit("nitrogen", 86000, { part: "Body", point: new Vector3(-0.5, 0, 0) });
+    expect(fx.injuries.cutL).toBe(116000);
+    expect(has("cut")).toBe(true);
+    fx.hit("axe", 87000, { part: "WingL", point: new Vector3() });
+    expect(fx.injuries.cutL).toBe(116000);
+    fx.hit("ice", 88000);
+    fx.hit("shotgun", 89000);
+    expect(fx.injuries.cutR).toBe(119000);
+    expect(has("pellets")).toBe(true);
+    fx.hit("axe", 90000, { part: "LegL", point: new Vector3() });
+    fx.hit("hand", 91000, { part: "LegL", point: new Vector3() });
+    expect(fx.injuries).toMatchObject({ leg: 120000, side: -1, head: 0 });
     controller.abort();
     expect(body.children).toHaveLength(0);
     expect(remove).toHaveBeenCalledOnce();
