@@ -6,6 +6,7 @@ import { createCoop } from "../../client/games/antistress/coop.js";
 import { readFileSync } from "node:fs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import {
+  FileLoader,
   PerspectiveCamera,
   Vector3,
   type Scene,
@@ -38,6 +39,9 @@ vi.mock("three", async (importOriginal) => ({
   WebGLRenderer: class {
     constructor() {
       if (unavailable) throw Error("No WebGL");
+    }
+    getPixelRatio() {
+      return 1;
     }
     setPixelRatio() {}
     setSize() {}
@@ -193,7 +197,19 @@ test("one scene per visible page and no handlers after exit", async () => {
                   ? status
                   : canvas,
   });
-  vi.spyOn(GLTFLoader.prototype, "loadAsync").mockImplementation(loadHero);
+  vi.spyOn(FileLoader.prototype, "loadAsync").mockImplementation(
+    async (_, progress) => {
+      progress?.({ loaded: 1, total: 0 } as ProgressEvent);
+      expect(status).toHaveProperty("textContent", "Загрузка Ильсура…");
+      progress?.({ loaded: 1, total: 2 } as ProgressEvent);
+      expect(status).toHaveProperty("textContent", "Загрузка Ильсура · 50%");
+      progress?.({ loaded: 2, total: 2 } as ProgressEvent);
+      expect(status).toHaveProperty("textContent", "Загрузка Ильсура · 99%");
+      return Uint8Array.from(readFileSync("client/games/antistress/ilsur.glb"))
+        .buffer;
+    },
+  );
+  await import("../../client/games/antistress/boot.js");
   await import("../../client/games/antistress/main.js");
   for (const type of [
     "contextmenu",
@@ -226,7 +242,9 @@ test("one scene per visible page and no handlers after exit", async () => {
   for (let i = 0; i < 2; i++) {
     show();
     show();
-    await vi.waitFor(() => expect(button.disabled).toBe(false));
+    await vi.waitFor(() => expect(frame).toBeTypeOf("function"));
+    expect(button.disabled).toBe(true);
+    expect(status).not.toHaveProperty("textContent", "100% · Готово!");
     picker.selectedIndex = 1;
     picker.dispatchEvent(new Event("change"));
     finishWall.shift()!();
@@ -243,6 +261,8 @@ test("one scene per visible page and no handlers after exit", async () => {
       Object.assign(new Event("pointermove"), { clientX: 10, clientY: 20 }),
     );
     frame!(performance.now());
+    expect(button.disabled).toBe(false);
+    expect(status).toHaveProperty("textContent", "100% · Готово!");
     expect(render).toHaveBeenCalledTimes(i * 3 + 1);
     const scene = render.mock.lastCall![0] as Scene;
     const visibleObjects = () => {
@@ -437,7 +457,7 @@ test("one scene per visible page and no handlers after exit", async () => {
     expect(disconnect).toHaveBeenCalledTimes(i + 1);
     expect(dispose).toHaveBeenCalledTimes(i + 1);
   }
-  vi.mocked(GLTFLoader.prototype.loadAsync).mockRejectedValueOnce(
+  vi.mocked(FileLoader.prototype.loadAsync).mockRejectedValueOnce(
     new Error("offline"),
   );
   show();
@@ -446,7 +466,12 @@ test("one scene per visible page and no handlers after exit", async () => {
   expect(status.hidden).toBe(true);
   unavailable = true;
   show();
-  await vi.waitFor(() => expect(status.hidden).toBe(false));
+  await vi.waitFor(() =>
+    expect(status).toHaveProperty(
+      "textContent",
+      expect.stringContaining("WebGL"),
+    ),
+  );
   expect(button.disabled).toBe(true);
 }, 150000);
 

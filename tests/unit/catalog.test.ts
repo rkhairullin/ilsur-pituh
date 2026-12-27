@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { games, renderCatalog, renderRating } from "../../server/catalog.js";
 
-test("renders five listed games in order with an escaped player name", () => {
+test("renders six listed games in order with an escaped player name", () => {
   const page = renderCatalog(`<Игрок> & \"Рок\" 'n'`, () => []);
 
   expect(page).toContain("<h1>Ильсур - пИтух</h1>");
@@ -22,8 +22,11 @@ test("renders five listed games in order with an escaped player name", () => {
   expect(page).toContain("<h2>Прайд-блоки</h2>");
   expect(page).toContain("Трубы делают каминг-аут, грибы выходят из шкафа");
   expect(page).not.toContain("pituhopoly");
-  expect(page.match(/>К игре<\/a>/g)).toHaveLength(5);
-  expect(page).toContain('<p class="library-count">05 <span>ИГР</span></p>');
+  expect(page.match(/>К игре<\/a>/g)).toHaveLength(6);
+  expect(page).toContain('href="/antistress/instructions"');
+  expect(page).toContain('src="/catalog/antistress-cover.webp"');
+  expect(page).not.toContain("/antistress/rating");
+  expect(page).toContain('<p class="library-count">06 <span>ИГР</span></p>');
   expect(page.indexOf("Ильсур ловит члены")).toBeLessThan(
     page.indexOf("Ильсур-Пакман-Членоед"),
   );

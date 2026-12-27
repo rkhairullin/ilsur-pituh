@@ -34,7 +34,7 @@ test("catalog opens the second game's instructions and then Packman", async ({
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openCatalog(page);
-  await expect(page.locator(".library-count")).toContainText("05");
+  await expect(page.locator(".library-count")).toContainText("06");
   await expect(
     page.getByRole("heading", { name: "Ильсур-Пакман-Членоед" }),
   ).toBeVisible();
@@ -151,6 +151,7 @@ for (const viewport of [
       await page.mouse.move(0, 0);
       await page.evaluate(async () => {
         await document.fonts.ready;
+        for (const image of document.images) image.loading = "eager";
         await Promise.all(
           Array.from(document.images, (image) => image.decode()),
         );

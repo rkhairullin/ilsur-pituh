@@ -77,6 +77,16 @@ export const games: GameCard[] = [
   quickGame,
 ];
 
+const antistress: GameCard = {
+  id: "antistress",
+  title: "Ильсур — Антистресс",
+  href: "/antistress/",
+  image: "/catalog/antistress-cover.webp",
+  imageAlt: "Ильсур в радужных перьях уворачивается от боксёрской перчатки",
+  description:
+    "Разнеси курятник, клонируй Ильсура и заполни шкалу абсурда. Один петух — это антистресс. Три — уже прайд-парад!",
+};
+
 function escapeHtml(value: string) {
   const entities: Record<string, string> = {
     "&": "&amp;",
@@ -189,19 +199,21 @@ export function renderCatalog(
   top: (game: string) => RecordEntry[],
 ) {
   const listedGames = games.filter((game) => game.id !== quickGame.id);
+  listedGames.push(antistress);
   const cards = listedGames
     .map((game) => {
       const title = game.catalogTitle ?? game.title;
+      const cover = `<img src="${game.image}" alt="${game.imageAlt}" width="1200" height="675"${game === antistress ? ' loading="lazy" decoding="async"' : ""}>`;
       const launchHref = `${game.href}instructions`;
       return `<article class="game-card">
   <a class="game-card__preview" href="${launchHref}" aria-label="Открыть игру ${title}">
-    <img src="${game.image}" alt="${game.imageAlt}" width="1200" height="675">
+    ${game === antistress ? `<picture><source media="(max-width: 960px)" srcset="/catalog/antistress-mobile.webp">${cover}</picture>` : cover}
     <span class="game-card__play-indicator" aria-hidden="true">▶</span>
   </a>
   <div class="game-card__body">
     <h2>${title}</h2>
     <p class="game-card__description">${game.description}</p>
-    <div class="game-card__rating"><h3>Топ-5</h3>${renderRecords(top(game.id), false, game.id)}<a href="${game.href}rating">Полный рейтинг</a></div>
+    ${game === antistress ? '<div class="game-card__rating">Свободная игра · 11 локаций</div>' : `<div class="game-card__rating"><h3>Топ-5</h3>${renderRecords(top(game.id), false, game.id)}<a href="${game.href}rating">Полный рейтинг</a></div>`}
     <a class="catalog-button" href="${launchHref}">К игре</a>
   </div>
  </article>`;

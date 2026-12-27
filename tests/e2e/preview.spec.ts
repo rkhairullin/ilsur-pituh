@@ -17,9 +17,7 @@ test("private preview opens after login and stays out of catalog", async ({
   ).toBeEnabled();
   await page.getByRole("link").click();
   await expect(page).toHaveURL("/");
-  await expect(
-    page.locator('a[href*="preview/game"],a[href*="antistress"]'),
-  ).toHaveCount(0);
+  await expect(page.locator('a[href*="preview/game"]')).toHaveCount(0);
   await page.goto("/preview/#" + key);
   await page.locator("summary").click();
   await expect(

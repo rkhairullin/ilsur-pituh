@@ -14,7 +14,7 @@ test("serves health, page and stylesheet; rejects missing routes", async () => {
     secureCookie: false,
   });
   apps.push(app);
-  expect((await app.inject("/antistress/")).statusCode).toBe(404);
+  expect((await app.inject("/antistress/")).statusCode).toBe(302);
   const health = await app.inject("/api/health");
   expect(health.statusCode).toBe(200);
   expect(health.json()).toEqual({ status: "ok" });
@@ -42,25 +42,28 @@ test("serves health, page and stylesheet; rejects missing routes", async () => {
 
 test.each([
   ["development", 302],
-  ["production", 404],
-] as const)(
-  "antistress with development flag in %s",
-  async (mode, expected) => {
-    vi.stubEnv("ANTISTRESS_DEV", "1");
-    vi.stubEnv("NODE_ENV", mode);
-    vi.resetModules();
-    try {
-      const { createApp } = await import("../../server/app.js");
-      const app = createApp({
-        password: "test-pass",
-        databasePath: ":memory:",
-        secureCookie: false,
-      });
-      apps.push(app);
-      expect((await app.inject("/antistress/")).statusCode).toBe(expected);
-    } finally {
-      vi.unstubAllEnvs();
-      vi.resetModules();
+  ["production", 302],
+] as const)("antistress requires login in %s", async (mode, expected) => {
+  vi.stubEnv("ANTISTRESS_DEV", undefined);
+  vi.stubEnv("NODE_ENV", mode);
+  vi.resetModules();
+  try {
+    const { createApp } = await import("../../server/app.js");
+    const app = createApp({
+      password: "test-pass",
+      databasePath: ":memory:",
+      secureCookie: false,
+    });
+    apps.push(app);
+    for (const path of ["/antistress/", "/antistress/instructions"]) {
+      const res = await app.inject(path);
+      expect(res.statusCode).toBe(expected);
+      expect(res.headers.location).toBe(
+        "/login?returnTo=" + encodeURIComponent(path),
+      );
     }
-  },
-);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});
