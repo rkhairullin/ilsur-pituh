@@ -1,3 +1,4 @@
+import { registerAntistress } from "./antistress.js";
 import { previewPath, registerPreview } from "./preview.js";
 import { registerRooms } from "./pituhopoly/api.js";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -6,7 +7,13 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { classicGame, games, renderCatalog, renderRating } from "./catalog.js";
+import {
+  classicGame,
+  games,
+  renderAntistressRating,
+  renderCatalog,
+  renderRating,
+} from "./catalog.js";
 import { createLeaderboard } from "./leaderboard.js";
 
 type Player = { id: number; nickname: string };
@@ -48,7 +55,8 @@ const platformerInstructionsPath = `${platformerPath}instructions`;
 const platformerBossPreviewPath = `${platformerPath}boss-preview`;
 
 function safeReturnTo(value: unknown) {
-  return value === previewPath ||
+  return value === "/antistress/rating" ||
+    value === previewPath ||
     value === gamePath ||
     value === instructionsPath ||
     (typeof value === "string" &&
@@ -190,9 +198,24 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
     }
   });
 
+  const antistressRanking = registerAntistress(app, database);
+  app.get("/antistress/rating", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const player = findSession.get(sessionHash(request), Date.now()) as
+      Player | undefined;
+    if (!player)
+      return reply.redirect("/login?returnTo=%2Fantistress%2Frating");
+    const { top, personal } = antistressRanking(20, player.id);
+    return reply
+      .type("text/html; charset=utf-8")
+      .send(renderAntistressRating(top, personal));
+  });
   registerRooms(app, database);
-  registerPreview(app, (request) =>
-    Boolean(findSession.get(sessionHash(request), Date.now())),
+  registerPreview(
+    app,
+    (request) =>
+      (findSession.get(sessionHash(request), Date.now()) as Player | undefined)
+        ?.id,
   );
   async function catalog(request: FastifyRequest, reply: FastifyReply) {
     const player = findSession.get(sessionHash(request), Date.now()) as
@@ -201,7 +224,11 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
     return reply
       .type("text/html; charset=utf-8")
       .send(
-        renderCatalog(player.nickname, (id) => leaderboard.ranking(id, 5).top),
+        renderCatalog(
+          player.nickname,
+          (id) => leaderboard.ranking(id, 5).top,
+          antistressRanking(5).top,
+        ),
       );
   }
 

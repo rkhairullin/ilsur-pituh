@@ -25,7 +25,7 @@ test("renders six listed games in order with an escaped player name", () => {
   expect(page.match(/>К игре<\/a>/g)).toHaveLength(6);
   expect(page).toContain('href="/antistress/instructions"');
   expect(page).toContain('src="/catalog/antistress-cover.webp"');
-  expect(page).not.toContain("/antistress/rating");
+  expect(page).toContain("/antistress/rating");
   expect(page).toContain('<p class="library-count">06 <span>ИГР</span></p>');
   expect(page.indexOf("Ильсур ловит члены")).toBeLessThan(
     page.indexOf("Ильсур-Пакман-Членоед"),

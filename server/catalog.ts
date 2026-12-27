@@ -1,3 +1,4 @@
+import type { AntistressRecord } from "./antistress.js";
 import { durakMinimum, type RecordEntry } from "./leaderboard.js";
 
 type GameCard = {
@@ -113,6 +114,39 @@ function durakSummary(record: RecordEntry) {
   return `${rate}% побед (${record.wins} из ${record.games}) · Рекорд: ${record.score} очк.`;
 }
 
+function antistressSummary(row: AntistressRecord) {
+  return `Ударов: ${row.hits} · Очков: ${row.points} · Комбо: ×${row.combo} · Полных шкал: ${row.meters} · Достижений: ${row.achievements}`;
+}
+
+export function renderAntistressRating(
+  top: AntistressRecord[],
+  personal: AntistressRecord | undefined,
+) {
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+ <title>Рейтинг · Ильсур — Антистресс</title><link rel="stylesheet" href="/catalog/catalog.css"></head>
+ <body><main class="catalog rating-page antistress-rating">
+ <nav><a class="catalog-button" href="/">Каталог игр</a><a class="catalog-button" href="/antistress/instructions">Играть</a></nav>
+ <h1>Ильсур — Антистресс</h1>
+ <section><h2>Твоё место</h2><p>${personal ? `Место: ${personal.place} · ${antistressSummary(personal)}` : "У тебя пока нет результата"}</p></section>
+ <section><h2>Топ-20 за всё время</h2>
+ <p>Считаем успешные удары за все посещения. При равенстве сравниваем очки, затем лучшее комбо. Первый удар в серии даёт 1 очко, второй — 2, третий — 3 и так далее.</p>
+ ${renderAntistressRows(top, true)}</section></main></body></html>`;
+}
+
+function renderAntistressRows(records: AntistressRecord[], full = false) {
+  if (!records.length) return "<p>Пока нет результатов</p>";
+  return `<ol>${records
+    .map((row) => {
+      const name = escapeHtml(row.nickname);
+      const medal = ["🥇 ", "🥈 ", "🥉 "][row.place - 1] ?? "";
+      return full
+        ? `<li><strong>${medal}${name}</strong><span>${antistressSummary(row)}</span></li>`
+        : `<li>${name} · Ударов: ${row.hits} · Очков: ${row.points}</li>`;
+    })
+    .join("")}</ol>`;
+}
+
 function renderRecords(records: RecordEntry[], withDate = false, gameId = "") {
   if (!records.length) return "<p>Пока нет результатов</p>";
   return `<ol>${records.map((record) => `<li>${withDate ? (["🥇 ", "🥈 ", "🥉 "][record.place - 1] ?? "") : ""}${escapeHtml(record.nickname)}${gameId === "durak" ? ` · ${durakSummary(record)}` : gameId === "ilsur-pacman" ? ` · ${countLabel(gameId)}: ${record.caught} · Круг: ${record.circle} · Раунд: ${record.round}` : gameId === "ilsur-platformer" ? ` · Очков: ${record.score} · Время: ${formatElapsed(record.elapsedMs)}${encoreProgress(record.encoreLevel)}` : ` · Очков: ${record.score} · ${countLabel(gameId)}: ${record.caught}`}${withDate ? ` · Дата: ${new Date(record.finishedAt).toISOString().slice(0, 10)}` : ""}</li>`).join("")}</ol>`;
@@ -197,6 +231,7 @@ ${totalsContent}
 export function renderCatalog(
   nickname: string,
   top: (game: string) => RecordEntry[],
+  antistressTop: AntistressRecord[] = [],
 ) {
   const listedGames = games.filter((game) => game.id !== quickGame.id);
   listedGames.push(antistress);
@@ -213,7 +248,7 @@ export function renderCatalog(
   <div class="game-card__body">
     <h2>${title}</h2>
     <p class="game-card__description">${game.description}</p>
-    ${game === antistress ? '<div class="game-card__rating">Свободная игра · 11 локаций</div>' : `<div class="game-card__rating"><h3>Топ-5</h3>${renderRecords(top(game.id), false, game.id)}<a href="${game.href}rating">Полный рейтинг</a></div>`}
+    <div class="game-card__rating"><h3>Топ-5</h3>${game === antistress ? renderAntistressRows(antistressTop) : renderRecords(top(game.id), false, game.id)}<a href="${game.href}rating">Полный рейтинг</a></div>
     <a class="catalog-button" href="${launchHref}">К игре</a>
   </div>
  </article>`;

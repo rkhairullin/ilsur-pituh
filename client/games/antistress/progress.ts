@@ -42,9 +42,16 @@ export class Progress {
   wearing = "";
   free = false;
   temporary = false;
-  constructor() {
+  #key = key;
+  constructor(player?: number) {
     try {
-      const data = JSON.parse(localStorage.getItem(key) ?? "{}") ?? {};
+      // Keep the legacy save for its first player, isolate other logins on the same device.
+      if (player) {
+        const owner = localStorage.getItem(key + ".owner");
+        if (!owner) localStorage.setItem(key + ".owner", String(player));
+        else if (owner !== String(player)) this.#key = key + "." + player;
+      }
+      const data = JSON.parse(localStorage.getItem(this.#key) ?? "{}") ?? {};
       const has = (field: string, id: string) =>
         Array.isArray(data[field]) && data[field].includes(id);
       if (Number.isSafeInteger(data.coins) && data.coins > 0)
@@ -65,7 +72,7 @@ export class Progress {
   save() {
     try {
       localStorage.setItem(
-        key,
+        this.#key,
         JSON.stringify(this, (k, v) =>
           k === "temporary" ? undefined : v instanceof Set ? [...v] : v,
         ),

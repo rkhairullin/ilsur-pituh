@@ -69,11 +69,12 @@ export function gestures(
   reward: (id: string) => void = () => {},
   react: (id: string, spot?: Spot) => void = () => {},
   cue: (id: string) => void = () => {},
+  onFull?: () => void,
 ) {
   let crushedAt = -Infinity,
     wideStart = -Infinity,
     wideEnd = -Infinity;
-  let meter = new Absurdity();
+  let meter = new Absurdity(onFull);
   function register(id: string, now: number) {
     if (!meter.hit(id, now)) return;
     frozenUntil = 0;
@@ -652,7 +653,7 @@ export function gestures(
       return meter;
     },
     reset() {
-      meter = new Absurdity();
+      meter = new Absurdity(onFull);
       this.select();
       charges.length =
         blasts.length =

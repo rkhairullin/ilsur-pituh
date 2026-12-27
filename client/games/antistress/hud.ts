@@ -9,10 +9,11 @@ export function hud(
   panel: HTMLElement,
   buttons: HTMLButtonElement[],
   select: (item?: Item) => void,
+  player?: number,
 ) {
   const bar = document.createElement("div");
   const score = document.createElement("span");
-  const progress = new Progress();
+  const progress = new Progress(player);
   const { stars } = progress;
   let combo = 0,
     last = -Infinity,
@@ -244,6 +245,9 @@ export function hud(
     choose(item?: Item) {
       current = item;
       refresh(true);
+    },
+    get combo() {
+      return combo;
     },
     get angle() {
       return (angle * Math.PI) / 180;
