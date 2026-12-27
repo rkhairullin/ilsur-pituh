@@ -74,14 +74,21 @@ test("all ten new rooms animate, restore geometry and isolate coop damage", asyn
     };
     const initial = state();
     coop.activate();
-    coop.tick(0.61);
+    const standing = { x: 0, height: 0 };
+    expect(coop.tick(0.61, standing), String(i)).toBeDefined();
+    expect(coop.tick(0, standing)).toBeUndefined();
     const changed = state();
     expect(changed).not.toEqual(initial);
+    expect(coop.tick(0.38, standing)).toBeUndefined();
     coop.activate();
-    coop.tick(0.61);
+    expect(coop.tick(0.61, standing)).toBeDefined();
     expect(state()).toEqual(changed);
+    coop.activate();
+    expect(coop.tick(2, { x: 0, height: 6 })).toBeUndefined();
+    expect(state()).toEqual(initial);
+    coop.activate();
     coop.reset();
-    coop.tick(1);
+    expect(coop.tick(1, standing)).toBeUndefined();
     expect(state()).toEqual(initial);
   }
   coop.select(0);

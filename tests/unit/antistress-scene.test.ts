@@ -1455,3 +1455,17 @@ test("Icebreaker releases a frozen hero and launches him on the second hit", asy
   expect(controls.meter.label(now)).toBe("Ледокол! Абсурд · 30%");
   expect(motion.height).toBeGreaterThan(0.25);
 });
+
+test("mill lifts before throwing and reset cancels the pending throw", async () => {
+  const { controls } = await setupGesture();
+  controls.knock(-10, { vy: 6, mill: true });
+  const lift = controls.update(0.05, 50);
+  expect(lift.height).toBeGreaterThan(0);
+  expect(lift.x).toBe(0);
+  for (const t of [100, 150, 200]) controls.update(0.05, t);
+  expect(controls.update(0.05, 250).x).toBeLessThan(-0.5);
+  controls.knock(-10, { vy: 6, mill: true });
+  controls.reset();
+  for (const t of [300, 350, 400, 450])
+    expect(controls.update(0.05, t).x).toBe(0);
+});

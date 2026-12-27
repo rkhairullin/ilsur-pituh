@@ -85,6 +85,7 @@ export function gestures(
   }
   const ray = new Raycaster();
   const offset = new Vector3();
+  let millThrow: { after: number; speed: number } | undefined;
   let x = 0,
     y = 0,
     vx = 0,
@@ -332,6 +333,7 @@ export function gestures(
     pull = false;
   }
   function releaseCrush() {
+    millThrow = undefined;
     crushedAt = -Infinity;
     if (pose === "closet") poseEnd = 0;
   }
@@ -606,17 +608,23 @@ export function gestures(
     get stunned() {
       return stun > 0;
     },
-    knock(speed: number) {
+    knock(
+      speed: number,
+      hit?: { vy: number; reaction?: string; head?: boolean; mill?: boolean },
+    ) {
       releaseCrush();
 
-      vx = speed;
-      vy = 4;
+      if (hit?.mill) millThrow = { after: 0.18, speed };
+      vx = hit?.mill ? 0 : speed;
+      vy = hit?.vy ?? 4;
       tilt = -Math.sign(speed) * 1.4;
       rest = 0;
       reward("impact");
       cue("hand");
       register("impact", clock());
-      react("impact");
+      if (hit?.head)
+        react("impact", { part: "Head", point: new Vector3(0.24, 0.21, 0.45) });
+      else react(hit?.reaction ?? "impact");
       state("impact");
     },
     get grabbingObject() {
@@ -653,6 +661,7 @@ export function gestures(
       return meter;
     },
     reset() {
+      millThrow = undefined;
       meter = new Absurdity(onFull);
       this.select();
       charges.length =
@@ -857,6 +866,10 @@ export function gestures(
           state("grab");
         }
       } else {
+        if (millThrow && (millThrow.after -= dt) <= 0) {
+          vx = millThrow.speed;
+          millThrow = undefined;
+        }
         x += vx * dt;
         vy -= meter.gravity * dt;
         y += vy * dt;

@@ -418,7 +418,8 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     if (pouring) active.push("pee");
     ui.sync(active);
     key.intensity = controls.dancing ? 0.45 : 3;
-    coop.tick(delta);
+    const roomHit = coop.tick(delta, motion);
+    if (roomHit) controls.knock(roomHit.vx, roomHit);
     coop.update(motion);
     canvas.dataset.broken = String(coop.broken);
     previous = now;

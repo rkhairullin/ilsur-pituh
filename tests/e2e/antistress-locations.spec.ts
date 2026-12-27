@@ -29,6 +29,11 @@ for (const first of [1, 4, 7, 10]) {
       await expect(action).toBeInViewport();
 
       await action.tap();
+      await expect(page.locator("canvas")).toHaveAttribute(
+        "data-motion",
+        "impact",
+        { timeout: 10000 },
+      );
       await menu.tap();
       await expect(picker).toHaveJSProperty("selectedIndex", i);
       await page.locator("nav > button").tap();
