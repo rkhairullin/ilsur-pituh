@@ -241,7 +241,7 @@ export function renderCatalog(
       const cover = `<img src="${game.image}" alt="${game.imageAlt}" width="1200" height="675"${game === antistress ? ' loading="lazy" decoding="async"' : ""}>`;
       const launchHref = `${game.href}instructions`;
       return `<article class="game-card">
-  <a class="game-card__preview" href="${launchHref}" aria-label="Открыть игру ${title}">
+  <a class="game-card__preview" href="${launchHref}" aria-label="Открыть игру ${title}" style="--cover: url('${game.image}')">
     ${game === antistress ? `<picture><source media="(max-width: 960px)" srcset="/catalog/antistress-mobile.webp">${cover}</picture>` : cover}
     <span class="game-card__play-indicator" aria-hidden="true">▶</span>
   </a>
