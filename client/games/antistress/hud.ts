@@ -1,3 +1,5 @@
+import { MachineAudio } from "./machine-audio.js";
+import type { MachineRun } from "./gestures.js";
 import { RoosterVoice } from "./voice.js";
 import { Progress } from "./progress.js";
 import { groups, type Category } from "./arsenal.js";
@@ -49,6 +51,7 @@ export function hud(
     pressed(speed, (slow = !slow)),
   );
   let master: GainNode | undefined, audio: AudioContext | undefined;
+  let machines: MachineAudio | undefined;
   const voice = new RoosterVoice();
   let enabled = !!window.AudioContext;
   const loops = new Map<string, () => void>();
@@ -67,16 +70,21 @@ export function hud(
       master = audio.createGain();
       master.connect(audio.destination);
       void voice.load(audio, signal);
+      if (!machines) {
+        machines = new MachineAudio(audio);
+        void machines.load(signal);
+      }
     }
     if (audio.state !== "running") void audio.resume().catch(() => {});
   }
-  function sync(ids: string[]) {
+  function sync(ids: string[], run?: MachineRun, now = 0) {
     for (const [id, stop] of loops)
       if (!ids.includes(id)) {
         stop();
         loops.delete(id);
       }
     if (!master || !audio) return;
+    machines!.sync(run, now, master, slow ? 0.5 : 1);
     for (const id of ids)
       if (!loops.has(id)) loops.set(id, sustain(audio, id, master));
   }
@@ -100,7 +108,10 @@ export function hud(
     panel.hidden = false;
   });
   function cue(id: string) {
-    if (audio && master) play(audio, id, master);
+    if (!audio || !master) return;
+    if (id === "splash" || id === "glass")
+      machines!.impact(id, master, slow ? 0.5 : 1);
+    else play(audio, id, master);
   }
   let current: Item | undefined,
     filtered = false;

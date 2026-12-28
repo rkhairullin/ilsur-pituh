@@ -420,7 +420,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     );
     const active = controls.activeSounds(gameTime);
     if (pouring) active.push("pee");
-    ui.sync(active);
+    ui.sync(active, controls.machine, gameTime);
     key.intensity = controls.dancing ? 0.45 : 3;
     const roomHit = coop.tick(delta, motion);
     if (roomHit) controls.knock(roomHit.vx, roomHit);

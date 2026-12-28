@@ -102,7 +102,7 @@ export function effects(
       g.scale.set(2 - t, d.length(), 2 - t);
     });
   }
-  function launch({ tool, target, hero, at, dir }: Shot) {
+  function launch({ tool, target, hero, at, dir, bathX }: Shot) {
     const id = tool.id,
       start = at - flight(id);
     const end = target.clone();
@@ -256,7 +256,11 @@ export function effects(
         g.position.z = end.z + 0.45 + t * 0.42;
         g.rotation.z = dir * ((1 - k) * 1.7 - 0.7 - t * 0.56);
         g.rotation.y = (1 - k) * 0.66;
-        g.scale.setScalar(1.12 * (1 - Math.max(0, t - 0.68) * 3));
+        if (bathX !== undefined) {
+          const retreat = T.MathUtils.smoothstep(t, 0.22, 0.78);
+          g.position.x -= dir * (0.38 + retreat * 1.46);
+          g.scale.setScalar(0.68 * (1 - retreat));
+        } else g.scale.setScalar(1.12 * (1 - Math.max(0, t - 0.68) * 3));
       });
       return;
     }
@@ -277,7 +281,23 @@ export function effects(
   }
   let heroX = 0,
     heroY = 0;
-  function impact({ tool, target, hero, dir }: Shot, now: number) {
+  function impact({ tool, target, hero, dir, bathX }: Shot, now: number) {
+    if (bathX !== undefined) {
+      const surface = new T.Vector3(bathX, 1.65, 0.35);
+      for (let i = 0; i < 14; i++) {
+        const side = i % 3 ? dir : -dir;
+        const reach = side * (1.55 + (i % 5) * 0.35);
+        const depth = Math.sin(i * 2.4) * 1.9;
+        animate("mud", surface, now, 560 + (i % 4) * 80, (drop, t) => {
+          drop.position.set(
+            bathX + side * (0.52 + (i % 5) * 0.13) + reach * t,
+            1.65 * (1 - t) + 4 * t * (1 - t) * (1 + (i % 5) * 0.33),
+            0.35 + depth * t,
+          );
+          drop.scale.setScalar((0.52 + (i % 3) * 0.24) * (1 - t * t));
+        });
+      }
+    }
     const id = tool.id;
     const p = target.clone();
     p.z += 0.55;
