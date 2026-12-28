@@ -4,6 +4,7 @@ import { Absurdity } from "./absurdity.js";
 import { attacks } from "./arsenal.js";
 import { palm, items, type Item } from "./items.js";
 import {
+  Box3,
   MathUtils,
   Plane,
   Raycaster,
@@ -24,6 +25,7 @@ const origin = new Vector3(-0.45, 0, 0);
 export type Charge = { point: Vector3; deadline: number; velocity?: Vector3 };
 export type Spot = { part: string; point: Vector3 };
 export type Shot = {
+  glass?: boolean;
   spot?: Spot;
   tool: Item;
   target: Vector3;
@@ -162,6 +164,33 @@ export function gestures(
       ),
     };
   }
+  const bathBox = new Box3(),
+    bathCenter = new Vector3(),
+    bathSize = new Vector3(3.25, 1.84, 1.8);
+  let dirty = false,
+    brokenBathX: number | undefined;
+  function holdMachinePose() {
+    hero.position.copy(origin).addScaledVector(right, x);
+    hero.rotation.set(0, 0.09, 0);
+    return { x, height: 0, right, angle: 0 };
+  }
+  function bathBounds() {
+    bathCenter.copy(origin).addScaledVector(right, x);
+    bathCenter.y = 0.92;
+    bathCenter.z += 0.29;
+    return bathBox.setFromCenterAndSize(bathCenter, bathSize);
+  }
+  function breakBath(id: string, now: number) {
+    machine = undefined;
+    brokenBathX = x;
+    dirty = true;
+    stop();
+    reward(id);
+    register(id, now);
+    y = vx = vy = tilt = angle = rest = kick = bounce = until = 0;
+    spring = undefined;
+    state("idle");
+  }
   function impact(shot: Shot, now: number) {
     hits.push(shot);
     if (flight(shot.tool.id)) cue(shot.tool.id);
@@ -171,6 +200,34 @@ export function gestures(
     const id = tool.id;
     const a = attacks.get(id),
       action = a?.action;
+    if (machine?.id === "mudBath") {
+      const explosive = tool.category === "bombs" || action === "blast";
+      const heavy =
+        tool.category === "guns" ||
+        tool.category === "cars" ||
+        drops.has(id) ||
+        ["bat", "pan", "hammer", "club", "shovel", "axe", "chainsaw"].includes(
+          id,
+        );
+      const world = origin
+        .clone()
+        .addScaledVector(right, target.x)
+        .addScaledVector(axis, target.z);
+      world.y = target.y;
+      const distance = bathBounds().distanceToPoint(world);
+      if (
+        (explosive && (shot.glass || distance <= 1.35)) ||
+        (heavy &&
+          (shot.glass ||
+            shot.hero ||
+            distance < 0.05 ||
+            ((drops.has(id) || action === "drive") &&
+              Math.abs(target.x - x) < 1.65)))
+      )
+        breakBath(id, now);
+      shot.hero = false;
+      return;
+    }
     if (
       a &&
       (a.category === "bombs" ||
@@ -266,11 +323,36 @@ export function gestures(
     state(tool.id);
     register(id, now);
   }
+  let machine: { id: string; start: number; end: number } | undefined;
   function fire(now: number) {
     const tool = selected!;
     const id = tool.id;
     next = now + tool.interval;
-    if (id === "grenade") {
+    if (
+      [
+        "mudBath",
+        "acidBath",
+        "mixer",
+        "press",
+        "grinder",
+        "washer",
+        "cryo",
+      ].includes(id)
+    ) {
+      next = Infinity;
+      if (!onHero) return;
+      if (id === "washer") dirty = false;
+      machine = { id, start: now, end: now + tool.interval };
+      releaseCrush();
+      frozenUntil = poseEnd = dance = charm = stun = wind = 0;
+      storm = undefined;
+      y = vx = vy = angle = tilt = rest = kick = 0;
+      reward(id);
+      react(id, spot());
+      register(id, now);
+      cue(id);
+      state(id);
+    } else if (id === "grenade") {
       if (charges.length >= 6) return;
       charges.push({ point: placement.clone(), deadline: now + 1500 });
     } else if (id === "spring") {
@@ -289,7 +371,10 @@ export function gestures(
       if (onHero) target.copy(hero.localToWorld(contact.clone()).sub(origin));
       if (onHero) target.set(target.dot(right), target.y, target.dot(axis));
       if (id === "gravity" && !onHero) next = Infinity;
+      const glass =
+        machine?.id === "mudBath" && ray.ray.intersectsBox(bathBounds());
       const shot = {
+        glass,
         tool,
         spot: onHero ? spot() : undefined,
         target,
@@ -338,6 +423,16 @@ export function gestures(
     if (pose === "closet") poseEnd = 0;
   }
   function down(e: PointerEvent) {
+    if (
+      machine &&
+      (machine.id !== "mudBath" ||
+        !selected ||
+        (!["guns", "bombs", "melee", "cars"].includes(
+          selected.category ?? "",
+        ) &&
+          !drops.has(selected.id)))
+    )
+      return;
     if (press || heldId !== undefined || e.button !== 0) return;
     hero.updateMatrixWorld(true);
     hero.computeBoundingSphere();
@@ -347,7 +442,7 @@ export function gestures(
     drag = 0;
     const hit = ray.intersectObject(hero, false)[0];
     if (selected?.id === "grenade") {
-      if (hit)
+      if (hit || (machine && ray.ray.intersectsBox(bathBounds())))
         placement
           .copy(origin)
           .addScaledVector(right, x)
@@ -557,7 +652,12 @@ export function gestures(
     capture: true,
   });
   window.addEventListener("blur", cancel, options);
-  window.addEventListener("resize", cancel, options);
+  window.addEventListener("resize", cancel);
+  signal.addEventListener(
+    "abort",
+    () => window.removeEventListener("resize", cancel),
+    { once: true },
+  );
   return {
     charges,
     blasts,
@@ -612,6 +712,7 @@ export function gestures(
       speed: number,
       hit?: { vy: number; reaction?: string; head?: boolean; mill?: boolean },
     ) {
+      if (machine) return;
       releaseCrush();
 
       if (hit?.mill) millThrow = { after: 0.18, speed };
@@ -652,6 +753,7 @@ export function gestures(
     select(tool?: Item) {
       cancel(new Event("cancel"));
       lastTap = undefined;
+
       selected = tool;
       until = count = 0;
       canvas.dataset.uses = "0";
@@ -660,7 +762,21 @@ export function gestures(
     get meter() {
       return meter;
     },
+    get dirty() {
+      return dirty;
+    },
+    takeBrokenBath() {
+      const at = brokenBathX;
+      brokenBathX = undefined;
+      return at;
+    },
+    get machine() {
+      return machine;
+    },
     reset() {
+      dirty = false;
+      brokenBathX = undefined;
+      machine = undefined;
       millThrow = undefined;
       meter = new Absurdity(onFull);
       this.select();
@@ -683,7 +799,7 @@ export function gestures(
       state("idle");
     },
     get frozen() {
-      return !!press || frozenUntil > 0;
+      return !!press || frozenUntil > 0 || machine?.id === "cryo";
     },
     framing(now: number) {
       return (
@@ -695,7 +811,16 @@ export function gestures(
       return !!(tilt || angle || y || press);
     },
     update(seconds: number, now: number, realTime = now) {
+      if (machine && machine.id !== "mudBath" && now >= machine.end) {
+        machine = undefined;
+        state("idle");
+      }
       meter.update(now);
+      if (machine && machine.id !== "mudBath") {
+        blasts.length = 0;
+        return holdMachinePose();
+      }
+
       const dt = Math.min(seconds, 0.05);
       if (heldId !== undefined && now >= next) fire(now);
       blasts.length = 0;
@@ -723,6 +848,11 @@ export function gestures(
         const { point } = charges.shift()!;
         cue("blast");
         blasts.push(point);
+        if (machine?.id === "mudBath") {
+          if (bathBounds().distanceToPoint(point) <= 1.35)
+            breakBath("blast", now);
+          continue;
+        }
         const local = point.clone().sub(origin);
         const dx = x - local.dot(right);
         const strength = 1 - Math.hypot(dx, local.dot(axis), y) / 4;
@@ -740,6 +870,7 @@ export function gestures(
         react("blast");
         state("blast");
       }
+      if (machine) return holdMachinePose();
       if (now >= dance) dance = 0;
       if (now >= stun) stun = 0;
       if (now >= charm) charm = 0;

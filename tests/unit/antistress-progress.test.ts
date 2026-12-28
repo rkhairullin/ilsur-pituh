@@ -77,7 +77,7 @@ test("whole wardrobe, toggling and free mode isolation", () => {
   expect(next.coins).toBe(balance);
   expect(next.unlocked("dice")).toBe(false);
   expect(new Progress().free).toBe(true);
-  expect(items.filter((i) => prices.has(i.id))).toHaveLength(6);
+  expect(items.filter((i) => prices.has(i.id))).toHaveLength(13);
 });
 test("saturation and unavailable storage", () => {
   const p = new Progress();
@@ -97,4 +97,22 @@ test("a null save starts fresh and can be replaced", () => {
   expect(p.temporary).toBe(false);
   p.hit(1, "hand");
   expect(new Progress().coins).toBe(1);
+});
+test.each([
+  ["acidBath", 300],
+  ["mudBath", 350],
+  ["mixer", 450],
+  ["press", 500],
+  ["washer", 400],
+  ["grinder", 600],
+  ["cryo", 550],
+] as const)("%s needs the full price and persists", (id, price) => {
+  const p = new Progress();
+  p.coins = price - 1;
+  p.use(id);
+  expect(p.unlocked(id)).toBe(false);
+  p.coins++;
+  p.use(id);
+  expect(p.coins).toBe(0);
+  expect(new Progress().unlocked(id)).toBe(true);
 });

@@ -1,3 +1,4 @@
+import { appliance } from "./appliances.js";
 import { decorate, profile } from "./studio/index.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { heavyModel, drops } from "./heavy.js";
@@ -170,6 +171,7 @@ export function models() {
       }
       return g;
     }
+    if (appliance(id, part)) return g;
     if (decorate(id, part)) return g;
     const attack = attacks.get(id);
     if (
@@ -181,6 +183,87 @@ export function models() {
       return g;
     }
     switch (id) {
+      case "mudBath":
+      case "acidBath":
+      case "mixer": {
+        const mix = id === "mixer",
+          w = mix ? 2.05 : 3.25,
+          h = mix ? 2.65 : 1.42;
+        const color = mix ? 0xd30830 : id === "mudBath" ? 0x713312 : 0x8cf61a;
+        const bottom = -1.08,
+          top = bottom + h;
+        part("soft", mix ? red : dark, 0, -1.29, 0, w + 0.2, 0.42, 1.9);
+        part("soft", dark, 0, -1.29, 0.96, 1.12, 0.27, 0.08);
+        for (let i = -1; i <= 1; i++)
+          orb(i === 1 ? green : gold, i * 0.31, -1.28, 1.02, 0.16);
+        part("soft", 0x96edff, 0, bottom + h / 2, 0, w, h, 1.76, true, 0.16);
+        part("soft", steel, 0, bottom, 0, w + 0.1, 0.105, 1.86);
+        for (const z of [-0.9, 0.9])
+          part("soft", steel, 0, top, z, w + 0.1, 0.1, 0.1);
+        for (const side of [-1, 1])
+          part("soft", steel, (side * w) / 2, top, 0, 0.1, 0.1, 1.8);
+        for (const side of [-1, 1]) {
+          part(
+            "box",
+            white,
+            side * (w / 2 - 0.08),
+            bottom + h / 2,
+            0.86,
+            0.035,
+            h,
+            0.04,
+            true,
+            0.6,
+          );
+          for (let i = 1; i < 6; i++)
+            part(
+              "box",
+              white,
+              side * (w / 2 - 0.23),
+              bottom + (i * h) / 6,
+              0.89,
+              i % 2 ? 0.14 : 0.24,
+              0.026,
+              0.03,
+              true,
+            );
+        }
+        if (mix) {
+          part("soft", dark, 0, top + 0.08, 0, w + 0.14, 0.18, 1.95);
+          part("tube", red, 0, top + 0.21, 0, 0.65, 0.18, 0.65);
+          for (const y of [0.83, -0.34])
+            part("soft", dark, 1.25, y, 0, 0.62, 0.15, 0.23);
+          part("soft", dark, 1.52, 0.25, 0, 0.17, 1.31, 0.23);
+          for (let i = 0; i < 2; i++)
+            part("soft", white, 0, bottom + 0.23, 0, 1.65, 0.09, 0.22).name =
+              "blade" + i;
+        } else {
+          for (let i = -4; i <= 4; i++)
+            part(
+              "box",
+              gold,
+              i * 0.33,
+              -0.51,
+              0.92,
+              0.16,
+              0.31,
+              0.04,
+            ).rotation.z = -0.45;
+        }
+        part(
+          "soft",
+          color,
+          0,
+          bottom + 0.45,
+          0,
+          w - 0.08,
+          0.9,
+          1.68,
+          true,
+          0.78,
+        ).name = "liquid";
+        break;
+      }
       case "gate":
         part("ring", purple, 0, 0, 0, 0.85, 1.45, 0.8, true);
         part("ring", blue, 0, 0, 0.03, 0.72, 1.34, 0.8, true);
