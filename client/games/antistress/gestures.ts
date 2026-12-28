@@ -24,8 +24,15 @@ const ground = new Plane(new Vector3(0, 1, 0), 0);
 const origin = new Vector3(-0.45, 0, 0);
 export type Charge = { point: Vector3; deadline: number; velocity?: Vector3 };
 export type Spot = { part: string; point: Vector3 };
+export type MachineRun = {
+  id: string;
+  start: number;
+  end: number;
+  flinch?: { at: number; dir: number };
+};
 export type Shot = {
   glass?: boolean;
+  bathX?: number;
   spot?: Spot;
   tool: Item;
   target: Vector3;
@@ -183,6 +190,7 @@ export function gestures(
   function breakBath(id: string, now: number) {
     machine = undefined;
     brokenBathX = x;
+    cue("glass");
     dirty = true;
     stop();
     reward(id);
@@ -225,6 +233,16 @@ export function gestures(
               Math.abs(target.x - x) < 1.65)))
       )
         breakBath(id, now);
+      else if (!heavy && !explosive && shot.hero) {
+        shot.bathX = x;
+        cue("splash");
+        machine.flinch = { at: now, dir };
+        reward(id);
+        react(id, shot.spot);
+        register(id, now);
+        state(id);
+        return;
+      }
       shot.hero = false;
       return;
     }
@@ -323,7 +341,7 @@ export function gestures(
     state(tool.id);
     register(id, now);
   }
-  let machine: { id: string; start: number; end: number } | undefined;
+  let machine: MachineRun | undefined;
   function fire(now: number) {
     const tool = selected!;
     const id = tool.id;
@@ -350,7 +368,6 @@ export function gestures(
       reward(id);
       react(id, spot());
       register(id, now);
-      cue(id);
       state(id);
     } else if (id === "grenade") {
       if (charges.length >= 6) return;
@@ -426,11 +443,20 @@ export function gestures(
     if (
       machine &&
       (machine.id !== "mudBath" ||
-        !selected ||
-        (!["guns", "bombs", "melee", "cars"].includes(
-          selected.category ?? "",
-        ) &&
-          !drops.has(selected.id)))
+        (selected &&
+          !["guns", "bombs", "melee", "cars", "hands"].includes(
+            selected.category ?? "",
+          ) &&
+          !drops.has(selected.id) &&
+          ![
+            "egg",
+            "pillow",
+            "tomato",
+            "cake",
+            "fish",
+            "duck",
+            "banana",
+          ].includes(selected.id)))
     )
       return;
     if (press || heldId !== undefined || e.button !== 0) return;
@@ -514,7 +540,7 @@ export function gestures(
       if (drag < 8) return;
       direction = dx < 0 ? -1 : 1;
       if (selected!.category === "hands" || selected!.category === "melee") {
-        if (onHero) {
+        if (onHero && !machine) {
           vx = direction * selected!.push;
           tilt = -direction * selected!.tilt;
         }
@@ -553,7 +579,7 @@ export function gestures(
     if (p.t - previous.t > 110) samples.push({ ...previous, t: p.t - 110 });
     samples.push(p);
     while (samples.length > 1 && samples[0]!.t < p.t - 110) samples.shift();
-    if (press.held) {
+    if (press.held && !machine) {
       x = clamp(press.initialX + (p.x - start.x) * scale, -2, 2);
       y = clamp(press.initialY + (start.y - p.y) * scale, 0, 2.6);
       state("grab");
@@ -597,6 +623,22 @@ export function gestures(
         : end.x < canvas.clientWidth / 2
           ? 1
           : -1;
+    if (machine?.id === "mudBath") {
+      const target = hero.localToWorld(contact.clone()).sub(origin);
+      target.set(target.dot(right), target.y, target.dot(axis));
+      const shot = {
+        tool: palm,
+        target,
+        hero: true,
+        dir,
+        at: clock(),
+        spot: spot(),
+      };
+      shots.push(shot);
+      cue("hand");
+      impact(shot, shot.at);
+      return;
+    }
     const double =
       lastTap &&
       end.t - lastTap.t < 320 &&

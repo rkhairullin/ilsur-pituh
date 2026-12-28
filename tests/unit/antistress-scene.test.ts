@@ -1550,3 +1550,36 @@ test.each(["pistol", "tnt", "grenade", "anvil", "bat", "tank"])(
     expect(controls.dirty).toBe(false);
   },
 );
+
+test.each(["hand", "fist", "slipper", "slap", "pillow", "egg"])(
+  "%s splashes only on contact and keeps the bird seated",
+  async (id) => {
+    const { controls, send } = await setupGesture();
+    const tap = (px: number, py: number) => {
+      send("pointerdown", 0, px, py);
+      send("pointerup", 30, px, py);
+    };
+    controls.select(items.find((t) => t.id === "mudBath"));
+    tap(350, 190);
+    const now = performance.now();
+    controls.update(0.03, now + 600);
+    controls.select(items.find((t) => t.id === id));
+    tap(510, 114);
+    controls.update(0.03, now + 900);
+    expect(controls.machine?.flinch).toBeUndefined();
+    tap(350, 190);
+    expect(controls.update(0.03, now + 1300)).toMatchObject({
+      x: 0,
+      height: 0,
+      angle: 0,
+    });
+    expect(controls.machine?.id).toBe("mudBath");
+    expect(controls.machine?.flinch).toBeDefined();
+    expect(
+      controls.hits.filter((h) => h.bathX !== undefined).map((h) => h.tool.id),
+    ).toEqual([id]);
+    expect(controls.takeBrokenBath()).toBeUndefined();
+    controls.reset();
+    expect(controls.machine).toBeUndefined();
+  },
+);

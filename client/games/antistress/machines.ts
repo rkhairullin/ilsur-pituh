@@ -1,5 +1,6 @@
 import { operate } from "./appliances.js";
 import * as T from "three";
+import type { MachineRun } from "./gestures.js";
 import type { models } from "./models.js";
 
 export function machines(
@@ -52,11 +53,7 @@ export function machines(
     hero.visible = true;
     hero.scale.setScalar(1);
   }
-  function update(
-    run: { id: string; start: number; end: number } | undefined,
-    now: number,
-    dirty: boolean,
-  ) {
+  function update(run: MachineRun | undefined, now: number, dirty: boolean) {
     if (!run) {
       if (vessel) clear();
       hero.material = dirty ? stained : material;
@@ -104,6 +101,13 @@ export function machines(
     hero.position.y = 0.48 * scale - loss * (mix ? 2.5 : 3.3);
     if (mud) {
       hero.position.y = scale * (-0.035 + 0.045 * Math.sin(t * 14));
+      if (run.flinch) {
+        const phase = T.MathUtils.clamp((now - run.flinch.at) / 460, 0, 1);
+        const recoil = Math.sin(phase * Math.PI * 2) * (1 - phase) ** 2;
+        hero.rotation.z = -run.flinch.dir * 0.29 * recoil;
+        hero.position.y -= 0.17 * Math.abs(recoil);
+        liquid.rotation.z = run.flinch.dir * 0.12 * recoil;
+      }
       for (const side of ["L", "R"])
         hero.skeleton.getBoneByName("Leg" + side)!.rotation.x = -1.15 * scale;
     }

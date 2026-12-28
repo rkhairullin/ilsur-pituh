@@ -2,16 +2,18 @@ import { test, expect } from "@playwright/test";
 import { items } from "../../client/games/antistress/items.js";
 import { groups } from "../../client/games/antistress/arsenal.js";
 test.use({ viewport: { width: 740, height: 360 }, hasTouch: true });
-for (const id of [
+for (const scenario of [
   "acidBath",
   "mixer",
   "mudBath",
+  "bathHits",
   "press",
   "washer",
   "cryo",
   "grinder",
 ])
-  test(id + " @visual", async ({ page }) => {
+  test(scenario + " @visual", async ({ page }) => {
+    const id = scenario === "bathHits" ? "mudBath" : scenario;
     await page.request.post("/login", {
       form: { nickname: "Проверка игры", password: "browser-test-password" },
     });
@@ -40,16 +42,47 @@ for (const id of [
       await pick("Следующая страница");
     await pick(tool.name);
     await page.touchscreen.tap(350, 190);
-    await page.evaluate(
-      async (delay) => {
-        (window as unknown as { sceneTime: number }).sceneTime += delay;
-        await new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    const advance = async (ms: number) =>
+      page.evaluate(async (delay) => {
+        const c = window as unknown as { sceneTime: number };
+        c.sceneTime += delay;
+        await new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done())),
         );
-      },
-      id === "cryo" ? 2380 : id === "grinder" ? 2820 : 1920,
-    );
+      }, ms);
+    await advance(id === "cryo" ? 2380 : id === "grinder" ? 2820 : 1920);
     const canvas = page.locator("canvas").first();
+    if (scenario === "bathHits") {
+      for (const [group, name] of [
+        ["Рукопашные", "Кулак"],
+        ["Ближний бой", "Тапок"],
+      ] as const) {
+        await pick("Каталог");
+        await pick(group);
+        await pick(name);
+        await advance(0);
+        await page.touchscreen.tap(312, 142);
+        if (name === "Тапок") await advance(260);
+        await advance(158);
+        await expect(canvas).toHaveAttribute("data-machine", "mudBath");
+        await expect(canvas).toHaveAttribute("data-effects", /mud/);
+        await expect(canvas).not.toHaveAttribute("data-effects", /shard/);
+        if (name === "Кулак")
+          await expect(page).toHaveScreenshot("bath-hit.png", {
+            timeout: 12000,
+          });
+        await advance(1000);
+        await expect(canvas).not.toHaveAttribute("data-effects", /mud/);
+      }
+      await pick("Каталог");
+      await pick("Огнестрельные");
+      await pick("Пистолет");
+      await page.touchscreen.tap(409, 226);
+      await advance(300);
+      await expect(canvas).toHaveAttribute("data-machine", "");
+      await expect(canvas).toHaveAttribute("data-effects", /shard/);
+      return;
+    }
     await expect(canvas).toHaveAttribute("data-machine", id);
     await expect(page).toHaveScreenshot(id + ".png", { timeout: 12000 });
     await page.evaluate(() => {
@@ -62,14 +95,6 @@ for (const id of [
       await pick("Пистолет");
       await expect(canvas).toHaveAttribute("data-machine", id);
       await page.touchscreen.tap(409, 226);
-      const advance = async (ms: number) =>
-        page.evaluate(async (delay) => {
-          const c = window as unknown as { sceneTime: number };
-          c.sceneTime += delay;
-          await new Promise<void>((done) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => done())),
-          );
-        }, ms);
       await advance(300);
       await expect(canvas).toHaveAttribute("data-machine", "");
       await advance(270);
