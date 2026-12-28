@@ -1583,3 +1583,41 @@ test.each(["hand", "fist", "slipper", "slap", "pillow", "egg"])(
     expect(controls.machine).toBeUndefined();
   },
 );
+
+import { bathRules, bathEffect } from "../../client/games/antistress/bath.js";
+test("every catalog tool and hand has exactly one bath rule", () => {
+  expect(
+    Object.values(bathRules)
+      .flatMap(([, ids]) => ids.split(" "))
+      .sort(),
+  ).toEqual(["hand", ...items.map((i) => i.id)].sort());
+});
+test("every tool works on the occupied bath", async () => {
+  const { controls, send } = await setupGesture();
+  const tap = (id: string) => {
+    controls.select(items.find((i) => i.id === id));
+    send("pointerdown", 0, 350, 190);
+    send("pointerup", 30, 350, 190);
+  };
+  for (const id of ["hand", ...items.map((i) => i.id)]) {
+    controls.reset();
+    controls.update(0.03, performance.now());
+    tap("mudBath");
+    controls.update(0.03, performance.now() + 600);
+    tap(id);
+    const kind = bathEffect(id);
+    controls.update(0.03, performance.now() + (id === "grenade" ? 1600 : 550));
+    const breaks = ["collapse", "break", "blast", "crush"].includes(kind);
+    expect(controls.takeBrokenBath(), id).toBe(breaks ? 0 : undefined);
+    if (kind === "replace" || kind === "crush")
+      expect(controls.machine?.id, id).toBe(id);
+    else if (breaks) expect(controls.machine, id).toBeUndefined();
+    else {
+      expect(controls.machine?.reaction?.kind, id).toBe(kind);
+      controls.update(0.03, performance.now() + 6000);
+      expect(controls.machine?.id, id).toBe("mudBath");
+      expect(controls.machine?.reaction, id).toBeUndefined();
+      expect(controls.frozen, id).toBe(false);
+    }
+  }
+}, 30000);

@@ -1,3 +1,4 @@
+import { bathHint } from "./bath.js";
 import { machines } from "./machines.js";
 import { trackRanking } from "./ranking.js";
 import { shop } from "./shop.js";
@@ -201,12 +202,15 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   } catch {
     // Keep the current session setting if storage is unavailable.
   }
+  let inBath = false;
   function updateHint(tool?: Item) {
     caption.hidden = !showHints.checked;
     if (caption.hidden) return;
-    caption.textContent = tool
-      ? tool.name + " · " + (tool.hint ?? hints[tool.id])
-      : "Рука · Удерживай для захвата";
+    caption.textContent = inBath
+      ? (tool?.name ?? "Рука") + " · " + bathHint(tool?.id ?? "hand")
+      : tool
+        ? tool.name + " · " + (tool.hint ?? hints[tool.id])
+        : "Рука · Удерживай для захвата";
     if (tool) preview(tool);
   }
   showHints.addEventListener(
@@ -371,6 +375,10 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
         response.injuries,
       );
     const motion = controls.update(delta, gameTime, now);
+    if (inBath !== (controls.machine?.id === "mudBath")) {
+      inBath = !inBath;
+      updateHint(selected);
+    }
     const meter = controls.meter;
     const label = meter.label(gameTime);
     if (label !== gauge.textContent) {
@@ -420,7 +428,13 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     );
     const active = controls.activeSounds(gameTime);
     if (pouring) active.push("pee");
-    ui.sync(active, controls.machine, gameTime);
+    ui.sync(
+      active,
+      inBath && (controls.icy || controls.timeStopped)
+        ? undefined
+        : controls.machine,
+      gameTime,
+    );
     key.intensity = controls.dancing ? 0.45 : 3;
     const roomHit = coop.tick(delta, motion);
     if (roomHit) controls.knock(roomHit.vx, roomHit);

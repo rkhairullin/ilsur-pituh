@@ -1,3 +1,4 @@
+import { bathEffect, type BathEffect } from "./bath.js";
 import { profile } from "./studio/index.js";
 import { crushes, drops } from "./heavy.js";
 import { Absurdity } from "./absurdity.js";
@@ -28,6 +29,7 @@ export type MachineRun = {
   id: string;
   start: number;
   end: number;
+  reaction?: { kind: BathEffect; id: string; at: number; end: number };
   flinch?: { at: number; dir: number };
 };
 export type Shot = {
@@ -187,17 +189,67 @@ export function gestures(
     bathCenter.z += 0.29;
     return bathBox.setFromCenterAndSize(bathCenter, bathSize);
   }
-  function breakBath(id: string, now: number) {
+  function clearBathEffects() {
+    spring = storm = undefined;
+    pose = "";
+    frozenUntil = poseEnd = dance = charm = stun = wind = bounce = 0;
+  }
+  function destroyBath() {
+    clearBathEffects();
     machine = undefined;
     brokenBathX = x;
     cue("glass");
     dirty = true;
     stop();
+    y = vx = vy = tilt = angle = rest = kick = until = 0;
+  }
+  function breakBath(id: string, now: number) {
+    destroyBath();
     reward(id);
     register(id, now);
-    y = vx = vy = tilt = angle = rest = kick = bounce = until = 0;
-    spring = undefined;
     state("idle");
+  }
+  function bathReaction(
+    run: MachineRun,
+    shot: Shot,
+    kind: BathEffect,
+    now: number,
+  ) {
+    const id = shot.tool.id;
+    clearBathEffects();
+    register(id, now);
+    reward(id);
+    react(id, shot.spot);
+    const end =
+      now + (kind === "dance" ? 4500 : kind === "splash" ? 650 : 2100);
+    pose = id;
+    poseEnd = end;
+    run.reaction = { kind, id, at: now, end };
+    run.flinch = undefined;
+    if (kind === "freeze" || kind === "pause" || kind === "bind")
+      frozenUntil = end;
+    else {
+      shot.bathX = x;
+      cue("splash");
+      run.flinch = { at: now, dir: shot.dir };
+    }
+    if (kind === "warp") x = x >= 0 ? -1.25 : 1.25;
+    if (kind === "dizzy") stun = end;
+    if (kind === "dance") {
+      dance = end;
+      danceSound = ["party", "mic"].includes(id) ? id : "disco";
+    }
+    if (kind === "hearts") {
+      charm = end;
+      loveSound = id === "dream" ? id : "love";
+    }
+    if (kind === "bob") spring = new Vector3(x, 0, 0);
+    if (id === "storm" || id === "vortex") {
+      storm = new Vector3(x, 0, 0);
+      wind = end;
+      windSound = id;
+    }
+    state(id);
   }
   function impact(shot: Shot, now: number) {
     hits.push(shot);
@@ -209,38 +261,31 @@ export function gestures(
     const a = attacks.get(id),
       action = a?.action;
     if (machine?.id === "mudBath") {
-      const explosive = tool.category === "bombs" || action === "blast";
-      const heavy =
-        tool.category === "guns" ||
-        tool.category === "cars" ||
-        drops.has(id) ||
-        ["bat", "pan", "hammer", "club", "shovel", "axe", "chainsaw"].includes(
-          id,
-        );
+      const kind = bathEffect(id);
       const world = origin
         .clone()
         .addScaledVector(right, target.x)
         .addScaledVector(axis, target.z);
       world.y = target.y;
       const distance = bathBounds().distanceToPoint(world);
+      const contact = shot.glass || shot.hero || distance < 0.05;
       if (
-        (explosive && (shot.glass || distance <= 1.35)) ||
-        (heavy &&
-          (shot.glass ||
-            shot.hero ||
-            distance < 0.05 ||
+        kind === "collapse" ||
+        (kind === "blast" && (contact || distance <= 1.35)) ||
+        (kind === "break" &&
+          (contact ||
             ((drops.has(id) || action === "drive") &&
               Math.abs(target.x - x) < 1.65)))
       )
         breakBath(id, now);
-      else if (!heavy && !explosive && shot.hero) {
-        shot.bathX = x;
-        cue("splash");
-        machine.flinch = { at: now, dir };
-        reward(id);
-        react(id, shot.spot);
-        register(id, now);
-        state(id);
+      else if (
+        kind !== "break" &&
+        kind !== "blast" &&
+        (contact || id === "disco")
+      ) {
+        // A hit on the tank also reaches its occupant through the liquid.
+        shot.hero = true;
+        bathReaction(machine, shot, kind, now);
         return;
       }
       shot.hero = false;
@@ -346,6 +391,24 @@ export function gestures(
     const tool = selected!;
     const id = tool.id;
     next = now + tool.interval;
+    const inBath = machine?.id === "mudBath";
+    const glass = inBath && ray.ray.intersectsBox(bathBounds());
+    if (inBath && ["spring", "storm", "disco", "mudBath"].includes(id)) {
+      next = Infinity;
+      impact(
+        {
+          tool,
+          glass,
+          target: aim.clone(),
+          hero: onHero,
+          dir: direction,
+          at: now,
+        },
+        now,
+      );
+      canvas.dataset.uses = String(++count);
+      return;
+    }
     if (
       [
         "mudBath",
@@ -358,7 +421,16 @@ export function gestures(
       ].includes(id)
     ) {
       next = Infinity;
-      if (!onHero) return;
+      if (!onHero && !glass) return;
+      if (inBath) {
+        if (bathEffect(id) === "crush") destroyBath();
+        else {
+          clearBathEffects();
+          dirty = true;
+          cue("splash");
+        }
+        pending.length = charges.length = 0;
+      }
       if (id === "washer") dirty = false;
       machine = { id, start: now, end: now + tool.interval };
       releaseCrush();
@@ -366,7 +438,7 @@ export function gestures(
       storm = undefined;
       y = vx = vy = angle = tilt = rest = kick = 0;
       reward(id);
-      react(id, spot());
+      react(id, onHero ? spot() : undefined);
       register(id, now);
       state(id);
     } else if (id === "grenade") {
@@ -388,8 +460,7 @@ export function gestures(
       if (onHero) target.copy(hero.localToWorld(contact.clone()).sub(origin));
       if (onHero) target.set(target.dot(right), target.y, target.dot(axis));
       if (id === "gravity" && !onHero) next = Infinity;
-      const glass =
-        machine?.id === "mudBath" && ray.ray.intersectsBox(bathBounds());
+
       const shot = {
         glass,
         tool,
@@ -440,25 +511,7 @@ export function gestures(
     if (pose === "closet") poseEnd = 0;
   }
   function down(e: PointerEvent) {
-    if (
-      machine &&
-      (machine.id !== "mudBath" ||
-        (selected &&
-          !["guns", "bombs", "melee", "cars", "hands"].includes(
-            selected.category ?? "",
-          ) &&
-          !drops.has(selected.id) &&
-          ![
-            "egg",
-            "pillow",
-            "tomato",
-            "cake",
-            "fish",
-            "duck",
-            "banana",
-          ].includes(selected.id)))
-    )
-      return;
+    if (machine && machine.id !== "mudBath") return;
     if (press || heldId !== undefined || e.button !== 0) return;
     hero.updateMatrixWorld(true);
     hero.computeBoundingSphere();
@@ -501,7 +554,7 @@ export function gestures(
       heldId = e.pointerId;
       canvas.setPointerCapture(heldId);
       direction = x > 0 ? -1 : 1;
-      pull = selected.id === "gravity" && onHero;
+      pull = !machine && selected.id === "gravity" && onHero;
       if (["love", "melon"].includes(selected.id)) next = Infinity;
       else fire(clock());
       return;
@@ -511,7 +564,7 @@ export function gestures(
     const index = hero.geometry.attributes.skinIndex!.getX(hit.face.a);
     part = hero.skeleton.bones[index]!.name.replace(/^Eye[LR]$/, "Head");
     releaseCrush();
-    frozenUntil = 0;
+    if (!machine) frozenUntil = 0;
 
     const start = sample(e);
     const depth = -hit.point.clone().applyMatrix4(camera.matrixWorldInverse).z;
@@ -780,7 +833,9 @@ export function gestures(
       return (
         frozenUntil > 0 &&
         pose !== "time" &&
-        (pose === "ice" || attacks.get(pose)?.action === "freeze")
+        (machine?.reaction?.kind === "freeze" ||
+          pose === "ice" ||
+          attacks.get(pose)?.action === "freeze")
       );
     },
     get compression() {
@@ -912,7 +967,14 @@ export function gestures(
         react("blast");
         state("blast");
       }
-      if (machine) return holdMachinePose();
+      if (machine) {
+        if (machine.reaction && now >= machine.reaction.end) {
+          machine.reaction = undefined;
+          clearBathEffects();
+          state("mudBath");
+        }
+        return holdMachinePose();
+      }
       if (now >= dance) dance = 0;
       if (now >= stun) stun = 0;
       if (now >= charm) charm = 0;
