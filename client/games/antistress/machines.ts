@@ -41,6 +41,17 @@ export function machines(
   particles.frustumCulled = false;
   const dot = new T.Object3D(),
     color = new T.Color();
+  const mudPaint = new T.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+  });
+  const stains: Record<string, number> = {
+    tomato: 0xbe2317,
+    lemon: 0xf7c411,
+    berries: 0x942682,
+    paintball: 0x24ad73,
+  };
   let vessel: T.Group | undefined;
   function clear() {
     stained.clippingPlanes = null;
@@ -65,9 +76,22 @@ export function machines(
       clear();
       vessel = library.get(run.id);
       root.add(vessel, particles);
+      if (mud) (vessel.getObjectByName("liquid") as T.Mesh).material = mudPaint;
       hero.material = mud ? stained : material;
       hero.material.clippingPlanes = [cut];
     }
+    const reaction = run.reaction,
+      kind = reaction?.kind;
+    const phase = reaction
+      ? T.MathUtils.clamp(
+          (now - reaction.at) / (reaction.end - reaction.at),
+          0,
+          1,
+        )
+      : 0;
+    const pulse = Math.sin(Math.PI * phase);
+    const wave = Math.sin(phase * Math.PI * 8) * pulse;
+    const still = kind === "pause" || kind === "freeze" || kind === "bind";
     const t = (now - run.start) / (run.end - run.start);
     const smooth = (a: number, b: number) => T.MathUtils.smoothstep(t, a, b);
     const enter = smooth(0, 0.13),
@@ -87,7 +111,14 @@ export function machines(
     }
     root.position.z += 0.29 * scale;
     const liquid = vessel.getObjectByName("liquid")!;
-    const depth = mix ? 0.01 + 1.48 * loss : 1.22;
+    const flow =
+      still && reaction ? (reaction.at - run.start) / (run.end - run.start) : t;
+    const depth = mix
+      ? 0.01 + 1.48 * loss
+      : 1.22 +
+        (kind === "fill" || kind === "grow" || kind === "surge"
+          ? pulse * 0.28
+          : 0);
     liquid.scale.y = depth;
     liquid.position.y = -1.08 + depth / 2;
     liquid.rotation.z = Math.sin(45 * t) * 0.055 * loss;
@@ -100,34 +131,82 @@ export function machines(
     hero.scale.setScalar(1 - (mix ? 0.32 : 0.14) * scale);
     hero.position.y = 0.48 * scale - loss * (mix ? 2.5 : 3.3);
     if (mud) {
-      hero.position.y = scale * (-0.035 + 0.045 * Math.sin(t * 14));
+      hero.position.y = scale * (-0.035 + 0.045 * Math.sin(flow * 14));
+      hero.material = kind === "rinse" ? material : stained;
+      hero.material.clippingPlanes = [cut];
+      mudPaint.color.setHex(0x713312);
+      if (kind === "dance") mudPaint.color.setHSL((phase * 4) % 1, 0.8, 0.48);
+      if (kind === "hearts") mudPaint.color.setHex(0xe64d88);
+      if (kind === "stain") mudPaint.color.setHex(stains[reaction!.id]!);
+      if (kind === "rinse") mudPaint.color.setHex(0x70cbda);
+      if (kind === "freeze") mudPaint.color.setHex(0x9cecff);
+      if (kind === "boil") mudPaint.color.setHex(0xbd400e);
+      if (kind === "spark") {
+        hero.rotation.z = 0.15 * Math.sin(phase * 164);
+        if (Math.sin(phase * 75) > 0) mudPaint.color.setHex(0x27d9ff);
+      }
+      if (kind === "dunk") hero.position.y -= pulse * 1.65;
+      if (kind === "jump")
+        hero.position.y +=
+          Math.abs(Math.sin(phase * Math.PI * 3)) * (1 - phase) * 1.8;
+      if (kind === "lift") hero.position.y += pulse * 1.45;
+      if (kind === "bob") {
+        const rise =
+          Math.abs(Math.sin(phase * Math.PI * 3)) * 1.1 * (1 - phase);
+        root.position.y += rise;
+        hero.position.y += rise;
+      }
+      if (kind === "whirl")
+        hero.rotation.y += Math.PI * 6 * T.MathUtils.smoothstep(phase, 0, 1);
+      if (kind === "dance" || kind === "dizzy") hero.rotation.z = 0.24 * wave;
+      if (kind === "grow") hero.scale.multiplyScalar(1 + pulse * 0.52);
+      if (kind === "shrink") {
+        hero.scale.multiplyScalar(1 - pulse * 0.56);
+        hero.position.y += pulse * 0.63;
+      }
       if (run.flinch) {
         const phase = T.MathUtils.clamp((now - run.flinch.at) / 460, 0, 1);
         const recoil = Math.sin(phase * Math.PI * 2) * (1 - phase) ** 2;
-        hero.rotation.z = -run.flinch.dir * 0.29 * recoil;
+        hero.rotation.z += -run.flinch.dir * 0.29 * recoil;
         hero.position.y -= 0.17 * Math.abs(recoil);
         liquid.rotation.z = run.flinch.dir * 0.12 * recoil;
       }
+      if (kind === "surge" || kind === "whirl")
+        liquid.rotation.z += 0.26 * wave;
       for (const side of ["L", "R"])
         hero.skeleton.getBoneByName("Leg" + side)!.rotation.x = -1.15 * scale;
     }
-    cut.constant = -scale * (mix ? 0.63 : 1.36);
+    cut.constant = mud
+      ? 0.14 * scale - root.position.y
+      : -scale * (mix ? 0.63 : 1.36);
     hero.visible = loss < 1;
-    particles.count = mix ? 180 : 56;
+    const foam = kind === "foam",
+      hot = kind === "boil";
+    particles.visible = kind !== "freeze";
+    particles.count = mix || foam || hot ? 180 : 56;
     for (let i = 0; i < particles.count; i++) {
-      const phase = (i * 0.75487766 + t * (mix ? 5 : 2)) % 1;
-      const a = i * 2.4 + (mix ? spin : 3 * t);
+      const phase =
+        (i * 0.75487766 +
+          (kind === "pause" ? flow : t) * (mix ? 5 : hot ? 6 : 2)) %
+        1;
+      const a =
+        i * 2.4 +
+        (mix
+          ? spin
+          : kind === "whirl"
+            ? phase * 24
+            : 3 * (kind === "pause" ? flow : t));
       const radius = (mix ? 0.85 : 1.45) * Math.sqrt(((i * 37) % 101) / 101);
       const height = mix
         ? depth * (0.45 + 0.55 * Math.sin(i)) + 0.95 * Math.sin(phase * Math.PI)
-        : depth + phase * phase * 0.68;
+        : depth + phase * phase * (foam ? 0.24 : hot ? 1.25 : 0.68);
       dot.position.set(
         radius * Math.cos(a),
         -1.08 + height,
         0.74 * Math.sin(a),
       );
       dot.scale.setScalar(
-        (mix ? 0.018 : mud ? 0.064 : 0.036) *
+        (mix ? 0.018 : foam ? 0.12 : mud ? 0.064 : 0.036) *
           (1 + (i % 4) * 0.45) *
           Math.sin(Math.PI * phase) *
           (mix ? smooth(0.17, 0.37) * (1 - exit) : 1),
@@ -137,15 +216,21 @@ export function machines(
       particles.setColorAt(
         i,
         color.setHex(
-          mix
-            ? [0x87051f, 0xff2944, 0xff9d64, 0xbd0029][i % 4]!
-            : mud
-              ? i % 3
-                ? 0x944619
-                : 0xe8974a
-              : i % 3
-                ? 0xbaff29
-                : 0xf5ffac,
+          foam
+            ? 0xfff9e5
+            : hot
+              ? i % 2
+                ? 0xff8d13
+                : 0xffce52
+              : mix
+                ? [0x87051f, 0xff2944, 0xff9d64, 0xbd0029][i % 4]!
+                : mud
+                  ? i % 3
+                    ? 0x944619
+                    : 0xe8974a
+                  : i % 3
+                    ? 0xbaff29
+                    : 0xf5ffac,
         ),
       );
     }
@@ -157,6 +242,7 @@ export function machines(
     clear,
     dispose() {
       clear();
+      mudPaint.dispose();
       stained.dispose();
       particles.dispose();
       particles.geometry.dispose();

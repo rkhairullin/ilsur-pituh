@@ -7,13 +7,14 @@ for (const scenario of [
   "mixer",
   "mudBath",
   "bathHits",
+  "bathElements",
   "press",
   "washer",
   "cryo",
   "grinder",
 ])
   test(scenario + " @visual", async ({ page }) => {
-    const id = scenario === "bathHits" ? "mudBath" : scenario;
+    const id = scenario.startsWith("bath") ? "mudBath" : scenario;
     await page.request.post("/login", {
       form: { nickname: "Проверка игры", password: "browser-test-password" },
     });
@@ -29,18 +30,26 @@ for (const scenario of [
       });
       window.requestAnimationFrame = (fn) => frame(() => fn(clock.sceneTime));
     });
+    if (scenario === "bathElements")
+      await page.addInitScript(() =>
+        localStorage.setItem("antistress.hints", "true"),
+      );
     await page.goto("/antistress/");
     await expect(page.locator("nav > button")).toBeEnabled();
     const tool = items.find((t) => t.id === id)!;
     const pick = (name: string) => page.getByTitle(name, { exact: true }).tap();
-    await pick(groups[tool.category!][0]);
-    for (
-      let i = 0;
-      i < 2 && !(await page.getByTitle(tool.name, { exact: true }).isVisible());
-      i++
-    )
-      await pick("Следующая страница");
-    await pick(tool.name);
+    const pickTool = async (tool: (typeof items)[number]) => {
+      await pick(groups[tool.category!][0]);
+      for (
+        let i = 0;
+        i < 2 &&
+        !(await page.getByTitle(tool.name, { exact: true }).isVisible());
+        i++
+      )
+        await pick("Следующая страница");
+      await pick(tool.name);
+    };
+    await pickTool(tool);
     await page.touchscreen.tap(350, 190);
     const advance = async (ms: number) =>
       page.evaluate(async (delay) => {
@@ -52,6 +61,36 @@ for (const scenario of [
       }, ms);
     await advance(id === "cryo" ? 2380 : id === "grinder" ? 2820 : 1920);
     const canvas = page.locator("canvas").first();
+    if (scenario === "bathElements") {
+      await pick("Каталог");
+      await pick("Лёд");
+      await pick("Заморозка");
+      await expect(page.locator("aside")).toContainText("Заморозит жижу");
+      await page.touchscreen.tap(312, 142);
+      await advance(550);
+      await expect(canvas).toHaveAttribute("data-machine", "mudBath");
+      await expect(canvas).toHaveAttribute("data-motion", "ice");
+      await pick("Каталог");
+      await pick("Огонь");
+      await pick("Факел");
+      await page.touchscreen.tap(312, 142);
+      await advance(350);
+      await advance(300);
+      await expect(canvas).toHaveAttribute("data-motion", "torch");
+      await expect(canvas).toHaveAttribute("data-machine", "mudBath");
+      await expect(canvas).toHaveAttribute("data-effects", /mud/);
+      await advance(2200);
+      await expect(canvas).toHaveAttribute("data-motion", "mudBath");
+      await pick("Каталог");
+      await pickTool(items.find((t) => t.id === "press")!);
+      await expect(page.locator("aside")).toContainText("Разобьёт ванну");
+      await page.touchscreen.tap(409, 226);
+      await advance(290);
+      await expect(canvas).toHaveAttribute("data-machine", "press");
+      await expect(canvas).toHaveAttribute("data-effects", /shard/);
+      await expect(page.locator("aside")).not.toContainText("Разобьёт ванну");
+      return;
+    }
     if (scenario === "bathHits") {
       for (const [group, name] of [
         ["Рукопашные", "Кулак"],
