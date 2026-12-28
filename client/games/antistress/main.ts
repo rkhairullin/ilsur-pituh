@@ -1,3 +1,4 @@
+import { machines } from "./machines.js";
 import { trackRanking } from "./ranking.js";
 import { shop } from "./shop.js";
 import { locations } from "./locations.js";
@@ -144,6 +145,8 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   const panel = document.querySelector("section")!;
   const caption = document.createElement("aside");
   const previews = models();
+  renderer.localClippingEnabled = true;
+  const machineFx = machines(scene, hero, previews);
   const thumbnail = document.createElement("img");
   const cache = new Map<string, string>();
   thumbnail.width = thumbnail.height = 96;
@@ -336,6 +339,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   function restart() {
     menu.open = false;
     ui.reset();
+    machineFx.clear();
     controls.reset();
     fx.clear();
     response.reset();
@@ -426,6 +430,8 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     shadow.material.opacity = 0.45 / ball.position.y;
     camera.updateMatrixWorld();
     response.update(gameTime, camera, gauge.offsetTop + gauge.offsetHeight + 6);
+    machineFx.update(controls.machine, gameTime, controls.dirty);
+    canvas.dataset.machine = controls.machine?.id ?? "";
     if (firstFrame) performance.mark("render-start");
     renderer.render(scene, camera);
     if (firstFrame) {
@@ -449,6 +455,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     reset.removeEventListener("click", restart);
 
     panel.replaceChildren();
+    machineFx.dispose();
     previews.dispose();
     fx.dispose();
     mural.material.map!.dispose();

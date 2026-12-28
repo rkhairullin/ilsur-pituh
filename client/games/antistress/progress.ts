@@ -18,6 +18,13 @@ export const prices = new Map<string, number>([
   ["vacuum", 60],
   ["mirror", 80],
   ["flock", 120],
+  ["acidBath", 300],
+  ["mudBath", 350],
+  ["mixer", 450],
+  ["washer", 400],
+  ["press", 500],
+  ["cryo", 550],
+  ["grinder", 600],
 ]);
 for (const [id, , price] of outfits) prices.set(id, price);
 export const badges = [

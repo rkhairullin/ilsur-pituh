@@ -28,6 +28,7 @@ export function effects(
     model: T.Group;
     start: number;
     life: number;
+    landed?: T.Group;
     step: (g: T.Group, t: number) => void;
   }[] = [];
   const light = new T.PointLight(0xffac30, 0, 9);
@@ -67,8 +68,10 @@ export function effects(
     step: (g: T.Group, t: number) => void,
   ) {
     const model = spawn(name, p);
-    moving.push({ model, start, life, step });
+    const entry: (typeof moving)[number] = { model, start, life, step };
+    moving.push(entry);
     if (moving.length > 120) moving.shift()!.model.removeFromParent();
+    return entry;
   }
   function spray(
     name: string,
@@ -726,6 +729,48 @@ export function effects(
       spray("star", p, now, 18, 2);
       mark("scorch", new T.Vector3(p.x, 0.024, p.z), 2.4);
     }
+    const bathX = controls.takeBrokenBath();
+    if (bathX !== undefined) {
+      const source = new T.Vector3(bathX, 1.32, 0.25);
+      for (let i = 0; i < 44; i++) {
+        const glass = i % 2 === 0;
+        const a = i * 2.4;
+        const dx = clamp(
+          bathX + Math.cos(a) * (1.25 + (i % 5) * 0.71),
+          -3.45,
+          3.45,
+        );
+        const dz = Math.sin(a) * (1.1 + (i % 4) * 0.49);
+        const life = 560 + (i % 7) * 84;
+        const start = bathX + Math.cos(a) * 1.24;
+        const fragment = animate(
+          glass ? "shard" : "mud",
+          source,
+          now,
+          life,
+          (g, t) => {
+            g.position.set(
+              start + (dx - start) * t,
+              1.32 * (1 - t) + (0.85 + (i % 5) * 0.35) * 4 * t * (1 - t) + 0.04,
+              0.25 + (dz - 0.25) * t,
+            );
+            g.rotation.set(t * 9, a, t * 12 + a);
+            g.scale.setScalar(0.65 + (i % 3) * 0.32);
+          },
+        );
+        if (i < 16) {
+          const debris = mark(
+            glass ? "shard" : "mud",
+            new T.Vector3(dx, 0.042, dz),
+            1,
+          );
+          debris.visible = false;
+          debris.rotation.y = a;
+          debris.scale.set(glass ? 1 : 2 + (i % 4), 0.18, glass ? 0.65 : 1.7);
+          fragment.landed = debris;
+        }
+      }
+    }
     const trampoline = show("pad", "spring", spring ?? hero, !!spring);
     if (trampoline) trampoline.scale.y = 1 - controls.compression * 0.72;
     const funnel = show("wind", "storm", storm ?? hero, !!storm);
@@ -792,6 +837,8 @@ export function effects(
       entry.model.visible = now >= entry.start;
       const t = Math.max(0, (now - entry.start) / entry.life);
       if (t >= 1) {
+        const landing = entry.landed;
+        if (landing) landing.visible = true;
         entry.model.removeFromParent();
         moving.splice(i, 1);
       } else entry.step(entry.model, t);

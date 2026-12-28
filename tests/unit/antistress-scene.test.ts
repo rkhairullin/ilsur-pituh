@@ -451,11 +451,45 @@ test("one scene per visible page and no handlers after exit", async () => {
           );
         const start = performance.now();
         frame!(start + 30);
-        expect(data.effects, tool.name).not.toBe("");
+        if (
+          [
+            "acidBath",
+            "mixer",
+            "mudBath",
+            "press",
+            "washer",
+            "grinder",
+            "cryo",
+          ].includes(tool.id)
+        )
+          expect(data.machine).toBe(tool.id);
+        else expect(data.effects, tool.name).not.toBe("");
         frame!(start + 180);
         frame!(start + 420);
         frame!(start + 1200);
-        frame!(start + 3400);
+        if (
+          [
+            "acidBath",
+            "mixer",
+            "mudBath",
+            "press",
+            "washer",
+            "grinder",
+            "cryo",
+          ].includes(tool.id)
+        ) {
+          const bird = scene.getObjectByName("Ilsur")!;
+          frame!(start + 2800);
+          expect(bird.visible).toBe(
+            ["mudBath", "washer", "press"].includes(tool.id),
+          );
+          if (tool.id === "press") expect(bird.scale.y).toBeLessThan(0.2);
+          frame!(start + 4200);
+          expect(bird.visible).toBe(true);
+          expect(data.machine).toBe(tool.id === "mudBath" ? tool.id : "");
+          if (tool.id !== "mudBath")
+            expect(bird.scale.toArray()).toEqual([1, 1, 1]);
+        } else frame!(start + 3400);
         button.dispatchEvent(new Event("click"));
         expect(data.effects).toBe("");
         frame!(performance.now());
@@ -847,7 +881,20 @@ test.each(items.filter((t) => t.id !== "grenade"))(
     expect(data.uses).toBe("1");
     controls.update(0.03, now + tool.interval + 1);
     const expected =
-      release || ["spring", "disco"].includes(tool.id) ? "1" : "2";
+      release ||
+      [
+        "spring",
+        "disco",
+        "acidBath",
+        "mudBath",
+        "mixer",
+        "press",
+        "washer",
+        "grinder",
+        "cryo",
+      ].includes(tool.id)
+        ? "1"
+        : "2";
     expect(data.uses).toBe(expected);
     send("pointercancel", 5);
     controls.update(0.03, now + 3000);
@@ -1469,3 +1516,37 @@ test("mill lifts before throwing and reset cancels the pending throw", async () 
   for (const t of [300, 350, 400, 450])
     expect(controls.update(0.05, t).x).toBe(0);
 });
+test.each(["pistol", "tnt", "grenade", "anvil", "bat", "tank"])(
+  "%s breaks the bath once and leaves the stained bird standing",
+  async (id) => {
+    const { controls, send } = await setupGesture();
+    const tap = (name: string, px = 350, py = 190) => {
+      controls.select(items.find((i) => i.id === name)!);
+      send("pointerdown", 1, px, py);
+      send("pointerup", 2, px, py);
+    };
+    tap("mudBath");
+    const start = performance.now();
+    controls.update(0.03, start + 600);
+    tap("slipper");
+    controls.update(0.03, start + 900);
+    expect(controls.machine?.id).toBe("mudBath");
+    tap("pistol", 510, 114);
+    controls.update(0.03, start + 1100);
+    expect(controls.machine?.id).toBe("mudBath");
+    tap(id);
+    const pose = controls.update(0.03, start + 2500);
+    expect(controls.machine).toBeUndefined();
+    expect(controls.dirty).toBe(true);
+    expect(pose).toMatchObject({ height: 0, angle: 0 });
+    expect(controls.takeBrokenBath()).toBe(0);
+    expect(controls.takeBrokenBath()).toBeUndefined();
+    if (id === "pistol") {
+      tap("washer");
+      expect(controls.machine?.id).toBe("washer");
+      expect(controls.dirty).toBe(false);
+    }
+    controls.reset();
+    expect(controls.dirty).toBe(false);
+  },
+);

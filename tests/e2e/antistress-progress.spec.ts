@@ -45,7 +45,7 @@ test("antistress shop: buy, reload, switch modes and restore locks", async ({
   await expect(page.getByText("Снять")).toBeVisible();
   await free.tap();
   await button("Закрыть").tap();
-  await expect(page.locator("section .locked")).toHaveCount(5);
+  await expect(page.locator("section .locked")).toHaveCount(12);
   await page.getByTitle("Петушиные", { exact: true }).tap();
   await page.getByTitle("Стая", { exact: true }).tap();
   await expect(page.locator("dialog .featured")).toContainText("Стая");
@@ -68,4 +68,29 @@ test("antistress shop @visual", async ({ page }) => {
   await expect(page.locator("dialog")).toHaveScreenshot("wardrobe.png", {
     timeout: 20000,
   });
+});
+test("purchase all seven machines with exact balance", async ({ page }) => {
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "antistress.catalog.v1",
+      JSON.stringify({ coins: 3150 }),
+    ),
+  );
+  await page.reload();
+  await page.locator("summary").tap();
+  await page.locator(".wallet").tap();
+  await page.getByRole("button", { name: "Арсенал", exact: true }).tap();
+  for (const label of [
+    "Кислотная ванна · Купить за 300 монет",
+    "Фекальная ванна · Купить за 350 монет",
+    "Миксер · Купить за 450 монет",
+    "Стиральная машина · Купить за 400 монет",
+    "Гидравлический пресс · Купить за 500 монет",
+    "Криокамера · Купить за 550 монет",
+    "Промышленная мясорубка · Купить за 600 монет",
+  ])
+    await page.getByRole("button", { name: label }).tap();
+  await expect(page.locator("dialog b")).toHaveText("🪙 0");
+  await page.reload();
+  await expect(page.locator("section .locked")).toHaveCount(6);
 });
