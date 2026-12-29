@@ -4,7 +4,7 @@ import { models } from "../../client/games/antistress/models.js";
 import { items } from "../../client/games/antistress/items.js";
 import { Box3, Mesh, Vector3 } from "three";
 import { perform } from "../../client/games/antistress/studio/motion.js";
-import { accent } from "../../client/games/antistress/studio/audio.js";
+import { sounds } from "../../client/games/antistress/sounds.js";
 import { dialogue } from "../../client/games/antistress/reactions.js";
 test.each(Object.keys(profiles))(
   "%s uses solid geometry, a distinct line and a shared prototype",
@@ -64,48 +64,8 @@ test("every moving item approaches from both sides and releases its transient ge
   }
   library.dispose();
 });
-test("individual accents terminate and preserve the original special cues", () => {
-  const signatures = new Set<string>();
-  for (const id of Object.keys(profiles)) {
-    const envelope: number[] = [];
-    let voices = 0;
-    const param = {
-      setValueAtTime(v: number) {
-        envelope.push(v);
-        return this;
-      },
-      linearRampToValueAtTime() {
-        return this;
-      },
-      exponentialRampToValueAtTime(v: number) {
-        envelope.push(v);
-        return this;
-      },
-    };
-    const ctx = {
-      currentTime: 1,
-      createGain: () => ({ gain: param, connect() {} }),
-      createOscillator: () => ({
-        frequency: param,
-        connect: (node: AudioNode) => node,
-        start() {
-          voices++;
-        },
-        stop(t: number) {
-          expect(t).toBeGreaterThan(1);
-          voices--;
-        },
-      }),
-    };
-    accent(ctx as unknown as AudioContext, {} as AudioNode, id);
-    expect(voices).toBe(0);
-    if (["clone", "crow", "ufo", "egg"].includes(id)) {
-      expect(envelope).toEqual([]);
-      continue;
-    }
-    expect(envelope.length).toBeGreaterThan(0);
-    const signature = JSON.stringify(envelope);
-    expect(signatures.has(signature), id).toBe(false);
-    signatures.add(signature);
-  }
+test("each profile has a separate impact recording", () => {
+  const clips = Object.keys(profiles).map((id) => sounds[id]);
+  expect(clips).not.toContain(undefined);
+  expect(new Set(clips).size).toBe(clips.length);
 });

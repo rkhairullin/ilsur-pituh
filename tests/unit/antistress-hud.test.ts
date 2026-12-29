@@ -97,23 +97,26 @@ test("restore only known favorites, switch tools and exit an empty filter", () =
 });
 test.each([null, '{"coins":-1,"stars":false}'])(
   "sound only plays while enabled, closes on exit (%s)",
-  (saved) => {
+  async (saved) => {
     const { ui, click, score, abort } = setup(saved, vi.fn(), true);
     expect(score()).toBe("🪙 0  ×0");
     const disconnect = vi.fn(),
-      start = vi.fn(),
       stop = vi.fn(),
       close = vi.fn(),
       resume = vi.fn().mockResolvedValue(undefined);
-    const bufferStart = vi.fn();
     let state = "suspended";
-    const param = {
-      cancelScheduledValues: vi.fn(),
-      setTargetAtTime: vi.fn(),
-      setValueAtTime: vi.fn().mockReturnThis(),
-      exponentialRampToValueAtTime: vi.fn().mockReturnThis(),
-      linearRampToValueAtTime: vi.fn().mockReturnThis(),
-    };
+    const clips: {
+      buffer?: string;
+      loop: boolean;
+      playbackRate: { value: number };
+    }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => ({
+        ok: true,
+        arrayBuffer: async () => url,
+      })),
+    );
     class Context {
       get state() {
         return state;
@@ -121,98 +124,77 @@ test.each([null, '{"coins":-1,"stars":false}'])(
       currentTime = 2;
       resume = resume;
       close = close;
-      sampleRate = 100;
-      createBuffer() {
-        return { getChannelData: () => new Float32Array(100) };
-      }
+      decodeAudioData = async (url: string) => url;
       createBufferSource() {
-        return { connect: (node: unknown) => node, start: bufferStart, stop };
-      }
-      createBiquadFilter() {
-        return { connect: (node: unknown) => node, frequency: param };
+        return {
+          loop: false,
+          playbackRate: { value: 1 },
+          connect: (node: unknown) => node,
+          start() {
+            clips.push(this);
+          },
+          stop,
+        };
       }
       createGain() {
-        return { gain: param, connect: vi.fn(), disconnect };
-      }
-      createOscillator() {
         return {
-          frequency: param,
-          connect: (gain: unknown) => gain,
-          start,
-          stop,
+          gain: { value: 0, setTargetAtTime: vi.fn() },
+          connect: vi.fn(),
+          disconnect,
         };
       }
     }
     vi.stubGlobal("AudioContext", Context);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
     ui.visibility();
     ui.unlock();
     ui.hit(0);
-    expect(start).toHaveBeenCalledWith(2);
-    expect(stop).toHaveBeenCalledWith(2.24);
+    await vi.waitFor(() => expect(clips).toHaveLength(1));
+    expect(clips[0]!.buffer).toContain("hand.mp3");
     click("Звук");
     expect(disconnect).toHaveBeenCalledOnce();
     ui.hit(100);
-    expect(start).toHaveBeenCalledTimes(1);
+    expect(clips).toHaveLength(1);
     click("Звук");
     expect(resume).toHaveBeenCalledTimes(2);
-    ui.cue("poop");
-    const envelope = param.linearRampToValueAtTime.mock.calls;
-    expect(envelope.length).toBeGreaterThan(3);
-    expect(envelope[0]![0]).toBeGreaterThan(envelope.at(-2)![0]);
-    expect(envelope.at(-1)).toEqual([0, 2.48]);
-    expect(stop).toHaveBeenLastCalledWith(2.48);
-    const curves = param.exponentialRampToValueAtTime;
-    for (const id of ["kamaz", "clone", "ufo", "crow", "ambulance"]) {
-      curves.mockClear();
-      start.mockClear();
-      ui.cue(id);
-      expect(start).toHaveBeenCalledTimes(2);
-      const frequencies = curves.mock.calls
-        .filter(([value]) => value > 1)
-        .map(([value]) => value);
-      if (id === "kamaz") expect(frequencies).toContain(48);
-      if (id === "clone") expect(frequencies).toContain(630 * 0.46);
-      if (id === "ufo")
-        expect(frequencies.filter((value) => value === 720)).toHaveLength(12);
-      if (id === "crow" || id === "ambulance")
-        expect(frequencies.length).toBeGreaterThan(5);
-    }
-    const profiles = new Set<string>();
-    const heavy = items.filter(
-      (t) =>
-        t.category === "cars" ||
-        ["rock", "iceberg", "piano", "anvil", "robot"].includes(t.id),
-    );
-    for (const tool of heavy) {
-      curves.mockClear();
-      start.mockClear();
-      ui.cue(tool.id + "-approach");
-      expect(start).toHaveBeenCalled();
-      const before = start.mock.calls.length;
-      ui.cue(tool.id);
-      expect(start.mock.calls.length).toBeGreaterThan(before);
-      profiles.add(JSON.stringify(curves.mock.calls));
-    }
-    expect(profiles.size).toBe(heavy.length);
+    const ids = [
+      "poop",
+      "clone",
+      "ufo",
+      "crow",
+      ...items
+        .filter(
+          (t) =>
+            t.category === "cars" ||
+            ["rock", "iceberg", "piano", "anvil", "robot"].includes(t.id),
+        )
+        .flatMap((t) => [t.id + "-approach", t.id]),
+    ];
+    for (const id of ids) ui.cue(id);
+    await vi.waitFor(() => expect(clips.length).toBe(ids.length + 1));
+    for (const id of ids)
+      expect(
+        clips.some((c) => c.buffer?.includes("/" + id + ".mp3")),
+        id,
+      ).toBe(true);
     state = "running";
     ui.unlock();
     expect(resume).toHaveBeenCalledTimes(2);
-    start.mockClear();
-    stop.mockClear();
     ui.cue("unknown");
-    expect(stop).toHaveBeenCalledWith(2.24);
-    start.mockClear();
+    ui.sync(["storm", "love"]);
+    ui.sync(["storm", "love"]);
+    await vi.waitFor(() => expect(clips.filter((c) => c.loop)).toHaveLength(2));
+    await vi.waitFor(() => expect(clips.length).toBe(ids.length + 4));
+    click("Замедление");
+    ui.sync(["storm", "love"]);
+    expect(clips.at(-1)?.playbackRate.value).toBe(0.5);
     stop.mockClear();
-    ui.sync(["storm", "love"]);
-    ui.sync(["storm", "love"]);
-    expect(start).toHaveBeenCalledTimes(3);
-    expect(bufferStart).toHaveBeenLastCalledWith(2);
     ui.sync(["storm"]);
-    expect(stop).toHaveBeenCalledTimes(2);
+    expect(stop).toHaveBeenCalledOnce();
     Object.assign(document, { hidden: true });
     ui.visibility();
-    expect(stop).toHaveBeenCalledTimes(4);
-    expect(param.setTargetAtTime).toHaveBeenCalledWith(0, 2, 0.009);
+    expect(stop.mock.calls.length).toBeGreaterThan(1);
+    vi.restoreAllMocks();
     ui.unlock();
     Object.assign(document, { hidden: false });
     state = "suspended";

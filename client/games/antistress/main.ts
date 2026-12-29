@@ -251,6 +251,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   });
   const player = Number(document.documentElement?.dataset.player);
   const ui = hud(signal, panel, buttons, choose, player);
+  ui.preload();
   const stats = player
     ? trackRanking(
         player,

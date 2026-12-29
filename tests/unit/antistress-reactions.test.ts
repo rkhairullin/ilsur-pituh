@@ -3,8 +3,13 @@ import { items } from "../../client/games/antistress/items.js";
 import { sounds } from "../../client/games/antistress/sounds.js";
 import { dialogue } from "../../client/games/antistress/reactions.js";
 test("each tool has a distinct cue including the hand and explosion", () => {
+  const machines = import.meta.glob(
+    "../../client/games/antistress/audio/*.mp3",
+  );
   const cues = ["hand", "blast", ...items.map((item) => item.id)].map(
-    (id) => sounds[id],
+    (id) =>
+      sounds[id] ??
+      Object.keys(machines).find((path) => path.endsWith("/" + id + ".mp3")),
   );
   expect(cues).not.toContain(undefined);
   expect(new Set(cues.map((c) => JSON.stringify(c))).size).toBe(cues.length);

@@ -3,7 +3,7 @@ import type { MachineRun } from "./gestures.js";
 import { RoosterVoice } from "./voice.js";
 import { Progress } from "./progress.js";
 import { groups, type Category } from "./arsenal.js";
-import { play, sustain } from "./sounds.js";
+import { EffectsAudio } from "./sounds.js";
 import { items, type Item } from "./items.js";
 
 export function hud(
@@ -54,12 +54,14 @@ export function hud(
   let machines: MachineAudio | undefined;
   const voice = new RoosterVoice();
   let enabled = !!window.AudioContext;
-  const loops = new Map<string, () => void>();
-  function unlock() {
+  let effects: EffectsAudio | undefined;
+  function initialize(preloading = false) {
     if (!enabled) return;
     try {
       audio ??= new AudioContext();
     } catch {
+      // Some browsers require a gesture even to create the context.
+      if (preloading) return;
       enabled = false;
       sound.disabled = true;
       pressed(sound, false);
@@ -71,25 +73,27 @@ export function hud(
       master.connect(audio.destination);
       void voice.load(audio, signal);
       if (!machines) {
+        effects = new EffectsAudio(audio, signal);
+        effects.prepare("hand");
         machines = new MachineAudio(audio);
         void machines.load(signal);
+        void effects.preload();
       }
     }
-    if (audio.state !== "running") void audio.resume().catch(() => {});
+  }
+  function unlock() {
+    initialize();
+    if (enabled && audio && audio.state !== "running")
+      void audio.resume().catch(() => {});
   }
   function sync(ids: string[], run?: MachineRun, now = 0) {
-    for (const [id, stop] of loops)
-      if (!ids.includes(id)) {
-        stop();
-        loops.delete(id);
-      }
     if (!master || !audio) return;
     machines!.sync(run, now, master, slow ? 0.5 : 1);
-    for (const id of ids)
-      if (!loops.has(id)) loops.set(id, sustain(audio, id, master));
+    effects!.sync(ids, master, slow ? 0.5 : 1);
   }
   function silence() {
-    sync([]);
+    effects?.stop();
+    machines?.stop();
     master?.disconnect();
     master = undefined;
   }
@@ -111,7 +115,7 @@ export function hud(
     if (!audio || !master) return;
     if (id === "splash" || id === "glass")
       machines!.impact(id, master, slow ? 0.5 : 1);
-    else play(audio, id, master);
+    else void effects!.play(id, master);
   }
   let current: Item | undefined,
     filtered = false;
@@ -254,6 +258,7 @@ export function hud(
     folder,
     more,
     choose(item?: Item) {
+      effects?.prepare(item?.id ?? "hand");
       current = item;
       refresh(true);
     },
@@ -266,6 +271,7 @@ export function hud(
     get rate() {
       return slow ? 0.5 : 1;
     },
+    preload: () => initialize(true),
     unlock,
     visibility() {
       if (document.hidden) silence();
