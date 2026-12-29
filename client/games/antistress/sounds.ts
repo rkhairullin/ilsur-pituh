@@ -22,6 +22,11 @@ export class EffectsAudio {
     private audio: AudioContext,
     private signal: AbortSignal,
   ) {}
+  // Decoded AudioBuffers can be reused across contexts. Nodes cannot.
+  reconnect(audio: AudioContext) {
+    this.stop();
+    this.audio = audio;
+  }
   private load(id: string) {
     const url = sounds[id];
     if (!url || this.signal.aborted) return;

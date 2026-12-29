@@ -55,6 +55,27 @@ export function hud(
   const voice = new RoosterVoice();
   let enabled = !!window.AudioContext;
   let effects: EffectsAudio | undefined;
+  let check: ReturnType<typeof setTimeout> | undefined;
+  let hadPlayback = false;
+  let replaceOnInput = false;
+  function replaceOutput(old: AudioContext) {
+    let next: AudioContext;
+    try {
+      next = new AudioContext();
+    } catch {
+      // Retry inside a user gesture if background creation is blocked.
+      replaceOnInput = true;
+      return;
+    }
+    master?.disconnect();
+    master = undefined;
+    effects?.reconnect(next);
+    machines?.reconnect(next);
+    voice.resetClock();
+    audio = next;
+    replaceOnInput = false;
+    if (old.state !== "closed") void old.close().catch(() => {});
+  }
   function initialize(preloading = false) {
     if (!enabled) return;
     try {
@@ -67,6 +88,10 @@ export function hud(
       pressed(sound, false);
       sound.textContent = "🔇";
       return;
+    }
+    if (audio.state === "closed" || replaceOnInput) {
+      replaceOutput(audio);
+      if (audio.state === "closed") return;
     }
     if (!master) {
       master = audio.createGain();
@@ -82,16 +107,56 @@ export function hud(
     }
   }
   function unlock() {
+    if (document.hidden || signal.aborted) return;
     initialize();
-    if (enabled && audio && audio.state !== "running")
+    if (
+      enabled &&
+      audio &&
+      audio.state !== "running" &&
+      audio.state !== "closed"
+    )
       void audio.resume().catch(() => {});
+  }
+  function visibility() {
+    if (!audio || signal.aborted) return;
+    if (document.hidden) {
+      hadPlayback ||= audio.state === "running";
+      silence();
+      if (audio.state === "running") void audio.suspend().catch(() => {});
+      return;
+    }
+    if (!enabled) return;
+    unlock();
+    // A resumed output can report "running" while its clock stays frozen.
+    // Probe once per return, never on initial page load or while muted.
+    if (check !== undefined || (!hadPlayback && audio.state !== "running"))
+      return;
+
+    const current = audio,
+      start = current.currentTime;
+    check = setTimeout(() => {
+      check = undefined;
+      if (
+        signal.aborted ||
+        document.hidden ||
+        !enabled ||
+        audio !== current ||
+        current.currentTime !== start
+      )
+        return;
+      replaceOutput(current);
+      if (audio !== current) unlock();
+    }, 750);
   }
   function sync(ids: string[], run?: MachineRun, now = 0) {
     if (!master || !audio) return;
+    hadPlayback ||= audio.state === "running";
     machines!.sync(run, now, master, slow ? 0.5 : 1);
     effects!.sync(ids, master, slow ? 0.5 : 1);
   }
   function silence() {
+    clearTimeout(check);
+    check = undefined;
     effects?.stop();
     machines?.stop();
     master?.disconnect();
@@ -107,7 +172,7 @@ export function hud(
   sound.disabled = !window.AudioContext;
   signal.addEventListener("abort", () => {
     silence();
-    void audio?.close();
+    if (audio && audio.state !== "closed") void audio.close();
     bar.remove();
     panel.hidden = false;
   });
@@ -273,10 +338,7 @@ export function hud(
     },
     preload: () => initialize(true),
     unlock,
-    visibility() {
-      if (document.hidden) silence();
-      else if (audio) unlock();
-    },
+    visibility,
     sync,
     cue,
     hit(now: number, audible = true, id = "hand") {

@@ -122,6 +122,7 @@ test.each([null, '{"coins":-1,"stars":false}'])(
         return state;
       }
       currentTime = 2;
+      suspend = vi.fn().mockResolvedValue(undefined);
       resume = resume;
       close = close;
       decodeAudioData = async (url: string) => url;
@@ -288,4 +289,73 @@ test("audio initialization failure disables further attempts without breaking hi
   ui.hit(10);
   expect(attempts).toBe(1);
   expect(score()).toBe("🪙 1  ×1");
+});
+
+test("a stalled clock is replaced once, while a healthy or muted output stays intact", async () => {
+  vi.useFakeTimers();
+  const { ui, click, abort } = setup(null, vi.fn(), true);
+  const contexts: Context[] = [];
+  class Context {
+    constructor() {
+      contexts.push(this);
+    }
+    currentTime = 3;
+    state = "running";
+    close = vi.fn(async () => {
+      this.state = "closed";
+    });
+    suspend = vi.fn(async () => {
+      this.state = "suspended";
+    });
+    resume = vi.fn(async () => {
+      this.state = "running";
+    });
+    createGain() {
+      return { connect: vi.fn(), disconnect: vi.fn() };
+    }
+  }
+  vi.stubGlobal("AudioContext", Context);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ ok: false })),
+  );
+  const visible = (show: boolean) => {
+    Object.assign(document, { hidden: !show });
+    ui.visibility();
+  };
+  try {
+    ui.unlock();
+    ui.sync([]);
+    const initial = contexts[0]!;
+    visible(false);
+    expect(initial.suspend).toHaveBeenCalledOnce();
+    visible(true);
+    initial.currentTime += 0.5;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(contexts).toHaveLength(1);
+    initial.state = "interrupted";
+    visible(false);
+    visible(true);
+    visible(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(contexts).toHaveLength(2);
+    expect(initial.close).toHaveBeenCalledOnce();
+    const current = contexts[1]!;
+    click("Звук");
+    visible(false);
+    visible(true);
+    ui.unlock();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(current.resume).not.toHaveBeenCalled();
+    expect(contexts).toHaveLength(2);
+    click("Звук");
+    expect(current.resume).toHaveBeenCalledOnce();
+    visible(true);
+    abort.abort();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(contexts).toHaveLength(2);
+    expect(current.close).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });
