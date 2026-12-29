@@ -99,7 +99,7 @@ export function registerAntistress(app: FastifyInstance, db: DatabaseSync) {
           MAX(combo) AS combo, SUM(meters) AS meters, MAX(updated) AS finishedAt
       FROM antistress_sessions GROUP BY player_id
     ), ranked AS (
-      SELECT *, ROW_NUMBER() OVER (ORDER BY hits DESC, points DESC, combo DESC, player_id) AS place
+      SELECT *, ROW_NUMBER() OVER (ORDER BY points DESC, combo DESC, hits ASC, player_id) AS place
       FROM totals WHERE hits>0 OR meters>0
     )
     SELECT ranked.*, players.nickname,

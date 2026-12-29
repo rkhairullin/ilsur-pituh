@@ -57,10 +57,10 @@ test("antistress: checkpoints, reset, menu exit and reload count each hit once",
     await page.getByRole("link", { name: "В меню" }).tap();
     await expect(page).toHaveURL("/");
     const card = page.locator(".game-card").last();
-    await expect(card).toContainText("Ильсур · Ударов: 2 · Очков: 2");
+    await expect(card).toContainText("Ильсур · Очков: 2 · Ударов: 2");
     await card.getByText("Полный рейтинг").click();
     await expect(page.locator("section").first()).toContainText(
-      "Место: 1 · Ударов: 2 · Очков: 2 · Комбо: ×1",
+      "Место: 1 · Очков: 2 · Ударов: 2 · Комбо: ×1",
     );
     await page.getByRole("link", { name: "Играть" }).click();
     await page.getByText("Начать петушить").click();
@@ -70,7 +70,7 @@ test("antistress: checkpoints, reset, menu exit and reload count each hit once",
     await expect(reset).toBeEnabled({ timeout: 20000 });
     await expect
       .poll(async () => (await page.request.get("/antistress/rating")).text())
-      .toContain("Ударов: 3 · Очков: 3");
+      .toContain("Очков: 3 · Ударов: 3");
   });
 });
 
@@ -92,9 +92,9 @@ for (const width of [390, 1280]) {
             data: {
               player: n,
               hits: n * 25,
-              points: n * 31,
+              points: n === 1 ? 125 : n * 31,
               meters: n,
-              combo: 4,
+              combo: n === 1 ? 10 : 4,
               badges: ["mix"],
             },
           },
@@ -103,7 +103,10 @@ for (const width of [390, 1280]) {
       }
       await login(page, "Ильсур");
       await page.goto("/antistress/rating");
-      await expect(page.locator("section").first()).toContainText("Место: 4");
+      await expect(page.locator("section").first()).toContainText(
+        "Место: 1 · Очков: 125 · Ударов: 25",
+      );
+      await expect(page.locator("ol li").first()).toContainText("🥇 Ильсур");
       expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
       await expect(page).toHaveScreenshot(`rating-${width}.png`, {
         fullPage: true,
@@ -141,7 +144,7 @@ test("antistress: interrupted exit retries on the next visit without duplicating
     await expect.poll(queued, { timeout: 15000 }).toBe(0);
     await page.goto("/antistress/rating");
     await expect(page.locator("section").first()).toContainText(
-      "Ударов: 1 · Очков: 1",
+      "Очков: 1 · Ударов: 1",
     );
   });
 });
