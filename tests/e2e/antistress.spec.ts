@@ -652,12 +652,13 @@ test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
   test.slow();
   const advance = await controlTime(page);
   await page.addInitScript(() => {
-    const start = OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start = function (when) {
-      document.documentElement.dataset.tones = String(
-        Number(document.documentElement.dataset.tones ?? 0) + 1,
-      );
-      start.call(this, when);
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (args.length === 0)
+        document.documentElement.dataset.tones = String(
+          Number(document.documentElement.dataset.tones ?? 0) + 1,
+        );
+      start.apply(this, args);
     };
   });
   await page.goto("/antistress/");
@@ -673,7 +674,7 @@ test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
   const bubble = page.locator("output");
   await expect(bubble).toBeInViewport({ ratio: 1 });
   await expect(bubble).toHaveText("Мам, это ты?!");
-  await expect(page.locator("html")).toHaveAttribute("data-tones", "2");
+  await expect(page.locator("html")).toHaveAttribute("data-tones", "1");
   await menu.tap();
   await sound.tap();
   await page.locator("nav > button").tap();
@@ -683,7 +684,7 @@ test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
   await page.touchscreen.tap(350, 190);
   await advance(400);
   await expect(bubble).toHaveText("Я косточку проглотил!");
-  await expect(page.locator("html")).toHaveAttribute("data-tones", "2");
+  await expect(page.locator("html")).toHaveAttribute("data-tones", "1");
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   await expect(bubble).toHaveCount(0);
 });
@@ -698,7 +699,7 @@ test("antistress: first slap, punch and continuous wind", async ({ page }) => {
     const stop = AudioBufferSourceNode.prototype.stop;
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (this.loop) stats.started++;
-      else stats.hits++;
+      else if (!args.length) stats.hits++;
       start.apply(this, args);
     };
     AudioBufferSourceNode.prototype.stop = function (t) {
@@ -720,19 +721,19 @@ test("antistress: first slap, punch and continuous wind", async ({ page }) => {
     );
   await page.touchscreen.tap(350, 190);
   await expect(canvas).toHaveAttribute("data-effects", /hand/);
-  expect((await stats()).hits).toBe(1);
+  await expect.poll(async () => (await stats()).hits).toBe(1);
   await page.getByTitle("Рукопашные", { exact: true }).click();
   await page.getByTitle("Кулак").tap();
   await page.touchscreen.tap(350, 190);
   await expect(canvas).toHaveAttribute("data-effects", /fist/);
-  expect((await stats()).hits).toBeGreaterThanOrEqual(2);
+  await expect.poll(async () => (await stats()).hits).toBeGreaterThanOrEqual(2);
   await page.getByTitle("Каталог").click();
   await page.getByTitle("Стихии", { exact: true }).click();
   await page.getByTitle("Торнадо", { exact: true }).tap();
   await page.touchscreen.tap(350, 190);
   await expect(canvas).toHaveAttribute("data-effects", /storm/);
   await advance(800);
-  expect(await stats()).toMatchObject({ started: 1, stopped: 0 });
+  await expect.poll(stats).toMatchObject({ started: 1, stopped: 0 });
   await advance(1500);
   await expect(canvas).not.toHaveAttribute("data-effects", /storm/);
   expect(await stats()).toMatchObject({ started: 1, stopped: 1 });
@@ -1015,4 +1016,34 @@ test("antistress: freeze then shatter with buckshot @visual", async ({
   await expect(canvas).toHaveAttribute("data-effects", /shard/);
   await page.evaluate(() => window.dispatchEvent(new Event("advance")));
   await expect(page).toHaveScreenshot("ice-shotgun.png", { timeout: 12000 });
+});
+
+test("antistress: preload all audio before input and reuse on selection", async ({
+  page,
+}) => {
+  const urls: string[] = [];
+  page.on("request", (request) => {
+    if (/\.(mp3|wav)(\?|$)/.test(request.url())) urls.push(request.url());
+  });
+  await page.addInitScript(() => {
+    const decode = AudioContext.prototype.decodeAudioData;
+    AudioContext.prototype.decodeAudioData = async function (...args) {
+      const buffer = await decode.apply(this, args);
+      document.documentElement.dataset.decoded = String(
+        Number(document.documentElement.dataset.decoded ?? 0) + 1,
+      );
+      return buffer;
+    };
+  });
+  await page.goto("/antistress/");
+  await expect(page.locator("nav > button")).toBeEnabled();
+  await expect(page.locator("html")).toHaveAttribute("data-decoded", "235", {
+    timeout: 30000,
+  });
+  expect(new Set(urls).size).toBe(235);
+  await page.getByTitle("Рукопашные", { exact: true }).click();
+  await page.getByTitle("Кулак").tap();
+  await page.touchscreen.tap(350, 190);
+  await expect(page.locator("canvas")).toHaveAttribute("data-effects", /fist/);
+  expect(urls).toHaveLength(235);
 });

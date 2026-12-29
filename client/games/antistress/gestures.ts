@@ -394,6 +394,7 @@ export function gestures(
     const inBath = machine?.id === "mudBath";
     const glass = inBath && ray.ray.intersectsBox(bathBounds());
     if (inBath && ["spring", "storm", "disco", "mudBath"].includes(id)) {
+      if (id === "spring") cue(id);
       next = Infinity;
       impact(
         {
