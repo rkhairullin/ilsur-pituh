@@ -83,28 +83,39 @@ test("ranking counts each visit once and isolates players, including after re-lo
       (await post(next, { ...body, meters: 1 }, "b".repeat(32))).statusCode,
     ).toBe(204);
     expect((await get()).body).toContain(
-      "Место: 1 · Ударов: 5 · Очков: 9 · Комбо: ×3 · Полных шкал: 2 · Достижений: 2",
+      "Место: 1 · Очков: 9 · Ударов: 5 · Комбо: ×3 · Полных шкал: 2 · Достижений: 2",
     );
     expect((await get("/")).body).toContain(
-      "А&lt;1&gt; · Ударов: 5 · Очков: 9",
+      "А&lt;1&gt; · Очков: 9 · Ударов: 5",
     );
-    for (let i = 2; i <= 22; i++) {
+    for (let i = 2; i <= 24; i++) {
       const user = i === 2 ? other : await login("Петух " + i);
-      const hits = i === 2 ? 5 : i + 4;
+      // Player 1 earned 9 points with 5 hits across two sessions.
+      const hits = i === 2 ? 8 : i === 3 ? 9 : i === 4 ? 6 : i + 5;
+      const combo = i === 4 ? 3 : 1;
+      const points = i === 4 ? 9 : hits;
       expect(
         (
           await post(
             user,
-            { ...body, player: i, hits, combo: 1, points: hits },
+            { ...body, player: i, hits, combo, points },
             String(i).padStart(32, "0"),
           )
         ).statusCode,
       ).toBe(204);
+      if (i <= 4) {
+        const page = (await get()).body;
+        expect(page).toContain("Место: 1 · Очков: 9 · Ударов: 5");
+        expect(page).toContain("🥇 А&lt;1&gt;");
+        expect((await get("/")).body).toContain(
+          "<ol><li>А&lt;1&gt; · Очков: 9 · Ударов: 5</li>",
+        );
+      }
     }
     const rating = (await get()).body;
-    expect(rating).toContain("Место: 21 · Ударов: 5");
+    expect(rating).toContain("Место: 21 · Очков: 9 · Ударов: 5");
     expect(rating.match(/<li>/g)).toHaveLength(20);
-    expect(rating).toContain("🥇 Петух 22");
+    expect(rating).toContain("🥇 Петух 24");
     expect((await get("/")).body.match(/<li>/g)).toHaveLength(5);
   } finally {
     await app.close();

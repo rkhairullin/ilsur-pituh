@@ -115,7 +115,7 @@ function durakSummary(record: RecordEntry) {
 }
 
 function antistressSummary(row: AntistressRecord) {
-  return `Ударов: ${row.hits} · Очков: ${row.points} · Комбо: ×${row.combo} · Полных шкал: ${row.meters} · Достижений: ${row.achievements}`;
+  return `Очков: ${row.points} · Ударов: ${row.hits} · Комбо: ×${row.combo} · Полных шкал: ${row.meters} · Достижений: ${row.achievements}`;
 }
 
 export function renderAntistressRating(
@@ -130,7 +130,7 @@ export function renderAntistressRating(
  <h1>Ильсур — Антистресс</h1>
  <section><h2>Твоё место</h2><p>${personal ? `Место: ${personal.place} · ${antistressSummary(personal)}` : "У тебя пока нет результата"}</p></section>
  <section><h2>Топ-20 за всё время</h2>
- <p>Считаем успешные удары за все посещения. При равенстве сравниваем очки, затем лучшее комбо. Первый удар в серии даёт 1 очко, второй — 2, третий — 3 и так далее.</p>
+ <p>Складываем очки за все игры. В серии каждый следующий удар даёт на очко больше. Например, три удара подряд приносят 6 очков. При равенстве очков выше тот, у кого лучшее комбо. Если и оно совпадает, выигрывает тот, кто сделал меньше ударов.</p>
  ${renderAntistressRows(top, true)}</section></main></body></html>`;
 }
 
@@ -142,7 +142,7 @@ function renderAntistressRows(records: AntistressRecord[], full = false) {
       const medal = ["🥇 ", "🥈 ", "🥉 "][row.place - 1] ?? "";
       return full
         ? `<li><strong>${medal}${name}</strong><span>${antistressSummary(row)}</span></li>`
-        : `<li>${name} · Ударов: ${row.hits} · Очков: ${row.points}</li>`;
+        : `<li>${name} · Очков: ${row.points} · Ударов: ${row.hits}</li>`;
     })
     .join("")}</ol>`;
 }
