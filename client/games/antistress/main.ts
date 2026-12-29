@@ -267,12 +267,8 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
       window.removeEventListener(name, ui.unlock, { capture: true }),
     );
   }
-  window.addEventListener("visibilitychange", ui.visibility, { capture: true });
-  signal.addEventListener("abort", () =>
-    window.removeEventListener("visibilitychange", ui.visibility, {
-      capture: true,
-    }),
-  );
+  document.addEventListener("visibilitychange", ui.visibility, { signal });
+  window.addEventListener("focus", ui.visibility, { signal });
   panel.replaceChildren(
     caption,
     ui.folder,

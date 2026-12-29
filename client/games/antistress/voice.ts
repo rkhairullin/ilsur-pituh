@@ -5,6 +5,10 @@ export class RoosterVoice {
   private loading = false;
   private next = 0;
 
+  resetClock() {
+    this.next = 0;
+  }
+
   async load(audio: AudioContext, signal: AbortSignal) {
     if (this.loading || this.buffer) return;
     this.loading = true;

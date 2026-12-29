@@ -27,6 +27,11 @@ export class MachineAudio {
   };
   constructor(private audio: AudioContext) {}
 
+  // Decoded AudioBuffers can be reused across contexts. Nodes cannot.
+  reconnect(audio: AudioContext) {
+    this.stop();
+    this.audio = audio;
+  }
   async load(signal: AbortSignal) {
     await Promise.all(
       Object.entries(files).map(async ([path, url]) => {
