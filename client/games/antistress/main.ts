@@ -273,7 +273,10 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     caption,
     ui.folder,
     ...ui.categories,
-    ...buttons,
+    buttons[0]!,
+    ui.shopButton,
+    ui.empty,
+    ...buttons.slice(1),
     ui.more,
   );
   choose();

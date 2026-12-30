@@ -179,16 +179,21 @@ export function shop(
         goods.append(row);
       }
   }
-  function show(id = "") {
+  function show(id = "", arsenal = false) {
     document.querySelector("details")!.open = false;
-    tab = id ? 1 : 0;
+    tab = id || arsenal ? 1 : 0;
     draw(id);
     dialog.showModal();
     goods.scrollTop = 0;
   }
+  ui.shopButton.onclick = () => show("", true);
   open.onclick = () => show();
   close!.onclick = () => dialog.close();
-  dialog.onclose = () => document.querySelector("summary")!.focus();
+  dialog.onclose = () =>
+    (ui.shopButton.hidden
+      ? document.querySelector("summary")!
+      : ui.shopButton
+    ).focus();
   tabs.forEach(
     (b, i) =>
       (b.onclick = () => {

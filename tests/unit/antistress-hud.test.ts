@@ -225,7 +225,9 @@ test("opening rainbow clears the active tool and returning restores the basic ca
   ui.choose(items[0]);
   const visible = () => items.filter((_, i) => !buttons[i + 1]!.hidden);
   ui.folder.dispatchEvent(new Event("click"));
-  ui.categories.at(-1)!.dispatchEvent(new Event("click"));
+  ui.categories
+    .find((b) => b.title === "Радужные")!
+    .dispatchEvent(new Event("click"));
   expect(visible()).toEqual(items.filter((item) => item.rainbow).slice(0, 12));
   expect(
     visible()
@@ -248,8 +250,10 @@ test("all 168 main tools and 29 extras are reachable exactly once, including las
   const seen: string[] = [];
   const counts = [];
   for (const category of ui.categories) {
+    expect(buttons[0]!.hidden).toBe(true);
     expect(category.hidden).toBe(false);
     category.dispatchEvent(new Event("click"));
+    expect(buttons[0]!.hidden).toBe(false);
     const start = seen.length;
     for (let n = 0; n < 3; n++) {
       expect(ui.folder.hidden).toBe(false);
@@ -267,7 +271,9 @@ test("all 168 main tools and 29 extras are reachable exactly once, including las
     ui.folder.dispatchEvent(new Event("click"));
     expect(ui.folder.hidden).toBe(true);
   }
-  expect(counts).toEqual([12, 16, 18, 15, 8, 8, 7, 15, 10, 10, 12, 27, 10, 29]);
+  expect(counts).toEqual([
+    12, 16, 18, 15, 8, 8, 7, 15, 10, 10, 12, 27, 10, 29, 0, 0,
+  ]);
   expect(new Set(seen).size).toBe(197);
   expect(new Set(items.map((i) => i.name)).size).toBe(197);
 });
