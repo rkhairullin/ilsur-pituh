@@ -11,7 +11,18 @@ export type AntistressRecord = {
   achievements: number;
 };
 
-const badges = new Set(["mix", "combo", "ten", "date", "closet"]);
+const badges = new Set([
+  "mix",
+  "combo",
+  "ten",
+  "date",
+  "closet",
+  "encore",
+  "variety",
+  "feast",
+  "snow",
+  "midnight",
+]);
 
 export function registerAntistress(app: FastifyInstance, db: DatabaseSync) {
   db.exec(`

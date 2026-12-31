@@ -28,6 +28,14 @@ test("winter purchases and costume persist on narrow screens", async ({
   await pick("Шампанское").tap();
   await expect(page.locator(".featured")).toContainText("Шампанское");
   await page.locator(".featured").tap();
+  const bought = page
+    .locator(".goods button")
+    .filter({ hasText: "Шампанское" });
+  await expect(bought).toContainText("Открыто");
+  await expect(bought).toHaveCSS("background-image", "none");
+  await expect(
+    page.locator(".goods button").filter({ hasText: "Снегопад" }),
+  ).not.toHaveCSS("background-image", "none");
   await page.getByText("Костюмы", { exact: true }).tap();
   await page.getByText("Дед Мороз", { exact: true }).tap();
   await expect(page.locator("dialog b")).toHaveText("🪙 0");
