@@ -125,7 +125,7 @@ export function shop(
       const b = document.createElement("button");
       const holiday = winterItem(id);
       b.classList.toggle("festive", !!holiday || id === "santa");
-      const price = prices.get(id)!;
+      const price = p.catalog.get(id)!;
       const own = p.unlocked(id);
       const active = p.wearing === id;
       const available = own || (!palette && p.free);

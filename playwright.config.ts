@@ -26,6 +26,8 @@ export default defineConfig({
       HOST: "127.0.0.1",
       PORT: port,
       NODE_ENV: "test",
+      // Exercise the regular price list and its visual baselines. The sale has its own server fixture.
+      ANTISTRESS_SALE: "off",
       VITE_E2E_TEST: "1",
       GAME_PASSWORD: "browser-test-password",
       DATABASE_PATH: join(tmpdir(), `ilsur-playwright-${process.pid}.sqlite`),

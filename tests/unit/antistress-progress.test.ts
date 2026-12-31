@@ -179,3 +179,26 @@ test("every achievement pays at least 500 and old awards stay claimed", () => {
   expect(p.hit(8, "hand")).toBe("");
   expect(p.coins).toBe(33);
 });
+
+test("sale charges exactly 100 for all 33 items and keeps unlocks at regular prices", () => {
+  const before = [...prices];
+  expect(before).toHaveLength(33);
+  for (const [id, regular] of before) {
+    db.clear();
+    const sale = new Progress(undefined, undefined, true);
+    expect(sale.catalog.get(id)).toBe(100);
+    expect(sale.unlocked("pan")).toBe(true);
+    sale.coins = 99;
+    sale.use(id);
+    expect(sale.unlocked(id)).toBe(false);
+    sale.coins++;
+    sale.use(id);
+    expect(sale.coins).toBe(0);
+    const after = new Progress(undefined, undefined, false);
+    expect(after.catalog.get(id)).toBe(regular);
+    expect(after.unlocked(id)).toBe(true);
+    after.use(id);
+    expect(after.coins).toBe(0);
+  }
+  expect([...prices]).toEqual(before);
+});
