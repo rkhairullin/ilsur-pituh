@@ -27,13 +27,13 @@ test("winter purchases and costume persist on narrow screens", async ({
   await pick("Следующая страница").tap();
   await expect(pick("Новый год")).toBeInViewport({ ratio: 1 });
   await pick("Новый год").tap();
-  await expect(page.locator("section .locked:visible")).toHaveCount(10);
+  await expect(page.locator("section .locked:visible")).toHaveCount(12);
   await pick("Шампанское").tap();
   await expect(page.locator(".featured")).toContainText("Шампанское");
   await page.locator(".featured").tap();
   const bought = page
     .locator(".goods button")
-    .filter({ hasText: "Шампанское" });
+    .filter({ hasText: /^Шампанское/ });
   await expect(bought).toContainText("Открыто");
   await expect(bought).toHaveCSS("background-image", "none");
   await expect(
@@ -45,7 +45,7 @@ test("winter purchases and costume persist on narrow screens", async ({
   await page.reload();
   await pick("Следующая страница").press("Enter");
   await pick("Новый год").press("Enter");
-  await expect(page.locator("section .locked:visible")).toHaveCount(9);
+  await expect(page.locator("section .locked:visible")).toHaveCount(11);
   await pick("Шампанское").tap();
   await expect(pick("Шампанское")).toHaveAttribute("aria-pressed", "true");
   await page.locator("summary").tap();
@@ -88,6 +88,8 @@ test("winter launches, collisions, follow-up effects and scene reset", async ({
     snowfall: "drift",
     shuba: "beet",
     fir: "garland",
+    fairyLights: "fairyLights",
+    sparklers: "sparklers",
     salute: "sparkBlue",
     skyRocket: "sparkPink",
     snowRoll: "powder",
@@ -105,6 +107,10 @@ test("winter launches, collisions, follow-up effects and scene reset", async ({
       "data-effects",
       new RegExp(impacts[id]!),
     );
+    if (id === "fairyLights") {
+      await step(1100);
+      await expect(canvas).toHaveAttribute("data-effects", /wireArc/);
+    }
     if (id === "snowfall") {
       await pick("Снежный ком");
       await page.mouse.click(350, 190);
@@ -130,7 +136,7 @@ test("winter arsenal @visual", async ({ page }) => {
   await page.getByTitle("Следующая страница").tap();
   await page.getByTitle("Новый год", { exact: true }).tap();
   await page.getByTitle("Шампанское", { exact: true }).tap();
-  await expect(page.locator(".goods .festive img")).toHaveCount(10);
+  await expect(page.locator(".goods .festive img")).toHaveCount(12);
   await expect(page.locator("dialog")).toHaveScreenshot("winter-shop.png", {
     timeout: 15000,
   });

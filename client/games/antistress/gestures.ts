@@ -484,7 +484,12 @@ export function gestures(
         }
         pending.length = charges.length = 0;
       }
-      if (id === "washer") dirty = false;
+      if (id === "washer") {
+        dirty = false;
+        winter.hit(id, tool.category, now);
+        pending.length = charges.length = 0;
+      }
+      if (id === "cryo") winter.sparkUntil = 0;
       machine = { id, start: now, end: now + tool.interval };
       releaseCrush();
       frozenUntil = poseEnd = dance = charm = stun = wind = 0;
@@ -1034,6 +1039,19 @@ export function gestures(
         return holdMachinePose();
       }
       if (now >= dance) dance = 0;
+      const { zap, singe } = winter.tick(now);
+      if (zap) {
+        cue("bolt");
+        react("bolt", undefined);
+        stun = Math.max(stun, now + 500);
+        if (!press) {
+          vy = Math.max(vy, 3.8);
+          kick = 1;
+          tilt = 0.42;
+          rest = 0;
+        }
+      }
+      if (singe) react(winter.heat >= 3 ? "scorch" : "singe");
       if (now >= stun) stun = 0;
       if (now >= charm) charm = 0;
       if (storm && now >= wind) {

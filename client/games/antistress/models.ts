@@ -53,7 +53,12 @@ export function models() {
                           : new T.BoxGeometry();
         shapes.set(shape, geometry);
       }
-      const key = [color, lit, alpha].join("/");
+      const key = [
+        color,
+        lit,
+        alpha,
+        id === "fairyLights" && lit ? g.children.length : "",
+      ].join("/");
       if (!paints.has(key)) {
         const params = {
           color,

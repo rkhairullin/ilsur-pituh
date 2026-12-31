@@ -33,7 +33,7 @@ test("sale shows 100 for all items and charges once per purchase", async ({
     await page.getByText("Смокинг").tap();
     await expect(page.locator("dialog b")).toHaveText("🪙 100");
     await page.getByText("Арсенал", { exact: true }).tap();
-    await expect(cards).toHaveCount(23);
+    await expect(cards).toHaveCount(25);
     await page.getByText("Кубик", { exact: true }).tap();
     await expect(page.locator("dialog b")).toHaveText("🪙 0");
     await expect(cards.first()).toBeDisabled();

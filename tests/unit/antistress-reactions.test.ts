@@ -61,6 +61,13 @@ test("stains follow the hit bone, wash off, expire and stay bounded", () => {
       fx.hit(id, 0, spot);
     expect(head.children).toHaveLength(5);
     expect(head.children[0]?.position).toEqual(spot.point);
+    fx.hit("rock", 0, { part: "Body", point: new Vector3(0, 0, 1) });
+    fx.hit("singe", 0);
+    fx.hit("washer", 1);
+    expect(body.children.map((c) => c.name)).toEqual([
+      expect.stringMatching(/^bruise/),
+    ]);
+    expect(head.children).toHaveLength(0);
     fx.hit("shower", 1);
     expect(head.children).toHaveLength(0);
     fx.hit("blast", 2);

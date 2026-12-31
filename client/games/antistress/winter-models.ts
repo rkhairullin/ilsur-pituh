@@ -301,6 +301,95 @@ export function winterModel(id: string, part: Part) {
     case "firTip":
       cone(pine, 0, 0, 0, 0.14, 0.34);
       break;
+    case "fairyLights": {
+      // Two loops with a continuous dark cable and glass bulbs.
+      const point = (i: number) => {
+        const a = (i * Math.PI) / 9;
+        return [
+          Math.cos(a) * 1.04,
+          0.52 - i / 34 + 0.09 * Math.sin(a * 3),
+          Math.sin(a) * 1.06,
+        ] as const;
+      };
+      for (let i = 0; i < 36; i++) {
+        const [x, y, z] = point(i),
+          [u, v, w] = point(i + 1);
+        const cable = ball(
+          pine,
+          (x + u) / 2,
+          (y + v) / 2,
+          (z + w) / 2,
+          0.044,
+          Math.hypot(u - x, v - y, w - z) + 0.04,
+          0.044,
+        );
+        cable.quaternion.setFromUnitVectors(
+          cable.position.clone().set(0, 1, 0),
+          cable.position
+            .clone()
+            .set(u - x, v - y, w - z)
+            .normalize(),
+        );
+        if (i % 2) continue;
+        cylinder(ink, x, y - 0.04, z, 0.078, 0.1);
+        light(bulbs[(i / 2) % 4]!, x, y - 0.14, z, 0.14, 0.19, 0.14).name =
+          "bulb";
+        light(white, x - 0.025, y - 0.12, z + 0.063, 0.04);
+      }
+      break;
+    }
+    case "sparklers":
+      for (const side of sides) {
+        const x = side * 0.84;
+        cylinder(ink, x, -0.18, 0, 0.041, 0.92, -side * 0.35);
+        cylinder(0xbeb6a3, x + side * 0.156, 0.25, 0, 0.069, 0.6, -side * 0.35);
+        light(orange, x + side * 0.25, 0.53, 0, 0.21);
+        light(white, x + side * 0.25, 0.53, 0.06, 0.156);
+        for (let i = 0; i < 16; i++) {
+          const a = (i * Math.PI) / 8;
+          const ray = part(
+            "box",
+            i % 3 ? gold : white,
+            x + side * 0.25 + 0.23 * Math.sin(a),
+            0.53 + 0.23 * Math.cos(a),
+            0,
+            0.018,
+            0.18,
+            0.018,
+            true,
+          );
+          ray.rotation.z = -a;
+          ray.name = "spark";
+          ray.userData = { i, side };
+        }
+      }
+      break;
+    case "wireArc":
+      for (const side of sides) {
+        let x = side * 1.05,
+          y = 0.46;
+        for (let i = 1; i <= 7; i++) {
+          const xx = side * (1.05 - i * 0.115 + (i % 2) * 0.16),
+            yy = 0.46 - i * 0.14;
+          for (const width of [0.064, 0.024]) {
+            const arc = part(
+              "box",
+              width > 0.03 ? 0x19afff : white,
+              (x + xx) / 2,
+              (y + yy) / 2,
+              0.07 - width,
+              width,
+              Math.hypot(xx - x, yy - y) + 0.02,
+              width,
+              true,
+            );
+            arc.rotation.z = Math.atan2(x - xx, yy - y);
+          }
+          x = xx;
+          y = yy;
+        }
+      }
+      break;
     case "garland":
       for (let i = 0; i < 15; i++) {
         const a = i * 0.36 + 0.62,

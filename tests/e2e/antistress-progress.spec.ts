@@ -61,7 +61,7 @@ test("antistress shop: buy, reload, switch modes and restore locks", async ({
   await expect(page.getByText("Снять")).toBeVisible();
   await free.tap();
   await button("Закрыть").tap();
-  await expect(page.locator("section .locked")).toHaveCount(22);
+  await expect(page.locator("section .locked")).toHaveCount(24);
   await page.getByTitle("Петушиные", { exact: true }).tap();
   await page.getByTitle("Стая", { exact: true }).tap();
   await expect(page.locator("dialog .featured")).toContainText("Стая");
@@ -99,5 +99,5 @@ test("purchase all seven machines with exact balance", async ({ page }) => {
     await page.getByRole("button", { name: label }).tap();
   await expect(page.locator("dialog b")).toHaveText("🪙 0");
   await page.reload();
-  await expect(page.locator("section .locked")).toHaveCount(16);
+  await expect(page.locator("section .locked")).toHaveCount(18);
 });
