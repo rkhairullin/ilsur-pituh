@@ -39,11 +39,13 @@ window.addEventListener("pageshow", async () => {
     ]);
     if (!signal.aborted && bytes instanceof ArrayBuffer)
       await game.start(signal, bytes);
-  } catch {
+  } catch (error) {
     if (signal.aborted) return;
     active?.abort();
     status.hidden = false;
     status.textContent =
-      "Не удалось открыть сцену. Проверьте загрузку модели и поддержку WebGL 2.";
+      error instanceof Error && error.name === "ProgressLoadError"
+        ? "Не удалось загрузить прогресс. Проверь соединение и обнови страницу."
+        : "Не удалось открыть сцену. Проверьте загрузку модели и поддержку WebGL 2.";
   }
 });

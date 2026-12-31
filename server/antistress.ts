@@ -1,3 +1,4 @@
+import { registerProgress } from "./antistress-progress.js";
 import type { DatabaseSync } from "node:sqlite";
 import type { FastifyInstance } from "fastify";
 export type AntistressRecord = {
@@ -25,6 +26,7 @@ const badges = new Set([
 ]);
 
 export function registerAntistress(app: FastifyInstance, db: DatabaseSync) {
+  registerProgress(app, db);
   db.exec(`
     CREATE TABLE IF NOT EXISTS antistress_sessions (
       run TEXT PRIMARY KEY,

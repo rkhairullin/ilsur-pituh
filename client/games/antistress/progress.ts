@@ -73,7 +73,9 @@ export class Progress {
   free = false;
   temporary = false;
   #key = key;
-  constructor(player?: number) {
+  hasLocal = false;
+  onSave?: (data: string, immediate: boolean) => void;
+  constructor(player?: number, snapshot?: string) {
     try {
       // Keep the legacy save for its first player, isolate other logins on the same device.
       if (player) {
@@ -81,7 +83,13 @@ export class Progress {
         if (!owner) localStorage.setItem(key + ".owner", String(player));
         else if (owner !== String(player)) this.#key = key + "." + player;
       }
-      const data = JSON.parse(localStorage.getItem(this.#key) ?? "{}") ?? {};
+    } catch {
+      this.temporary = true;
+    }
+    try {
+      const raw = snapshot ?? localStorage.getItem(this.#key);
+      const data = JSON.parse(raw ?? "{}") ?? {};
+      this.hasLocal = !!raw;
       const has = (field: string, id: string) =>
         Array.isArray(data[field]) && data[field].includes(id);
       if (Number.isSafeInteger(data.coins) && data.coins > 0)
@@ -99,19 +107,26 @@ export class Progress {
       this.temporary = true;
     }
   }
-  save() {
+  save(immediate = true) {
+    const { coins, stars, owned, tried, earned, wearing, free } = this;
+    const json = JSON.stringify({
+      coins,
+      stars: [...stars],
+      owned: [...owned],
+      tried: [...tried],
+      earned: [...earned],
+      wearing,
+      free,
+    });
     try {
-      localStorage.setItem(
-        this.#key,
-        JSON.stringify(this, (k, v) =>
-          k === "temporary" ? undefined : v instanceof Set ? [...v] : v,
-        ),
-      );
-      this.temporary = false;
+      localStorage.setItem(this.#key, json);
+      if (!this.onSave) this.temporary = false;
     } catch {
       this.temporary = true;
     }
+    this.onSave?.(json, immediate);
   }
+
   unlocked(id: string) {
     return !prices.has(id) || this.owned.has(id);
   }
@@ -142,7 +157,7 @@ export class Progress {
         results.push(name + " +" + bonus);
       }
     this.coins = Math.min(Number.MAX_SAFE_INTEGER, this.coins);
-    this.save();
+    this.save(!hit || results.length > 0);
     return results.join(" · ");
   }
   hit(combo: number, id: string) {

@@ -7,7 +7,10 @@ test.use({ viewport: { width: 740, height: 360 }, hasTouch: true });
 checkInput(150, profiles);
 test("antistress: hen @visual", async ({ page }) => {
   await page.request.post("/login", {
-    form: { nickname: "Проверка игры", password: "browser-test-password" },
+    form: {
+      nickname: test.info().testId.slice(-20) + "-" + test.info().project.name,
+      password: "browser-test-password",
+    },
   });
   await page.addInitScript(() => {
     localStorage.setItem(

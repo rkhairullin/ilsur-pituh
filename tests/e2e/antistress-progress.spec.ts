@@ -2,16 +2,19 @@ import { test, expect } from "@playwright/test";
 test.use({ hasTouch: true, viewport: { width: 740, height: 360 } });
 test.beforeEach(async ({ page }) => {
   await page.request.post("/login", {
-    form: { nickname: "Тест магазина", password: "browser-test-password" },
+    form: {
+      nickname: test.info().testId.slice(-20) + "-" + test.info().project.name,
+      password: "browser-test-password",
+    },
   });
   await page.goto("/antistress/");
-  await page.evaluate(() => {
+  await page.evaluate((machines) => {
     localStorage.setItem("other.game", "safe");
     localStorage.setItem(
       "antistress.catalog.v1",
-      '{"coins":3500,"stars":["pan"]}',
+      JSON.stringify({ coins: machines ? 165000 : 3500, stars: ["pan"] }),
     );
-  });
+  }, test.info().title.includes("seven machines"));
   await page.reload();
   await page.locator("summary").tap();
   await page.locator(".wallet").tap();
@@ -83,15 +86,6 @@ test("antistress shop @visual", async ({ page }) => {
   });
 });
 test("purchase all seven machines with exact balance", async ({ page }) => {
-  await page.evaluate(() =>
-    localStorage.setItem(
-      "antistress.catalog.v1",
-      JSON.stringify({ coins: 165000 }),
-    ),
-  );
-  await page.reload();
-  await page.locator("summary").tap();
-  await page.locator(".wallet").tap();
   await page.getByRole("button", { name: "Арсенал", exact: true }).tap();
   for (const label of [
     "Кислотная ванна · Купить за 15000 монет",

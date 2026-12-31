@@ -6,7 +6,10 @@ test("machine audio follows slow motion, mute, impacts, glass and reset", async 
 }) => {
   test.slow();
   await page.request.post("/login", {
-    form: { nickname: "Проверка звука", password: "browser-test-password" },
+    form: {
+      nickname: test.info().testId.slice(-20) + "-" + test.info().project.name,
+      password: "browser-test-password",
+    },
   });
   await page.addInitScript(() => {
     localStorage.setItem(

@@ -16,7 +16,11 @@ for (const scenario of [
   test(scenario + " @visual", async ({ page }) => {
     const id = scenario.startsWith("bath") ? "mudBath" : scenario;
     await page.request.post("/login", {
-      form: { nickname: "Проверка игры", password: "browser-test-password" },
+      form: {
+        nickname:
+          test.info().testId.slice(-20) + "-" + test.info().project.name,
+        password: "browser-test-password",
+      },
     });
     await page.addInitScript(() => {
       localStorage.setItem(

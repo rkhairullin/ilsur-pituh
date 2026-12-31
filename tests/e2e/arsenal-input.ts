@@ -16,7 +16,8 @@ export function checkInput(
         page.on("pageerror", (e) => errors.push(e.message));
         await page.request.post("/login", {
           form: {
-            nickname: "Проверка игры",
+            nickname:
+              test.info().testId.slice(-20) + "-" + test.info().project.name,
             password: "browser-test-password",
           },
         });
