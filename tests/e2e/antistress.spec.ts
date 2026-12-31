@@ -495,6 +495,7 @@ test("antistress: catalog favorites, controls and coins", async ({ page }) => {
   await toggle.tap();
   await page.touchscreen.tap(350, 190);
   await expect(score).toHaveText("🪙 1 ×1");
+  await expect(page.locator(".coin-counter")).toHaveText("1");
   await expect(score).toHaveText("🪙 1 ×0");
   await page.reload();
   await toggle.tap();
@@ -953,7 +954,7 @@ test("antistress: location action keeps the gauge at the top", async ({
   await page.goto("/antistress/");
   const gauge = page.locator(".absurdity");
   await gauge.waitFor({ state: "attached" });
-  for (const width of [852, 740, 568, 375]) {
+  for (const width of [852, 740, 568, 375, 320]) {
     await page.setViewportSize({ width, height: 360 });
     const boxes = await page.evaluate(() => {
       const meter = document.querySelector<HTMLElement>(".absurdity")!;
@@ -961,21 +962,32 @@ test("antistress: location action keeps the gauge at the top", async ({
       meter.hidden = false;
       meter.textContent = "Абсурд · 30%";
       action.hidden = true;
+      const counter = document.querySelector<HTMLElement>(".coin-counter")!;
+      counter.textContent = "40 000";
+      const bounds = counter.getBoundingClientRect();
       const top = meter.offsetTop;
       action.textContent = "Разжечь пламя";
       action.hidden = false;
       return {
         top,
         after: meter.offsetTop,
-        gap:
+        coinsLeft: bounds.left,
+        coinsRight: bounds.right,
+        coinsTop: bounds.top,
+        gap: Math.max(
           meter.getBoundingClientRect().left -
-          action.getBoundingClientRect().right,
+            action.getBoundingClientRect().right,
+          action.getBoundingClientRect().top -
+            meter.getBoundingClientRect().bottom,
+        ),
         right: meter.getBoundingClientRect().right,
       };
     });
     expect(boxes.after).toBe(boxes.top);
     expect(boxes.gap).toBeGreaterThanOrEqual(4);
-    expect(boxes.right).toBeLessThan(width);
+    expect(boxes.right + 4).toBeLessThanOrEqual(boxes.coinsLeft);
+    expect(boxes.coinsRight).toBeLessThan(width);
+    expect(boxes.coinsTop).toBe(boxes.top);
   }
 });
 

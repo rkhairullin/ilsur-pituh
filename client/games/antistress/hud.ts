@@ -15,6 +15,10 @@ export function hud(
 ) {
   const bar = document.createElement("div");
   const score = document.createElement("span");
+  const coins = document.createElement("span");
+  coins.className = "coin-counter";
+  coins.setAttribute("role", "img");
+  const formatCoins = new Intl.NumberFormat("ru-RU");
   const progress = new Progress(player);
   const { stars } = progress;
   let combo = 0,
@@ -22,6 +26,9 @@ export function hud(
     angle = 0,
     slow = false;
   function display() {
+    const balance = formatCoins.format(progress.coins);
+    coins.textContent = balance;
+    coins.setAttribute("aria-label", "Монеты · " + balance);
     score.textContent = progress.free
       ? "∞ Свободная"
       : "🪙 " + progress.coins + "  ×" + combo;
@@ -363,6 +370,7 @@ export function hud(
     empty,
     progress,
     score,
+    coins,
     display,
     refresh,
     folder,

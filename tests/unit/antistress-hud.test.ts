@@ -394,3 +394,14 @@ test("14 purchases leave room for the shop and have their own page counter", () 
   ui.choose();
   expect(ui.more.textContent).toBe("1/2 ›");
 });
+
+test("coin counter includes rewards and keeps the actual balance during free play", () => {
+  const { ui } = setup(JSON.stringify({ coins: 40000 }));
+  expect(ui.coins.textContent).toMatch(/^40\s000$/);
+  for (let i = 0; i < 8; i++) ui.hit(i * 200);
+  expect(ui.coins.textContent).toMatch(/^40\s061$/);
+  ui.progress.free = true;
+  ui.reset();
+  ui.hit(2000);
+  expect(ui.coins.textContent).toMatch(/^40\s061$/);
+});

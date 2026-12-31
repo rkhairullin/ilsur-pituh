@@ -258,6 +258,8 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   });
   const player = Number(document.documentElement?.dataset.player);
   const ui = hud(signal, panel, buttons, choose, player);
+  document.body.append(ui.coins);
+  signal.addEventListener("abort", () => ui.coins.remove());
   ui.preload();
   const stats = player
     ? trackRanking(
