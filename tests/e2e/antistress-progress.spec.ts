@@ -37,6 +37,12 @@ test("antistress shop: buy, reload, switch modes and restore locks", async ({
   await expect(balance).toHaveText("🪙 0");
   await button("Достижения").tap();
   await expect(page.locator(".goods article")).toHaveCount(10);
+  const rewards = page.locator(".goods article em");
+  await expect(rewards).toHaveText(
+    [500, 750, 1000, 750, 1500, 2000, 2500, 3000, 3500, 5000].map(
+      (amount) => "+" + amount + " 🪙",
+    ),
+  );
   await expect(page.getByText("Пробило полночь")).toBeVisible();
   await expect(page.getByText("Секретное достижение")).toHaveCount(2);
   await free.tap();
