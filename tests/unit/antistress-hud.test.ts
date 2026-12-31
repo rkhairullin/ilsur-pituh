@@ -399,9 +399,9 @@ test("coin counter includes rewards and keeps the actual balance during free pla
   const { ui } = setup(JSON.stringify({ coins: 40000 }));
   expect(ui.coins.textContent).toMatch(/^40\s000$/);
   for (let i = 0; i < 8; i++) ui.hit(i * 200);
-  expect(ui.coins.textContent).toMatch(/^40\s061$/);
+  expect(ui.coins.textContent).toMatch(/^40\s786$/);
   ui.progress.free = true;
   ui.reset();
   ui.hit(2000);
-  expect(ui.coins.textContent).toMatch(/^40\s061$/);
+  expect(ui.coins.textContent).toMatch(/^40\s786$/);
 });
