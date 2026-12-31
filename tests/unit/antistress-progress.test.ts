@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, vi, expect, test } from "vitest";
 import {
   Progress,
+  badges,
   outfits,
   prices,
 } from "../../client/games/antistress/progress.js";
@@ -53,11 +54,11 @@ test("combo, experiments and secret date pay once across reloads", () => {
   p.hit(1, "love");
   p.hit(1, "love");
   expect(p.hit(8, "kiss")).toContain("свидание");
-  expect(p.coins).toBe(71);
+  expect(p.coins).toBe(1511);
   const next = new Progress();
   expect(next.hit(8, "kiss")).toBe("");
   for (const item of items.slice(0, 8)) next.hit(1, item.id);
-  expect(next.coins).toBe(142);
+  expect(next.coins).toBe(3027);
   expect(new Progress().earned.size).toBe(4);
 });
 test("whole wardrobe, toggling and free mode isolation", () => {
@@ -66,6 +67,7 @@ test("whole wardrobe, toggling and free mode isolation", () => {
   p.coins = outfits.reduce((sum, [, , price]) => sum + price, 0);
   for (const [id] of outfits) p.use(id);
   expect(p.earned.has("closet")).toBe(true);
+  expect(p.coins).toBe(5000);
   const balance = p.coins;
   const next = new Progress();
   expect(next.wearing).toBe("pride");
@@ -137,13 +139,13 @@ test("long streak and variety pay at the threshold only", () => {
   expect(p.earned.has("variety")).toBe(false);
   expect(p.earned.has("encore")).toBe(false);
   const before = p.coins;
-  expect(p.hit(25, choices[49]!.id)).toBe("На бис +100 · Удиви меня +200");
-  expect(p.coins).toBe(before + 325);
+  expect(p.hit(25, choices[49]!.id)).toBe("На бис +1500 · Удиви меня +2000");
+  expect(p.coins).toBe(before + 3525);
   expect(new Progress().hit(26, choices[49]!.id)).toBe("");
 });
 test.each([
-  ["feast", "mandarin", "cork", "shuba", 250],
-  ["snow", "snowfall", "snowRoll", "snowman", 300],
+  ["feast", "mandarin", "cork", "shuba", 2500],
+  ["snow", "snowfall", "snowRoll", "snowman", 3000],
 ] as const)("winter set %s counts past hits once", (badge, a, b, c, reward) => {
   db.set(
     key,
@@ -166,6 +168,14 @@ test("midnight requires a new salute while dressed outside free mode", () => {
   p.hit(1, "salute");
   expect(p.earned.size).toBe(0);
   p.free = false;
-  expect(p.hit(1, "salute")).toBe("Пробило полночь +500");
+  expect(p.hit(1, "salute")).toBe("Пробило полночь +3500");
   expect(new Progress().hit(1, "salute")).toBe("");
+});
+
+test("every achievement pays at least 500 and old awards stay claimed", () => {
+  for (const [, , , bonus] of badges) expect(bonus).toBeGreaterThanOrEqual(500);
+  db.set(key, JSON.stringify({ coins: 25, earned: ["combo"] }));
+  const p = new Progress();
+  expect(p.hit(8, "hand")).toBe("");
+  expect(p.coins).toBe(33);
 });
