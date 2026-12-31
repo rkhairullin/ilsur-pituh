@@ -128,3 +128,44 @@ test("legacy ownership survives repricing without back charges", () => {
   expect(restored.wearing).toBe("santa");
   expect(restored.earned.has("closet")).toBe(true);
 });
+
+test("long streak and variety pay at the threshold only", () => {
+  const p = new Progress();
+  const choices = items.filter((i) => !prices.has(i.id)).slice(0, 50);
+  for (const i of choices.slice(0, 49)) p.hit(1, i.id);
+  p.hit(24, choices[0]!.id);
+  expect(p.earned.has("variety")).toBe(false);
+  expect(p.earned.has("encore")).toBe(false);
+  const before = p.coins;
+  expect(p.hit(25, choices[49]!.id)).toBe("На бис +100 · Удиви меня +200");
+  expect(p.coins).toBe(before + 325);
+  expect(new Progress().hit(26, choices[49]!.id)).toBe("");
+});
+test.each([
+  ["feast", "mandarin", "cork", "shuba", 250],
+  ["snow", "snowfall", "snowRoll", "snowman", 300],
+] as const)("winter set %s counts past hits once", (badge, a, b, c, reward) => {
+  db.set(
+    key,
+    JSON.stringify({ owned: [a, b, c], tried: [b, a], earned: ["mix"] }),
+  );
+  const p = new Progress();
+  p.hit(1, b);
+  expect(p.earned.has(badge)).toBe(false);
+  p.hit(1, c);
+  expect(p.coins).toBe(2 + reward);
+  expect(new Progress().earned.has(badge)).toBe(true);
+  expect(new Progress().hit(1, c)).toBe("");
+});
+test("midnight requires a new salute while dressed outside free mode", () => {
+  const p = new Progress();
+  p.owned = new Set(["santa", "salute"]);
+  p.hit(1, "salute");
+  p.use("santa");
+  p.free = true;
+  p.hit(1, "salute");
+  expect(p.earned.size).toBe(0);
+  p.free = false;
+  expect(p.hit(1, "salute")).toBe("Пробило полночь +500");
+  expect(new Progress().hit(1, "salute")).toBe("");
+});

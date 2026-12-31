@@ -40,6 +40,26 @@ export const badges = [
     "Попади стрелой Купидона и поцелуйной базукой",
     35,
   ],
+  ["encore", "На бис", "Собери серию ×25", 100],
+  ["variety", "Удиви меня", "Попади 50 разными предметами", 200],
+  [
+    "feast",
+    "Тазик на двоих",
+    "Попади мандаринами, шампанским и селёдкой под шубой",
+    250,
+  ],
+  [
+    "snow",
+    "Снежная банда",
+    "Попади снегопадом, снежным комом и снеговиком",
+    300,
+  ],
+  [
+    "midnight",
+    "Пробило полночь",
+    "Попади полночным салютом в костюме Деда Мороза",
+    500,
+  ],
   ["closet", "Каминг-аут из шкафа", "Собери все костюмы", 100],
 ] as const;
 const key = "antistress.catalog.v1";
@@ -95,13 +115,24 @@ export class Progress {
   unlocked(id: string) {
     return !prices.has(id) || this.owned.has(id);
   }
-  private award(combo: number) {
+  private award(combo: number, hit?: string) {
+    if (this.free) {
+      this.save();
+      return "";
+    }
     const results: string[] = [];
     const conditions = {
       mix: this.tried.size >= 3,
       combo: combo >= 8,
       ten: this.tried.size >= 10,
       date: this.tried.has("love") && this.tried.has("kiss"),
+      encore: combo >= 25,
+      variety: this.tried.size >= 50,
+      feast: ["mandarin", "cork", "shuba"].every((id) => this.tried.has(id)),
+      snow: ["snowfall", "snowRoll", "snowman"].every((id) =>
+        this.tried.has(id),
+      ),
+      midnight: hit === "salute" && this.wearing === "santa",
       closet: outfits.every(([id]) => this.owned.has(id)),
     };
     for (const [id, name, , bonus] of badges)
@@ -118,7 +149,7 @@ export class Progress {
     if (this.free || !this.unlocked(id)) return "";
     this.coins += combo;
     if (items.some((i) => i.id === id)) this.tried.add(id);
-    return this.award(combo);
+    return this.award(combo, id);
   }
   use(id: string) {
     if (!this.unlocked(id)) {

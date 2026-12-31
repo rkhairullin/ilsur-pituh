@@ -135,9 +135,11 @@ nav div .wallet {
   font: 700 13px system-ui;
   color: #ffda72;
 }
-.goods button:enabled em,
-.goods .owned em {
+.goods button:enabled:not(.owned) em {
   color: #77f4ce;
+}
+.goods .owned em {
+  color: #c2c9e4;
 }
 .goods article {
   grid-column: 1/-1;
@@ -207,7 +209,7 @@ nav div .wallet {
     max-height: calc(94dvh - 126px);
   }
 }
-.goods button.festive {
+.goods button.festive:not(.owned) {
   background: linear-gradient(120deg, #104f4c, #17394b);
   border-color: #528483;
 }

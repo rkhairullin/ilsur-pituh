@@ -2,7 +2,7 @@ import { test, expect, vi, afterEach } from "vitest";
 import { createApp } from "../../server/app.js";
 import { trackRanking } from "../../client/games/antistress/ranking.js";
 import { Absurdity } from "../../client/games/antistress/absurdity.js";
-import { Progress } from "../../client/games/antistress/progress.js";
+import { Progress, badges } from "../../client/games/antistress/progress.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -71,7 +71,7 @@ test("ranking counts each visit once and isolates players, including after re-lo
       combo: 3,
       points: 6,
       meters: 1,
-      badges: ["mix", "date"],
+      badges: badges.map(([id]) => id),
     };
     for (const update of [later, later, body])
       expect((await post(cookie, update)).statusCode).toBe(204);
@@ -83,7 +83,7 @@ test("ranking counts each visit once and isolates players, including after re-lo
       (await post(next, { ...body, meters: 1 }, "b".repeat(32))).statusCode,
     ).toBe(204);
     expect((await get()).body).toContain(
-      "Место: 1 · Очков: 9 · Ударов: 5 · Комбо: ×3 · Полных шкал: 2 · Достижений: 2",
+      "Место: 1 · Очков: 9 · Ударов: 5 · Комбо: ×3 · Полных шкал: 2 · Достижений: 10",
     );
     expect((await get("/")).body).toContain(
       "А&lt;1&gt; · Очков: 9 · Ударов: 5",
