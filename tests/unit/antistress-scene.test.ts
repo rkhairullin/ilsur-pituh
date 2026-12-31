@@ -123,7 +123,7 @@ test("one scene per visible page and no handlers after exit", async () => {
   );
   const appendBody = vi.fn();
   let quotaExceeded = false;
-  let saved = JSON.stringify({ coins: 1500, owned: ["tux"], wearing: "tux" });
+  let saved = JSON.stringify({ coins: 150000, owned: ["tux"], wearing: "tux" });
   const goods = {
     children: [] as HTMLButtonElement[],
     replaceChildren() {
@@ -671,7 +671,7 @@ test("GLB rig tracks input, blinks, reaches the floor and recovers", async () =>
   expect(joint("EyeL").scale.y).toBe(1);
 });
 
-import { gestures } from "../../client/games/antistress/gestures.js";
+import { gestures, flight } from "../../client/games/antistress/gestures.js";
 async function setupGesture(captured = true) {
   vi.stubGlobal("window", new EventTarget());
   const mesh = (await loadHero()).scene.getObjectByName("Ilsur") as SkinnedMesh;
@@ -1606,7 +1606,11 @@ test("every tool works on the occupied bath", async () => {
     controls.update(0.03, performance.now() + 600);
     tap(id);
     const kind = bathEffect(id);
-    controls.update(0.03, performance.now() + (id === "grenade" ? 1600 : 550));
+    controls.update(
+      0.03,
+      performance.now() +
+        (id === "grenade" ? 1600 : Math.max(550, flight(id) + 30)),
+    );
     const breaks = ["collapse", "break", "blast", "crush"].includes(kind);
     expect(controls.takeBrokenBath(), id).toBe(breaks ? 0 : undefined);
     if (kind === "replace" || kind === "crush")

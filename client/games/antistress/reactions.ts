@@ -12,7 +12,29 @@ import {
 } from "three";
 import type { Spot } from "./gestures.js";
 
+import type { WinterCombo } from "./winter.js";
+const winterLines: Record<NonNullable<WinterCombo>, string> = {
+  caramel: "А я просил без сахара!",
+  sorbet: "Сорбет прямо в клюв!",
+  quench: "Веник давай!",
+  finale: "Ёлочка, гори-и-и!",
+  charge: "Так вот откуда искры в бокале!",
+  avalanche: "Это уже лавина!",
+  steam: "А где мой сугроб?!",
+  rinse: "С меня хватит майонеза!",
+  shatter: "Снеговик вдребезги!",
+};
 const lines: Record<string, string[]> = {
+  mandarin: ["Мне дольку, а не весь ящик!", "Уже пахнет Новым годом!"],
+  fireGoat: ["С кем я вообще забодался?!", "Уберите рогатый обогреватель!"],
+  cork: ["За меня уже открыли!", "Бокал-то где?!"],
+  snowRoll: ["Я сам теперь начинка!", "Тормози, сугроб!"],
+  fir: ["Я просил подарок ПОД ёлку!", "Иголки везде!"],
+  snowman: ["Морковка вместо клюва?!", "Весной разбудите!"],
+  shuba: ["Шуба есть, где селёдка?", "Майонез в перьях!"],
+  salute: ["Ура! А уши где?", "Ку-ка-ре-бах!"],
+  skyRocket: ["До звезды и обратно!", "Снимите с орбиты!"],
+  snowfall: ["У меня лапы летние!", "Закройте морозилку!"],
   train: ["Я на следующей!", "Билет у контролёра!"],
   ambulance: ["Вот теперь вызывайте вторую!", "Доктор, я плоский?"],
   bike: ["Звони заранее!", "Кто тут без шлема?!"],
@@ -123,6 +145,7 @@ const stains: Record<string, string> = {
   muscle: "bruise",
 };
 const residue: Record<string, string> = {
+  winter: "soot",
   hands: "bruise",
   melee: "bruise",
   guns: "soot",
@@ -148,6 +171,15 @@ for (const a of attacks.values()) {
           : residue[a.category]!;
 }
 Object.assign(stains, {
+  mandarin: "syrup",
+  fireGoat: "soot",
+  cork: "cream",
+  shuba: "beetroot",
+  snowRoll: "frost",
+  snowfall: "frost",
+  snowman: "frost",
+  fir: "bruise",
+  salute: "soot",
   tomato: "sauce",
   pizza: "sauce",
   paintball: "paint",
@@ -232,6 +264,7 @@ function stamp(kind: string) {
         sauce: "#e03623",
         syrup: "#ffba17",
         paint: "#65e53b",
+        beetroot: "#bb175f",
         plasma: "#954bfc",
         frost: "#a8e8ff",
         tire: "#372d32",
@@ -250,7 +283,7 @@ function stamp(kind: string) {
         for (const side of [-1, 1])
           oval(color, 64 + side * 13, 19 + i * 17, 16, 5, side * 0.44);
     } else {
-      if (["sauce", "cream", "paint", "syrup"].includes(kind))
+      if (["sauce", "cream", "paint", "syrup", "beetroot"].includes(kind))
         oval(color, 55, 88, 7, 36);
       oval(color, 64, 63, 43, 36);
       for (let i = 0; i < 11; i++) {
@@ -401,7 +434,7 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
     plucked: (now: number) =>
       Math.min(1, Math.max(0, (pluckedUntil - now) / 1000)),
     age: (now: number) => (now - start) / 1000,
-    hit(id: string, now: number, spot?: Spot) {
+    hit(id: string, now: number, spot?: Spot, combo?: WinterCombo) {
       const action = attacks.get(id)?.action;
       const response = profile(id)?.[2];
       event =
@@ -423,7 +456,12 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
                 ? "blast"
                 : id;
       start = now;
-      const line = speak(id, now);
+      const line = combo ? winterLines[combo] : speak(id, now);
+      if (combo === "rinse" || combo === "steam" || combo === "shatter") {
+        const prefix = combo === "rinse" ? "beetroot" : "frost";
+        for (let i = marks.length - 1; i >= 0; i--)
+          if (marks[i]!.sprite.name.startsWith(prefix)) remove(i);
+      }
       if (line) {
         bubble.textContent = line;
         until = now + 1750;

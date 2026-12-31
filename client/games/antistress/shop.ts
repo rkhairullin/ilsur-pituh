@@ -4,6 +4,8 @@ import { outfits, prices, badges } from "./progress.js";
 import type { hud } from "./hud.js";
 import "./shop.css";
 
+import { winterIcon } from "./winter-icons.js";
+import { winterItem } from "./winter.js";
 function wardrobe(hero: SkinnedMesh) {
   const { geometry, skeleton } = hero;
   const color = geometry.getAttribute("color"),
@@ -25,19 +27,31 @@ function wardrobe(hero: SkinnedMesh) {
       const x = Math.abs(pos.getX(i)),
         y = pos.getY(i);
       const stripe =
-        id === "tux"
-          ? y > 1.55 && x < 0.26
-            ? 2
-            : x < y * 0.36 - 0.25
+        id === "santa"
+          ? bone === "Tail"
+            ? Math.floor(Math.abs(pos.getZ(i)) * 4)
+            : y < 0.59 || y > 1.54 || x < 0.09
               ? 1
-              : 0
-          : bone === "Tail"
-            ? Math.floor(Math.abs(pos.getZ(i)) * 5)
-            : Math.floor(
-                Math.abs(
-                  3 - y + (id === "tiger" ? Math.sin(x * 10) * 0.16 : x * 0.42),
-                ) * (palette.length === 6 ? 4 : 3),
-              );
+              : y > 0.85 && y < 1
+                ? 3
+                : bone === "Body"
+                  ? 0
+                  : 2
+          : id === "tux"
+            ? y > 1.55 && x < 0.26
+              ? 2
+              : x < y * 0.36 - 0.25
+                ? 1
+                : 0
+            : bone === "Tail"
+              ? Math.floor(Math.abs(pos.getZ(i)) * 5)
+              : Math.floor(
+                  Math.abs(
+                    3 -
+                      y +
+                      (id === "tiger" ? Math.sin(x * 10) * 0.16 : x * 0.42),
+                  ) * (palette.length === 6 ? 4 : 3),
+                );
       const c = palette[stripe % palette.length]!;
       const light =
         0.58 + 0.42 * Math.max(base.getX(i), base.getY(i), base.getZ(i));
@@ -109,6 +123,8 @@ export function shop(
     goods.replaceChildren();
     function card(id: string, name: string, icon: string, palette?: string) {
       const b = document.createElement("button");
+      const holiday = winterItem(id);
+      b.classList.toggle("festive", !!holiday || id === "santa");
       const price = prices.get(id)!;
       const own = p.unlocked(id);
       const active = p.wearing === id;
@@ -120,15 +136,18 @@ export function shop(
             : "Надеть"
           : "Открыто"
         : "🪙 " + price;
+      const thumb = winterIcon(id);
       b.innerHTML =
         "<i>" +
-        icon +
+        (thumb ? '<img alt="" src="' + thumb + '">' : icon) +
         "</i><strong>" +
         name +
-        "</strong><em>" +
+        "</strong>" +
+        (holiday ? "<span>" + holiday[2] + "</span>" : "") +
+        "<em>" +
         label +
         "</em>";
-      if (palette)
+      if (palette && !thumb)
         b.querySelector("i")!.style.background =
           "linear-gradient(135deg,#" + palette.replaceAll(" ", ",#") + ")";
       b.classList.toggle("owned", available);
@@ -154,9 +173,12 @@ export function shop(
     }
     if (tab === 0)
       for (const [id, name, , palette] of outfits) card(id, name, "", palette);
-    if (tab === 1)
-      for (const item of items)
-        if (prices.has(item.id)) card(item.id, item.name, item.icon);
+    if (tab === 1) {
+      for (const festive of [true, false])
+        for (const item of items)
+          if (prices.has(item.id) && (item.category === "winter") === festive)
+            card(item.id, item.name, item.icon);
+    }
     if (tab === 2)
       for (const [id, title, hint, bonus] of badges) {
         const won = p.earned.has(id),
@@ -185,6 +207,8 @@ export function shop(
     draw(id);
     dialog.showModal();
     goods.scrollTop = 0;
+    if (id)
+      goods.querySelector?.(".featured")?.scrollIntoView({ block: "nearest" });
   }
   ui.shopButton.onclick = () => show("", true);
   open.onclick = () => show();

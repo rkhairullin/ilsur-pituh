@@ -50,7 +50,7 @@ export class Absurdity {
   private event?: (typeof events)[number];
   value = 0;
 
-  hit(id: string, now: number) {
+  hit(id: string, now: number, effectCombo?: string) {
     this.update(now);
     const key = ingredient(id);
     const pair =
@@ -60,14 +60,15 @@ export class Absurdity {
           (this.previous === a && key === b) ||
           (this.previous === b && key === a),
       );
-    this.previous = pair ? undefined : key;
+    const combo = effectCombo || (pair && pair[2]);
+    this.previous = combo ? undefined : key;
     this.last = now;
-    if (pair) {
-      this.combo = pair[2];
+    if (combo) {
+      this.combo = combo;
       this.comboEnd = now + 2000;
     }
     if (!this.event) {
-      this.value = Math.min(100, this.value + (pair ? 25 : 5));
+      this.value = Math.min(100, this.value + (combo ? 25 : 5));
       if (this.value === 100) {
         this.onFull?.();
         this.event = events[Math.floor(Math.random() * events.length)];
@@ -75,7 +76,7 @@ export class Absurdity {
         this.previous = undefined;
       }
     }
-    return !!pair;
+    return !!combo;
   }
 
   update(now: number) {

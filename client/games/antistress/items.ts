@@ -1,4 +1,5 @@
 import { groups, attacks, actions, type Category } from "./arsenal.js";
+import { winterItem } from "./winter.js";
 function item(
   id: string,
   name: string,
@@ -56,7 +57,7 @@ export const items = [
       a.push,
       a.lift,
       Math.min(1.55, 0.18 + Math.abs(a.push) * 0.15),
-      actions[a.action],
+      winterItem(a.id)?.[2] ?? actions[a.action],
     ),
   ),
   item("penis", "Член", "🍌", 470, 3, 3, 0.8, "Брось с отскоком"),

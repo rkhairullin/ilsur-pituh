@@ -238,13 +238,17 @@
       padding: 5px;
       gap: 3px;
     }
-
     section .category {
       position: relative;
       background: linear-gradient(#435886, #293c67);
       font-size: clamp(17px, 3.5vh, 25px);
       line-height: 1.1;
       height: clamp(46px, 8vh, 62px);
+    }
+    section .category[aria-label="Новый год"] {
+      background: radial-gradient(ellipse at top, #188577, #075346);
+      box-shadow: inset 0 0 0 1px #ffdb87;
+      color: #fff2bf;
     }
     .category::after {
       content: attr(data-count);
@@ -285,8 +289,27 @@
       display: block;
       font: 600 9px system-ui;
     }
+    section.catalog
+      :is(
+        [aria-label="Избранное"],
+        [aria-label="Купленные"],
+        [aria-label="Следующая страница"]
+      ) {
+      grid-row: var(--catalog-row, 1);
+    }
+    section.catalog [aria-label="Избранное"] {
+      grid-column: -4;
+    }
+    section.catalog [aria-label="Купленные"] {
+      grid-column: -3;
+    }
+    section.catalog [aria-label="Следующая страница"] {
+      height: 100%;
+      font-weight: 700;
+    }
     @media (max-width: 1000px) {
       section.catalog {
+        --catalog-row: 2;
         grid-template-columns: repeat(8, minmax(0, 1fr));
       }
     }
@@ -334,7 +357,9 @@
       border-radius: 12px 12px 0 0;
       padding: 3px 12px;
       font-size: 12px;
-      white-space: nowrap;
+      max-width: 92%;
+      width: max-content;
+      text-align: center;
       pointer-events: none;
     }
     @media (max-width: 650px) {

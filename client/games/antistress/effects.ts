@@ -8,6 +8,7 @@ import { flight, type gestures, type Shot, type Charge } from "./gestures.js";
 import type { createCoop } from "./coop.js";
 import type { Item } from "./items.js";
 
+import { winterFx } from "./winter-fx.js";
 const up = new T.Vector3(0, 1, 0);
 const clamp = T.MathUtils.clamp;
 type Controls = ReturnType<typeof gestures>;
@@ -102,11 +103,14 @@ export function effects(
       g.scale.set(2 - t, d.length(), 2 - t);
     });
   }
+  const holiday = winterFx(animate, show);
   function launch({ tool, target, hero, at, dir, bathX }: Shot) {
     const id = tool.id,
       start = at - flight(id);
     const end = target.clone();
     end.z += 0.65;
+    if (tool.category === "winter")
+      return holiday.launch(id, end, dir, start, at - start);
     const spec = profile(id);
     if (spec && spec[0] !== "classic") {
       perform(id, spec, end, dir, start, at - start, animate, beam);
@@ -281,7 +285,10 @@ export function effects(
   }
   let heroX = 0,
     heroY = 0;
-  function impact({ tool, target, hero, dir, bathX }: Shot, now: number) {
+  function impact(
+    { tool, target, hero, dir, bathX, combo }: Shot,
+    now: number,
+  ) {
     if (bathX !== undefined) {
       const surface = new T.Vector3(bathX, 1.65, 0.35);
       for (let i = 0; i < 14; i++) {
@@ -301,6 +308,17 @@ export function effects(
     const id = tool.id;
     const p = target.clone();
     p.z += 0.55;
+    if (tool.category === "winter" || combo)
+      holiday.impact(id, p, now, combo, spray);
+    if (tool.category === "winter") {
+      if (id === "skyRocket" || id === "salute") {
+        light.position.copy(p);
+        light.intensity = 13;
+        light.color.setHex(0xffb453);
+        coop.strike(target, 1.45);
+      } else if (!hero) coop.strike(target, 0.45);
+      return;
+    }
     const attack = attacks.get(id);
     if (
       hero &&
@@ -705,6 +723,7 @@ export function effects(
     previousTime = now;
     for (const shot of controls.shots) launch(shot);
     for (const hit of controls.hits) impact(hit, now);
+    holiday.update(controls.winter, hero, now);
     controls.shots.length = controls.hits.length = 0;
     coop.field(aim, controls.grabbingObject, storm, spring);
     const muzzle = new T.Vector3(2.47, 1.4, 1.62);

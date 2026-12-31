@@ -19,7 +19,7 @@ test("old balance and favorites survive, invalid unlocks do not", () => {
   db.set(
     key,
     JSON.stringify({
-      coins: 15,
+      coins: 1500,
       stars: ["pan", "oops"],
       owned: ["fake"],
       wearing: "tux",
@@ -38,7 +38,7 @@ test("old balance and favorites survive, invalid unlocks do not", () => {
     p.tried.size,
   ]).toEqual(["", false, 0, 0, 0]);
   p.use("bell");
-  expect(p.coins).toBe(15);
+  expect(p.coins).toBe(1500);
   p.use("dice");
   p.use("dice");
   expect(p.coins).toBe(0);
@@ -62,8 +62,8 @@ test("combo, experiments and secret date pay once across reloads", () => {
 });
 test("whole wardrobe, toggling and free mode isolation", () => {
   const p = new Progress();
-  expect(outfits.length).toBe(9);
-  p.coins = 1000;
+  expect(outfits.length).toBe(10);
+  p.coins = outfits.reduce((sum, [, , price]) => sum + price, 0);
   for (const [id] of outfits) p.use(id);
   expect(p.earned.has("closet")).toBe(true);
   const balance = p.coins;
@@ -77,7 +77,7 @@ test("whole wardrobe, toggling and free mode isolation", () => {
   expect(next.coins).toBe(balance);
   expect(next.unlocked("dice")).toBe(false);
   expect(new Progress().free).toBe(true);
-  expect(items.filter((i) => prices.has(i.id))).toHaveLength(13);
+  expect(items.filter((i) => prices.has(i.id))).toHaveLength(23);
 });
 test("saturation and unavailable storage", () => {
   const p = new Progress();
@@ -98,15 +98,7 @@ test("a null save starts fresh and can be replaced", () => {
   p.hit(1, "hand");
   expect(new Progress().coins).toBe(1);
 });
-test.each([
-  ["acidBath", 300],
-  ["mudBath", 350],
-  ["mixer", 450],
-  ["press", 500],
-  ["washer", 400],
-  ["grinder", 600],
-  ["cryo", 550],
-] as const)("%s needs the full price and persists", (id, price) => {
+test.each([...prices])("%s needs the full price and persists", (id, price) => {
   const p = new Progress();
   p.coins = price - 1;
   p.use(id);
@@ -115,4 +107,24 @@ test.each([
   p.use(id);
   expect(p.coins).toBe(0);
   expect(new Progress().unlocked(id)).toBe(true);
+});
+
+test("legacy ownership survives repricing without back charges", () => {
+  const owned = ["dice", "tux", "grinder", "cork", "santa"];
+  db.set(
+    key,
+    JSON.stringify({ coins: 17, owned, wearing: "tux", earned: ["closet"] }),
+  );
+  const p = new Progress();
+  expect(p.wearing).toBe("tux");
+  for (const id of owned) {
+    expect(p.unlocked(id)).toBe(true);
+    p.use(id);
+  }
+  p.use("fireGoat");
+  const restored = new Progress();
+  expect(restored.coins).toBe(17);
+  expect(restored.owned).toEqual(new Set(owned));
+  expect(restored.wearing).toBe("santa");
+  expect(restored.earned.has("closet")).toBe(true);
 });

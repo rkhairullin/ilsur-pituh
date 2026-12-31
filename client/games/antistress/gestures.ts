@@ -15,6 +15,12 @@ import {
   type SkinnedMesh,
 } from "three";
 
+import {
+  winterNames,
+  WinterState,
+  winterItem,
+  type WinterCombo,
+} from "./winter.js";
 const clamp = MathUtils.clamp;
 const right = new Vector3(6.3, 0, -3.8).normalize();
 const axis = new Vector3(-right.z, 0, right.x);
@@ -33,6 +39,7 @@ export type MachineRun = {
   flinch?: { at: number; dir: number };
 };
 export type Shot = {
+  combo?: WinterCombo;
   glass?: boolean;
   bathX?: number;
   spot?: Spot;
@@ -55,6 +62,8 @@ const times: Record<string, number> = {
   pan: 95,
 };
 export function flight(id: string) {
+  const holiday = winterItem(id);
+  if (holiday) return holiday[1];
   if (drops.has(id)) return 485;
   if (id === "skate" || id === "chopper") return 440;
   const a = attacks.get(id);
@@ -78,16 +87,18 @@ export function gestures(
   signal: AbortSignal,
   clock = () => performance.now(),
   reward: (id: string) => void = () => {},
-  react: (id: string, spot?: Spot) => void = () => {},
+  react: (id: string, spot?: Spot, combo?: WinterCombo) => void = () => {},
   cue: (id: string) => void = () => {},
   onFull?: () => void,
 ) {
+  const winter = new WinterState();
+  let volleys = 0;
   let crushedAt = -Infinity,
     wideStart = -Infinity,
     wideEnd = -Infinity;
   let meter = new Absurdity(onFull);
-  function register(id: string, now: number) {
-    if (!meter.hit(id, now)) return;
+  function register(id: string, now: number, combo?: WinterCombo) {
+    if (!meter.hit(id, now, combo && winterNames[combo]) || combo) return;
     frozenUntil = 0;
     vy = 11;
     tilt = 1.55;
@@ -253,7 +264,7 @@ export function gestures(
   }
   function impact(shot: Shot, now: number) {
     hits.push(shot);
-    if (flight(shot.tool.id)) cue(shot.tool.id);
+    if (flight(shot.tool.id) && shot.tool.id !== "cork") cue(shot.tool.id);
     if (["shower", "bananas"].includes(shot.tool.id))
       rainEnds.set(shot.tool.id, now + 1535);
     const { tool, target, dir } = shot;
@@ -329,7 +340,8 @@ export function gestures(
       return;
     if (press) cancel(new Event("cancel"));
     reward(id);
-    react(id, shot.spot);
+    shot.combo = winter.hit(id, tool.category, now);
+    react(id, shot.spot, shot.combo);
     if (id === "party" || id === "mic") {
       danceSound = id;
       dance = now + (id === "party" ? 5200 : 1800);
@@ -377,14 +389,54 @@ export function gestures(
     }
     pose = id;
     poseEnd = now + 1800;
-    vx = tool.push * dir;
+
+    volleys = id === "salute" ? 2 : 0;
+    vx = tool.push * dir * (winter.salad > now ? 0.42 : 1);
     vy = tool.lift;
+    switch (shot.combo) {
+      case "caramel":
+        vx = dir * 11;
+        vy = 10;
+        break;
+      case "sorbet":
+        frozenUntil = now + 2400;
+        vx = 0;
+        vy = 0;
+        break;
+      case "quench":
+        frozenUntil = 0;
+        vy = 6;
+        vx = -dir * 3;
+        break;
+      case "finale":
+        vy = 11;
+        cue("skyRocket");
+        break;
+      case "charge":
+        vy = 8;
+        stun = now + 1650;
+        break;
+      case "avalanche":
+        vx = 12 * dir;
+        vy = 6;
+        break;
+      case "shatter":
+        vy = 8;
+        cue("snowRoll");
+        break;
+      case "rinse":
+        vy = 5;
+        break;
+      case "steam":
+        vy = 7;
+        break;
+    }
     tilt = -dir * (action === "drive" || action === "slip" ? 1.54 : tool.tilt);
     rest = 0;
     kick = 1;
     until = now + tool.interval;
     state(tool.id);
-    register(id, now);
+    register(id, now, shot.combo);
   }
   let machine: MachineRun | undefined;
   function fire(now: number) {
@@ -476,6 +528,8 @@ export function gestures(
         wideEnd = shot.at + (id === "train" || id === "chopper" ? 1700 : 1250);
         cue(id + "-approach");
       }
+      if (id === "fireGoat") cue("fireGoat-approach");
+      if (id === "cork") cue(id);
       shots.push(shot);
       if (shot.at === now) impact(shot, now);
       else pending.push(shot);
@@ -760,6 +814,7 @@ export function gestures(
     shots,
     hits,
     aim,
+    winter,
     puddles,
     activeSounds(now: number) {
       const ids: string[] = [];
@@ -872,6 +927,8 @@ export function gestures(
       return machine;
     },
     reset() {
+      Object.assign(winter, new WinterState());
+      volleys = 0;
       dirty = false;
       brokenBathX = undefined;
       machine = undefined;
@@ -1003,6 +1060,16 @@ export function gestures(
       );
       if (effect && now < until && !press) {
         const phase = (now + effect.interval - until) / effect.interval;
+        if (pose === "salute" && volleys > 0 && phase >= (3 - volleys) * 0.26) {
+          vx = volleys === 2 ? -3 : 3;
+          vy = volleys === 2 ? 5 : 8;
+          tilt = vx * 0.45;
+          volleys--;
+        }
+        if (pose === "mandarin" && phase < 0.51) {
+          tilt = 0.42 * Math.sin(phase * 34);
+          if (y < 0.035 && vy <= 0) vy = 1.58;
+        }
         switch (effect.action) {
           case "hover":
             vy = (1.9 - y) * 5 + Math.sin(phase * 13);
@@ -1117,7 +1184,9 @@ export function gestures(
           y = 0;
           vy = meter.rebound;
           if (
-            puddles.some((p) => Math.abs(p.x - x) < 0.75) &&
+            (winter.snow > now ||
+              winter.citrus > now ||
+              puddles.some((p) => Math.abs(p.x - x) < 0.75)) &&
             Math.abs(vx) > 0.15
           ) {
             vx *= Math.exp(-dt);

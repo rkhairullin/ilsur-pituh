@@ -1,3 +1,4 @@
+import { winterModel } from "./winter-models.js";
 import { appliance } from "./appliances.js";
 import { decorate, profile } from "./studio/index.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -171,7 +172,11 @@ export function models() {
       }
       return g;
     }
-    if (appliance(id, part)) return g;
+    if (id === "steamCloud") {
+      part("round", 0xe5faff, 0, 0, 0, 0.77, 0.68, 0.65, true, 0.36);
+      return g;
+    }
+    if (winterModel(id, part) || appliance(id, part)) return g;
     if (decorate(id, part)) return g;
     const attack = attacks.get(id);
     if (
