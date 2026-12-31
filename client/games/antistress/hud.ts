@@ -12,6 +12,7 @@ export function hud(
   buttons: HTMLButtonElement[],
   select: (item?: Item) => void,
   player?: number,
+  progress = new Progress(player),
 ) {
   const bar = document.createElement("div");
   const score = document.createElement("span");
@@ -19,7 +20,7 @@ export function hud(
   coins.className = "coin-counter";
   coins.setAttribute("role", "img");
   const formatCoins = new Intl.NumberFormat("ru-RU");
-  const progress = new Progress(player);
+
   const { stars } = progress;
   let combo = 0,
     last = -Infinity,

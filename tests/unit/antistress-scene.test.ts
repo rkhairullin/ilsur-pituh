@@ -112,6 +112,7 @@ test("one scene per visible page and no handlers after exit", async () => {
   let dismiss: () => void = () => {};
   Object.assign(browser, {
     setTimeout: (callback: () => void, delay: number) => {
+      if (delay === 750) return 2;
       expect(delay).toBe(3200);
       dismiss = callback;
       return 1;
@@ -169,7 +170,10 @@ test("one scene per visible page and no handlers after exit", async () => {
   vi.stubGlobal("innerHeight", 400);
   vi.stubGlobal("Path2D", class {});
   const player = { player: "" };
-  const save = vi.fn().mockResolvedValue({ ok: true });
+  const save = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ player: 17, version: "", data: null }),
+  });
   vi.stubGlobal("fetch", save);
   vi.stubGlobal("location", { search: "?profile" });
   vi.stubEnv("VITE_E2E_TEST", "1");

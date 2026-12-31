@@ -4,7 +4,10 @@ import { items } from "../../client/games/antistress/items.js";
 test.use({ hasTouch: true, viewport: { width: 740, height: 360 } });
 test.beforeEach(async ({ page }) => {
   await page.request.post("/login", {
-    form: { nickname: "Новый год", password: "browser-test-password" },
+    form: {
+      nickname: test.info().testId.slice(-20) + "-" + test.info().project.name,
+      password: "browser-test-password",
+    },
   });
 });
 test("winter purchases and costume persist on narrow screens", async ({

@@ -1,3 +1,4 @@
+import { loadProgress } from "./cloud.js";
 import { winterIcon } from "./winter-icons.js";
 import { bathHint } from "./bath.js";
 import { machines } from "./machines.js";
@@ -56,7 +57,11 @@ const ready = RAPIER.init().then(() => {
   performance.measure("physics-init", "physics-start");
 });
 
-function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
+function mount(
+  signal: AbortSignal,
+  hero: THREE.SkinnedMesh,
+  progress: Awaited<ReturnType<typeof loadProgress>>,
+) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const physics = createPhysics();
   const scene = new THREE.Scene();
@@ -257,7 +262,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     return button;
   });
   const player = Number(document.documentElement?.dataset.player);
-  const ui = hud(signal, panel, buttons, choose, player);
+  const ui = hud(signal, panel, buttons, choose, player, progress);
   document.body.append(ui.coins);
   signal.addEventListener("abort", () => ui.coins.remove());
   ui.preload();
@@ -520,7 +525,14 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
 
 export async function start(signal: AbortSignal, bytes: ArrayBuffer) {
   performance.mark("parse-start");
-  const [, model] = await Promise.all([
+  const [progress, , model] = await Promise.all([
+    loadProgress(Number(document.documentElement.dataset.player), signal).catch(
+      (cause) => {
+        const error = new Error("Не удалось загрузить прогресс", { cause });
+        error.name = "ProgressLoadError";
+        throw error;
+      },
+    ),
     ready,
     new GLTFLoader().parseAsync(bytes, "").then((model) => {
       performance.measure("model-parse", "parse-start");
@@ -528,5 +540,9 @@ export async function start(signal: AbortSignal, bytes: ArrayBuffer) {
     }),
   ]);
   if (!signal.aborted)
-    mount(signal, model.scene.getObjectByName("Ilsur") as THREE.SkinnedMesh);
+    mount(
+      signal,
+      model.scene.getObjectByName("Ilsur") as THREE.SkinnedMesh,
+      progress,
+    );
 }

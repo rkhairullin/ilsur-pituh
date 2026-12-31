@@ -5,7 +5,10 @@ test.describe.configure({ timeout: 60000 });
 test.use({ viewport: { width: 740, height: 360 }, hasTouch: true });
 test.beforeEach(async ({ page }) => {
   await page.request.post("/login", {
-    form: { nickname: "Проверка игры", password: "browser-test-password" },
+    form: {
+      nickname: test.info().testId.slice(-20) + "-" + test.info().project.name,
+      password: "browser-test-password",
+    },
   });
 });
 
