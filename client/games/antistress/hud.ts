@@ -2,7 +2,7 @@ import { MachineAudio } from "./machine-audio.js";
 import type { MachineRun } from "./gestures.js";
 import { RoosterVoice } from "./voice.js";
 import { Progress } from "./progress.js";
-import { groups, type Category } from "./arsenal.js";
+import { groups } from "./arsenal.js";
 import { EffectsAudio } from "./sounds.js";
 import { items, type Item } from "./items.js";
 
@@ -182,8 +182,22 @@ export function hud(
       machines!.impact(id, master, slow ? 0.5 : 1);
     else void effects!.play(id, master);
   }
-  let current: Item | undefined,
-    filtered = false;
+  let current: Item | undefined;
+  const sections = {
+    ...groups,
+    favorites: ["Избранное", "⭐"],
+    purchased: ["Купленные", "🛍️"],
+  } as const;
+  type Section = keyof typeof sections;
+  let category: Section | undefined,
+    page = 0;
+  const shopButton = document.createElement("button");
+  shopButton.title = "Магазин";
+  shopButton.setAttribute("aria-label", shopButton.title);
+  shopButton.textContent = "🏪";
+  const empty = document.createElement("small");
+  empty.className = "empty";
+
   function selectFavorite() {
     select(
       items.find(
@@ -195,19 +209,19 @@ export function hud(
     if (!current) return;
     if (!stars.delete(current.id)) stars.add(current.id);
     progress.save();
-    if (filtered && !stars.size) filtered = false;
-    if (filtered) selectFavorite();
+    if (category === "favorites" && !stars.size) category = undefined;
+    if (category === "favorites") selectFavorite();
     else refresh(true);
   });
   const filter = action("Только избранное", "☰", () => {
-    filtered = !filtered;
+    category = category === "favorites" ? current?.category : "favorites";
     page = 0;
 
-    if (filtered && (!current || !stars.has(current.id))) selectFavorite();
+    if (category === "favorites" && (!current || !stars.has(current.id)))
+      selectFavorite();
     else refresh(true);
   });
-  let category: Category | undefined,
-    page = 0;
+
   const more = document.createElement("button");
   more.title = "Следующая страница";
   more.setAttribute("aria-label", more.title);
@@ -225,18 +239,18 @@ export function hud(
     () => {
       const last = category;
       category = undefined;
-      filtered = false;
+
       page = 0;
       select();
-      categories.find((b) => last && b.title === groups[last][0])?.focus();
+      categories.find((b) => last && b.title === sections[last][0])?.focus();
     },
     { signal },
   );
   folder.title = "Каталог";
   folder.setAttribute("aria-label", folder.title);
   folder.textContent = "↩";
-  const categories = (Object.keys(groups) as Category[]).map((key) => {
-    const [name, icon] = groups[key];
+  const categories = (Object.keys(sections) as Section[]).map((key) => {
+    const [name, icon] = sections[key];
     const button = document.createElement("button");
     button.className = "category";
     button.title = name;
@@ -251,7 +265,7 @@ export function hud(
           hands: "Удары",
           melee: "Ближний бой",
           bombs: "Взрывы",
-        } as Partial<Record<Category, string>>
+        } as Partial<Record<Section, string>>
       )[key] ?? name;
     const count = items.filter((item) => item.category === key).length;
     button.setAttribute("data-count", String(count));
@@ -268,9 +282,19 @@ export function hud(
     );
     return button;
   });
+  const favorites = categories.find((b) => b.title === sections.favorites[0])!;
+  const purchases = categories.find((b) => b.title === sections.purchased[0])!;
   function refresh(follow = false) {
-    if (follow && !filtered && current) category = current.category;
-    const root = !category && !filtered;
+    const filtered = category === "favorites";
+    const purchased = category === "purchased";
+    if (follow && !filtered && !purchased && current)
+      category = current.category;
+    const root = !category;
+    buttons[0]!.hidden = root;
+    shopButton.hidden = !purchased;
+    const owned = items.filter((i) => progress.owned.has(i.id));
+    favorites.setAttribute("data-count", String(stars.size));
+    purchases.setAttribute("data-count", String(owned.length));
     folder.hidden = root;
     for (const button of categories) button.hidden = !root;
     panel.classList.toggle("catalog", root);
@@ -280,9 +304,15 @@ export function hud(
     pressed(star, favorite);
     filter.disabled = !stars.size;
     pressed(filter, filtered);
-    const group = items.filter((i) =>
-      filtered ? stars.has(i.id) : i.category === category,
-    );
+    const group = purchased
+      ? owned
+      : items.filter((i) =>
+          filtered ? stars.has(i.id) : i.category === category,
+        );
+    empty.hidden = !(filtered || purchased) || group.length > 0;
+    empty.textContent = purchased
+      ? "Покупок пока нет"
+      : "Выбери приём и нажми ☆ в меню";
     const size = 12;
     const pages = group.length > 14 ? Math.ceil(group.length / size) : 1;
     if (follow && current)
@@ -316,6 +346,8 @@ export function hud(
     .insertBefore(bar, document.querySelector("button"));
   return {
     categories,
+    shopButton,
+    empty,
     progress,
     score,
     display,
@@ -363,7 +395,7 @@ export function hud(
       rotate(0);
       page = 0;
       category = undefined;
-      slow = filtered = panel.hidden = false;
+      slow = panel.hidden = false;
       pressed(speed, false);
       toggle.textContent = "⌄";
       toggle.title = "Скрыть панель";

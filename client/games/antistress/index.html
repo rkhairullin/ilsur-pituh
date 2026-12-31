@@ -238,9 +238,7 @@
       padding: 5px;
       gap: 3px;
     }
-    section.catalog {
-      grid-template-columns: repeat(15, minmax(0, 1fr));
-    }
+
     section .category {
       position: relative;
       background: linear-gradient(#435886, #293c67);
@@ -256,14 +254,16 @@
       color: #bfdaff;
       font: 600 9px system-ui;
     }
-    section.catalog button[aria-label="Рука"] {
-      height: 100%;
-      color: #352710;
+    section .category[aria-label="Избранное"],
+    section .category[aria-label="Купленные"],
+    section button[aria-label="Магазин"] {
+      background: linear-gradient(#7752ae, #493372);
     }
-    section.catalog button[aria-label="Рука"]::after {
-      display: block;
-      content: "Рука";
-      font: 700 10px system-ui;
+    section .empty {
+      grid-column: span 5;
+      align-self: center;
+      text-align: center;
+      font: 600 12px system-ui;
     }
     .category small {
       display: block;
@@ -279,15 +279,13 @@
     section button[aria-label="Каталог"] {
       background: #6749a9;
     }
+    section button[aria-label="Магазин"]::after,
     section button[aria-label="Каталог"]::after {
-      content: "Каталог";
+      content: attr(aria-label);
       display: block;
       font: 600 9px system-ui;
     }
     @media (max-width: 1000px) {
-      section.catalog button[aria-label="Рука"] {
-        grid-column: span 2;
-      }
       section.catalog {
         grid-template-columns: repeat(8, minmax(0, 1fr));
       }

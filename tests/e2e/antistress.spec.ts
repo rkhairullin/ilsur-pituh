@@ -284,7 +284,7 @@ for (const touch of [true, false])
         if (touch) await button.tap();
         else await button.click();
       };
-      await expect(page.locator("section button:visible")).toHaveCount(15);
+      await expect(page.locator("section button:visible")).toHaveCount(16);
       await page.getByTitle("Приколы", { exact: true }).click();
       await pick("Диско-шар");
       await page.getByTitle("Каталог").click();
@@ -307,7 +307,7 @@ for (const touch of [true, false])
       await expect(canvas).not.toHaveAttribute("data-motion", "ice");
       await page.locator("summary").click();
       await pick("Сбросить сцену");
-      await expect(page.getByRole("button", { name: "Рука" })).toHaveAttribute(
+      await expect(page.getByTitle("Рука", { exact: true })).toHaveAttribute(
         "aria-pressed",
         "true",
       );
@@ -773,7 +773,7 @@ test("antistress: first page projectiles and stream", async ({ page }) => {
 
 test("antistress: catalog @visual", async ({ page }) => {
   await page.goto("/antistress/");
-  await expect(page.locator(".category")).toHaveCount(14);
+  await expect(page.locator(".category")).toHaveCount(16);
   await expect(page.locator("section")).toHaveScreenshot("catalog.png", {
     timeout: 15000,
   });
@@ -1046,4 +1046,42 @@ test("antistress: preload all audio before input and reuse on selection", async 
   await page.touchscreen.tap(350, 190);
   await expect(page.locator("canvas")).toHaveAttribute("data-effects", /fist/);
   expect(urls).toHaveLength(235);
+});
+
+test("antistress: quick collections and shop", async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "antistress.catalog.v1",
+      JSON.stringify({ coins: 15, owned: ["tux"] }),
+    ),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/antistress/");
+  const pick = (name: string) => page.getByTitle(name, { exact: true });
+  await expect(pick("Рука")).toBeHidden();
+  await expect(page.locator("section button:visible")).toHaveCount(16);
+  await expect(pick("Купленные")).toBeInViewport({ ratio: 1 });
+  await pick("Избранное").tap();
+  await expect(page.locator("section .empty")).toContainText("☆");
+  await pick("Каталог").press("Enter");
+  await expect(pick("Избранное")).toBeFocused();
+  await pick("Купленные").tap();
+  await expect(page.locator("section .empty")).toHaveText("Покупок пока нет");
+  await pick("Магазин").tap();
+  await page.getByRole("button", { name: /Кубик · Купить/ }).tap();
+  await page.getByRole("button", { name: "Закрыть", exact: true }).tap();
+  await expect(pick("Магазин")).toBeFocused();
+  await pick("Кубик").tap();
+  await page.locator("summary").tap();
+  await pick("В избранное").tap();
+  await page.locator("summary").tap();
+  await pick("Рука").tap();
+  await expect(pick("Рука")).toHaveAttribute("aria-pressed", "true");
+  await pick("Каталог").tap();
+  for (const name of ["Купленные", "Избранное"])
+    await expect(pick(name)).toHaveAttribute("data-count", "1");
+  await pick("Избранное").tap();
+  await pick("Кубик").tap();
+  await expect(pick("Магазин")).toBeHidden();
+  await expect(pick("Рука")).toBeVisible();
 });
