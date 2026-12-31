@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem("other.game", "safe");
     localStorage.setItem(
       "antistress.catalog.v1",
-      '{"coins":25,"stars":["pan"]}',
+      '{"coins":3500,"stars":["pan"]}',
     );
   });
   await page.reload();
@@ -25,10 +25,13 @@ test("antistress shop: buy, reload, switch modes and restore locks", async ({
   const free = page.getByRole("button", { name: /Свободная игра/ });
   const wallet = page.locator(".wallet");
   const balance = page.locator("dialog b");
-  await expect(page.locator(".goods button")).toHaveCount(9);
+  const counter = page.locator(".coin-counter");
+  await expect(counter).toHaveText(/3\s?500/);
+  await expect(page.locator(".goods button")).toHaveCount(10);
   await expect(page.getByText("Прайд пера").locator("..")).toBeDisabled();
   await page.getByText("Смокинг").tap();
-  await expect(balance).toHaveText("🪙 15");
+  await expect(balance).toHaveText("🪙 1500");
+  await expect(counter).toHaveText(/1\s?500/);
   await button("Арсенал").tap();
   await page.getByText("Кубик", { exact: true }).tap();
   await expect(balance).toHaveText("🪙 0");
@@ -38,6 +41,8 @@ test("antistress shop: buy, reload, switch modes and restore locks", async ({
   await expect(page.locator("section .locked")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.locator("summary")).toBeFocused();
+  await expect(counter).toHaveText("0");
+  await expect(counter).toBeVisible();
   await page.reload();
   await page.locator("summary").tap();
   await wallet.press("Enter");
@@ -45,7 +50,7 @@ test("antistress shop: buy, reload, switch modes and restore locks", async ({
   await expect(page.getByText("Снять")).toBeVisible();
   await free.tap();
   await button("Закрыть").tap();
-  await expect(page.locator("section .locked")).toHaveCount(12);
+  await expect(page.locator("section .locked")).toHaveCount(22);
   await page.getByTitle("Петушиные", { exact: true }).tap();
   await page.getByTitle("Стая", { exact: true }).tap();
   await expect(page.locator("dialog .featured")).toContainText("Стая");
@@ -73,7 +78,7 @@ test("purchase all seven machines with exact balance", async ({ page }) => {
   await page.evaluate(() =>
     localStorage.setItem(
       "antistress.catalog.v1",
-      JSON.stringify({ coins: 3150 }),
+      JSON.stringify({ coins: 165000 }),
     ),
   );
   await page.reload();
@@ -81,16 +86,16 @@ test("purchase all seven machines with exact balance", async ({ page }) => {
   await page.locator(".wallet").tap();
   await page.getByRole("button", { name: "Арсенал", exact: true }).tap();
   for (const label of [
-    "Кислотная ванна · Купить за 300 монет",
-    "Фекальная ванна · Купить за 350 монет",
-    "Миксер · Купить за 450 монет",
-    "Стиральная машина · Купить за 400 монет",
-    "Гидравлический пресс · Купить за 500 монет",
-    "Криокамера · Купить за 550 монет",
-    "Промышленная мясорубка · Купить за 600 монет",
+    "Кислотная ванна · Купить за 15000 монет",
+    "Фекальная ванна · Купить за 17500 монет",
+    "Миксер · Купить за 22500 монет",
+    "Стиральная машина · Купить за 20000 монет",
+    "Гидравлический пресс · Купить за 25000 монет",
+    "Криокамера · Купить за 30000 монет",
+    "Промышленная мясорубка · Купить за 35000 монет",
   ])
     await page.getByRole("button", { name: label }).tap();
   await expect(page.locator("dialog b")).toHaveText("🪙 0");
   await page.reload();
-  await expect(page.locator("section .locked")).toHaveCount(6);
+  await expect(page.locator("section .locked")).toHaveCount(16);
 });

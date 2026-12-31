@@ -1,3 +1,4 @@
+import { prices } from "../../client/games/antistress/progress.js";
 import { afterEach, expect, test, vi } from "vitest";
 import { hud } from "../../client/games/antistress/hud.js";
 import { items } from "../../client/games/antistress/items.js";
@@ -218,7 +219,7 @@ test("return from favorites to the selected rainbow page", () => {
   ui.more.dispatchEvent(new Event("click"));
   expect(buttons.at(-1)!.hidden).toBe(true);
   expect(items.filter((i) => i.rainbow)).toHaveLength(29);
-  expect(new Set(items.map((i) => i.id)).size).toBe(197);
+  expect(new Set(items.map((i) => i.id)).size).toBe(207);
 });
 test("opening rainbow clears the active tool and returning restores the basic catalog", () => {
   const { ui, buttons } = setup(null);
@@ -241,16 +242,17 @@ test("opening rainbow clears the active tool and returning restores the basic ca
   expect(visible()).toEqual(items.filter((i) => i.rainbow).slice(24));
   ui.folder.dispatchEvent(new Event("click"));
   expect(visible()).toEqual([]);
-  expect(ui.more.hidden).toBe(true);
+  expect(ui.more.textContent).toBe("1/2 ›");
 });
 
-test("all 168 main tools and 29 extras are reachable exactly once, including last pages", () => {
+test("all 178 main tools and 29 extras are reachable exactly once, including last pages", () => {
   const { ui, buttons } = setup(null);
   ui.choose();
   const seen: string[] = [];
   const counts = [];
   for (const category of ui.categories) {
     expect(buttons[0]!.hidden).toBe(true);
+    if (category.hidden) ui.more.dispatchEvent(new Event("click"));
     expect(category.hidden).toBe(false);
     category.dispatchEvent(new Event("click"));
     expect(buttons[0]!.hidden).toBe(false);
@@ -272,10 +274,10 @@ test("all 168 main tools and 29 extras are reachable exactly once, including las
     expect(ui.folder.hidden).toBe(true);
   }
   expect(counts).toEqual([
-    12, 16, 18, 15, 8, 8, 7, 15, 10, 10, 12, 27, 10, 29, 0, 0,
+    12, 16, 18, 15, 8, 8, 7, 15, 10, 10, 27, 10, 29, 10, 12, 0, 0,
   ]);
-  expect(new Set(seen).size).toBe(197);
-  expect(new Set(items.map((i) => i.name)).size).toBe(197);
+  expect(new Set(seen).size).toBe(207);
+  expect(new Set(items.map((i) => i.name)).size).toBe(207);
 });
 
 test("audio initialization failure disables further attempts without breaking hits", () => {
@@ -364,4 +366,42 @@ test("a stalled clock is replaced once, while a healthy or muted output stays in
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("14 purchases leave room for the shop and have their own page counter", () => {
+  const owned = items
+    .filter((i) => prices.has(i.id))
+    .slice(0, 14)
+    .map((i) => i.id);
+  const { ui, buttons } = setup(JSON.stringify({ owned }));
+  ui.choose();
+  const next = () => ui.more.dispatchEvent(new Event("click"));
+  next();
+  ui.categories
+    .find((b) => b.title === "Купленные")!
+    .dispatchEvent(new Event("click"));
+  expect(ui.shopButton.hidden).toBe(false);
+  expect(ui.more.textContent).toBe("1/2 ›");
+  const visible = () =>
+    items.filter((_, i) => !buttons[i + 1]!.hidden).map((i) => i.id);
+  expect(visible()).toEqual(owned.slice(0, 12));
+  next();
+  expect(visible()).toEqual(owned.slice(12));
+  next();
+  ui.folder.dispatchEvent(new Event("click"));
+  expect(ui.more.textContent).toBe("2/2 ›");
+  ui.reset();
+  ui.choose();
+  expect(ui.more.textContent).toBe("1/2 ›");
+});
+
+test("coin counter includes rewards and keeps the actual balance during free play", () => {
+  const { ui } = setup(JSON.stringify({ coins: 40000 }));
+  expect(ui.coins.textContent).toMatch(/^40\s000$/);
+  for (let i = 0; i < 8; i++) ui.hit(i * 200);
+  expect(ui.coins.textContent).toMatch(/^40\s061$/);
+  ui.progress.free = true;
+  ui.reset();
+  ui.hit(2000);
+  expect(ui.coins.textContent).toMatch(/^40\s061$/);
 });

@@ -9,10 +9,11 @@ export const groups = {
   space: ["Фантастика", "🛸", "gravity"],
   nature: ["Стихии", "🌊", "storm"],
   cars: ["Транспорт", "🚚", ""],
-  food: ["Еда", "🍕", "egg melon"],
   fun: ["Приколы", "🤡", "spring disco"],
   birds: ["Петушиные", "🐓", ""],
   rainbow: ["Радужные", "🌈", ""],
+  winter: ["Новый год", "🎄", ""],
+  food: ["Еда", "🍕", "egg melon"],
 } as const;
 export type Category = keyof typeof groups;
 export const actions = {
@@ -220,6 +221,18 @@ const rows: Record<Exclude<Category, "rainbow">, Row[]> = {
     ["press", "Гидравлический пресс", "🗜️", "pressFlat", 0, 0, 4000, 78],
     ["cryo", "Криокамера", "🥶", "deepFreeze", 0, 0, 4000, 1320],
     ["grinder", "Промышленная мясорубка", "🌭", "mince", 0, 0, 4000, 114],
+  ],
+  winter: [
+    ["mandarin", "Мандариновый дождь", "🍊", "rain", 1.9, 1.2, 1350, 520],
+    ["fireGoat", "Огненная коза", "🐐", "drive", 9, 7.6, 1460, 240],
+    ["cork", "Шампанское", "🍾", "shot", 5, 2, 650, 760],
+    ["snowfall", "Снегопад", "🌨️", "rain", 1, 1, 1250, 500],
+    ["shuba", "Селёдка под шубой", "🥗", "stun", 1, 1, 840, 270],
+    ["snowRoll", "Снежный ком", "⚪", "spin", 7, 3, 1050, 320],
+    ["snowman", "Снеговик", "⛄", "stun", 0, 1, 1180, 650],
+    ["fir", "Нарядная ёлка", "🎄", "squash", 1, -6, 1200, 250],
+    ["skyRocket", "Ракета-фейерверк", "🚀", "blast", 2, 10, 1050, 920],
+    ["salute", "Полночный салют", "🎆", "rain", 2, 5, 1700, 460],
   ],
   birds: [
     ["beak", "Клюв", "🐔", "peck", 1, 2, 210, 1120],

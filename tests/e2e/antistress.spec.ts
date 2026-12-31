@@ -411,6 +411,7 @@ test("antistress: aim before launching a watermelon and clear marks", async ({
 }) => {
   await page.goto("/antistress/");
   const canvas = page.locator("canvas");
+  await page.getByTitle("Следующая страница").tap();
   await page.getByTitle("Еда", { exact: true }).click();
   await page.getByTitle("Арбуз").click();
   await page.mouse.move(350, 190);
@@ -422,6 +423,7 @@ test("antistress: aim before launching a watermelon and clear marks", async ({
   await expect(canvas).toHaveAttribute("data-effects", /slice/);
   await expect(canvas).not.toHaveAttribute("data-broken", "0");
   await page.getByTitle("Каталог").click();
+  await page.getByTitle("Следующая страница").tap();
   await page.getByTitle("Огнестрельные", { exact: true }).click();
   await page.getByTitle("Пистолет").tap();
   await expect(canvas).toHaveAttribute("data-effects", /slice/);
@@ -493,6 +495,7 @@ test("antistress: catalog favorites, controls and coins", async ({ page }) => {
   await toggle.tap();
   await page.touchscreen.tap(350, 190);
   await expect(score).toHaveText("🪙 1 ×1");
+  await expect(page.locator(".coin-counter")).toHaveText("1");
   await expect(score).toHaveText("🪙 1 ×0");
   await page.reload();
   await toggle.tap();
@@ -610,6 +613,7 @@ test("antistress: rainbow pages and touch", async ({ page }) => {
 
   await pick("Баклажан").tap();
   await pick("Каталог").tap();
+  await expect(pick("Радужные")).toBeFocused();
   await page.getByTitle("Рукопашные", { exact: true }).click();
   await expect(pick("Кулак")).toBeVisible();
 });
@@ -664,6 +668,7 @@ test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
   await page.goto("/antistress/");
   const menu = page.locator("summary");
   const sound = page.getByTitle("Звук");
+  await page.getByTitle("Следующая страница").tap();
   await page.getByTitle("Еда", { exact: true }).click();
   await page.getByTitle("Яйцо").tap();
   await menu.tap();
@@ -679,6 +684,7 @@ test("antistress: egg reaction, sound switch and cleanup", async ({ page }) => {
   await sound.tap();
   await page.locator("nav > button").tap();
   await expect(bubble).toBeHidden();
+  await page.getByTitle("Следующая страница").tap();
   await page.getByTitle("Еда", { exact: true }).click();
   await page.getByTitle("Арбуз").tap();
   await page.touchscreen.tap(350, 190);
@@ -773,8 +779,12 @@ test("antistress: first page projectiles and stream", async ({ page }) => {
 
 test("antistress: catalog @visual", async ({ page }) => {
   await page.goto("/antistress/");
-  await expect(page.locator(".category")).toHaveCount(16);
+  await expect(page.locator(".category:visible")).toHaveCount(15);
   await expect(page.locator("section")).toHaveScreenshot("catalog.png", {
+    timeout: 15000,
+  });
+  await page.getByTitle("Следующая страница").tap();
+  await expect(page.locator("section")).toHaveScreenshot("catalog-more.png", {
     timeout: 15000,
   });
 });
@@ -944,7 +954,7 @@ test("antistress: location action keeps the gauge at the top", async ({
   await page.goto("/antistress/");
   const gauge = page.locator(".absurdity");
   await gauge.waitFor({ state: "attached" });
-  for (const width of [852, 740, 568, 375]) {
+  for (const width of [852, 740, 568, 375, 320]) {
     await page.setViewportSize({ width, height: 360 });
     const boxes = await page.evaluate(() => {
       const meter = document.querySelector<HTMLElement>(".absurdity")!;
@@ -952,21 +962,32 @@ test("antistress: location action keeps the gauge at the top", async ({
       meter.hidden = false;
       meter.textContent = "Абсурд · 30%";
       action.hidden = true;
+      const counter = document.querySelector<HTMLElement>(".coin-counter")!;
+      counter.textContent = "40 000";
+      const bounds = counter.getBoundingClientRect();
       const top = meter.offsetTop;
       action.textContent = "Разжечь пламя";
       action.hidden = false;
       return {
         top,
         after: meter.offsetTop,
-        gap:
+        coinsLeft: bounds.left,
+        coinsRight: bounds.right,
+        coinsTop: bounds.top,
+        gap: Math.max(
           meter.getBoundingClientRect().left -
-          action.getBoundingClientRect().right,
+            action.getBoundingClientRect().right,
+          action.getBoundingClientRect().top -
+            meter.getBoundingClientRect().bottom,
+        ),
         right: meter.getBoundingClientRect().right,
       };
     });
     expect(boxes.after).toBe(boxes.top);
     expect(boxes.gap).toBeGreaterThanOrEqual(4);
-    expect(boxes.right).toBeLessThan(width);
+    expect(boxes.right + 4).toBeLessThanOrEqual(boxes.coinsLeft);
+    expect(boxes.coinsRight).toBeLessThan(width);
+    expect(boxes.coinsTop).toBe(boxes.top);
   }
 });
 
@@ -1052,7 +1073,7 @@ test("antistress: quick collections and shop", async ({ page }) => {
   await page.addInitScript(() =>
     localStorage.setItem(
       "antistress.catalog.v1",
-      JSON.stringify({ coins: 15, owned: ["tux"] }),
+      JSON.stringify({ coins: 1500, owned: ["tux"] }),
     ),
   );
   await page.setViewportSize({ width: 390, height: 844 });

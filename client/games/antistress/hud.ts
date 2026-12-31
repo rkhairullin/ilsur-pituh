@@ -15,6 +15,10 @@ export function hud(
 ) {
   const bar = document.createElement("div");
   const score = document.createElement("span");
+  const coins = document.createElement("span");
+  coins.className = "coin-counter";
+  coins.setAttribute("role", "img");
+  const formatCoins = new Intl.NumberFormat("ru-RU");
   const progress = new Progress(player);
   const { stars } = progress;
   let combo = 0,
@@ -22,6 +26,9 @@ export function hud(
     angle = 0,
     slow = false;
   function display() {
+    const balance = formatCoins.format(progress.coins);
+    coins.textContent = balance;
+    coins.setAttribute("aria-label", "Монеты · " + balance);
     score.textContent = progress.free
       ? "∞ Свободная"
       : "🪙 " + progress.coins + "  ×" + combo;
@@ -222,13 +229,19 @@ export function hud(
     else refresh(true);
   });
 
+  // Reserve the last three slots for the shortcuts and the page button.
+  const packKeys = Object.keys(groups);
+  const packSize = packKeys.length > 14 ? 13 : 14;
+  const packPages = Math.ceil(packKeys.length / packSize);
+  let catalogPage = 0;
   const more = document.createElement("button");
   more.title = "Следующая страница";
   more.setAttribute("aria-label", more.title);
   more.addEventListener(
     "click",
     () => {
-      page++;
+      if (category) page++;
+      else catalogPage = (catalogPage + 1) % packPages;
       refresh();
     },
     { signal },
@@ -238,8 +251,9 @@ export function hud(
     "click",
     () => {
       const last = category;
+      if (last && last !== "favorites" && last !== "purchased")
+        catalogPage = Math.floor(packKeys.indexOf(last) / packSize);
       category = undefined;
-
       page = 0;
       select();
       categories.find((b) => last && b.title === sections[last][0])?.focus();
@@ -296,7 +310,11 @@ export function hud(
     favorites.setAttribute("data-count", String(stars.size));
     purchases.setAttribute("data-count", String(owned.length));
     folder.hidden = root;
-    for (const button of categories) button.hidden = !root;
+    categories.forEach((button, index) => {
+      const shortcut = button === favorites || button === purchases;
+      button.hidden =
+        !root || (!shortcut && Math.floor(index / packSize) !== catalogPage);
+    });
     panel.classList.toggle("catalog", root);
     star.disabled = !current;
     const favorite = !!current && stars.has(current.id);
@@ -314,12 +332,14 @@ export function hud(
       ? "Покупок пока нет"
       : "Выбери приём и нажми ☆ в меню";
     const size = 12;
-    const pages = group.length > 14 ? Math.ceil(group.length / size) : 1;
+    const pages =
+      group.length > (purchased ? 13 : 14) ? Math.ceil(group.length / size) : 1;
     if (follow && current)
       page = Math.floor(Math.max(0, group.indexOf(current)) / size);
     page %= pages;
-    more.hidden = pages === 1;
-    more.textContent = page + 1 + "/" + pages + " ›";
+    const total = root ? packPages : pages;
+    more.hidden = total === 1;
+    more.textContent = (root ? catalogPage : page) + 1 + "/" + total + " ›";
     const visible = new Set(
       pages === 1 ? group : group.slice(page * size, (page + 1) * size),
     );
@@ -350,6 +370,7 @@ export function hud(
     empty,
     progress,
     score,
+    coins,
     display,
     refresh,
     folder,
@@ -393,6 +414,7 @@ export function hud(
       angle = combo = 0;
       last = -Infinity;
       rotate(0);
+      catalogPage = 0;
       page = 0;
       category = undefined;
       slow = panel.hidden = false;

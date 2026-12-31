@@ -1,3 +1,4 @@
+import { winterIcon } from "./winter-icons.js";
 import { bathHint } from "./bath.js";
 import { machines } from "./machines.js";
 import { trackRanking } from "./ranking.js";
@@ -131,7 +132,7 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
       store.announce(ui.hit(clock(), false, id));
       stats?.hit(ui.combo);
     },
-    (id, spot) => response.hit(id, clock(), spot),
+    (id, spot, combo) => response.hit(id, clock(), spot, combo),
     (id) => ui.cue(id),
     () => {
       if (stats) stats.meters++;
@@ -240,10 +241,16 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
     const button = document.createElement("button");
     button.title = tool?.name ?? "Рука";
     button.setAttribute("aria-label", button.title);
-    if (tool?.id === "penis" || tool?.id === "dildo") {
+    const thumb =
+      tool?.id === "penis"
+        ? firstIcon
+        : tool?.id === "dildo"
+          ? doubleIcon
+          : tool && winterIcon(tool.id);
+    if (thumb) {
       const icon = document.createElement("img");
       icon.alt = "";
-      icon.src = tool.id === "penis" ? firstIcon : doubleIcon;
+      icon.src = thumb;
       button.append(icon);
     } else button.textContent = tool?.icon ?? "✋";
     button.addEventListener("click", () => choose(tool), { signal });
@@ -251,6 +258,8 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
   });
   const player = Number(document.documentElement?.dataset.player);
   const ui = hud(signal, panel, buttons, choose, player);
+  document.body.append(ui.coins);
+  signal.addEventListener("abort", () => ui.coins.remove());
   ui.preload();
   const stats = player
     ? trackRanking(
@@ -260,7 +269,20 @@ function mount(signal: AbortSignal, hero: THREE.SkinnedMesh) {
         document.querySelector<HTMLAnchorElement>("nav a")!,
       )
     : undefined;
-  const store = shop(signal, ui, hero, restart, rooster.outfitChanged);
+  const santaHat = previews.get("santaHat");
+  function syncHat() {
+    if (ui.progress.wearing === "santa") {
+      santaHat.position.set(0, 0.59, 0.09);
+      santaHat.scale.set(1.18, 1.25, 1.42);
+      hero.skeleton.getBoneByName("Head")!.add(santaHat);
+    } else santaHat.removeFromParent();
+  }
+  syncHat();
+  signal.addEventListener("abort", () => santaHat.removeFromParent());
+  const store = shop(signal, ui, hero, restart, () => {
+    rooster.outfitChanged();
+    syncHat();
+  });
   for (const name of ["pointerdown", "pointerup", "touchend", "keydown"]) {
     window.addEventListener(name, ui.unlock, true);
     signal.addEventListener("abort", () =>

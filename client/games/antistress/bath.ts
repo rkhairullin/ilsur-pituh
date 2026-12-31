@@ -7,18 +7,18 @@ export const bathRules = {
   ],
   blast: [
     "Взрыв рядом разобьёт ванну",
-    "grenade cannon tnt mine cracker fireworks missile airstrike barrel atom implosion napalm cluster torpedo comet satellite peach",
+    "grenade cannon tnt mine cracker fireworks missile airstrike barrel atom implosion napalm cluster skyRocket salute torpedo comet satellite peach",
   ],
   collapse: ["Разобьёт ванну при любом прицеле", "quake apocalypse blackhole"],
   crush: ["Разобьёт ванну и запустит устройство", "press grinder mixer"],
   replace: ["Заменит ванну без осколков", "acidBath washer cryo"],
   splash: [
     "Ильсур вздрогнет и обрызгает комнату",
-    "hand fist slipper slap flick whip beak hen duck pillow fish egg aubergine penis dildo",
+    "hand fist slipper slap flick cork whip beak hen duck pillow fish egg aubergine penis dildo",
   ],
   dunk: [
     "Ильсур нырнёт с головой",
-    "chop coconut nest melon roost muscle flock",
+    "chop coconut nest fir melon roost muscle flock",
   ],
   dizzy: [
     "Оглушит Ильсура, над головой появятся звёзды",
@@ -39,7 +39,7 @@ export const bathRules = {
   ],
   surge: [
     "Перехлестнёт через бортик большой волной",
-    "wave avalanche broom sand wing smoke bananas butter banana oil hail chicks",
+    "wave snowRoll avalanche broom sand wing smoke bananas butter banana oil hail chicks",
   ],
   spark: [
     "По жиже пробежит разряд, Ильсур затрясётся",
@@ -47,11 +47,11 @@ export const bathRules = {
   ],
   boil: [
     "Жижа закипит и пойдёт рыжими пузырями",
-    "matchstick torch flamer lava sun dragon inferno pepper match flare",
+    "fireGoat matchstick torch flamer lava sun dragon inferno pepper match flare",
   ],
   freeze: [
     "Заморозит жижу и Ильсура до оттаивания",
-    "ice snowball icicle blizzard rink nitrogen",
+    "snowfall snowman ice snowball icicle blizzard rink nitrogen",
   ],
   pause: ["Остановит Ильсура и пузырьки", "time"],
   bind: ["На время обездвижит Ильсура", "cuffs nails"],
@@ -70,7 +70,10 @@ export const bathRules = {
   foam: ["Взобьёт шапку пены", "soap spa soda cake"],
   rinse: ["Разбавит жижу и смоет пятна на время", "rain shower"],
   fill: ["Поднимет уровень до самого края", "mudBath poop pee"],
-  stain: ["Окрасит содержимое ванны", "tomato lemon berries paintball"],
+  stain: [
+    "Окрасит содержимое ванны",
+    "mandarin shuba tomato lemon berries paintball",
+  ],
 } as const;
 export type BathEffect = keyof typeof bathRules;
 const responses = new Map<string, BathEffect>();

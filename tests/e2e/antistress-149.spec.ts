@@ -19,6 +19,7 @@ test("antistress: cake @visual", async ({ page }) => {
   await expect(page.locator("nav > button")).toBeEnabled();
   const tool = items.find((t) => t.id === "cake")!;
   const pick = (name: string) => page.getByTitle(name, { exact: true }).tap();
+  await pick("Следующая страница");
   await pick(groups[tool.category!][0]);
   if (!(await page.getByTitle(tool.name, { exact: true }).isVisible()))
     await pick("Следующая страница");

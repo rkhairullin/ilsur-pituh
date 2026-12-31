@@ -207,3 +207,26 @@ nav div .wallet {
     max-height: calc(94dvh - 126px);
   }
 }
+.goods button.festive {
+  background: linear-gradient(120deg, #104f4c, #17394b);
+  border-color: #528483;
+}
+.goods button.festive.featured {
+  border-color: #ffdf89;
+  box-shadow: inset 0 0 0 1px #ffdf89;
+}
+.goods .festive span {
+  grid-column: 1/-1;
+  grid-row: 3;
+  font: 500 11px/1.25 system-ui;
+  color: #d0f6ef;
+}
+.goods .festive i {
+  box-shadow: none;
+}
+.goods .festive img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px #06142b80);
+}

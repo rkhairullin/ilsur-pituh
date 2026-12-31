@@ -49,6 +49,8 @@ export function checkInput(
                 Array.from(document.querySelectorAll("section button")).find(
                   (b) => b.getAttribute("title") === title,
                 ) as HTMLButtonElement;
+              if (button(category!).hidden)
+                button("Следующая страница").click();
               button(category!).click();
               const item = button(name!);
               for (let i = 0; i < 3 && item.hidden; i++)

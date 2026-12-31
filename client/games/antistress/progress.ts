@@ -1,31 +1,34 @@
 import { items } from "./items.js";
 
+import { winter } from "./winter.js";
 export const outfits = [
-  ["tux", "Смокинг", 10, "191d39 fff6dd ff426e"],
-  ["mint", "Мохито", 25, "086657 41ebaf e4ff85"],
-  ["bi", "Би-шик", 40, "dc177b 983bb4 2956ff"],
-  ["ice-prince", "Ледяной принц", 60, "4698ff ffffff 8ef7ff"],
-  ["tiger", "Тигр на выгуле", 80, "ff922b 27162a ffd977"],
-  ["rose", "Дрэг-королева", 100, "82075c ff4bab ffe497"],
-  ["night", "После полуночи", 130, "211952 773eee 57ebff"],
-  ["gold", "Золотой гребень", 160, "a24808 ffaf14 fff099"],
-  ["pride", "Прайд пера", 200, "ff3859 ff922e ffe550 32d674 269dff ab52ff"],
+  ["tux", "Смокинг", 2000, "191d39 fff6dd ff426e"],
+  ["mint", "Мохито", 3500, "086657 41ebaf e4ff85"],
+  ["bi", "Би-шик", 5000, "dc177b 983bb4 2956ff"],
+  ["ice-prince", "Ледяной принц", 7000, "4698ff ffffff 8ef7ff"],
+  ["tiger", "Тигр на выгуле", 8500, "ff922b 27162a ffd977"],
+  ["rose", "Дрэг-королева", 10000, "82075c ff4bab ffe497"],
+  ["night", "После полуночи", 12500, "211952 773eee 57ebff"],
+  ["gold", "Золотой гребень", 18000, "a24808 ffaf14 fff099"],
+  ["santa", "Дед Мороз", 15000, "b91032 fff8e2 e52443 ffc44a"],
+  ["pride", "Прайд пера", 24000, "ff3859 ff922e ffe550 32d674 269dff ab52ff"],
 ] as const;
 export const prices = new Map<string, number>([
-  ["dice", 15],
-  ["bell", 25],
-  ["hen", 40],
-  ["vacuum", 60],
-  ["mirror", 80],
-  ["flock", 120],
-  ["acidBath", 300],
-  ["mudBath", 350],
-  ["mixer", 450],
-  ["washer", 400],
-  ["press", 500],
-  ["cryo", 550],
-  ["grinder", 600],
+  ["dice", 1500],
+  ["bell", 2500],
+  ["hen", 4000],
+  ["vacuum", 6000],
+  ["mirror", 8500],
+  ["flock", 11000],
+  ["acidBath", 15000],
+  ["mudBath", 17500],
+  ["mixer", 22500],
+  ["washer", 20000],
+  ["press", 25000],
+  ["cryo", 30000],
+  ["grinder", 35000],
 ]);
+for (const [id, [price]] of Object.entries(winter)) prices.set(id, price);
 for (const [id, , price] of outfits) prices.set(id, price);
 export const badges = [
   ["mix", "Лаборатория", "Попади тремя разными предметами", 15],
@@ -37,7 +40,7 @@ export const badges = [
     "Попади стрелой Купидона и поцелуйной базукой",
     35,
   ],
-  ["closet", "Каминг-аут из шкафа", "Собери все девять костюмов", 100],
+  ["closet", "Каминг-аут из шкафа", "Собери все костюмы", 100],
 ] as const;
 const key = "antistress.catalog.v1";
 export class Progress {
