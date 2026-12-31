@@ -28,6 +28,7 @@ export type LoginOptions = {
   password: string;
   databasePath: string;
   secureCookie: boolean;
+  antistressSale?: boolean;
 };
 
 const sessionDuration = 7 * 24 * 60 * 60;
@@ -272,7 +273,12 @@ export function registerLogin(app: FastifyInstance, options: LoginOptions) {
               ),
               "utf8",
             )
-          ).replace("__PLAYER_ID__", String(user.id)),
+          )
+            .replace("__PLAYER_ID__", String(user.id))
+            .replace(
+              "__ANTISTRESS_SALE__",
+              options.antistressSale === false ? "off" : "on",
+            ),
         );
     });
   }

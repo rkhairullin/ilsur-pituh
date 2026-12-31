@@ -4,7 +4,10 @@ import { readConfig, readLoginConfig } from "./config.js";
 let app: ReturnType<typeof createApp> | undefined;
 try {
   const address = readConfig(process.env);
-  app = createApp(readLoginConfig(process.env));
+  app = createApp({
+    ...readLoginConfig(process.env),
+    antistressSale: process.env.ANTISTRESS_SALE !== "off",
+  });
   await app.listen(address);
 } catch (error) {
   if (app) {

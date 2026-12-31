@@ -30,6 +30,9 @@ export const prices = new Map<string, number>([
 ]);
 for (const [id, [price]] of Object.entries(winter)) prices.set(id, price);
 for (const [id, , price] of outfits) prices.set(id, price);
+export function catalogPrices(sale: boolean): ReadonlyMap<string, number> {
+  return sale ? new Map([...prices.keys()].map((id) => [id, 100])) : prices;
+}
 export const badges = [
   ["mix", "Лаборатория", "Попади тремя разными предметами", 500],
   ["combo", "Без антракта", "Собери серию ×8", 750],
@@ -75,7 +78,13 @@ export class Progress {
   #key = key;
   hasLocal = false;
   onSave?: (data: string, immediate: boolean) => void;
-  constructor(player?: number, snapshot?: string) {
+  readonly catalog: ReadonlyMap<string, number>;
+  constructor(
+    player?: number,
+    snapshot?: string,
+    sale = globalThis.document?.documentElement?.dataset?.sale === "on",
+  ) {
+    this.catalog = catalogPrices(sale);
     try {
       // Keep the legacy save for its first player, isolate other logins on the same device.
       if (player) {
@@ -168,7 +177,7 @@ export class Progress {
   }
   use(id: string) {
     if (!this.unlocked(id)) {
-      const price = prices.get(id)!;
+      const price = this.catalog.get(id)!;
       if (this.free || price > this.coins) return "";
       this.coins -= price;
       this.owned.add(id);
