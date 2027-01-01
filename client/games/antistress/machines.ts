@@ -93,7 +93,7 @@ export function machines(
     const t = (now - run.start) / (run.end - run.start);
     const smooth = (a: number, b: number) => T.MathUtils.smoothstep(t, a, b);
     const enter = smooth(0, 0.13),
-      exit = mud || mix ? 0 : smooth(0.77, 1),
+      exit = mud || run.heldMixer ? 0 : smooth(0.77, 1),
       loss = mud ? 0 : smooth(0.18, 0.65) - exit;
     const scale = enter * (1 - exit);
     root.position.copy(hero.position);
@@ -120,7 +120,7 @@ export function machines(
     liquid.scale.y = depth;
     liquid.position.y = -1.08 + depth / 2;
     liquid.rotation.z = Math.sin(45 * t) * 0.055 * loss;
-    const spin = 95 * (t < 0.5 ? t * t : t - 0.25);
+    const spin = 95 * (run.heldMixer && t >= 0.5 ? t - 0.25 : t * t);
     if (mix) {
       vessel.getObjectByName("blade0")!.rotation.y = spin;
       vessel.getObjectByName("blade1")!.rotation.y = spin + Math.PI / 2;

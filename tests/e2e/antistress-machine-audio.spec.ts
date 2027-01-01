@@ -53,6 +53,8 @@ test("machine audio follows slow motion, mute, impacts, glass and reset", async 
         duration: s.buffer!.duration,
         rate: s.playbackRate.value,
         loop: s.loop,
+        loopStart: s.loopStart,
+        loopEnd: s.loopEnd,
         stopped: state.stopped.includes(s),
       }));
     });
@@ -135,10 +137,28 @@ test("machine audio follows slow motion, mute, impacts, glass and reset", async 
     await advance(4100);
     if (id === "mixer") {
       await expect.poll(active).toHaveLength(1);
+      const [motor] = await active();
+      expect(motor!.loop).toBe(true);
+      expect(motor!.loopStart).toBeGreaterThan(0.5);
+      expect(motor!.loopEnd).toBeLessThan(2);
+      await page.waitForTimeout(350);
       await page.mouse.up();
       await advance(50);
     }
     await expect.poll(active).toHaveLength(0);
+    if (id === "mixer") {
+      await advance(100);
+      await page.touchscreen.tap(350, 190);
+      await advance(1000);
+      await expect.poll(active).toHaveLength(1);
+      expect((await active())[0]?.loop).toBe(false);
+      await expect(page.locator("canvas").first()).toHaveAttribute(
+        "data-machine",
+        "mixer",
+      );
+      await advance(3100);
+      await expect.poll(active).toHaveLength(0);
+    }
   }
   await menu.tap();
   await page.getByText("Сбросить сцену", { exact: true }).tap();

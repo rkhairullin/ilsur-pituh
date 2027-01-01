@@ -405,10 +405,13 @@ test("antistress: move the funnel, place a trampoline and hold the disco ball", 
   await page.getByTitle("Диско-шар").tap();
   await page.mouse.move(350, 190);
   await page.mouse.down();
+  await page.waitForTimeout(350);
   await expect(canvas).toHaveAttribute("data-party", "true");
   await expect(canvas).toHaveAttribute("data-effects", /spring/);
   await page.mouse.up();
   await expect(canvas).toHaveAttribute("data-party", "false");
+  await page.touchscreen.tap(350, 190);
+  await expect(canvas).toHaveAttribute("data-party", "true");
 });
 test("antistress: aim before launching a watermelon and clear marks", async ({
   page,

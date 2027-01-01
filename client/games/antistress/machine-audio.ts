@@ -50,10 +50,16 @@ export class MachineAudio {
     );
   }
 
-  private start(id: string, output: AudioNode, rate: number, elapsed = 0) {
+  private start(
+    id: string,
+    output: AudioNode,
+    rate: number,
+    elapsed = 0,
+    heldMixer = false,
+  ) {
     const buffer = this.clips.get(id);
     if (!buffer) return;
-    const loop = id === "mudBath" || id === "mixer";
+    const loop = id === "mudBath" || heldMixer;
     if (!loop && elapsed >= buffer.duration) return;
     const source = this.audio.createBufferSource(),
       gain = this.audio.createGain();
@@ -62,6 +68,15 @@ export class MachineAudio {
     source.playbackRate.value = rate;
     gain.gain.value = levels[id]!;
     source.connect(gain).connect(output);
+    // Skip the switch and motor rundown when holding or resuming after mute.
+    if (heldMixer) {
+      source.loopStart = 0.82725;
+      source.loopEnd = 1.74975;
+      if (elapsed >= source.loopEnd)
+        elapsed =
+          source.loopStart +
+          ((elapsed - source.loopStart) % (source.loopEnd - source.loopStart));
+    }
     source.start(0, elapsed % buffer.duration);
     return { source, gain };
   }
@@ -79,6 +94,9 @@ export class MachineAudio {
     if (this.playing && this.playing.run !== run) this.stop();
     if (!run) return;
     if (this.playing) {
+      // A tap keeps playing the original clip through its natural ending.
+      if (run.id === "mixer" && !run.heldMixer)
+        this.playing.source.loop = false;
       if (this.playing.source.playbackRate.value !== rate)
         this.playing.source.playbackRate.value = rate;
       return;
@@ -89,6 +107,7 @@ export class MachineAudio {
       output,
       rate,
       Math.max(0, now - run.start) / 1000,
+      run.heldMixer,
     );
     if (nodes) this.playing = { run, ...nodes };
   }

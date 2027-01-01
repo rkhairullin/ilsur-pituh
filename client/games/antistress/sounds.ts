@@ -10,7 +10,10 @@ export const sounds: Record<string, string> = Object.fromEntries(
   ]),
 );
 
-type Voice = { source: AudioBufferSourceNode; gain: GainNode };
+// Keep each character's entrance cue, then sustain the dance without retriggering it.
+const dancePitch: Record<string, number> = { alien: 0.82, clown: 1.16 };
+const loopKey = (id: string) => (dancePitch[id] ? "disco" : id) + "-loop";
+type Voice = { pitch: number; source: AudioBufferSourceNode; gain: GainNode };
 export class EffectsAudio {
   private buffers = new Map<string, Promise<AudioBuffer | undefined>>();
   private playing = new Set<Voice>();
@@ -58,18 +61,23 @@ export class EffectsAudio {
     await Promise.all(Array.from({ length: 6 }, worker));
   }
   prepare(id: string) {
-    for (const key of [id, id + "-loop", id + "-approach"]) void this.load(key);
+    for (const key of [id, loopKey(id), id + "-approach"]) void this.load(key);
     if (id === "grenade") void this.load("blast");
   }
-  private start(buffer: AudioBuffer, output: AudioNode, loop: boolean) {
+  private start(
+    buffer: AudioBuffer,
+    output: AudioNode,
+    loop: boolean,
+    pitch = 1,
+  ) {
     const source = this.audio.createBufferSource(),
       gain = this.audio.createGain();
     source.buffer = buffer;
     source.loop = loop;
-    source.playbackRate.value = this.rate;
+    source.playbackRate.value = this.rate * pitch;
     gain.gain.value = loop ? 0.19 : 0.52;
     source.connect(gain).connect(output);
-    const voice = { source, gain };
+    const voice = { source, gain, pitch };
     this.playing.add(voice);
     source.onended = () => this.playing.delete(voice);
     source.start();
@@ -93,7 +101,8 @@ export class EffectsAudio {
   sync(ids: string[], output: AudioNode, rate: number) {
     if (rate !== this.rate) {
       this.rate = rate;
-      for (const { source } of this.playing) source.playbackRate.value = rate;
+      for (const { source, pitch } of this.playing)
+        source.playbackRate.value = rate * pitch;
     }
     for (const [id, voice] of this.loops) {
       if (ids.includes(id)) continue;
@@ -102,7 +111,7 @@ export class EffectsAudio {
     }
     for (const id of ids) {
       if (this.loops.has(id)) continue;
-      const request = this.load(id + "-loop");
+      const request = this.load(loopKey(id));
       if (!request) continue;
       this.loops.set(id, undefined);
       const generation = this.generation;
@@ -114,7 +123,7 @@ export class EffectsAudio {
           this.loops.has(id) &&
           !this.loops.get(id)
         ) {
-          this.loops.set(id, this.start(buffer, output, true));
+          this.loops.set(id, this.start(buffer, output, true, dancePitch[id]));
           // These tools fire continuously. Play their attack once per activation.
           if (id === "storm" || id === "disco" || id === "pee")
             void this.play(id, output);

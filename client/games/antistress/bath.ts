@@ -60,7 +60,7 @@ export const bathRules = {
   grow: ["Ильсур вырастет, жижа поднимется", "giant pump"],
   shrink: ["Уменьшит Ильсура до одного гребешка", "mini vacuum wand"],
   dance: [
-    "Удерживай для танца в разноцветной ванне",
+    "Нажми для танца в ванне или удерживай",
     "disco alien clown party mic confetti prism glam",
   ],
   hearts: [

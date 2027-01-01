@@ -32,6 +32,7 @@ const origin = new Vector3(-0.45, 0, 0);
 export type Charge = { point: Vector3; deadline: number; velocity?: Vector3 };
 export type Spot = { part: string; point: Vector3 };
 export type MachineRun = {
+  heldMixer?: boolean;
   id: string;
   start: number;
   end: number;
@@ -39,6 +40,7 @@ export type MachineRun = {
   flinch?: { at: number; dir: number };
 };
 export type Shot = {
+  tapped?: boolean;
   combo?: WinterCombo;
   glass?: boolean;
   bathX?: number;
@@ -154,6 +156,11 @@ export function gestures(
   const pending: Shot[] = [];
   // A late impact must not restart a dance after release or a second press.
   let heldShot: Shot | undefined;
+  let pressedAt = 0,
+    danceEnd = 0;
+  const holdingDance = () =>
+    heldId !== undefined && (selected?.id === "disco" || !!heldShot);
+
   const danceTool = (id: string) =>
     attacks.get(id)?.action === "dance" ||
     ["mic", "party", "pole"].includes(id);
@@ -211,13 +218,13 @@ export function gestures(
     dance = false;
     frozenUntil = poseEnd = charm = stun = wind = bounce = 0;
   }
-  function destroyBath() {
+  function destroyBath(keepPointer = false) {
     clearBathEffects();
     machine = undefined;
     brokenBathX = x;
     cue("glass");
     dirty = true;
-    stop();
+    if (!keepPointer) stop();
     y = vx = vy = tilt = angle = rest = kick = until = 0;
   }
   function breakBath(id: string, now: number) {
@@ -254,7 +261,9 @@ export function gestures(
     if (kind === "dizzy") stun = end;
     if (kind === "dance") {
       dance = true;
-      danceSound = ["party", "mic"].includes(id) ? id : "disco";
+      danceSound = ["party", "mic", "clown", "alien"].includes(id)
+        ? id
+        : "disco";
     }
     if (kind === "hearts") {
       charm = end;
@@ -279,7 +288,13 @@ export function gestures(
       action = a?.action;
     if (machine?.id === "mudBath") {
       const kind = bathEffect(id);
-      if (kind === "dance" && id !== "disco" && shot !== heldShot) return;
+      if (
+        kind === "dance" &&
+        id !== "disco" &&
+        shot !== heldShot &&
+        !shot.tapped
+      )
+        return;
       const world = origin
         .clone()
         .addScaledVector(right, target.x)
@@ -345,7 +360,7 @@ export function gestures(
       shot.hero = true;
     if (!shot.hero && !(tool.id === "bolt" && Math.abs(x - target.x) < 0.95))
       return;
-    if (danceTool(id) && shot !== heldShot) return;
+    if (danceTool(id) && shot !== heldShot && !shot.tapped) return;
     if (press) cancel(new Event("cancel"));
     reward(id);
     shot.combo = winter.hit(id, tool.category, now);
@@ -353,6 +368,7 @@ export function gestures(
     if (id === "party" || id === "mic") {
       danceSound = id;
       dance = true;
+      danceEnd = now + (id === "party" ? 5200 : 1800);
     }
     if (id === "vortex") {
       windSound = id;
@@ -387,7 +403,8 @@ export function gestures(
       if (action === "teleport") x = x >= 0 ? -1.65 : 1.65;
       if (action === "dance") {
         dance = true;
-        danceSound = "disco";
+        danceSound = id;
+        danceEnd = now + 2 * a.interval;
       }
     }
     crushedAt = crushes(id) ? now : -Infinity;
@@ -398,7 +415,7 @@ export function gestures(
       stun = now + 950;
     }
     pose = id;
-    poseEnd = id === "pole" ? Infinity : now + 1800;
+    poseEnd = now + 1800;
 
     volleys = id === "salute" ? 2 : 0;
     vx = tool.push * dir * (winter.salad > now ? 0.42 : 1);
@@ -486,7 +503,7 @@ export function gestures(
       next = Infinity;
       if (!onHero && !glass) return;
       if (inBath) {
-        if (bathEffect(id) === "crush") destroyBath();
+        if (bathEffect(id) === "crush") destroyBath(id === "mixer");
         else {
           clearBathEffects();
           dirty = true;
@@ -501,6 +518,7 @@ export function gestures(
       }
       if (id === "cryo") winter.sparkUntil = 0;
       machine = { id, start: now, end: now + tool.interval };
+      if (id === "mixer") machine.heldMixer = true;
       releaseCrush();
       dance = false;
       frozenUntil = poseEnd = charm = stun = wind = 0;
@@ -523,6 +541,7 @@ export function gestures(
     } else if (id === "disco") {
       danceSound = id;
       dance = true;
+      danceEnd = now + 8000;
       next = Infinity;
     } else {
       const target = aim.clone();
@@ -574,21 +593,28 @@ export function gestures(
     cursor.sub(origin);
     aim.set(cursor.dot(right), cursor.y, 0);
   }
-  function stop() {
+  function stop(tap = false) {
+    const controlled = holdingDance();
+    if (tap && heldShot) heldShot.tapped = true;
     if (heldId !== undefined && canvas.hasPointerCapture(heldId))
       canvas.releasePointerCapture(heldId);
     heldId = undefined;
     heldShot = undefined;
     pull = false;
-    if (machine?.id === "mixer") {
+    if (machine?.heldMixer) {
+      if (tap) {
+        machine.heldMixer = false;
+        return;
+      }
       machine = undefined;
       state("idle");
     }
+    if (tap || !controlled) return;
     if (machine?.reaction?.kind === "dance") {
       machine.reaction = undefined;
       clearBathEffects();
       state("mudBath");
-    } else if (dance || (pose === "pole" && poseEnd === Infinity)) {
+    } else if (dance || (pose === "pole" && poseEnd > 0)) {
       dance = false;
       poseEnd = until = 0;
       state("recover");
@@ -605,6 +631,7 @@ export function gestures(
     hero.updateMatrixWorld(true);
     hero.computeBoundingSphere();
     aimAt(e);
+    pressedAt = e.timeStamp;
     startX = e.clientX;
     startY = e.clientY;
     drag = 0;
@@ -747,7 +774,7 @@ export function gestures(
         vy = 3;
         tilt = -direction * 1.3;
       }
-      stop();
+      stop(e.timeStamp - pressedAt < 300);
       return;
     }
     if (!press || press.id !== e.pointerId) return;
@@ -864,7 +891,10 @@ export function gestures(
         ["gravity", "bolt", "prism"].includes(selected.id)
       )
         ids.push(selected.id);
-      if (now < poseEnd && ["spa", "wand", "pole"].includes(pose))
+      if (
+        (now < poseEnd && ["spa", "wand"].includes(pose)) ||
+        (pose === "pole" && poseEnd > 0 && (now < poseEnd || holdingDance()))
+      )
         ids.push(pose);
       return ids;
     },
@@ -886,7 +916,7 @@ export function gestures(
     },
     get danceProp() {
       if (dance && danceSound === "mic") return "mic";
-      if (pose === "pole" && poseEnd === Infinity) return "pole";
+      if (pose === "pole" && poseEnd > 0) return "pole";
       return undefined;
     },
     get dancing() {
@@ -1009,7 +1039,7 @@ export function gestures(
       if (
         machine &&
         machine.id !== "mudBath" &&
-        machine.id !== "mixer" &&
+        !machine.heldMixer &&
         now >= machine.end
       ) {
         machine = undefined;
@@ -1073,7 +1103,7 @@ export function gestures(
       if (machine) {
         if (
           machine.reaction &&
-          machine.reaction.kind !== "dance" &&
+          (machine.reaction.kind !== "dance" || !holdingDance()) &&
           now >= machine.reaction.end
         ) {
           machine.reaction = undefined;
@@ -1083,6 +1113,10 @@ export function gestures(
         return holdMachinePose();
       }
 
+      if (!holdingDance()) {
+        if (now >= danceEnd) dance = false;
+        if (pose === "pole" && now >= poseEnd) poseEnd = 0;
+      }
       const { zap, singe } = winter.tick(now);
       if (zap) {
         cue("bolt");
@@ -1185,7 +1219,10 @@ export function gestures(
       if (!press) {
         if (canvas.dataset.motion === "bolt" && now < until)
           tilt = Math.sin(now * 0.069) * 0.55;
-        if (now < poseEnd) {
+        if (
+          now < poseEnd ||
+          (pose === "pole" && poseEnd > 0 && holdingDance())
+        ) {
           if (pose === "spa") vy = (0.7 - y) * 4 + Math.sin(now * 0.015) * 1.6;
           if (pose === "pole") {
             vx = Math.cos(now * 0.012) * 4;
