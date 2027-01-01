@@ -79,7 +79,7 @@ export function animateRooster(mesh: SkinnedMesh) {
       time: number,
       t = time,
       age = Infinity,
-      dancing = false,
+      dancing: boolean | number = false,
       busy = false,
       dodge = 0,
       plucked = 0,
@@ -112,11 +112,12 @@ export function animateRooster(mesh: SkinnedMesh) {
         age > 0.65 && age < 1.45
           ? Math.sin(((age - 0.65) * Math.PI) / 0.8) * Math.sin(age * 39)
           : 0;
-      const beat = Math.sin(t * (dancing ? 12 : 19));
-      const flap = dancing || busy ? 1 : guard;
+      const weight = Number(dancing);
+      const beat = MathUtils.lerp(Math.sin(t * 19), Math.sin(t * 12), weight);
+      const flap = MathUtils.lerp(busy ? 1 : guard, 1, weight);
       head.rotation.y += shake * 0.43;
       head.rotation.x += guard * 0.38;
-      body.rotation.y = shake * 0.18 + (dancing ? 0.22 * beat : 0);
+      body.rotation.y = shake * 0.18 + 0.22 * beat * weight;
       body.rotation.z = guard * 0.23 + dodge * 0.2;
       head.rotation.z = dodge * 0.18;
       tail.rotation.y = shake * 0.64;

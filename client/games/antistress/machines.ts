@@ -41,6 +41,7 @@ export function machines(
   particles.frustumCulled = false;
   const dot = new T.Object3D(),
     color = new T.Color();
+  const mudBase = new T.Color(0x713312);
   const mudPaint = new T.MeshBasicMaterial({
     transparent: true,
     opacity: 0.78,
@@ -64,7 +65,12 @@ export function machines(
     hero.visible = true;
     hero.scale.setScalar(1);
   }
-  function update(run: MachineRun | undefined, now: number, dirty: boolean) {
+  function update(
+    run: MachineRun | undefined,
+    now: number,
+    dirty: boolean,
+    danceWeight = 1,
+  ) {
     if (!run) {
       if (vessel) clear();
       hero.material = dirty ? stained : material;
@@ -83,17 +89,22 @@ export function machines(
     const reaction = run.reaction,
       kind = reaction?.kind;
     const elapsed = reaction
-      ? (now - reaction.at) / (reaction.end - reaction.at)
+      ? (now - reaction.at) /
+        (kind === "dance" ? 4500 : reaction.end - reaction.at)
       : 0;
     const phase =
       kind === "dance" ? elapsed % 1 : T.MathUtils.clamp(elapsed, 0, 1);
     const pulse = Math.sin(Math.PI * phase);
     const wave = Math.sin(phase * Math.PI * 8) * pulse;
     const still = kind === "pause" || kind === "freeze" || kind === "bind";
-    const t = (now - run.start) / (run.end - run.start);
+    const duration = mix ? 4000 : run.end - run.start;
+    const t = (now - run.start) / duration;
     const smooth = (a: number, b: number) => T.MathUtils.smoothstep(t, a, b);
     const enter = smooth(0, 0.13),
-      exit = mud || run.heldMixer ? 0 : smooth(0.77, 1),
+      exit =
+        mud || run.heldMixer
+          ? 0
+          : T.MathUtils.smoothstep(1 - (run.end - now) / duration, 0.77, 1),
       loss = mud ? 0 : smooth(0.18, 0.65) - exit;
     const scale = enter * (1 - exit);
     root.position.copy(hero.position);
@@ -120,11 +131,20 @@ export function machines(
     liquid.scale.y = depth;
     liquid.position.y = -1.08 + depth / 2;
     liquid.rotation.z = Math.sin(45 * t) * 0.055 * loss;
-    const spin = 95 * (run.heldMixer && t >= 0.5 ? t - 0.25 : t * t);
+    const spin =
+      95 *
+      ((run.heldMixer || run.mixerRelease !== undefined) && t >= 0.5
+        ? t - 0.25
+        : t * t);
     if (mix) {
       vessel.getObjectByName("blade0")!.rotation.y = spin;
       vessel.getObjectByName("blade1")!.rotation.y = spin + Math.PI / 2;
-      hero.rotateY(spin * (1 - exit));
+      // Extra turns during a hold must not unwind when the character returns.
+      const turns =
+        run.mixerRelease !== undefined && exit > 0
+          ? 95 * (1 - (run.end - now) / duration) ** 2
+          : spin;
+      hero.rotateY(turns * (1 - exit));
     }
     hero.scale.setScalar(1 - (mix ? 0.32 : 0.14) * scale);
     hero.position.y = 0.48 * scale - loss * (mix ? 2.5 : 3.3);
@@ -133,7 +153,10 @@ export function machines(
       hero.material = kind === "rinse" ? material : stained;
       hero.material.clippingPlanes = [cut];
       mudPaint.color.setHex(0x713312);
-      if (kind === "dance") mudPaint.color.setHSL((phase * 4) % 1, 0.8, 0.48);
+      if (kind === "dance")
+        mudPaint.color
+          .setHSL((phase * 4) % 1, 0.8, 0.48)
+          .lerp(mudBase, 1 - danceWeight);
       if (kind === "hearts") mudPaint.color.setHex(0xe64d88);
       if (kind === "stain") mudPaint.color.setHex(stains[reaction!.id]!);
       if (kind === "rinse") mudPaint.color.setHex(0x70cbda);
@@ -156,7 +179,8 @@ export function machines(
       }
       if (kind === "whirl")
         hero.rotation.y += Math.PI * 6 * T.MathUtils.smoothstep(phase, 0, 1);
-      if (kind === "dance" || kind === "dizzy") hero.rotation.z = 0.24 * wave;
+      if (kind === "dance" || kind === "dizzy")
+        hero.rotation.z = 0.24 * wave * (kind === "dance" ? danceWeight : 1);
       if (kind === "grow") hero.scale.multiplyScalar(1 + pulse * 0.52);
       if (kind === "shrink") {
         hero.scale.multiplyScalar(1 - pulse * 0.56);

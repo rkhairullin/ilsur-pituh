@@ -138,6 +138,9 @@ for (const scenario of [
       await advance(5000);
       await expect(canvas).toHaveAttribute("data-machine", id);
       await page.mouse.up();
+      await advance(1500);
+      await expect(canvas).toHaveAttribute("data-machine", id);
+      await advance(600);
     }
     if (id === "mudBath") {
       await expect(canvas).toHaveAttribute("data-machine", id);

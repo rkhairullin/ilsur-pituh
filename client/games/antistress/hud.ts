@@ -156,11 +156,11 @@ export function hud(
       if (audio !== current) unlock();
     }, 750);
   }
-  function sync(ids: string[], run?: MachineRun, now = 0) {
+  function sync(ids: string[], run?: MachineRun, now = 0, danceWeight = 1) {
     if (!master || !audio) return;
     hadPlayback ||= audio.state === "running";
     machines!.sync(run, now, master, slow ? 0.5 : 1);
-    effects!.sync(ids, master, slow ? 0.5 : 1);
+    effects!.sync(ids, master, slow ? 0.5 : 1, danceWeight);
   }
   function silence() {
     clearTimeout(check);
