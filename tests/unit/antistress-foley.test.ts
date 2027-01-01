@@ -93,3 +93,20 @@ test("aborting a scene cancels the remaining queue", async () => {
   await loaded;
   expect(request).toHaveBeenCalledTimes(6);
 });
+test.each([
+  ["alien", 0.82],
+  ["clown", 1.16],
+  ["party", 1],
+  ["mic", 1],
+  ["pole", 1],
+] as const)("%s sustains one voice through slow motion", async (id, pitch) => {
+  const { fx, source, output } = setup();
+  fx.sync([id], output, 1);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(source.playbackRate.value).toBe(pitch);
+  fx.sync([id], output, 0.5);
+  expect(source.playbackRate.value).toBe(pitch * 0.5);
+  expect(source.start).toHaveBeenCalledTimes(1);
+  fx.sync([], output, 1);
+  expect(source.stop).toHaveBeenCalledOnce();
+});

@@ -1117,7 +1117,7 @@ test("drag tools, hit scenery, retain marks, clear active effects and bound repe
   pick("disco");
   send("pointerdown", 0);
   send("pointerup", 1);
-  expect(controls.dancing).toBe(false);
+  expect(controls.dancing).toBe(true);
   send("pointerdown", 2);
   expect(controls.dancing).toBe(true);
   pick("melon");
@@ -1214,7 +1214,7 @@ test.each([
   expect(controls.hits.at(-1)?.tool.id).toBe(id);
   expect(controls.icy).toBe(false);
   expect(controls.frozen).toBe(id === "cuffs");
-  expect(controls.dancing).toBe(false);
+  expect(controls.dancing).toBe(id === "party");
   expect(controls.charmed).toBe(id === "dream");
   expect(controls.stunned).toBe(id === "closet");
   expect(!!controls.storm).toBe(id === "vortex");
@@ -1659,10 +1659,44 @@ test.each(["disco", "party", "mic", "alien", "clown", "pole", "mixer"])(
     if (id === "mixer") expect(controls.machine?.id).toBe(id);
     else if (id === "pole") expect(controls.danceProp).toBe(id);
     else expect(controls.dancing).toBe(true);
-    send("pointerup", 2);
+    send("pointerup", 15000);
     expect(controls.dancing).toBe(false);
     expect(controls.danceProp).toBeUndefined();
     expect(controls.machine).toBeUndefined();
     expect(controls.activeSounds(now + 15001)).toEqual([]);
+  },
+);
+
+test.each(["disco", "party", "mic", "alien", "clown", "pole", "mixer"])(
+  "tap plays the complete %s scene even if released before impact",
+  async (id) => {
+    const { controls, send, data } = await setupGesture();
+    const tool = items.find((t) => t.id === id)!;
+    controls.select(tool);
+    send("pointerdown", 0);
+    send("pointerup", 90);
+    const now = performance.now();
+    const duration =
+      (
+        {
+          disco: 8000,
+          party: 5200,
+          mic: 1800,
+          pole: 1800,
+          mixer: 4000,
+        } as Record<string, number>
+      )[id] ?? 2 * tool.interval;
+    const at = now + (["mixer", "disco"].includes(id) ? 0 : 350);
+    controls.update(0.01, at);
+    controls.update(0.01, at + duration - 50);
+    if (id === "mixer") expect(controls.machine?.id).toBe(id);
+    else if (id === "pole") expect(controls.danceProp).toBe(id);
+    else expect(controls.dancing).toBe(true);
+    expect(data.uses).toBe("1");
+    controls.update(0.01, at + duration + 50);
+    expect(controls.dancing).toBe(false);
+    expect(controls.machine).toBeUndefined();
+    expect(controls.danceProp).toBeUndefined();
+    expect(controls.activeSounds(at + duration + 50)).toEqual([]);
   },
 );
