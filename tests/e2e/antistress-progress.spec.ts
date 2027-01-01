@@ -101,3 +101,62 @@ test("purchase all seven machines with exact balance", async ({ page }) => {
   await page.reload();
   await expect(page.locator("section .locked")).toHaveCount(18);
 });
+
+test("shop cards have distinct illustrations, aligned labels and descriptions", async ({
+  page,
+}) => {
+  test.slow();
+  const all = new Set<string>();
+  for (const [tab, count] of [
+    ["Костюмы", 10],
+    ["Арсенал", 25],
+  ] as const) {
+    await page.getByText(tab, { exact: true }).tap();
+    const cards = page.locator(".goods button");
+    await expect(cards).toHaveCount(count);
+    for (const [width, height] of [
+      [320, 640],
+      [376, 812],
+      [390, 844],
+      [740, 360],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const layout = await cards.evaluateAll(async (buttons) =>
+        Promise.all(
+          buttons.map(async (b) => {
+            const img = b.querySelector("img")!;
+            await img.decode();
+            const label = b.querySelector("em")!;
+            return {
+              icon: img.src,
+              description: b.querySelector("span")!.textContent,
+              height: b.clientHeight,
+              price: Math.round(
+                label.getBoundingClientRect().top -
+                  b.getBoundingClientRect().top,
+              ),
+              fits:
+                b.querySelector("span")!.getBoundingClientRect().bottom <=
+                  label.getBoundingClientRect().top + 1 &&
+                b.scrollWidth <= b.clientWidth + 1 &&
+                b.scrollHeight <= b.clientHeight + 1,
+            };
+          }),
+        ),
+      );
+      expect(
+        layout.every(
+          (x) => x.fits && x.description && x.description !== "undefined",
+        ),
+      ).toBe(true);
+      expect(new Set(layout.map((x) => x.height)).size).toBe(1);
+      expect(
+        [...new Set(layout.map((x) => x.price))],
+        tab + width,
+      ).toHaveLength(1);
+      layout.forEach((x) => all.add(x.icon));
+    }
+  }
+  expect(all.size).toBe(35);
+});

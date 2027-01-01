@@ -4,8 +4,7 @@ import { outfits, prices, badges } from "./progress.js";
 import type { hud } from "./hud.js";
 import "./shop.css";
 
-import { winterIcon } from "./winter-icons.js";
-import { winterItem } from "./winter.js";
+import { shopCard } from "./shop-cards.js";
 function wardrobe(hero: SkinnedMesh) {
   const { geometry, skeleton } = hero;
   const color = geometry.getAttribute("color"),
@@ -121,43 +120,30 @@ export function shop(
               " · Награды начисляются один раз.",
           ][tab]);
     goods.replaceChildren();
-    function card(id: string, name: string, icon: string, palette?: string) {
+    function card(id: string, name: string, outfit = false) {
       const b = document.createElement("button");
-      const holiday = winterItem(id);
-      b.classList.toggle("festive", !!holiday || id === "santa");
+      const { icon, description, festive } = shopCard(id);
+      b.classList.toggle("festive", festive);
       const price = p.catalog.get(id)!;
       const own = p.unlocked(id);
       const active = p.wearing === id;
-      const available = own || (!palette && p.free);
+      const available = own || (!outfit && p.free);
       const label = available
-        ? palette
+        ? outfit
           ? active
             ? "Снять"
             : "Надеть"
           : "Открыто"
         : "🪙 " + price;
-      const thumb = winterIcon(id);
-      b.innerHTML =
-        "<i>" +
-        (thumb ? '<img alt="" src="' + thumb + '">' : icon) +
-        "</i><strong>" +
-        name +
-        "</strong>" +
-        (holiday ? "<span>" + holiday[2] + "</span>" : "") +
-        "<em>" +
-        label +
-        "</em>";
-      if (palette && !thumb)
-        b.querySelector("i")!.style.background =
-          "linear-gradient(135deg,#" + palette.replaceAll(" ", ",#") + ")";
+      b.innerHTML = `<i><img alt="" src="${icon}"></i><strong>${name}</strong><span>${description}</span><em>${label}</em>`;
       b.classList.toggle("owned", available);
       b.classList.toggle("featured", featured === id || active);
       if (!available)
         b.setAttribute("aria-label", name + " · Купить за " + price + " монет");
-      b.disabled = available ? !palette : p.free || price > p.coins;
+      b.disabled = available ? !outfit : p.free || price > p.coins;
       b.onclick = () => {
         const bonus = p.use(id);
-        if (palette) {
+        if (outfit) {
           dress(p.wearing);
           onDress();
         }
@@ -165,19 +151,18 @@ export function shop(
         ui.refresh();
         draw();
         if (bonus) note.textContent = bonus;
-        const index = palette ? outfits.findIndex(([key]) => key === id) : -1;
+        const index = outfit ? outfits.findIndex(([key]) => key === id) : -1;
         if (index >= 0) (goods.children[index] as HTMLButtonElement).focus();
         else tabs[tab]!.focus();
       };
       goods.append(b);
     }
-    if (tab === 0)
-      for (const [id, name, , palette] of outfits) card(id, name, "", palette);
+    if (tab === 0) for (const [id, name] of outfits) card(id, name, true);
     if (tab === 1) {
       for (const festive of [true, false])
         for (const item of items)
           if (prices.has(item.id) && (item.category === "winter") === festive)
-            card(item.id, item.name, item.icon);
+            card(item.id, item.name);
     }
     if (tab === 2)
       for (const [id, title, hint, bonus] of badges) {

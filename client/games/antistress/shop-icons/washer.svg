@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="m" x2="0.35" y2="1"><stop stop-color="#fffaff"/><stop offset="1" stop-color="#889eca"/></linearGradient><linearGradient id="c" x2="0.35" y2="1"><stop stop-color="#83fff6"/><stop offset="1" stop-color="#1689ed"/></linearGradient><linearGradient id="r" x2="0.35" y2="1"><stop stop-color="#ff8974"/><stop offset="1" stop-color="#c82256"/></linearGradient></defs>
+<rect x="8" y="4" width="48" height="56" rx="7" fill="url(#m)"/>
+<rect x="12" y="7" width="40" height="11" rx="3" fill="#fff"/>
+<rect x="15" y="10" width="16" height="5" rx="2" fill="#282454"/>
+<circle cx="45" cy="12" r="4" fill="url(#r)"/>
+<circle cx="32" cy="38" r="19" fill="#282454"/>
+<circle cx="32" cy="38" r="15" fill="url(#c)"/>
+<path d="M18 39Q25 32 32 40T46 39Q44 53 32 53T18 39" fill="url(#m)" stroke="none" stroke-width="3"/>
+<circle cx="27" cy="32" r="4" fill="#fff"/>
+<circle cx="36" cy="28" r="2" fill="#fff"/>
+<circle cx="52" cy="34" r="4" fill="url(#m)"/>
+</svg>

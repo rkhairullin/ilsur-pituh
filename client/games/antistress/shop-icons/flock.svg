@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="m" x2="0.35" y2="1"><stop stop-color="#fffaff"/><stop offset="1" stop-color="#889eca"/></linearGradient><linearGradient id="g" x2="0.35" y2="1"><stop stop-color="#fff58c"/><stop offset="1" stop-color="#fc8319"/></linearGradient><linearGradient id="c" x2="0.35" y2="1"><stop stop-color="#83fff6"/><stop offset="1" stop-color="#1689ed"/></linearGradient><linearGradient id="r" x2="0.35" y2="1"><stop stop-color="#ff8974"/><stop offset="1" stop-color="#c82256"/></linearGradient></defs>
+<g transform="translate(0 3) scale(0.63)"><path d="M18 24Q2 9 17 8Q21 -3 29 8Q45 3 36 22" fill="url(#r)" stroke="none" stroke-width="3"/>
+<path d="M6 39Q5 15 23 15Q37 15 40 34L56 21Q63 49 38 54Q7 62 6 39" fill="url(#c)" stroke="none" stroke-width="3"/>
+<path d="M27 33Q38 43 49 35Q34 58 27 33" fill="url(#g)" stroke="none" stroke-width="3"/>
+<circle cx="17" cy="26" r="4" fill="#282454"/>
+<path d="M3 34L15 30L15 40Z" fill="#ff9526" stroke="none" stroke-width="3"/>
+<path d="M22 54V60M34 54V60" fill="none" stroke="#ffe16c" stroke-width="3"/>
+</g><g transform="translate(27 1) scale(0.62)"><path d="M18 24Q2 9 17 8Q21 -3 29 8Q45 3 36 22" fill="url(#r)" stroke="none" stroke-width="3"/>
+<path d="M6 39Q5 15 23 15Q37 15 40 34L56 21Q63 49 38 54Q7 62 6 39" fill="url(#g)" stroke="none" stroke-width="3"/>
+<path d="M27 33Q38 43 49 35Q34 58 27 33" fill="url(#g)" stroke="none" stroke-width="3"/>
+<circle cx="17" cy="26" r="4" fill="#282454"/>
+<path d="M3 34L15 30L15 40Z" fill="#ff9526" stroke="none" stroke-width="3"/>
+<path d="M22 54V60M34 54V60" fill="none" stroke="#ffe16c" stroke-width="3"/>
+</g><g transform="translate(12 16) scale(0.76)"><path d="M18 24Q2 9 17 8Q21 -3 29 8Q45 3 36 22" fill="url(#r)" stroke="none" stroke-width="3"/>
+<path d="M6 39Q5 15 23 15Q37 15 40 34L56 21Q63 49 38 54Q7 62 6 39" fill="url(#m)" stroke="none" stroke-width="3"/>
+<path d="M27 33Q38 43 49 35Q34 58 27 33" fill="url(#g)" stroke="none" stroke-width="3"/>
+<circle cx="17" cy="26" r="4" fill="#282454"/>
+<path d="M3 34L15 30L15 40Z" fill="#ff9526" stroke="none" stroke-width="3"/>
+<path d="M22 54V60M34 54V60" fill="none" stroke="#ffe16c" stroke-width="3"/>
+</g></svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="m" x2="0.35" y2="1"><stop stop-color="#fffaff"/><stop offset="1" stop-color="#889eca"/></linearGradient><linearGradient id="r" x2="0.35" y2="1"><stop stop-color="#ff8974"/><stop offset="1" stop-color="#c82256"/></linearGradient></defs>
+<path d="M8 5H44L34 18H18Z" fill="url(#m)" stroke="none" stroke-width="3"/>
+<rect x="18" y="14" width="16" height="17" rx="3" fill="url(#m)"/>
+<rect x="5" y="22" width="45" height="25" rx="7" fill="url(#r)"/>
+<rect x="10" y="45" width="26" height="9" rx="3" fill="url(#m)"/>
+<rect x="6" y="53" width="33" height="7" rx="3" fill="#282454"/>
+<circle cx="46" cy="34" r="15" fill="#282454"/>
+<circle cx="46" cy="34" r="12" fill="url(#m)"/>
+<circle cx="43" cy="28" r="2" fill="#282454"/>
+<circle cx="50" cy="29" r="2" fill="#282454"/>
+<circle cx="39" cy="35" r="2" fill="#282454"/>
+<circle cx="46" cy="35" r="2" fill="#282454"/>
+<circle cx="53" cy="35" r="2" fill="#282454"/>
+<path d="M45 41Q59 47 52 56" fill="none" stroke="#ff9677" stroke-width="6"/>
+<path d="M10 29H20M10 35H17" fill="none" stroke="#ffe16c" stroke-width="3"/>
+</svg>
