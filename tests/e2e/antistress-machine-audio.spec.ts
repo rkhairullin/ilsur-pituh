@@ -74,7 +74,10 @@ test("machine audio follows slow motion, mute, impacts, glass and reset", async 
     )
       await pick("Следующая страница");
     await pick(tool.name);
-    await page.touchscreen.tap(350, 190);
+    if (id === "mixer") {
+      await page.mouse.move(350, 190);
+      await page.mouse.down();
+    } else await page.touchscreen.tap(350, 190);
   };
   await startMachine("mudBath");
   // WebKit can include extra MP3 padding in the decoded duration.
@@ -130,6 +133,11 @@ test("machine audio follows slow motion, mute, impacts, glass and reset", async 
       );
     await expect.poll(active, { message: id }).toHaveLength(1);
     await advance(4100);
+    if (id === "mixer") {
+      await expect.poll(active).toHaveLength(1);
+      await page.mouse.up();
+      await advance(50);
+    }
     await expect.poll(active).toHaveLength(0);
   }
   await menu.tap();

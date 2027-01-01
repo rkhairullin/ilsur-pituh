@@ -444,7 +444,7 @@ test("one scene per visible page and no handlers after exit", async () => {
         buttons
           .find((b) => b.title === tool.name)!
           .dispatchEvent(new Event("click"));
-        for (const type of ["pointerdown", "pointerup"])
+        const pointer = (type: string) =>
           canvas.dispatchEvent(
             Object.assign(new Event(type), {
               clientX: 390,
@@ -453,6 +453,8 @@ test("one scene per visible page and no handlers after exit", async () => {
               button: 0,
             }),
           );
+        pointer("pointerdown");
+        if (!["disco", "mixer"].includes(tool.id)) pointer("pointerup");
         const start = performance.now();
         frame!(start + 30);
         if (
@@ -488,6 +490,7 @@ test("one scene per visible page and no handlers after exit", async () => {
             ["mudBath", "washer", "press"].includes(tool.id),
           );
           if (tool.id === "press") expect(bird.scale.y).toBeLessThan(0.2);
+          if (tool.id === "mixer") pointer("pointerup");
           frame!(start + 4200);
           expect(bird.visible).toBe(true);
           expect(data.machine).toBe(tool.id === "mudBath" ? tool.id : "");
@@ -889,6 +892,11 @@ test.each(items.filter((t) => t.id !== "grenade"))(
       [
         "spring",
         "disco",
+        "mic",
+        "party",
+        "pole",
+        "alien",
+        "clown",
         "acidBath",
         "mudBath",
         "mixer",
@@ -1109,8 +1117,9 @@ test("drag tools, hit scenery, retain marks, clear active effects and bound repe
   pick("disco");
   send("pointerdown", 0);
   send("pointerup", 1);
-  send("pointerdown", 2);
   expect(controls.dancing).toBe(false);
+  send("pointerdown", 2);
+  expect(controls.dancing).toBe(true);
   pick("melon");
   send("pointerdown", 1);
   send("pointerup", 2, 260, 265);
@@ -1205,7 +1214,7 @@ test.each([
   expect(controls.hits.at(-1)?.tool.id).toBe(id);
   expect(controls.icy).toBe(false);
   expect(controls.frozen).toBe(id === "cuffs");
-  expect(controls.dancing).toBe(id === "party");
+  expect(controls.dancing).toBe(false);
   expect(controls.charmed).toBe(id === "dream");
   expect(controls.stunned).toBe(id === "closet");
   expect(!!controls.storm).toBe(id === "vortex");
@@ -1601,7 +1610,8 @@ test("every tool works on the occupied bath", async () => {
   const tap = (id: string) => {
     controls.select(items.find((i) => i.id === id));
     send("pointerdown", 0, 350, 190);
-    send("pointerup", 30, 350, 190);
+    if (id !== "mixer" && bathEffect(id) !== "dance")
+      send("pointerup", 30, 350, 190);
   };
   for (const id of ["hand", ...items.map((i) => i.id)]) {
     controls.reset();
@@ -1623,9 +1633,36 @@ test("every tool works on the occupied bath", async () => {
     else {
       expect(controls.machine?.reaction?.kind, id).toBe(kind);
       controls.update(0.03, performance.now() + 6000);
+      if (kind === "dance") {
+        expect(controls.dancing, id).toBe(true);
+        send("pointercancel", 6001);
+        expect(controls.dancing, id).toBe(false);
+      }
       expect(controls.machine?.id, id).toBe("mudBath");
       expect(controls.machine?.reaction, id).toBeUndefined();
       expect(controls.frozen, id).toBe(false);
     }
   }
 }, 30000);
+
+test.each(["disco", "party", "mic", "alien", "clown", "pole", "mixer"])(
+  "%s lasts for one uninterrupted hold",
+  async (id) => {
+    const { controls, send, data } = await setupGesture();
+    controls.select(items.find((t) => t.id === id));
+    send("pointerdown", 0);
+    const now = performance.now();
+    controls.update(0.01, now + 600);
+    send("pointerup", 1, 350, 190, 2);
+    controls.update(0.01, now + 15000);
+    expect(data.uses).toBe("1");
+    if (id === "mixer") expect(controls.machine?.id).toBe(id);
+    else if (id === "pole") expect(controls.danceProp).toBe(id);
+    else expect(controls.dancing).toBe(true);
+    send("pointerup", 2);
+    expect(controls.dancing).toBe(false);
+    expect(controls.danceProp).toBeUndefined();
+    expect(controls.machine).toBeUndefined();
+    expect(controls.activeSounds(now + 15001)).toEqual([]);
+  },
+);

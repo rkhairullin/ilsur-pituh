@@ -199,7 +199,7 @@ function mount(
     spring: "Поставь под героем или рядом",
     storm: "Веди воронку пальцем",
     love: "Прицелься, отпусти и веди",
-    disco: "Нажми для старта или остановки",
+    disco: "Удерживай, чтобы Ильсур танцевал",
   };
   const showHints = menu.querySelector("input")!;
   const hintKey = "antistress.hints";

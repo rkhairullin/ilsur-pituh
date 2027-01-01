@@ -53,7 +53,7 @@ export class MachineAudio {
   private start(id: string, output: AudioNode, rate: number, elapsed = 0) {
     const buffer = this.clips.get(id);
     if (!buffer) return;
-    const loop = id === "mudBath";
+    const loop = id === "mudBath" || id === "mixer";
     if (!loop && elapsed >= buffer.duration) return;
     const source = this.audio.createBufferSource(),
       gain = this.audio.createGain();

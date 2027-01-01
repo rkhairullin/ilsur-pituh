@@ -82,20 +82,18 @@ export function machines(
     }
     const reaction = run.reaction,
       kind = reaction?.kind;
-    const phase = reaction
-      ? T.MathUtils.clamp(
-          (now - reaction.at) / (reaction.end - reaction.at),
-          0,
-          1,
-        )
+    const elapsed = reaction
+      ? (now - reaction.at) / (reaction.end - reaction.at)
       : 0;
+    const phase =
+      kind === "dance" ? elapsed % 1 : T.MathUtils.clamp(elapsed, 0, 1);
     const pulse = Math.sin(Math.PI * phase);
     const wave = Math.sin(phase * Math.PI * 8) * pulse;
     const still = kind === "pause" || kind === "freeze" || kind === "bind";
     const t = (now - run.start) / (run.end - run.start);
     const smooth = (a: number, b: number) => T.MathUtils.smoothstep(t, a, b);
     const enter = smooth(0, 0.13),
-      exit = mud ? 0 : smooth(0.77, 1),
+      exit = mud || mix ? 0 : smooth(0.77, 1),
       loss = mud ? 0 : smooth(0.18, 0.65) - exit;
     const scale = enter * (1 - exit);
     root.position.copy(hero.position);
@@ -122,7 +120,7 @@ export function machines(
     liquid.scale.y = depth;
     liquid.position.y = -1.08 + depth / 2;
     liquid.rotation.z = Math.sin(45 * t) * 0.055 * loss;
-    const spin = 95 * t * t;
+    const spin = 95 * (t < 0.5 ? t * t : t - 0.25);
     if (mix) {
       vessel.getObjectByName("blade0")!.rotation.y = spin;
       vessel.getObjectByName("blade1")!.rotation.y = spin + Math.PI / 2;
