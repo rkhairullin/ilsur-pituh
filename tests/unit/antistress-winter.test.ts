@@ -12,11 +12,11 @@ import { prices } from "../../client/games/antistress/progress.js";
 import { flight } from "../../client/games/antistress/gestures.js";
 import { dialogue } from "../../client/games/antistress/reactions.js";
 import { Box3 } from "three";
-test("all ten seasonal tools have a shop price, flight, solid model, cue, hint and response", () => {
+test("all twelve seasonal tools have a shop price, flight, solid model, cue, hint and response", () => {
   const library = models();
   const tools = items.filter((i) => i.category === "winter");
-  expect(tools).toHaveLength(10);
-  expect(new Set(tools.map((t) => sounds[t.id])).size).toBe(10);
+  expect(tools).toHaveLength(12);
+  expect(new Set(tools.map((t) => sounds[t.id])).size).toBe(12);
   for (const { id, hint } of tools) {
     const [price, delay, tip] = winterItem(id)!;
     expect(prices.get(id)).toBe(price);
@@ -31,7 +31,7 @@ test("all ten seasonal tools have a shop price, flight, solid model, cue, hint a
   }
   expect(library.get("santaHat").children.length).toBeGreaterThan(16);
   library.dispose();
-  expect(Object.keys(winter)).toHaveLength(10);
+  expect(Object.keys(winter)).toHaveLength(12);
 });
 test.each([
   ["mandarin", "fireGoat", "caramel"],
@@ -59,4 +59,30 @@ test.each([
   expect(hit(b, 2800)).toBeUndefined();
   hit(a, 10000);
   expect(hit(b, 17300)).toBeUndefined();
+});
+test("garland pulses, reacts to champagne and stops in the washer", () => {
+  const w = new WinterState();
+  w.hit("fairyLights", "winter", 0);
+  expect(w.tick(1099).zap).toBe(false);
+  expect(w.tick(1100).zap).toBe(true);
+  expect(w.tick(1101).zap).toBe(false);
+  expect(w.hit("cork", "winter", 1200)).toBe("charge");
+  expect(w.tick(1200).zap).toBe(true);
+  w.hit("sparklers", "winter", 1300);
+  w.hit("washer", "fun", 1400);
+  expect(w).toEqual(new WinterState());
+});
+test("sparklers heat gradually and respond to food, snow and water", () => {
+  const w = new WinterState();
+  w.hit("mandarin", "winter", 0);
+  expect(w.hit("sparklers", "winter", 1)).toBe("caramel");
+  for (const t of [850, 851, 852, 2001, 3151]) w.tick(t);
+  expect(w.heat).toBe(3);
+  expect(w.hit("snowfall", "winter", 3200)).toBe("quench");
+  expect(w.hit("sparklers", "winter", 3300)).toBe("steam");
+  expect(w.tick(4600).singe).toBe(false);
+  w.hit("fir", "winter", 4700);
+  expect(w.hit("sparklers", "winter", 4800)).toBe("finale");
+  expect(w.hit("shower", "fun", 4900)).toBe("quench");
+  expect(w.tick(6000).singe).toBe(false);
 });

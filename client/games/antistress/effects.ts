@@ -610,21 +610,11 @@ export function effects(
         spray("vortex", p, now, 5, 0.68);
       if (
         hero &&
-        [
-          "glam",
-          "cuffs",
-          "spa",
-          "pole",
-          "nails",
-          "mic",
-          "heels",
-          "muscle",
-        ].includes(id)
+        ["glam", "cuffs", "spa", "nails", "heels", "muscle"].includes(id)
       ) {
         animate(id, p, now, 1600, (g, t) => {
           g.position.set(
-            heroX +
-              (["mic", "muscle", "pole", "nails"].includes(id) ? 0.68 : 0),
+            heroX + (["muscle", "nails"].includes(id) ? 0.68 : 0),
             heroY +
               (id === "glam"
                 ? 2.45
@@ -816,6 +806,13 @@ export function effects(
     if (funnel) {
       funnel.rotation.y = now * 0.009;
       coop.strike(funnel.position, 0.99);
+    }
+    for (const id of ["mic", "pole"]) {
+      const prop = show(id, id, hero, controls.danceProp === id);
+      if (prop) {
+        prop.position.set(x + 0.68, height + 1.1, 0.8);
+        prop.scale.setScalar(0.83);
+      }
     }
     const globe = show("party", "disco", new T.Vector3(0, 3.26, 0.64), dancing);
     if (globe) {

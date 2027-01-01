@@ -43,11 +43,11 @@ export const bathRules = {
   ],
   spark: [
     "По жиже пробежит разряд, Ильсур затрясётся",
-    "bolt taser tesla socket emp plasma arc",
+    "fairyLights bolt taser tesla socket emp plasma arc",
   ],
   boil: [
     "Жижа закипит и пойдёт рыжими пузырями",
-    "fireGoat matchstick torch flamer lava sun dragon inferno pepper match flare",
+    "sparklers fireGoat matchstick torch flamer lava sun dragon inferno pepper match flare",
   ],
   freeze: [
     "Заморозит жижу и Ильсура до оттаивания",
@@ -60,7 +60,7 @@ export const bathRules = {
   grow: ["Ильсур вырастет, жижа поднимется", "giant pump"],
   shrink: ["Уменьшит Ильсура до одного гребешка", "mini vacuum wand"],
   dance: [
-    "Ильсур запляшет в разноцветной ванне",
+    "Удерживай для танца в разноцветной ванне",
     "disco alien clown party mic confetti prism glam",
   ],
   hearts: [

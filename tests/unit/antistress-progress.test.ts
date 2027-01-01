@@ -79,7 +79,7 @@ test("whole wardrobe, toggling and free mode isolation", () => {
   expect(next.coins).toBe(balance);
   expect(next.unlocked("dice")).toBe(false);
   expect(new Progress().free).toBe(true);
-  expect(items.filter((i) => prices.has(i.id))).toHaveLength(23);
+  expect(items.filter((i) => prices.has(i.id))).toHaveLength(25);
 });
 test("saturation and unavailable storage", () => {
   const p = new Progress();
@@ -180,9 +180,9 @@ test("every achievement pays at least 500 and old awards stay claimed", () => {
   expect(p.coins).toBe(33);
 });
 
-test("sale charges exactly 100 for all 33 items and keeps unlocks at regular prices", () => {
+test("sale charges exactly 100 for all 35 items and keeps unlocks at regular prices", () => {
   const before = [...prices];
-  expect(before).toHaveLength(33);
+  expect(before).toHaveLength(35);
   for (const [id, regular] of before) {
     db.clear();
     const sale = new Progress(undefined, undefined, true);

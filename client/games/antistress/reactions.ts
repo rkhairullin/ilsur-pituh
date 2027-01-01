@@ -27,6 +27,8 @@ const winterLines: Record<NonNullable<WinterCombo>, string> = {
 const lines: Record<string, string[]> = {
   mandarin: ["Мне дольку, а не весь ящик!", "Уже пахнет Новым годом!"],
   fireGoat: ["С кем я вообще забодался?!", "Уберите рогатый обогреватель!"],
+  fairyLights: ["Я тебе что, ёлка?!", "Снимите с меня напряжение!"],
+  sparklers: ["Пахнет жареным… Это я?!", "Я просил огоньки, а не гриль!"],
   cork: ["За меня уже открыли!", "Бокал-то где?!"],
   snowRoll: ["Я сам теперь начинка!", "Тормози, сугроб!"],
   fir: ["Я просил подарок ПОД ёлку!", "Иголки везде!"],
@@ -374,10 +376,15 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
     sprite.removeFromParent();
     sprite.material.dispose();
   }
-  function clean() {
-    while (marks.length) remove();
+  function clean(keepBruises = false) {
+    for (let i = marks.length - 1; i >= 0; i--) {
+      if (keepBruises && /^(bruise|eye)/.test(marks[i]!.sprite.name)) continue;
+      remove(i);
+    }
     shattered = false;
+    const { left, right } = injuries;
     Object.assign(injuries, healthy);
+    if (keepBruises) Object.assign(injuries, { left, right });
     pluckedUntil = 0;
   }
   function reset() {
@@ -435,6 +442,29 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
       Math.min(1, Math.max(0, (pluckedUntil - now) / 1000)),
     age: (now: number) => (now - start) / 1000,
     hit(id: string, now: number, spot?: Spot, combo?: WinterCombo) {
+      if (id === "washer") {
+        clean(true);
+        event = "";
+        until = 0;
+        return;
+      }
+      if (id === "singe" || id === "scorch") {
+        const n = marks.filter((m) => m.sprite.name.startsWith("soot")).length;
+        add(
+          "soot",
+          {
+            part: "Body",
+            point: new Vector3(
+              n % 2 ? 0.38 : -0.38,
+              -0.32 + 0.18 * (n % 4),
+              1.04,
+            ),
+          },
+          now,
+        );
+        if (id === "scorch") injuries.burn = now + recovery;
+        return;
+      }
       const action = attacks.get(id)?.action;
       const response = profile(id)?.[2];
       event =
@@ -466,6 +496,7 @@ export function reactions(hero: SkinnedMesh, signal: AbortSignal) {
         bubble.textContent = line;
         until = now + 1750;
       }
+      if (id === "fairyLights" || id === "sparklers") return;
       if (id === "spa" || id === "shower") clean();
       const kind = stains[id];
       const category = attacks.get(id)?.category;

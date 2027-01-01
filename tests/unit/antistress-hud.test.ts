@@ -219,7 +219,7 @@ test("return from favorites to the selected rainbow page", () => {
   ui.more.dispatchEvent(new Event("click"));
   expect(buttons.at(-1)!.hidden).toBe(true);
   expect(items.filter((i) => i.rainbow)).toHaveLength(29);
-  expect(new Set(items.map((i) => i.id)).size).toBe(207);
+  expect(new Set(items.map((i) => i.id)).size).toBe(209);
 });
 test("opening rainbow clears the active tool and returning restores the basic catalog", () => {
   const { ui, buttons } = setup(null);
@@ -245,7 +245,7 @@ test("opening rainbow clears the active tool and returning restores the basic ca
   expect(ui.more.textContent).toBe("1/2 ›");
 });
 
-test("all 178 main tools and 29 extras are reachable exactly once, including last pages", () => {
+test("all 180 main tools and 29 extras are reachable exactly once, including last pages", () => {
   const { ui, buttons } = setup(null);
   ui.choose();
   const seen: string[] = [];
@@ -274,10 +274,10 @@ test("all 178 main tools and 29 extras are reachable exactly once, including las
     expect(ui.folder.hidden).toBe(true);
   }
   expect(counts).toEqual([
-    12, 16, 18, 15, 8, 8, 7, 15, 10, 10, 27, 10, 29, 10, 12, 0, 0,
+    12, 16, 18, 15, 8, 8, 7, 15, 10, 10, 27, 10, 29, 12, 12, 0, 0,
   ]);
-  expect(new Set(seen).size).toBe(207);
-  expect(new Set(items.map((i) => i.name)).size).toBe(207);
+  expect(new Set(seen).size).toBe(209);
+  expect(new Set(items.map((i) => i.name)).size).toBe(209);
 });
 
 test("audio initialization failure disables further attempts without breaking hits", () => {

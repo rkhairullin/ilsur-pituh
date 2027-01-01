@@ -1,4 +1,4 @@
-import { Vector3, type Group } from "three";
+import { Vector3, Mesh, MeshBasicMaterial, type Group } from "three";
 import type { WinterCombo, WinterState } from "./winter.js";
 type Animate = (
   name: string,
@@ -99,16 +99,17 @@ export function winterFx(animate: Animate, show: Show) {
       return;
     }
     if (id === "cork") {
+      const size = 1.58;
       const bottle = end.clone().add(new Vector3(-1.55 * dir, -0.6, 0.12));
-      bottle.y = Math.max(0.69, bottle.y);
+      bottle.y = Math.max(0.91, bottle.y);
       const vector = end.clone().sub(bottle).normalize();
-      const mouth = bottle.clone().addScaledVector(vector, 0.73);
+      const mouth = bottle.clone().addScaledVector(vector, 0.73 * size);
       animate(id, bottle, start, life + 275, (g, t) => {
         g.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), vector);
         g.position
           .copy(bottle)
           .addScaledVector(vector, -0.19 * Math.sin(Math.PI * t));
-        g.scale.setScalar(Math.min(1, (1 - t) * 3));
+        g.scale.setScalar(size * Math.min(1, (1 - t) * 3));
       });
       animate("stopper", mouth, start, life, (g, t) => {
         g.position.lerpVectors(mouth, end, t);
@@ -281,6 +282,44 @@ export function winterFx(animate: Animate, show: Show) {
       const g = show(id, id, new Vector3(hero.x + x, hero.y + y, z), now < end);
       if (g) g.scale.setScalar(size * Math.min(1, (end - now) / 400));
       return g;
+    }
+    const strand = follow("fairyLights", w.lightsUntil, 0, 1.08, 0.14, 1);
+    if (strand) {
+      strand.rotation.y = 0.22 * Math.sin(now * 0.002);
+      let index = 0;
+      for (const bulb of strand.children) {
+        if (bulb.name !== "bulb") continue;
+        const hue = (now * 0.00036 + index++ * 0.146) % 1;
+        if (bulb instanceof Mesh && bulb.material instanceof MeshBasicMaterial)
+          bulb.material.color.setHSL(
+            hue,
+            1,
+            0.58 + 0.17 * Math.sin(hue * 12.56),
+          );
+      }
+    }
+    const arc = follow("wireArc", w.flashUntil, 0, 1.1, 1.23, 1);
+    if (arc) {
+      arc.scale.set(1, 1, 1);
+      arc.rotation.z = 0.13 * Math.sin(now * 0.09);
+    }
+    const sticks = follow("sparklers", w.sparkUntil, 0, 0.95, 0.85, 1);
+    if (sticks) {
+      sticks.rotation.z = Math.sin(now * 0.006) * 0.055;
+      for (const ray of sticks.children) {
+        if (ray.name !== "spark") continue;
+        const { side, i } = ray.userData;
+        const t = (now / (270 + i * 9) + i * 0.618 + side * 0.17) % 1;
+        const angle = (i * Math.PI) / 8 + Math.sin(i + now * 0.004) * 0.21;
+        const r = 0.08 + t * (i % 2 ? 0.58 : 0.44);
+        ray.position.set(
+          side * 1.09 + r * Math.sin(angle),
+          0.53 + r * Math.cos(angle) - 0.33 * t * t,
+          0.12 * t,
+        );
+        ray.rotation.z = -angle;
+        ray.scale.y = 0.18 * (1 - t);
+      }
     }
     const tree = follow(
       "fir",

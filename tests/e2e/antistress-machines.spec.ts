@@ -54,7 +54,10 @@ for (const scenario of [
       await pick(tool.name);
     };
     await pickTool(tool);
-    await page.touchscreen.tap(350, 190);
+    if (id === "mixer") {
+      await page.mouse.move(350, 190);
+      await page.mouse.down();
+    } else await page.touchscreen.tap(350, 190);
     const advance = async (ms: number) =>
       page.evaluate(async (delay) => {
         const c = window as unknown as { sceneTime: number };
@@ -131,6 +134,11 @@ for (const scenario of [
     await page.evaluate(() => {
       (window as unknown as { sceneTime: number }).sceneTime += 3200;
     });
+    if (id === "mixer") {
+      await advance(5000);
+      await expect(canvas).toHaveAttribute("data-machine", id);
+      await page.mouse.up();
+    }
     if (id === "mudBath") {
       await expect(canvas).toHaveAttribute("data-machine", id);
       await pick("Каталог");
