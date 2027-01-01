@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="m" x2="0.35" y2="1"><stop stop-color="#fffaff"/><stop offset="1" stop-color="#889eca"/></linearGradient><linearGradient id="g" x2="0.35" y2="1"><stop stop-color="#fff58c"/><stop offset="1" stop-color="#fc8319"/></linearGradient><linearGradient id="c" x2="0.35" y2="1"><stop stop-color="#83fff6"/><stop offset="1" stop-color="#1689ed"/></linearGradient><linearGradient id="r" x2="0.35" y2="1"><stop stop-color="#ff8974"/><stop offset="1" stop-color="#c82256"/></linearGradient></defs>
+<rect x="7" y="10" width="8" height="46" rx="3" fill="url(#m)"/>
+<rect x="49" y="10" width="8" height="46" rx="3" fill="url(#m)"/>
+<rect x="22" y="9" width="20" height="19" rx="3" fill="url(#c)"/>
+<rect x="27" y="18" width="10" height="17" rx="2" fill="url(#m)"/>
+<rect x="3" y="4" width="58" height="10" rx="3" fill="url(#r)"/>
+<rect x="3" y="50" width="58" height="10" rx="3" fill="url(#r)"/>
+<rect x="14" y="29" width="36" height="10" rx="2" fill="url(#g)"/>
+<path d="M21 31L17 37M31 31L27 37M41 31L37 37M50 31L46 37" fill="none" stroke="#282454" stroke-width="4"/>
+<path d="M17 46Q29 37 46 46V50H17Z" fill="#ffe16c" stroke="none" stroke-width="3"/>
+</svg>

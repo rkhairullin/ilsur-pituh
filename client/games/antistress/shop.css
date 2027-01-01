@@ -87,7 +87,7 @@ nav div .wallet {
 }
 .goods {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
   max-height: calc(94dvh - 155px);
   overflow: auto;
@@ -171,10 +171,7 @@ nav div .wallet {
   .goods em {
     font-size: 12px;
   }
-  .goods button {
-    padding: 6px;
-    gap: 2px 5px;
-  }
+
   .goods i {
     width: 28px;
     height: 30px;
@@ -190,7 +187,7 @@ nav div .wallet {
     padding: 8px;
   }
   .goods {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-height: 420px) {
@@ -209,26 +206,95 @@ nav div .wallet {
     max-height: calc(94dvh - 126px);
   }
 }
-.goods button.festive:not(.owned) {
-  background: linear-gradient(120deg, #104f4c, #17394b);
-  border-color: #528483;
+.goods button {
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-rows: minmax(40px, auto) 1fr auto;
+  gap: 6px 8px;
+  min-width: 0;
+  font: 700 13px/1.15 system-ui;
+  overflow-wrap: anywhere;
 }
-.goods button.festive.featured {
-  border-color: #ffdf89;
-  box-shadow: inset 0 0 0 1px #ffdf89;
+.goods:has(button) {
+  grid-auto-rows: 150px;
 }
-.goods .festive span {
-  grid-column: 1/-1;
-  grid-row: 3;
-  font: 500 11px/1.25 system-ui;
-  color: #d0f6ef;
-}
-.goods .festive i {
+.goods button i {
+  grid-row: 1;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
   box-shadow: none;
 }
-.goods .festive img {
+.goods button img {
   width: 100%;
   height: 100%;
   object-fit: contain;
   filter: drop-shadow(0 2px 2px #06142b80);
+}
+.goods button span,
+.goods button em {
+  grid-column: 1/-1;
+}
+.goods button span {
+  align-self: start;
+  font: 500 12px/1.3 system-ui;
+  color: #d6d5ef;
+}
+.goods button em {
+  line-height: 17px;
+  align-self: end;
+}
+.goods button.festive:not(.owned) {
+  background: linear-gradient(120deg, #104f4c, #17394b);
+  border-color: #528483;
+}
+.goods button.festive span {
+  color: #c4f5eb;
+}
+.goods button.festive.owned {
+  border-color: #54878480;
+}
+.goods button.featured,
+.goods button:enabled:hover {
+  border-color: #ffdf89;
+  box-shadow: inset 0 0 0 1px #ffdf89;
+}
+.goods button strong {
+  font-weight: 700;
+  letter-spacing: -0.25px;
+  text-wrap: balance;
+}
+@media (max-width: 640px), (max-height: 420px) {
+  .goods button {
+    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-rows: minmax(32px, auto) 1fr auto;
+    font-size: 12px;
+    padding: 8px;
+    gap: 5px;
+  }
+  .goods button span {
+    font-size: 11px;
+  }
+  .goods:has(button) {
+    grid-auto-rows: 134px;
+  }
+}
+@media (max-width: 375px) {
+  .goods:has(button) {
+    grid-auto-rows: 146px;
+  }
+  .goods button {
+    grid-template-columns: 28px 1fr;
+    grid-template-rows: 30px 1fr 28px;
+    padding: 6px;
+  }
+  .goods button strong {
+    grid-column: 1/-1;
+  }
+  .goods button i {
+    grid-row: 3;
+  }
+  .goods button em {
+    grid-column: 2;
+    align-self: center;
+  }
 }
