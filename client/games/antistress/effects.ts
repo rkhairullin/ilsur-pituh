@@ -811,15 +811,16 @@ export function effects(
       const prop = show(id, id, hero, controls.danceProp === id);
       if (prop) {
         prop.position.set(x + 0.68, height + 1.1, 0.8);
-        prop.scale.setScalar(0.83);
+        prop.scale.setScalar(0.83 * controls.danceWeight(now));
       }
     }
     const globe = show("party", "disco", new T.Vector3(0, 3.26, 0.64), dancing);
     if (globe) {
+      globe.scale.setScalar(controls.danceWeight(now));
       globe.rotation.y = now * 0.003;
       light.position.set(0, 3, 1);
       light.color.setHSL((now * 0.00048) % 1, 1, 0.5);
-      light.intensity = 24;
+      light.intensity = 24 * controls.danceWeight(now);
     }
     const dial = show(
       "clock",

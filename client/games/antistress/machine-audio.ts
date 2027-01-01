@@ -106,7 +106,9 @@ export class MachineAudio {
       run.id,
       output,
       rate,
-      Math.max(0, now - run.start) / 1000,
+      run.mixerRelease === undefined
+        ? Math.max(0, now - run.start) / 1000
+        : 2 + Math.max(0, now - run.mixerRelease) / 1000,
       run.heldMixer,
     );
     if (nodes) this.playing = { run, ...nodes };

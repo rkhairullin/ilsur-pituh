@@ -98,14 +98,21 @@ export class EffectsAudio {
     gain.gain.setTargetAtTime(0, now, 0.008);
     source.stop(now + 0.04);
   }
-  sync(ids: string[], output: AudioNode, rate: number) {
+  sync(ids: string[], output: AudioNode, rate: number, danceWeight = 1) {
     if (rate !== this.rate) {
       this.rate = rate;
       for (const { source, pitch } of this.playing)
         source.playbackRate.value = rate * pitch;
     }
     for (const [id, voice] of this.loops) {
-      if (ids.includes(id)) continue;
+      if (ids.includes(id)) {
+        if (
+          voice &&
+          ["disco", "mic", "party", "alien", "clown", "pole"].includes(id)
+        )
+          voice.gain.gain.value = 0.19 * danceWeight;
+        continue;
+      }
       if (voice) this.fade(voice);
       this.loops.delete(id);
     }

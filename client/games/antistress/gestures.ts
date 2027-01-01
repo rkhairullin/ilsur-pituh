@@ -33,6 +33,7 @@ export type Charge = { point: Vector3; deadline: number; velocity?: Vector3 };
 export type Spot = { part: string; point: Vector3 };
 export type MachineRun = {
   heldMixer?: boolean;
+  mixerRelease?: number;
   id: string;
   start: number;
   end: number;
@@ -260,6 +261,7 @@ export function gestures(
     if (kind === "warp") x = x >= 0 ? -1.25 : 1.25;
     if (kind === "dizzy") stun = end;
     if (kind === "dance") {
+      danceEnd = end;
       dance = true;
       danceSound = ["party", "mic", "clown", "alien"].includes(id)
         ? id
@@ -593,7 +595,14 @@ export function gestures(
     cursor.sub(origin);
     aim.set(cursor.dot(right), cursor.y, 0);
   }
-  function stop(tap = false) {
+  const settleMs = 480;
+  function danceWeight(now: number) {
+    if (holdingDance()) return 1;
+    const end = dance ? danceEnd : pose === "pole" ? poseEnd : 0;
+    return MathUtils.smoothstep(end - now, 0, settleMs);
+  }
+  function stop(mode: "tap" | "release" | "cancel" = "cancel") {
+    const tap = mode === "tap";
     const controlled = holdingDance();
     if (tap && heldShot) heldShot.tapped = true;
     if (heldId !== undefined && canvas.hasPointerCapture(heldId))
@@ -602,14 +611,31 @@ export function gestures(
     heldShot = undefined;
     pull = false;
     if (machine?.heldMixer) {
-      if (tap) {
-        machine.heldMixer = false;
+      if (mode !== "cancel") {
+        const now = clock();
+        // Past the sustained section, rejoin the original motor rundown.
+        // A new run switches audio sources, keeping the blade clock continuous.
+        if (now - machine.start > 2000) {
+          machine = {
+            ...machine,
+            heldMixer: false,
+            mixerRelease: now,
+            end: now + 2000,
+          };
+        } else machine.heldMixer = false;
         return;
       }
       machine = undefined;
       state("idle");
     }
     if (tap || !controlled) return;
+    if (mode === "release") {
+      const end = clock() + settleMs;
+      if (dance) danceEnd = end;
+      if (machine?.reaction?.kind === "dance") machine.reaction.end = end;
+      if (pose === "pole" && poseEnd > 0) poseEnd = end;
+      return;
+    }
     if (machine?.reaction?.kind === "dance") {
       machine.reaction = undefined;
       clearBathEffects();
@@ -774,7 +800,7 @@ export function gestures(
         vy = 3;
         tilt = -direction * 1.3;
       }
-      stop(e.timeStamp - pressedAt < 300);
+      stop(e.timeStamp - pressedAt < 300 ? "tap" : "release");
       return;
     }
     if (!press || press.id !== e.pointerId) return;
@@ -914,6 +940,7 @@ export function gestures(
     get storm() {
       return storm;
     },
+    danceWeight,
     get danceProp() {
       if (dance && danceSound === "mic") return "mic";
       if (pose === "pole" && poseEnd > 0) return "pole";
@@ -1225,13 +1252,13 @@ export function gestures(
         ) {
           if (pose === "spa") vy = (0.7 - y) * 4 + Math.sin(now * 0.015) * 1.6;
           if (pose === "pole") {
-            vx = Math.cos(now * 0.012) * 4;
-            tilt = Math.sin(now * 0.012) * 1.4;
+            vx = Math.cos(now * 0.012) * 4 * danceWeight(now);
+            tilt = Math.sin(now * 0.012) * 1.4 * danceWeight(now);
           }
         }
         if (dance) {
-          tilt = 0.34 * Math.sin(now * 0.012);
-          vy = 2.4 * Math.cos(now * 0.012);
+          tilt = 0.34 * Math.sin(now * 0.012) * danceWeight(now);
+          vy = 2.4 * Math.cos(now * 0.012) * danceWeight(now);
           state("disco");
         }
         if (charm) {

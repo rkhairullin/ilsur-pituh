@@ -389,13 +389,23 @@ function mount(
       .copy(home)
       .applyAxisAngle(THREE.Object3D.DEFAULT_UP, ui.angle);
 
-    if (!controls.busy) elapsed += delta;
+    // Keep the idle pose on the same timeline as a tap, even after a long spin.
+    const machine = controls.machine;
+    if (!controls.busy) {
+      if (machine?.heldMixer)
+        elapsed += THREE.MathUtils.clamp(
+          (machine.start + 2000 - gameTime) / 1000 + delta,
+          0,
+          delta,
+        );
+      else elapsed += delta;
+    }
     if (!controls.frozen)
       rooster.pose(
         controls.busy ? 0 : elapsed,
         gameTime / 1000,
         response.age(gameTime),
-        controls.dancing,
+        controls.dancing ? controls.danceWeight(gameTime) : 0,
         controls.busy,
         controls.dodge,
         response.plucked(gameTime),
@@ -461,8 +471,11 @@ function mount(
         ? undefined
         : controls.machine,
       gameTime,
+      controls.danceWeight(gameTime),
     );
-    key.intensity = controls.dancing ? 0.45 : 3;
+    key.intensity = controls.dancing
+      ? 3 - 2.55 * controls.danceWeight(gameTime)
+      : 3;
     const roomHit = coop.tick(delta, motion);
     if (roomHit) controls.knock(roomHit.vx, roomHit);
     coop.update(motion);
@@ -471,7 +484,12 @@ function mount(
     shadow.material.opacity = 0.45 / ball.position.y;
     camera.updateMatrixWorld();
     response.update(gameTime, camera, gauge.offsetTop + gauge.offsetHeight + 6);
-    machineFx.update(controls.machine, gameTime, controls.dirty);
+    machineFx.update(
+      controls.machine,
+      gameTime,
+      controls.dirty,
+      controls.danceWeight(gameTime),
+    );
     canvas.dataset.machine = controls.machine?.id ?? "";
     if (firstFrame) performance.mark("render-start");
     renderer.render(scene, camera);

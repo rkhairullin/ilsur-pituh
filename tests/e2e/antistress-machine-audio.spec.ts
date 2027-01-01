@@ -142,8 +142,22 @@ test("machine audio follows slow motion, mute, impacts, glass and reset", async 
       expect(motor!.loopStart).toBeGreaterThan(0.5);
       expect(motor!.loopEnd).toBeLessThan(2);
       await page.waitForTimeout(350);
+      const beforeRelease = (await sounds()).length;
       await page.mouse.up();
       await advance(50);
+      await expect.poll(active).toHaveLength(1);
+      expect((await active())[0]?.loop).toBe(false);
+      await advance(1400);
+      await expect(page.locator("canvas").first()).toHaveAttribute(
+        "data-machine",
+        "mixer",
+      );
+      await advance(600);
+      const outro = (await sounds())
+        .slice(beforeRelease)
+        .filter((s) => Math.abs(s.duration - 4) < 0.06);
+      expect(outro).toHaveLength(1);
+      expect(outro[0]?.stopped).toBe(true);
     }
     await expect.poll(active).toHaveLength(0);
     if (id === "mixer") {

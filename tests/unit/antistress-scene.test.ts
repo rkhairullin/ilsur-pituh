@@ -679,7 +679,7 @@ test("GLB rig tracks input, blinks, reaches the floor and recovers", async () =>
 });
 
 import { gestures, flight } from "../../client/games/antistress/gestures.js";
-async function setupGesture(captured = true) {
+async function setupGesture(captured = true, clock?: () => number) {
   vi.stubGlobal("window", new EventTarget());
   const mesh = (await loadHero()).scene.getObjectByName("Ilsur") as SkinnedMesh;
   const camera = new PerspectiveCamera(40, 740 / 360, 0.1, 60);
@@ -699,6 +699,7 @@ async function setupGesture(captured = true) {
     camera,
     mesh,
     new AbortController().signal,
+    clock,
   );
   animateRooster(mesh).pose(0);
   controls.update(0, 0);
@@ -1648,10 +1649,11 @@ test("every tool works on the occupied bath", async () => {
 test.each(["disco", "party", "mic", "alien", "clown", "pole", "mixer"])(
   "%s lasts for one uninterrupted hold",
   async (id) => {
-    const { controls, send, data } = await setupGesture();
+    let time = 0;
+    const { controls, send, data } = await setupGesture(true, () => time);
     controls.select(items.find((t) => t.id === id));
     send("pointerdown", 0);
-    const now = performance.now();
+    const now = 0;
     controls.update(0.01, now + 600);
     send("pointerup", 1, 350, 190, 2);
     controls.update(0.01, now + 15000);
@@ -1659,7 +1661,18 @@ test.each(["disco", "party", "mic", "alien", "clown", "pole", "mixer"])(
     if (id === "mixer") expect(controls.machine?.id).toBe(id);
     else if (id === "pole") expect(controls.danceProp).toBe(id);
     else expect(controls.dancing).toBe(true);
-    send("pointerup", 15000);
+    time = 15000;
+    send("pointerup", time);
+    controls.update(0.01, time + 240);
+    if (id === "mixer") {
+      expect(controls.machine?.mixerRelease).toBe(time);
+      expect(controls.machine?.end).toBe(time + 2000);
+    } else {
+      expect(controls.danceWeight(time + 240)).toBeCloseTo(0.5);
+      expect(controls.activeSounds(time + 240)).not.toHaveLength(0);
+    }
+    controls.update(0.01, time + (id === "mixer" ? 2000 : 480));
+    expect(data.uses).toBe("1");
     expect(controls.dancing).toBe(false);
     expect(controls.danceProp).toBeUndefined();
     expect(controls.machine).toBeUndefined();
